@@ -4,20 +4,14 @@ using Content.Server.Destructible.Thresholds;
 using Content.Server.Destructible.Thresholds.Behaviors;
 using Content.Shared.Destructible;
 using Content.Shared.Destructible.Thresholds.Triggers;
-using Robust.Shared.EntitySerialization.Systems;
-using Robust.Shared.IoC;
 using Robust.Shared.Map;
-using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
-using Robust.Shared.Utility;
 
 namespace Content.Moshpit.Server.SpaceBlock;
 
 public sealed partial class SpaceBlockRuleSystem
 {
-    [Dependency] private MapLoaderSystem _loader = default!;
-
     private void SetUpArena(SpaceBlockRuleComponent match, int ready)
     {
         // Freeze both teams' settings before any players spawn. Late joins never move a built base.
@@ -31,14 +25,21 @@ public sealed partial class SpaceBlockRuleSystem
         var offset = RobustRandom.NextVector2(layout.MinSeparation, layout.MaxSeparation) / 2;
         var axis = Vector2.Normalize(offset);
         var side = new Vector2(-axis.Y, axis.X);
-        SetUpBase(match.Red, layout, center + offset, axis, side);
-        SetUpBase(match.Blue, layout, center - offset, axis, side);
+        SetUpBase(match.Red, layout, center + offset);
+        SetUpBase(match.Blue, layout, center - offset);
+        match.Field.Seed = RobustRandom.Next();
+        match.Field.RedStart = center + offset;
+        match.Field.BlueStart = center - offset;
+        match.Field.StartRadius = layout.WreckDistance + 24;
+        PlaceFlanks(match, layout, center + offset, axis, side);
+        PlaceFlanks(match, layout, center - offset, axis, side);
 
         // Both teams have the same distance to the armory. Leave the direct line between hubs clear.
-        PlaceWreck("armory", center + side * (RobustRandom.Prob(0.5f) ? 1 : -1) * layout.WreckDistance * 0.55f);
+        match.Field.Armory = center + side * (RobustRandom.Prob(0.5f) ? 1 : -1) * layout.WreckDistance * 0.55f;
+        PlaceWreck(match, WreckKind.Armory, match.Field.Armory, RobustRandom.Next());
     }
 
-    private void SetUpBase(SpaceBlockBase home, SpaceBlockLayout layout, Vector2 position, Vector2 axis, Vector2 side)
+    private void SetUpBase(SpaceBlockBase home, SpaceBlockLayout layout, Vector2 position)
     {
         _transform.SetWorldPosition(home.Grid, position - home.HubPosition);
         _destructible.AddThreshold(home.Hub, new DamageThreshold
@@ -63,20 +64,12 @@ public sealed partial class SpaceBlockRuleSystem
             Drop("WeaponPistolMk58", 2 * x, y);
             Drop("MagazinePistol", x, y);
         }
-
-        // Independently swap the two flanks and vary their approach angles without overlapping bases.
-        var flank = side * layout.WreckDistance * (RobustRandom.Prob(0.5f) ? 1 : -1);
-        PlaceWreck("drydock", position + flank + axis * RobustRandom.NextFloat(-8, 8));
-        PlaceWreck("clinic", position - flank + axis * RobustRandom.NextFloat(-8, 8));
     }
 
-    private void PlaceWreck(string site, Vector2 center)
+    private void PlaceFlanks(SpaceBlockRuleComponent match, SpaceBlockLayout layout, Vector2 position, Vector2 axis, Vector2 side)
     {
-        var path = new ResPath($"/Maps/_Moshpit/Wrecks/{site}.yml");
-        var rotation = Angle.FromDegrees(90 * RobustRandom.Next(4));
-        // Each salvage grid is authored around the middle tile of an 11 by 11 footprint.
-        var origin = center - rotation.RotateVec(new Vector2(5.5f));
-        if (!_loader.TryLoadGrid(_ticker.DefaultMap, path, out _, offset: origin, rot: rotation))
-            throw new InvalidOperationException($"Failed to load SpaceBlock wreck {path}");
+        var flank = side * layout.WreckDistance * (RobustRandom.Prob(0.5f) ? 1 : -1);
+        PlaceWreck(match, WreckKind.Drydock, position + flank + axis * RobustRandom.NextFloat(-8, 8), RobustRandom.Next());
+        PlaceWreck(match, WreckKind.Clinic, position - flank + axis * RobustRandom.NextFloat(-8, 8), RobustRandom.Next());
     }
 }

@@ -303,31 +303,30 @@ should preserve the rule against upgrading passive income. Research may improve 
 
 ## Wreck expeditions
 
-Five [salvage grids](../../Resources/Maps/_Moshpit/Wrecks) spawn with randomized orientation and position.
-Each base has a **Split Keel drydock** with gold, plasteel, plasma, diamonds and engineering gear on one flank,
-and a **Lifeline trauma bay** with silver, gold, medical supplies and durathread on the other. The **Breach Nine
-armory** starts equidistant from both hubs, off the direct route. It carries uranium, armor, a shotgun and an
-empty grenade launcher. Anyone can loot or refit a wreck. Stock is finite and there are no NPCs in this trial.
+Keep scouting beyond the starting platforms. The field extends as players travel. The scanner can pick up
+incoming wrecks before you see them. Each site has a finite inventory. Once you take the loot or fly the
+ship away, returning to its original coordinates won't give you another copy.
 
-For a later trial, test hostile NPCs once they can navigate in space. Leave out asteroids and rock fields.
-Give each team comparable access to nearby low-risk wrecks. Place the most valuable sites where both teams
-can contest them. Randomize the exact contents and locations so finding one site does not reveal the other
-team's route. Keep wreck density roughly constant as the map grows.
+Both teams start with a drydock and a clinic on opposite flanks. The first armory starts equidistant from
+both hubs, off the direct route. Even these five sites have generated hulls, damage, fittings and supplies.
+Farther out, you can encounter any of these wrecks in any direction.
 
-| Candidate site | Opposition | Possible salvage |
-| --- | --- | --- |
-| Cargo shuttle | Empty or minor pests | Basic material stacks and cargo equipment |
-| Medical outpost | Hostile creatures | Medicine and treatment equipment |
-| Research station | Robots or anomalies | Research point disks and electronics |
-| Military wreck | Armed NPCs | Weapons, ammunition and armor |
-| Industrial platform | Maintenance robots | Advanced materials and machinery |
-| Large derelict | Several hostile groups | High-value mixed loot |
+| Site | Recognition and salvage | Guards |
+| --- | --- | ---: |
+| Split Keel drydock | Forked dock rails, gold, plasteel, plasma, diamonds and engineering tools | 0 |
+| Lifeline trauma bay | White wards around a green cross, silver, gold, medical supplies and durathread | 0 |
+| Breach Nine armory | Dark hull with red markings, uranium, armor, shotgun, shells and empty grenade launcher | 2 |
+| Daybreak solar relay | Blue spine with solar wings, gold, silver, power cells and cable | 1 |
+| Long Haul freighter | Segmented cargo bays, jetpack, steel, wood, plasteel and plasma | 1 |
 
-Wrecks persist for the match. Supplies run out. Players can strip a wreck, occupy it, ambush returning scouts
-or recover equipment from a failed expedition. Loot must justify leaving the base even when a team could wait
-for passive income. Watch whether early salvage decides the match before adding artificial catch-up rules.
+Watch for space carp on approach. They can chase you across open gaps and swim back to their home grid.
+Use cover to break sight. You can strip, occupy or refit any wreck. Salvage brought home aboard a captured
+ship can include the guards.
 
-Use existing physical research point disks first. A scout must bring the disk back and apply it to a research
+For a later trial, test larger derelicts with several hostile groups, industrial robots and research stations.
+Watch whether early salvage decides the match before adding artificial catch-up rules.
+
+When research arrives, use physical research point disks first. A scout must bring the disk back and apply it to a research
 server to credit the points and consume the disk. Interception and theft are part of the trip. Discipline
 discounts and exceptional blueprint rewards are later candidates.
 
@@ -389,7 +388,7 @@ in Moshpit's server, shared and client assemblies. Follow the [upstream change p
 | 3 | Assign teams, place platforms, survive vacuum, respawn and resolve hub losses. Scale initial supplies and hub durability by player count. |
 | 4 | In progress. Team steel, hub fabrication, standard handcrafting, drag construction, jetpacks and directional scans are playable. Physical lathes and shuttle construction are available. Team intercoms remain. |
 | 5 | Introduce team research, leadership, the tree UI and advanced equipment. |
-| 6 | Five salvage sites are playable. NPC navigation and research disks remain. |
+| 6 | Explore a procedural field of salvage sites guarded by space carp. Research disks remain. |
 | 7 | Refine detection, defenses, population scaling, balance and performance under realistic load. |
 
 ### Reuse and verification
@@ -422,10 +421,15 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
   isolated, including automatic server selection and console replacement. Use Monolith and Goob as design
   references. Review individual licenses, attribution, dependencies and maintenance costs before any direct
   port. Their licensing varies across contributions, and Moshpit aims to retain MIT licensing for original code.
-- **World generation.** The current WizDen base lacks Monolith's `Content.Server/Worldgen` framework. The [arena rule](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockRuleSystem.Arena.cs)
-  places premapped wreck grids with the existing map loader.
-  Check for overlaps and comparable routes over many seeds. Bound generation, record entity counts and server
-  tick times, and profile NPCs before adding proximity-based sleeping or other optimizations.
+- **World generation.** [Sector selection](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckField.cs)
+  uses a round seed and 72 m sectors. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs)
+  uses the [wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml). The
+  [round rule](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockRuleSystem.Wrecks.cs) checks living crew positions
+  every quarter second. It loads sites within 136 m, nearest first, at most one per tick. Untouched sites
+  beyond 176 m unload and regenerate from the same seed. The five starting sites stay loaded. Approaching
+  an outer site within 22 m activates its guards and keeps it for the round. Changed grids also stay loaded.
+  Long expeditions can therefore grow the number of persistent grids. Measure that growth alongside tick
+  times, grid replication and the cost of active guards.
 
 ## Open questions
 

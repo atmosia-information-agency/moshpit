@@ -20,6 +20,73 @@
     respawnDelay: 12
     spawnProtection: 3
     lastStand: 300
+    wrecks:
+      Drydock:
+        name: spaceblock-drydock
+        deck: FloorMetalDiamond
+        stripe: FloorSteel
+        fixtures: [Rack, CrateEngineering, ScrapGeneratorFrame, Girder, ScrapAirlock1]
+        cargo:
+        - { item: IngotGold1, min: 5, max: 8 }
+        - { item: SheetPlasteel1, min: 8, max: 14 }
+        - { item: SheetPlasma1, min: 4, max: 8 }
+        - { item: MaterialDiamond1, min: 1, max: 3 }
+        - { item: Welder }
+        - { item: SheetSteel10 }
+        extras: [ClothingHeadHatWelding, ClothingShoesBootsMag, CableApcStack, PowerCellHigh, ToolboxMechanical, MaterialWoodPlank10]
+      Clinic:
+        name: spaceblock-clinic
+        deck: FloorWhite
+        stripe: FloorGreenCircuit
+        fixtures: [Bed, CrateMedical, CryoPodDestroyed, Table, ScrapMedkit]
+        cargo:
+        - { item: IngotSilver1, min: 5, max: 9 }
+        - { item: MaterialDurathread1, min: 5, max: 10 }
+        - { item: IngotGold1, min: 1, max: 3 }
+        - { item: MedicatedSuture }
+        - { item: RegenerativeMesh }
+        - { item: EmergencyMedipen }
+        extras: [Gauze, Brutepack, Bloodpack, HandheldHealthAnalyzer, RollerBed, EmergencyMedipen]
+      Armory:
+        name: spaceblock-armory
+        deck: FloorDark
+        stripe: FloorRedCircuit
+        guards: 2
+        fixtures: [TableReinforced, Rack, ScrapTarget, ComputerBroken, ScrapFirelock1]
+        cargo:
+        - { item: IngotGold1, min: 3, max: 6 }
+        - { item: SheetUranium1, min: 20, max: 25 }
+        - { item: WeaponShotgunSawn }
+        - { item: BoxLethalshot }
+        - { item: MoshpitWreckLauncher }
+        - { item: ClothingOuterArmorBasic }
+        extras: [MagazinePistol, ClothingHeadHelmetBasic, ClothingHandsGlovesCombat, FlashlightSeclite, SheetPlasma1, BoxLethalshot]
+      Solar:
+        name: spaceblock-solar
+        deck: FloorSteel
+        stripe: FloorBlueCircuit
+        guards: 1
+        fixtures: [ComputerBroken, ScrapCamera, ScrapGeneratorFrame, ScrapGeneratorFuelTank]
+        cargo:
+        - { item: IngotGold1, min: 3, max: 7 }
+        - { item: IngotSilver1, min: 3, max: 7 }
+        - { item: PowerCellHigh }
+        - { item: CableHVStack }
+        - { item: CableMVStack }
+        extras: [PowerCellHigh, ToolboxElectrical, SolarAssembly, CableApcStack, SheetGlass10, FlashlightLantern]
+      Freighter:
+        name: spaceblock-freighter
+        deck: FloorMetalDiamond
+        stripe: FloorDark
+        guards: 1
+        fixtures: [CrateGenericSteel, CratePlastic, Rack, ScrapJetpack, ScrapCloset]
+        cargo:
+        - { item: SheetSteel10 }
+        - { item: SheetPlasteel1, min: 6, max: 15 }
+        - { item: SheetPlasma1, min: 4, max: 10 }
+        - { item: MaterialWoodPlank10 }
+        - { item: JetpackBlueFilled }
+        extras: [SheetPlastic10, SheetGlass10, ToolboxMechanical, ClothingBackpackDuffel, FlashlightLantern, SheetSteel10]
 
 - type: gameMapPool
   id: MoshpitSpaceBlockPool
@@ -190,3 +257,11 @@
   components:
   - type: Paper
     content: spaceblock-guide
+
+- type: entity
+  parent: WeaponLauncherChinaLake
+  id: MoshpitWreckLauncher
+  suffix: Empty, SpaceBlock
+  components:
+  - type: BallisticAmmoProvider
+    proto: null

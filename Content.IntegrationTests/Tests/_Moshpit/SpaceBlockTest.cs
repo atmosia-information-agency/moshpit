@@ -22,6 +22,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory;
+using Content.Shared.Light.Components;
 using Content.Shared.Maps;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -71,7 +72,7 @@ public sealed class SpaceBlockTest : GameTest
         Assert.That(direction.Length(), Is.InRange(min, max));
         var grids = SEntMan.AllEntities<MapGridComponent>()
             .Where(e => transform.GetMapCoordinates(e.Owner).MapId == red.MapId).ToArray();
-        Assert.That(grids, Has.Length.EqualTo(7));
+        Assert.That(grids, Has.Length.EqualTo(7 + Match.Field.Loaded.Count));
         foreach (var home in new[] { Match.Red, Match.Blue })
         {
             Assert.That(Server.System<DestructibleSystem>().TryGetDestroyedAt(home.Hub, out var threshold), Is.True);
@@ -294,9 +295,13 @@ public sealed class SpaceBlockTest : GameTest
             Assert.That(SComp<ShuttleComponent>(Match.Blue.Grid).Enabled, Is.EqualTo(!fixedBases));
             var wrecks = SEntMan.AllEntities<MapGridComponent>().Where(e => e.Owner != Match.Red.Grid && e.Owner != Match.Blue.Grid &&
                 transform.GetMapCoordinates(e.Owner).MapId == ticker.DefaultMap).ToArray();
-            Assert.That(wrecks, Has.Length.EqualTo(5));
+            Assert.That(wrecks, Has.Length.EqualTo(5 + Match.Field.Loaded.Count));
             foreach (var wreck in wrecks)
+            {
                 Assert.That(SComp<ShuttleComponent>(wreck.Owner).Enabled, Is.True);
+                Assert.That(SEntMan.HasComponent<ImplicitRoofComponent>(wreck.Owner), Is.False);
+                Assert.That(SEntMan.HasComponent<RoofComponent>(wreck.Owner), Is.True);
+            }
             Assert.That(shuttle.LinearThrust.Sum(), Is.Positive);
             Server.System<SharedInteractionSystem>().InteractHand(player, console);
             Assert.That(SComp<PilotComponent>(player).Console, Is.EqualTo(console));
@@ -337,10 +342,12 @@ public sealed class SpaceBlockTest : GameTest
             Assert.That(lathes, Has.Length.EqualTo(8));
             foreach (var lathe in lathes)
                 Assert.That(SComp<TransformComponent>(lathe.Owner).Anchored, Is.True, Prototype(lathe.Owner));
-            var gold = SEntMan.AllEntities<StackComponent>().Where(e => Prototype(e.Owner) == "IngotGold1").ToArray();
+            var outer = Match.Field.Loaded.Values.Select(w => w.Grid).ToHashSet();
+            var gold = SEntMan.AllEntities<StackComponent>().Where(e => Prototype(e.Owner) == "IngotGold1" &&
+                !outer.Contains(SComp<TransformComponent>(e.Owner).ParentUid)).ToArray();
             Assert.That(gold.Select(e => SComp<TransformComponent>(e.Owner).GridUid).Distinct().Count(), Is.EqualTo(5));
             var launcher = SEntMan.AllEntities<BallisticAmmoProviderComponent>()
-                .Single(e => Prototype(e.Owner) == "WeaponLauncherChinaLake");
+                .Single(e => Prototype(e.Owner) == "MoshpitWreckLauncher" && !outer.Contains(SComp<TransformComponent>(e.Owner).ParentUid));
             Assert.That(launcher.Comp.Count, Is.Zero);
             var player = Local.Body!.Value;
             var salvage = new Queue<EntityUid>(gold.Where(e => e.Comp.Count >= 3).Select(e => e.Owner));

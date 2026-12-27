@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Content.Shared.Damage.Components;
+using Content.Shared.Gravity;
+using Content.Shared.Light.Components;
+using Content.Shared.Stacks;
+using Robust.Shared.GameObjects;
+using Robust.Shared.IoC;
+using Robust.Shared.Localization;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+using static Content.Moshpit.Server.SpaceBlock.SpaceBlockWreckField;
+
+namespace Content.Moshpit.Server.SpaceBlock;
+
+public sealed partial class SpaceBlockRuleSystem
+{
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private MetaDataSystem _metadata = default!;
+    [Dependency] private ITileDefinitionManager _tiles = default!;
+    private static readonly EntProtoId Guard = "MoshpitWreckGuard";
+    private static readonly Vector2 WreckCenter = (Vector2) SpaceBlockWreckPlan.Center + new Vector2(0.5f);
+
+    private void UpdateWrecks(SpaceBlockRuleComponent match)
+    {
+        var field = match.Field;
+        if (Timing.CurTime >= field.NextSurvey)
+        {
+            field.NextSurvey = Timing.CurTime + TimeSpan.FromSeconds(0.25);
+            field.Viewers.Clear();
+            foreach (var member in match.Members.Values)
+            {
+                if (member.Body is not { } body || Gone(body))
+                    continue;
+                var location = _transform.GetMapCoordinates(body);
+                if (location.MapId == _ticker.DefaultMap)
+                    field.Viewers.Add(location.Position);
+            }
+            field.Survey();
+            foreach (var (sector, wreck) in field.Loaded)
+            {
+                if (Gone(wreck.Grid))
+                {
+                    field.Visited.Add(sector);
+                    field.Loaded.Remove(sector);
+                    continue;
+                }
+
+                var center = Vector2.Transform(WreckCenter, _transform.GetWorldMatrix(wreck.Grid));
+                var distance = field.NearestSquared(center);
+                if (distance > VisitRadius * VisitRadius && distance <= UnloadRadius * UnloadRadius)
+                    continue;
+                if (distance > UnloadRadius * UnloadRadius && Unchanged(wreck))
+                {
+                    QueueDel(wreck.Grid);
+                    field.Loaded.Remove(sector);
+                    continue;
+                }
+
+                // Shots and collisions can change a site before anyone boards. Keep those sites
+                // and all visited sites in the world, without ever refilling their original sector.
+                // Activate guards in both cases so distant damage can't bypass them on return.
+                SpawnGuards(wreck.Grid, match.Wrecks[wreck.Site.Kind]);
+                field.Visited.Add(sector);
+                field.Loaded.Remove(sector);
+            }
+        }
+
+        // Limit construction to one grid per tick. The next survey replaces stale work after a turn.
+        if (!field.Pending.TryDequeue(out var site, out _))
+            return;
+        var nearby = new List<Entity<MapGridComponent>>();
+        _map.FindGridsIntersecting(_ticker.DefaultMap, Box2.CenteredAround(site.Position, new Vector2(22)),
+            ref nearby, includeMap: false);
+        if (nearby.Count != 0)
+            return;
+        var grid = PlaceWreck(match, site.Kind, site.Position, site.Seed, out var objects);
+        var xform = Transform(grid);
+        field.Loaded.Add(site.Sector, new UnvisitedWreck(grid, site, xform.LocalPosition, xform.LocalRotation,
+            grid.Comp.LastTileModifiedTick, objects));
+    }
+
+    private bool Unchanged(UnvisitedWreck wreck)
+    {
+        var xform = Transform(wreck.Grid);
+        var grid = Comp<MapGridComponent>(wreck.Grid);
+        // Physics can settle by millimetres on the first tick. Compare cargo by tile and
+        // allow a centimetre of drift at the grid origin instead of pinning untouched wrecks.
+        if (Vector2.DistanceSquared(xform.LocalPosition, wreck.Origin) > 0.01f * 0.01f ||
+            !xform.LocalRotation.EqualsApprox(wreck.Rotation, 0.001) || grid.LastTileModifiedTick != wreck.LastChange ||
+            xform.ChildCount != wreck.Objects.Length)
+            return false;
+        foreach (var item in wreck.Objects)
+        {
+            if (Gone(item.Uid))
+                return false;
+            var pose = Transform(item.Uid);
+            if (pose.ParentUid != wreck.Grid ||
+                _map.LocalToTile(wreck.Grid, grid, pose.Coordinates) != item.Cell ||
+                TryComp<StackComponent>(item.Uid, out var stack) && stack.Count != item.Count ||
+                TryComp<DamageableComponent>(item.Uid, out var damage) && _damage.GetPositiveDamage((item.Uid, damage)).GetTotal() > 0)
+                return false;
+        }
+        return true;
+    }
+
+    private void PlaceWreck(SpaceBlockRuleComponent match, WreckKind kind, Vector2 center, int seed)
+    {
+        var grid = PlaceWreck(match, kind, center, seed, out _);
+        SpawnGuards(grid, match.Wrecks[kind]);
+    }
+
+    private Entity<MapGridComponent> PlaceWreck(SpaceBlockRuleComponent match, WreckKind kind, Vector2 center, int seed,
+        out WreckObject[] objects)
+    {
+        var profile = match.Wrecks[kind];
+        var plan = new SpaceBlockWreckPlan(kind, profile, seed);
+        var rotation = Angle.FromDegrees(90 * plan.QuarterTurns);
+        var grid = _map.CreateGridEntity(_ticker.DefaultMap);
+        _transform.SetWorldPositionRotation(grid, center - rotation.RotateVec(WreckCenter), rotation);
+        _metadata.SetEntityName(grid, Loc.GetString(profile.Name));
+        // Shuttle startup implicitly roofs every tile. These hulls are open to starlight.
+        RemComp<ImplicitRoofComponent>(grid);
+        EnsureComp<RoofComponent>(grid);
+        var gravity = EnsureComp<GravityComponent>(grid);
+        gravity.Inherent = gravity.Enabled = true;
+        Dirty(grid, gravity);
+        var tiles = new List<(Vector2i, Tile)>(plan.Tiles.Count);
+        foreach (var (cell, tile) in plan.Tiles)
+            tiles.Add((cell, new Tile(_tiles[tile].TileId)));
+        _map.SetTiles(grid, tiles);
+
+        objects = new WreckObject[plan.Contents.Count];
+        var index = 0;
+        foreach (var (cell, item, count) in plan.Contents)
+        {
+            var uid = SpawnAtPosition(item, _map.GridTileToLocal(grid, grid.Comp, cell));
+            if (count > 1)
+                _stacks.SetCount((uid, null), count);
+            objects[index++] = new WreckObject(uid, cell,
+                TryComp<StackComponent>(uid, out var stack) ? stack.Count : 0);
+        }
+        return grid;
+    }
+
+    private void SpawnGuards(EntityUid grid, WreckProfile profile)
+    {
+        for (var i = 0; i < profile.Guards; i++)
+        {
+            var tile = SpaceBlockWreckPlan.Center + Vector2i.Right * i;
+            var hull = Comp<MapGridComponent>(grid);
+            if (!_map.GetTileRef(grid, hull, tile).Tile.IsEmpty)
+                SpawnAtPosition(Guard, _map.GridTileToLocal(grid, hull, tile));
+        }
+    }
+}

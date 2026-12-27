@@ -36,4 +36,10 @@ spaceblock-guide =
     Click your glowing hub empty-handed to spend shared steel. Load the northern machines with materials. Tools on the left, bags and medicine in the middle, boards and weapons on the right. Backpacks and jetpacks share a slot. Press G for construction.
 
     {"["}bold]Salvage[/bold]
-    Bring back gold from a drydock for grappling guns or grenades. Search a clinic for silver and medicine. Both teams can reach the ruined armory for armor, a shotgun and an empty grenade launcher. Salvage plasteel for thrusters and print shuttle boards to fly a grid.
+    Nearby drydocks have gold for grappling guns and grenades, and plasteel for thrusters. Clinics have medicine and silver. Watch for space carp at the armory. Keep exploring for more wrecks, including solar relays and freighters. Loot runs out. You can fly a wreck home with a powered console and thrusters.
+
+spaceblock-drydock = Split Keel drydock
+spaceblock-clinic = Lifeline trauma bay
+spaceblock-armory = Breach Nine armory
+spaceblock-solar = Daybreak solar relay
+spaceblock-freighter = Long Haul freighter

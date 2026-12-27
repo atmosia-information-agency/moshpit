@@ -178,6 +178,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         }
 
         UpdateCameras(match);
+        UpdateWrecks(match);
         if (!match.JoiningClosed)
             return;
 

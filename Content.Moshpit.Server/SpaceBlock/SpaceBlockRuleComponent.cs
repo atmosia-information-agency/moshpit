@@ -33,6 +33,8 @@ public sealed partial class SpaceBlockRuleComponent : Component
     [DataField] public TimeSpan SpawnProtection = TimeSpan.FromSeconds(3);
     [DataField] public TimeSpan LastStand = TimeSpan.FromMinutes(5);
 
+    [DataField(required: true)] public Dictionary<WreckKind, WreckProfile> Wrecks = new();
+    public readonly SpaceBlockWreckField Field = new();
     public readonly SpaceBlockBase Red = new();
     public readonly SpaceBlockBase Blue = new();
     public readonly Dictionary<NetUserId, SpaceBlockMember> Members = new();
