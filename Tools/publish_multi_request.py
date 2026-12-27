@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 
 import argparse
-import requests
 import os
-import subprocess
 from typing import Iterable
+
+import requests
+
+from engine_version import get_engine_version
 
 DRY_RUN = os.environ.get("DRY_RUN", "").lower() in ("1", "true", "yes")
 VERSION = os.environ["GITHUB_SHA"]
@@ -94,13 +96,6 @@ def main():
 def get_files_to_publish() -> Iterable[str]:
     for file in os.listdir(RELEASE_DIR):
         yield os.path.join(RELEASE_DIR, file)
-
-
-def get_engine_version() -> str:
-    proc = subprocess.run(["git", "describe","--tags", "--abbrev=0"], stdout=subprocess.PIPE, cwd="RobustToolbox", check=True, encoding="UTF-8")
-    tag = proc.stdout.strip()
-    assert tag.startswith("v")
-    return tag[1:] # Cut off v prefix.
 
 
 if __name__ == '__main__':
