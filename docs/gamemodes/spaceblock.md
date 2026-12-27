@@ -38,6 +38,14 @@ weapons that takes about 55 wielded sledgehammer hits, 300 crowbar hits or 600 s
 Direct attacks on your own hub are blocked. The gear on the floor is temporary while we develop manufacturing,
 construction tools and communications. Research and salvage expeditions come later.
 
+### Building a bridge
+
+Hold metal rods outside combat mode. Click next to the platform to place one lattice tile, or **hold the mouse
+button and walk toward the cursor** to keep extending the bridge. Aim several tiles ahead to build straight.
+Drag nearby to fill individual cells. A stack holds 120 rods. Each new lattice tile consumes one rod. Drag steel
+floor tiles over lattice to upgrade it to plating. Repeated placement stays on the current grid and never
+replaces an existing deck. Use wirecutters on exposed lattice to cut a path and recover the rod.
+
 ## Match flow and victory
 
 One server hosts one match. Use the SS14 lobby, team assignment, a short preparation period, live play, a

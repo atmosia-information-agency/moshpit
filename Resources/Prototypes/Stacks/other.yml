@@ -3,6 +3,7 @@
 - type: stack
   parent: BaseSheetStack # Not a sheet, but spiritually similar
   id: MetalRod
+  maxCount: 120
   name: stack-rods
   icon: { sprite: /Textures/Objects/Materials/parts.rsi, state: rods }
   spawn: PartRodMetal1

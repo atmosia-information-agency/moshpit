@@ -13,11 +13,17 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.GameTicking;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Events;
+using Content.Shared.Maps;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Stacks;
 using Content.Shared.Temperature.Components;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
@@ -38,6 +44,66 @@ public sealed class SpaceBlockTest : GameTest
     {
         var damage = new DamageSpecifier(SProtoMan.Index(Blunt), amount);
         return Server.System<DamageableSystem>().TryChangeDamage(target, damage, origin: player);
+    }
+
+    [Test]
+    public async Task DragBridge()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var maps = Server.System<SharedMapSystem>();
+        var hands = Server.System<SharedHandsSystem>();
+        var stacks = Server.System<SharedStackSystem>();
+        var transform = Server.System<SharedTransformSystem>();
+        EntityUid body = default, rods = default, grid = default;
+        NetEntity netGrid = default;
+        var edge = new Vector2i(17, 8);
+        await Server.WaitAssertion(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            body = Local.Body!.Value;
+            grid = Match.Base(Local.Team).Grid;
+            netGrid = SEntMan.GetNetEntity(grid);
+            var position = new EntityCoordinates(grid, new Vector2(16.5f, 8.5f));
+            transform.SetCoordinates(body, position);
+            rods = SSpawnAtPosition("PartRodMetal", position);
+            Assert.That(stacks.GetMaxCount(rods), Is.EqualTo(120));
+            Assert.That(hands.TryPickup(body, rods), Is.True);
+        });
+        await Pair.RunTicksSync(10);
+        async Task Drag(Vector2i cell)
+        {
+            await Client.WaitPost(() => CEntMan.RaisePredictiveEvent(new SpaceBlockBuildEvent(netGrid, cell)));
+            await Pair.RunTicksSync(5);
+        }
+        await Drag(edge + Vector2i.Right);
+        await Drag(edge + Vector2i.Left);
+        await Drag(edge);
+        await Drag(edge);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(stacks.GetCount(rods), Is.EqualTo(29));
+            var mapGrid = SComp<MapGridComponent>(grid);
+            Assert.That(Server.System<TurfSystem>().GetContentTileDefinition(maps.GetTileRef(grid, mapGrid, edge)).ID,
+                Is.EqualTo("Lattice"));
+            transform.SetCoordinates(body, maps.GridTileToLocal(grid, mapGrid, edge));
+        });
+        await Drag(edge + Vector2i.Right);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(stacks.GetCount(rods), Is.EqualTo(28));
+            Assert.That(hands.TryDrop(body, rods), Is.True);
+            var tile = SSpawnAtPosition("FloorTileItemSteel", SComp<TransformComponent>(body).Coordinates);
+            Assert.That(hands.TryPickup(body, tile), Is.True);
+        });
+        await Pair.RunTicksSync(5);
+        await Drag(edge + Vector2i.Right);
+        await Server.WaitAssertion(() =>
+        {
+            var tile = maps.GetTileRef(grid, SComp<MapGridComponent>(grid), edge + Vector2i.Right);
+            Assert.That(Server.System<TurfSystem>().GetContentTileDefinition(tile).ID, Is.EqualTo("Plating"));
+        });
     }
 
     [Test]
