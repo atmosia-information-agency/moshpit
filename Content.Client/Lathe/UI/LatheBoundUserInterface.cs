@@ -1,4 +1,3 @@
-using Content.Client.Audio;
 using Content.Shared.Lathe;
 using Content.Shared.Research.Components;
 using JetBrains.Annotations;
@@ -21,7 +20,6 @@ namespace Content.Client.Lathe.UI
 
             _menu = this.CreateWindowCenteredRight<LatheMenu>();
             _menu.SetEntity(Owner);
-            EntMan.System<ContentAudioSystem>().PlayMachineOpenSound();
 
             _menu.OnServerListButtonPressed += _ =>
             {

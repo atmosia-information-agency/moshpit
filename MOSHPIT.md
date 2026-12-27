@@ -160,14 +160,18 @@ Track listening time on each client's copy of the source. Reduce the fan volume 
 recover over 30 seconds away or muted. Keep the regular distance falloff and purchase sound independent.
 
 `Resources/Prototypes/Entities/Objects/base_item.yml` supplies ordinary hand drops through
-`EmitSoundOnDrop`. Previously most items only had a thrown landing cue. The five generic effects
-are in `Resources/Prototypes/_Moshpit/audio.yml`. Backpacks, paper,
-metal supplies and circuit boards override the inherited sound like the existing tools. Keep these
-on the drop event so moving items between inventory slots does not play an impact.
+`EmitSoundOnDrop`. The five generic effects are in `Resources/Prototypes/_Moshpit/audio.yml`.
+Metal rods in `Objects/Materials/parts.yml` inherit these clips as they do in Goob and Monolith.
+The metal impact cue sounded like a hit when setting rods down. Building lattice still uses the
+separate tile placement sound. Backpacks, paper, metal sheets, steel tiles and circuit boards keep
+their specific drop sounds.
 
-`Content.Client/Lathe/UI/LatheBoundUserInterface.cs` and `SpaceBlockHubBoundUserInterface` call
-`ContentAudioSystem.PlayMachineOpenSound` when creating their local windows. This respects interface
-volume and avoids repeating the cue on stock changes, queue updates or purchases.
+Keep playback out of `Content.Client/Lathe/UI/LatheBoundUserInterface.cs` and
+`SpaceBlockHubBoundUserInterface`. The client can recreate a window several times while reconciling
+a predicted close. `Content.Moshpit.Server/Audio/MachineUiSoundSystem.cs` listens for confirmed
+hub and lathe opens and sends one `MachineUiOpenedEvent` to the opener. The client calls
+`UserInterfaceManager.ClickSound()` so it follows the same settings as menu buttons. This replaces
+the machine beep. The close button already plays the standard click.
 
 WizDen's space music condition excludes grids, including open-air platforms. In
 `Content.Client/Audio/ContentAudioSystem.AmbientMusic.cs`, `GetScheduledMusicEvent` lets a mode

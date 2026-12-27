@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Content.Client.Audio;
 using Content.Moshpit.Shared.SpaceBlock;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -28,7 +27,6 @@ public sealed class SpaceBlockHubBoundUserInterface(EntityUid owner, Enum uiKey)
         _window.Contents.AddChild(_body);
         _stock = new Label { FontColorOverride = Color.LightSkyBlue };
         _body.AddChild(_stock);
-        EntMan.System<ContentAudioSystem>().PlayMachineOpenSound();
     }
 
     protected override void UpdateState(BoundUserInterfaceState state)

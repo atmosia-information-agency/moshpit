@@ -20,11 +20,6 @@
   name: metal rod
   suffix: Full
   components:
-  - type: EmitSoundOnDrop
-    positional: true
-    sound:
-      collection: MetalThud
-      params: { volume: -10, variation: 0.04 }
   - type: PhysicalComposition
     materialComposition:
       Steel: 50 #Half of a regular steel sheet to reflect the crafting recipe

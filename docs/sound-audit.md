@@ -10,11 +10,11 @@ balance between simultaneous sounds still need a listening test.
 
 | Action | What we found | Moshpit behavior |
 | --- | --- | --- |
-| Pick up and drop | WizDen added event handlers in `4138fedca28`. Its entity prototypes have zero pickup and drop declarations. Goob has 58 of each and Monolith has 52 of each, including inherited defaults. | Use a randomized default drop on `BaseItem`. Paper, bags, metal supplies and boards have their own cues. Keep the existing tool and device sounds. |
+| Pick up and drop | WizDen added event handlers in `4138fedca28`. Its entity prototypes have zero pickup and drop declarations. Goob has 58 of each and Monolith has 52 of each, including inherited defaults. | Metal rods inherit the five generic `BaseItem` drop clips used by both forks. Paper, bags, metal sheets, steel tiles and boards have their own cues. Keep the existing tool and device sounds. |
 | Tool use | Instant construction steps finished on the server before the builder could predict them. A computer build produced two screwdriver sounds on the server and zero on the builder's client. | Send instant sounds to the builder and nearby players. Timed finishes retain prediction. Both forks also signal welding at the start. Long welds here use a quieter start and the normal finish on success. |
 | Bridge building | Dragging rods and tiles already played `genhit.ogg` once per placement on the client. Thrown items landing on lattice lost their impact sound. | Keep the placement sound. Check for an empty tile when handling a landing. |
 | Fabrication | Only the outfitter, circuit imprinter and cutter supplied production sounds. The forks also use occasional idle sounds that can take 5–15 minutes to trigger. | Retain those three cues. The other five starter lathes play a short motor sound. Successful material insertion into a starter machine or silo also plays a cue. |
-| Hub and scanner | Both forks' `StoreComponent.BuySuccessSound` points to the same `kaching.ogg` already shipped here. | Hub and lathe windows beep once for the opener at interface volume. A successful order plays once for its buyer. Scanner hits and misses give the operator distinct pitches. |
+| Hub and scanner | Both forks' `StoreComponent.BuySuccessSound` points to the same `kaching.ogg` already shipped here. | Hub and lathe windows use the standard menu click on open. A successful order plays once for its buyer. Scanner hits and misses give the operator distinct pitches. |
 
 ## Ambience and vacuum
 
@@ -106,12 +106,14 @@ via [Goob's handling directory](https://github.com/Goob-Station/Goob-Station/tre
 Each is listed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) and matches
 Monolith's file byte for byte. Preserve that license and credit when redistributing the recordings.
 
+- The standard menu [click](../Resources/Audio/UserInterface/attributions.yml) is CC0 by el_boss,
+  edited by mirrorcult. The scanner still uses `quickbeep.ogg`.
 - Existing `drill_use.ogg`, `id_insert.ogg` and `quickbeep.ogg` have CC0 records. `server_fans.ogg`
   has a CC BY 3.0 record linking to [DeVern](https://freesound.org/people/DeVern/sounds/610761/).
   The existing store cue, landing clips and welding collection are referenced in place. Some legacy
   files lack individual credits, so this audit does not establish a separate license for those files.
 - The existing `MetalThud` clips have [CC BY-SA 3.0 credits](../Resources/Audio/Effects/attributions.yml)
-  from CM-SS13. Sheets, rods and steel tiles use this collection.
+  from CM-SS13. Metal sheets and steel tiles use this collection.
 - The forks' handling manifest covers 66 of 73 clips, including `paper_drop.ogg`. The unlisted gun,
   matchbox, paper throw, paper use and sabre effects were excluded, along with uncredited idle lathe,
   keyboard and hull sounds.

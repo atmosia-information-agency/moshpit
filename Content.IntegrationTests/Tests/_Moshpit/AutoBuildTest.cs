@@ -246,7 +246,9 @@ public sealed class AutoBuildTest : InteractionTest
 
     [TestCase("WeaponPistolMk58", "/Audio/_Moshpit/Handling/generic_drop")]
     [TestCase("SheetSteel1", "/Audio/Effects/metal_thud")]
-    [TestCase("PartRodMetal1", "/Audio/Effects/metal_thud")]
+    [TestCase("PartRodMetal1", "/Audio/_Moshpit/Handling/generic_drop")]
+    [TestCase("PartRodMetal10", "/Audio/_Moshpit/Handling/generic_drop")]
+    [TestCase("PartRodMetal", "/Audio/_Moshpit/Handling/generic_drop")]
     [TestCase("FloorTileItemSteel", "/Audio/Effects/metal_thud")]
     [TestCase("MoshpitSpaceBlockGuide", "/Audio/_Moshpit/Handling/paper_drop")]
     [TestCase("ClothingBackpack", "/Audio/_Moshpit/Handling/backpack_drop")]

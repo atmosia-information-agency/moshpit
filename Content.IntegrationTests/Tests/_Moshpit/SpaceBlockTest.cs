@@ -52,6 +52,7 @@ using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Audio.Components;
+using Robust.Shared.Audio.Sources;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -456,19 +457,27 @@ public sealed partial class SpaceBlockTest : GameTest
         });
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task LoadedPistolsFromHubAndLathe(bool muteInterface)
+    [Test]
+    public async Task LoadedPistolsFromHubAndLathe()
     {
-        if (muteInterface)
-            await Client.WaitPost(() => Client.CfgMan.SetCVar(CCVars.InterfaceVolume, 0f));
-        var opens = 0;
-        void OnInitialized(Entity<MetaDataComponent> entity)
+        var click = new Moq.Mock<IAudioSource>();
+        await Client.WaitPost(() => Client.ResolveDependency<IUserInterfaceManager>().SetClickSound(click.Object));
+
+        async Task CloseWindow(EntityUid owner, Enum key, int expectedClicks)
         {
-            if (CEntMan.TryGetComponent<AudioComponent>(entity.Owner, out var sound) && sound.FileName == "/Audio/Machines/quickbeep.ogg")
-                opens++;
+            // A player close is predicted. Replay the intervening states before the server confirms it.
+            await Client.WaitAssertion(() =>
+            {
+                var ui = Client.System<SharedUserInterfaceSystem>();
+                Assert.That(ui.TryGetOpenUi(ToClientUid(owner), key, out var menu), Is.True);
+                menu!.Close();
+            });
+            await RunTicksSync(10);
+            await Client.WaitAssertion(() => Assert.That(Client.System<SharedUserInterfaceSystem>()
+                .TryGetOpenUi(ToClientUid(owner), key, out _), Is.False));
+            click.Verify(source => source.Restart(), Moq.Times.Exactly(expectedClicks));
         }
-        await Client.WaitPost(() => CEntMan.EntityInitialized += OnInitialized);
+
         var ticker = Server.System<ServerGameTicker>();
         var transform = Server.System<SharedTransformSystem>();
         var interaction = Server.System<SharedInteractionSystem>();
@@ -504,11 +513,12 @@ public sealed partial class SpaceBlockTest : GameTest
         await RunUntilSynced();
         await Client.WaitAssertion(() =>
         {
-            Assert.That(opens, Is.EqualTo(muteInterface ? 0 : 1));
+            click.Verify(source => source.Restart(), Moq.Times.Once());
             var local = ToClientUid(hub);
             Assert.That(Client.System<AmbientSoundSystem>().IsActive((local, CComp<AmbientSoundComponent>(local))));
             Assert.That(CEntMan.AllEntities<AudioComponent>().Count(e => e.Comp.FileName == "/Audio/Effects/kaching.ogg"), Is.EqualTo(1));
         });
+        await CloseWindow(hub, SpaceBlockHubUiKey.Key, 1);
         await Server.WaitAssertion(() =>
         {
             var bought = Server.System<SharedHandsSystem>().GetActiveItem(body)!.Value;
@@ -557,8 +567,7 @@ public sealed partial class SpaceBlockTest : GameTest
         await RunUntilSynced();
         await Client.WaitAssertion(() => Assert.That(CEntMan.AllEntities<AudioComponent>()
             .Any(e => e.Comp.FileName == "/Audio/Items/drill_use.ogg")));
-        await Client.WaitPost(() => CEntMan.EntityInitialized -= OnInitialized);
-        Assert.That(opens, Is.EqualTo(muteInterface ? 0 : 2));
+        await CloseWindow(machine, LatheUiKey.Key, 2);
         await RunSeconds(7);
         await Server.WaitAssertion(() =>
         {
