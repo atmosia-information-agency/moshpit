@@ -1,0 +1,58 @@
+- type: gamePreset
+  id: MoshpitButtonRace
+  alias: [buttonrace]
+  name: moshpit-race-title
+  description: moshpit-race-description
+  showInVote: false
+  supportedMaps: MoshpitRacePool
+  rules:
+  - MoshpitButtonRaceRule
+
+- type: entity
+  parent: BaseGameRule
+  id: MoshpitButtonRaceRule
+  components:
+  - type: ButtonRaceRule
+    timeLimit: 60
+
+- type: gameMapPool
+  id: MoshpitRacePool
+  maps:
+  - MoshpitSwitchback
+
+- type: gameMap
+  id: MoshpitSwitchback
+  mapName: Switchback
+  mapPath: /Maps/_Moshpit/switchback.yml
+  minPlayers: 0
+  randomRotation: false
+  stations:
+    Switchback:
+      stationProto: StandardStationArena
+      components:
+      - type: StationNameSetup
+        mapNameTemplate: Switchback
+      - type: StationJobs
+        availableJobs:
+          Passenger: [ -1, -1 ]
+
+- type: entity
+  parent: BaseStructure
+  id: MoshpitRaceButton
+  name: finish button
+  description: Press it to win the race!
+  components:
+  - type: ButtonRaceGoal
+  - type: Sprite
+    sprite: Structures/Wallmounts/switch.rsi
+    drawdepth: Objects
+    noRot: true
+    layers:
+    - state: base
+    - state: button
+    - state: button-unshaded
+      shader: unshaded
+  - type: PointLight
+    color: "#FF5240"
+    radius: 3
+    energy: 2

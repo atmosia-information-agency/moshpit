@@ -1,0 +1,29 @@
+# Local development match. Pass with --config-file moshpit.toml.
+[net]
+bindto = "127.0.0.1"
+
+[status]
+enabled = false
+
+[game]
+hostname = "Moshpit"
+lobbyenabled = true
+lobbyduration = 15
+defaultpreset = "MoshpitButtonRace"
+fallbackenabled = false
+# Clear the development preset's forced Dev map so the mode chooses from its pool.
+map = ""
+map_pool = "MoshpitRacePool"
+round_restart_time = 5
+
+[vote]
+preset_enabled = false
+
+# Switchback needs neither dungeon templates nor shuttle grids.
+[procgen]
+preload = false
+
+[shuttle]
+preload_grids = false
+arrivals = false
+emergency = false

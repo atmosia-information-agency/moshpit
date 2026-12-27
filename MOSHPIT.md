@@ -85,3 +85,41 @@ The initial WizDen Content base is `18dc4e6fcb98a0a516689f82f49cdce027152806`. I
 `git -C RobustToolbox switch --detach <commit>` to select an available revision. Build individual projects for
 the comparison because `BuildChecker` can reset the engine during a solution build. Restore the Moshpit pin
 with `git submodule update --init --recursive -- RobustToolbox`. A stock server needs its matching stock client.
+
+## Run Button Race locally
+
+Button Race checks the match lifecycle before SpaceBlock. Switchback is an enclosed course with a checkered start
+at the south end. Ready up as a Passenger, follow the gaps in the walls and activate the lit button at the north
+end. The first valid press wins. After 60 seconds without a winner, the round ends in a timeout. The lobby lasts
+15 seconds and the results screen appears for the five-second restart and remains available through the lobby.
+
+Use the .NET 10 SDK and initialize the engine as described above. From the repository root, run these commands
+in separate terminals.
+
+```sh
+dotnet run --project Content.Moshpit.Server -- --config-file "$PWD/moshpit.toml"
+dotnet run --project Content.Moshpit.Client -- --connect --connect-address 127.0.0.1:1212
+```
+
+`moshpit.toml` binds to loopback, disables the status endpoint and preset voting, and clears the development map
+override so the preset can select Switchback. It also disables dungeon and shuttle preloading. The packaged
+server would otherwise load thousands of unused entities each round. The development client uses the local
+engine. To check player compatibility, load the packaged client Content with the matching stock engine from
+WizDen.
+
+The preset, map pool, rule and button are in `Resources/Prototypes/_Moshpit/button_race.yml`. The map lives in
+`Resources/Maps/_Moshpit/` and the messages in `Resources/Locale/en-US/_Moshpit/`. `ButtonRaceRuleSystem` marks
+runners at spawn, validates the round and deadline on interaction, and ends the match via `RoundEndSystem`.
+The round clock and rule entity own the timing and result. The client uses the replicated runner marker to show
+instructions and close the previous results on spawn.
+
+Run the focused checks from the repository root.
+
+```sh
+dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~ButtonRaceTest|FullyQualifiedName~Utility.SandboxTest|FullyQualifiedName~PrototypesHaveKnownComponents|FullyQualifiedName~MoshpitButtonRace'
+dotnet run --project Content.YAMLLinter -c Release
+```
+
+Release matches WizDen's YAML check. At the initial base, Debug reports the same `TimeOffsetSerializer`
+assertion with both the original WizDen build and Moshpit. `TextScreenRow.NextScroll` starts at
+`TimeSpan.MaxValue` in the upstream screen and timer prototypes. Recheck on the next upstream merge.

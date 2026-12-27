@@ -8,3 +8,5 @@ engine needs both assemblies to discover Moshpit's client systems and replicated
 start at that project so the archive includes Moshpit and its upstream dependencies. Keep reading the existing
 `bin/Content.Server` and `bin/Content.Client` directories. Verify that only Shared and the correct side's
 Moshpit DLLs are present in each archive after changing the project graph.
+
+The server archive keeps the upstream default configuration. Supply `moshpit.toml` separately for a local race.
