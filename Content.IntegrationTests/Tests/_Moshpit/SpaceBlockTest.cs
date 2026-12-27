@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Client.Audio;
 using Content.Client.Lathe.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.Moshpit.Server.SpaceBlock;
@@ -17,6 +18,7 @@ using Content.Server.Ghost;
 using Content.Server.Lathe;
 using Content.Server.Materials;
 using Content.Server.Preferences.Managers;
+using Content.Shared.Audio;
 using Content.Shared.CCVar;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
@@ -29,6 +31,7 @@ using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory;
 using Content.Shared.Item.ItemToggle;
+using Content.Shared.Lathe;
 using Content.Shared.Light.Components;
 using Content.Shared.Maps;
 using Content.Shared.Materials.OreSilo;
@@ -48,6 +51,7 @@ using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -414,12 +418,21 @@ public sealed partial class SpaceBlockTest : GameTest
             Assert.That(index, Is.Not.Negative);
             Assert.That(stock.Products[index].Cost, Is.EqualTo(15));
             Assert.That(ui.TryGetOpenUi(ToClientUid(hub), key, out var menu), Is.True);
-            menu!.SendMessage(new SpaceBlockOrder(index));
+            menu!.SendMessage(new SpaceBlockOrder(-1));
+            menu.SendMessage(new SpaceBlockOrder(index));
         });
         await RunUntilSynced();
+        await Server.WaitAssertion(() => Assert.That(SComp<SpaceBlockHubComponent>(hub).Steel, Is.EqualTo(45)));
+        // The first sync delivered the order. Wait for the server's reply to reach the buyer.
+        await RunUntilSynced();
+        await Client.WaitAssertion(() =>
+        {
+            var local = ToClientUid(hub);
+            Assert.That(Client.System<AmbientSoundSystem>().IsActive((local, CComp<AmbientSoundComponent>(local))));
+            Assert.That(CEntMan.AllEntities<AudioComponent>().Count(e => e.Comp.FileName == "/Audio/Effects/kaching.ogg"), Is.EqualTo(1));
+        });
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SComp<SpaceBlockHubComponent>(hub).Steel, Is.EqualTo(45));
             var bought = Server.System<SharedHandsSystem>().GetActiveItem(body)!.Value;
             Assert.That(Prototype(bought), Is.EqualTo("WeaponPistolMk58"));
             Assert.That(guns.GetAmmoCount(bought), Is.EqualTo(10));
@@ -436,6 +449,7 @@ public sealed partial class SpaceBlockTest : GameTest
             Assert.That(SComp<TransformComponent>(silo).Anchored, Is.True);
             Assert.That(materials.GetStoredMaterials(silo), Is.Empty);
             Assert.That(materials.TryInsertMaterialEntity(body, steel, silo), Is.True);
+            Assert.That(SEntMan.AllEntities<AudioComponent>().Any(e => e.Comp.FileName == "/Audio/Machines/id_insert.ogg"));
             var cloth = SSpawnAtPosition("MaterialCloth", position);
             Assert.That(materials.TryInsertMaterialEntity(body, cloth, silo), Is.True);
             foreach (var lathe in SEntMan.AllEntities<SpaceBlockLatheComponent>())
@@ -461,6 +475,10 @@ public sealed partial class SpaceBlockTest : GameTest
             Assert.That(pistol.FindControl<Button>("Button").Disabled, Is.False);
             pistol.OnButtonPressed!.Invoke(pistol.RecipeId);
         });
+        await RunSeconds(0.25f);
+        await RunUntilSynced();
+        await Client.WaitAssertion(() => Assert.That(CEntMan.AllEntities<AudioComponent>()
+            .Any(e => e.Comp.FileName == "/Audio/Items/drill_use.ogg")));
         await RunSeconds(7);
         await Server.WaitAssertion(() =>
         {
@@ -494,6 +512,7 @@ public sealed partial class SpaceBlockTest : GameTest
             Assert.That(lathes, Has.Length.EqualTo(8));
             foreach (var lathe in lathes)
             {
+                Assert.That(SComp<LatheComponent>(lathe.Owner).ProducingSound, Is.Not.Null, Prototype(lathe.Owner));
                 Assert.That(SComp<TransformComponent>(lathe.Owner).Anchored, Is.True, Prototype(lathe.Owner));
                 Assert.That(machines.TryGetAvailableRecipes(lathe.Owner, out var designs), Is.True);
                 Assert.That(designs!.Any(id => SProtoMan.Index(id).Result is { } item &&

@@ -184,7 +184,14 @@ public abstract partial class SharedToolSystem : EntitySystem
             ExamineText = examineText,
         };
 
-        _doAfterSystem.TryStartDoAfter(doAfterArgs, out id);
+        // Long welds need feedback before completion. Short welds already finish within one clip.
+        if (_doAfterSystem.TryStartDoAfter(doAfterArgs, out id) && _net.IsServer &&
+            doAfterArgs.Delay >= TimeSpan.FromSeconds(2.5) && HasComp<WelderComponent>(tool) &&
+            toolComponent.UseSound is { } sound && _doAfterSystem.IsRunning(id))
+        {
+            _audioSystem.PlayPvs(sound, tool, sound.Params.AddVolume(-3f));
+        }
+
         return true;
     }
 

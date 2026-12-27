@@ -142,6 +142,17 @@ also apply their base volume once. Recheck the distinction between `AddVolume` a
 all nearby listeners. The builder would otherwise miss the sound because instant actions never enter the
 replicated do-after list. Timed actions still predict locally and exclude the builder from the server copy.
 
+Welds lasting at least 2.5 seconds also play a quieter cue on successful start. Shorter actions already
+finish within about one welding clip. In `Content.Shared/Sound/SharedEmitSoundSystem.cs`, check for an
+empty grid tile when deciding whether to suppress a landing sound. The atmospheric space flag also covers
+solid lattice where impacts should be audible.
+
+The tool, toolbox, stock part and signaller prototypes under `Resources/Prototypes/Entities/Objects` use
+WizDen's pickup and drop events. Keep thrown impacts separate and preserve the original landing clips.
+The [sound audit](docs/sound-audit.md) records the source and license for the additional handling effects.
+SpaceBlock's hub, scanner and starter machines use their own prototypes to control local ambience,
+private confirmations and fabrication sounds. Keep each lathe's inherited material filters and recipes.
+
 ## Automatic construction
 
 All modes share the G catalogue, Quickbuild and the recent builds wheel. See the [menu notes](Content.Client/Construction/UI/MOSHPIT.md)

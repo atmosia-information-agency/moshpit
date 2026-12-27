@@ -1,0 +1,13 @@
+- files:
+  - "component_drop.ogg"
+  - "component_pickup.ogg"
+  - "crowbar_pickup.ogg"
+  - "multitool_pickup.ogg"
+  - "screwdriver_pickup.ogg"
+  - "toolbox_pickup.ogg"
+  - "weldingtool_pickup.ogg"
+  - "wirecutter_pickup.ogg"
+  - "wrench_pickup.ogg"
+  license: "CC-BY-SA-3.0"
+  copyright: "Paradise SS13. Unmodified recordings via Goob Station ba5f781d76b6ba4490ad1821f9770007e43bb4a5. https://creativecommons.org/licenses/by-sa/3.0/"
+  source: "https://github.com/ss220-space/Paradise/tree/master220/sound/items/handling"

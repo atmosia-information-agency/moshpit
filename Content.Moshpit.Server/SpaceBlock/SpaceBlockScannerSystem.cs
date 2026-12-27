@@ -8,6 +8,7 @@ using Content.Shared.CombatMode;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Maps;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
@@ -20,6 +21,7 @@ namespace Content.Moshpit.Server.SpaceBlock;
 
 public sealed partial class SpaceBlockScannerSystem : EntitySystem
 {
+    [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private TurfSystem _turf = default!;
@@ -70,6 +72,7 @@ public sealed partial class SpaceBlockScannerSystem : EntitySystem
             ? Loc.GetString("spaceblock-scan-hit", ("tile", Loc.GetString(result.Tile.Name)), ("distance", result.Distance.ToString("0.0")))
             : Loc.GetString("spaceblock-scan-miss", ("range", scanner.Range));
         _popup.PopupEntity(message, user, user);
+        _audio.PlayEntity(hit != null ? scanner.HitSound : scanner.MissSound, user, user);
         return true;
     }
 

@@ -2,7 +2,6 @@ using Content.Shared.Audio;
 using Content.Shared.Hands;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
-using Content.Shared.Maps;
 using Content.Shared.Mobs;
 using Content.Shared.Popups;
 using Content.Shared.Sound.Components;
@@ -37,7 +36,6 @@ public abstract partial class SharedEmitSoundSystem : EntitySystem
     [Dependency] protected SharedPopupSystem Popup = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
-    [Dependency] private TurfSystem _turf = default!;
 
     public override void Initialize()
     {
@@ -93,8 +91,8 @@ public abstract partial class SharedEmitSoundSystem : EntitySystem
 
         var tile = _map.GetTileRef(xform.GridUid.Value, grid, xform.Coordinates);
 
-        // Handle maps being grids (we'll still emit the sound).
-        if (xform.GridUid != xform.MapUid && _turf.IsSpace(tile))
+        // Lattice has map atmosphere but still provides a surface for impacts.
+        if (xform.GridUid != xform.MapUid && tile.Tile.IsEmpty)
             return;
 
         // hand throwing not predicted sadly

@@ -223,7 +223,14 @@
     interfaces:
       enum.SpaceBlockHubUiKey.Key:
         type: SpaceBlockHubBoundUserInterface
+  - type: AmbientSound
+    range: 8
+    volume: -7
+    sound:
+      collection: ServerFans
   - type: SpaceBlockHub
+    buySuccessSound:
+      path: /Audio/Effects/kaching.ogg
     steel: 60
     capacity: 120
     secondsPerSheet: 3
@@ -306,12 +313,26 @@
   name: directional scanner
   description: Hold the use button and sweep the cursor to find surfaces up to 90 metres away. Skips your current grid and detects lattice.
   components:
+  - type: EmitSoundOnPickup
+    sound:
+      path: /Audio/_Moshpit/Handling/component_pickup.ogg
+      params: { volume: -2, variation: 0.04 }
+  - type: EmitSoundOnDrop
+    positional: true
+    sound:
+      path: /Audio/_Moshpit/Handling/component_drop.ogg
+      params: { volume: -4, variation: 0.04 }
   - type: Sprite
     sprite: Objects/Specific/Atmos/gasanalyzer.rsi
     state: icon
   - type: Item
     size: Small
   - type: SpaceBlockScanner
+    hitSound:
+      path: /Audio/Machines/quickbeep.ogg
+    missSound:
+      path: /Audio/Machines/quickbeep.ogg
+      params: { pitch: 0.7, volume: -4 }
     range: 90
     cooldown: 0.6
 

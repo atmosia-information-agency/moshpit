@@ -19,6 +19,7 @@ using Content.Shared.Storage.EntitySystems;
 using Content.Shared.UserInterface;
 using Content.Shared.Wires;
 using Robust.Server.GameObjects;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Prototypes;
@@ -37,6 +38,7 @@ public sealed partial class SpaceBlockLatheComponent : Component
 
 public sealed partial class SpaceBlockRuleSystem
 {
+    [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedLatheSystem _lathes = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private SharedStackSystem _stacks = default!;
@@ -158,6 +160,7 @@ public sealed partial class SpaceBlockRuleSystem
         if (product.Count > 1)
             _stacks.SetCount((item, null), product.Count);
         Deliver(args.Actor, item);
+        _audio.PlayEntity(stock.BuySuccessSound, args.Actor, args.Actor);
         SendStock(hub);
     }
 

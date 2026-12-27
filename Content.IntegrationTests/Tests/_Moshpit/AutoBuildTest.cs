@@ -15,6 +15,7 @@ using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.Inventory;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Stacks;
+using Content.Shared.Throwing;
 using Content.Shared.Tools.Systems;
 using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
@@ -229,6 +230,34 @@ public sealed class AutoBuildTest : InteractionTest
     }
 
     [Test]
+    public async Task ThrownToolHitsLattice()
+    {
+        await SetTile(Lattice, TargetCoords, MapData.Grid);
+        var wrench = await SpawnTarget("Wrench");
+        await Server.WaitAssertion(() =>
+        {
+            var uid = SEntMan.GetEntity(wrench);
+            var land = new LandEvent(null, true);
+            SEntMan.EventBus.RaiseLocalEvent(uid, ref land);
+            Assert.That(SEntMan.AllEntities<AudioComponent>().Count(e => e.Comp.FileName == "/Audio/Items/wrench_drop.ogg"), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task ToolHandling()
+    {
+        var wrench = await SpawnTarget("Wrench");
+        await PressKey(EngineKeyFunctions.Use, coordinates: TargetCoords, cursorEntity: wrench);
+        await RunTicks(3);
+        await Client.WaitAssertion(() => Assert.That(CEntMan.AllEntities<AudioComponent>()
+            .Count(e => e.Comp.FileName == "/Audio/_Moshpit/Handling/wrench_pickup.ogg"), Is.EqualTo(1)));
+        await PressKey(ContentKeyFunctions.Drop, coordinates: TargetCoords);
+        await RunTicks(3);
+        await Client.WaitAssertion(() => Assert.That(CEntMan.AllEntities<AudioComponent>()
+            .Count(e => e.Comp.FileName == "/Audio/Items/wrench_drop.ogg"), Is.EqualTo(1)));
+    }
+
+    [Test]
     public async Task InterruptedWeldingReturnsUnlitTool()
     {
         EntityUid welder = default, wall = default;
@@ -240,6 +269,8 @@ public sealed class AutoBuildTest : InteractionTest
             UseVerb(wall, "Auto-deconstruct");
         });
         await RunSeconds(1);
+        await Client.WaitAssertion(() => Assert.That(CEntMan.AllEntities<AudioComponent>()
+            .Any(e => e.Comp.FileName is "/Audio/Items/welder.ogg" or "/Audio/Items/welder2.ogg")));
         await Server.WaitAssertion(() =>
         {
             Assert.That(toggle.IsActivated(welder));

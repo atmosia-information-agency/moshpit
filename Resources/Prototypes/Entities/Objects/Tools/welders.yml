@@ -10,6 +10,15 @@
       visible: false
       shader: unshaded
       map: [ "enum.ToggleableVisuals.Layer" ]
+  - type: EmitSoundOnPickup
+    sound:
+      path: /Audio/_Moshpit/Handling/weldingtool_pickup.ogg
+      params: { volume: -4, variation: 0.04 }
+  - type: EmitSoundOnDrop
+    positional: true
+    sound:
+      path: /Audio/Items/welder_drop.ogg
+      params: { volume: -4, variation: 0.04 }
   - type: EmitSoundOnLand
     sound:
       path: /Audio/Items/welder_drop.ogg

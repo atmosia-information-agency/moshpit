@@ -6,6 +6,10 @@
     needsPower: false
   - type: Godmode
   - type: SpaceBlockStarterMachine
+  - type: MaterialStorage
+    insertingSound:
+      path: /Audio/Machines/id_insert.ogg
+      params: { variation: 0.05 }
 
 - type: entity
   parent: [MoshpitSpaceBlockStarterMachine, MachineMaterialSilo]
@@ -19,6 +23,10 @@
   name: tool lathe
   description: Makes tools and supplies. Salvage gold from a drydock to print a grappling gun.
   components:
+  - type: Lathe
+    producingSound: &FabricationSound
+      path: /Audio/Items/drill_use.ogg
+      params: { volume: -10, variation: 0.08, maxDistance: 8 }
   - type: SpaceBlockLathe
     extraPacks: [SpaceBlockTools]
 
@@ -37,6 +45,8 @@
   name: weapons lathe
   description: Prints loaded Mk 58 pistols, magazines, grenades and advanced weapons.
   components:
+  - type: Lathe
+    producingSound: *FabricationSound
   - type: SpaceBlockLathe
     extraPacks: [SpaceBlockArmory]
 
@@ -46,6 +56,8 @@
   name: protolathe
   description: Prints advanced equipment from salvaged materials.
   components:
+  - type: Lathe
+    producingSound: *FabricationSound
   - type: SpaceBlockLathe
 
 - type: entity
@@ -62,6 +74,8 @@
   name: medical techfab
   description: Prints medical equipment and supplies.
   components:
+  - type: Lathe
+    producingSound: *FabricationSound
   - type: SpaceBlockLathe
 
 - type: entity
@@ -70,6 +84,8 @@
   name: exosuit fabricator
   description: Prints mech parts and robotics equipment.
   components:
+  - type: Lathe
+    producingSound: *FabricationSound
   - type: SpaceBlockLathe
 
 - type: entity

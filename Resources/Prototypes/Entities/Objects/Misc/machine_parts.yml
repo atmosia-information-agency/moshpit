@@ -5,6 +5,15 @@
   description: What?
   abstract: true
   components:
+    - type: EmitSoundOnPickup
+      sound:
+        path: /Audio/_Moshpit/Handling/component_pickup.ogg
+        params: { volume: -2, variation: 0.04 }
+    - type: EmitSoundOnDrop
+      positional: true
+      sound:
+        path: /Audio/_Moshpit/Handling/component_drop.ogg
+        params: { volume: -4, variation: 0.04 }
     - type: Sprite
       sprite: Objects/Misc/stock_parts.rsi
     - type: Item

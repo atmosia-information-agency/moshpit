@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Shared.Maps;
 using Content.Shared.Preferences;
+using Robust.Shared.Audio;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
@@ -16,6 +17,7 @@ public sealed partial class SpaceBlockHubComponent : Component
 {
     [DataField(required: true)] public SpaceBlockTeam Team;
     [DataField(required: true)] public SpaceBlockProduct[] Products = [];
+    [DataField] public SoundSpecifier? BuySuccessSound;
     [DataField] public int Steel = 60;
     [DataField] public int Capacity = 120;
     [DataField] public int SecondsPerSheet = 3;
