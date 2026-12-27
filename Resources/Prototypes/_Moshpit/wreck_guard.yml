@@ -1,0 +1,32 @@
+- type: htnCompound
+  id: MoshpitWreckGuardCompound
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WreckGuardOperator
+
+- type: entity
+  parent: MobCarp
+  id: MoshpitWreckGuard
+  components:
+  - type: WreckGuard
+  - type: HTN
+    rootTask:
+      task: MoshpitWreckGuardCompound
+    constantlyReplan: false
+    blackboard:
+      NavSmash: !type:Bool false
+  - type: MovementSpeedModifier
+    baseWeightlessModifier: 1
+    baseWeightlessAcceleration: 12
+    # Air friction is 0.2 by default. Brake within half a tile after cutting thrust.
+    baseWeightlessFriction: 40
+    minimumFrictionSpeed: 0
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      30: Dead
+  - type: MeleeWeapon
+    damage:
+      types:
+        Slash: 7
