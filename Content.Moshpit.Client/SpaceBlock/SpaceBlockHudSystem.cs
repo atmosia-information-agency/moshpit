@@ -64,9 +64,10 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
             SpaceBlockTeam.Blue => "spaceblock-blue",
             _ => "spaceblock-observer",
         });
-        var objective = status.RedLost && status.BlueLost ? Loc.GetString("spaceblock-sudden-death") :
-            status.Deadline is { } end ? Loc.GetString(status.RedLost ? "spaceblock-red-timer" : "spaceblock-blue-timer",
-                ("time", Remaining(end))) : Loc.GetString("spaceblock-objective");
+        var objective = status.Deadline is { } end
+            ? Loc.GetString(status.RedLost && status.BlueLost ? "spaceblock-sudden-timer" :
+                status.RedLost ? "spaceblock-red-timer" : "spaceblock-blue-timer", ("time", Remaining(end)))
+            : Loc.GetString("spaceblock-objective");
         if (status.RespawnAt is { } respawn)
             team = Loc.GetString("spaceblock-respawn", ("team", team), ("time", Remaining(respawn)));
         else if (status.Watching && status.Team != null)

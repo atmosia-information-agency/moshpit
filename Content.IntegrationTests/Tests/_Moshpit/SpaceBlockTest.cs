@@ -9,8 +9,11 @@ using Content.Moshpit.Shared.Interaction;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
+using Content.Server.Cargo.Components;
+using Content.Server.Cargo.Systems;
 using Content.Server.Destructible;
 using Content.Server.GameTicking;
+using Content.Server.Ghost;
 using Content.Server.Lathe;
 using Content.Server.Materials;
 using Content.Server.Preferences.Managers;
@@ -19,6 +22,7 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.GameTicking;
+using Content.Shared.Ghost.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
@@ -160,8 +164,21 @@ public sealed class SpaceBlockTest : GameTest
             Assert.That(SComp<SpaceBlockPlayerComponent>(camera).Watching, Is.True);
             var teammates = Match.Members.Values.Where(m => m.Team == Local.Team && m.Body != null).ToArray();
             Assert.That(teammates, Has.Length.EqualTo(size - 1));
-            Assert.That(teammates.Select(m => m.Body), Does.Contain(SComp<TransformComponent>(camera).ParentUid));
-            foreach (var survivor in teammates)
+            Assert.That(Server.System<GhostSystem>().CanGhostWarp(Pair.Player, out var ghost), Is.True);
+            Assert.That(ghost, Is.EqualTo(camera));
+            Assert.That(teammates.Select(m => m.Body), Does.Not.Contain(SComp<TransformComponent>(camera).ParentUid));
+            var other = Local.Team == SpaceBlockTeam.Red ? Match.Blue : Match.Red;
+            Server.System<SharedTransformSystem>().SetCoordinates(ghost, new EntityCoordinates(other.Grid, other.HubPosition));
+            SEntMan.DeleteEntity(other.Hub);
+        });
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            var ghost = Pair.Player!.AttachedEntity!.Value;
+            var other = Local.Team == SpaceBlockTeam.Red ? Match.Blue : Match.Red;
+            Assert.That(SComp<TransformComponent>(ghost).GridUid, Is.EqualTo(other.Grid));
+            Assert.That(SComp<SpaceBlockPlayerComponent>(ghost).Deadline, Is.EqualTo(Match.Deadline));
+            foreach (var survivor in Match.Members.Values.Where(m => m.Team == Local.Team && m.Body != null))
                 SEntMan.DeleteEntity(survivor.Body!.Value);
         });
         await Pair.RunTicksSync(5);
@@ -562,7 +579,8 @@ public sealed class SpaceBlockTest : GameTest
     public async Task LastDeathWithBodiesLeftBehind(bool bothHubsLost)
     {
         var ticker = Server.System<ServerGameTicker>();
-        await Server.AddDummySessions(3);
+        var others = await Server.AddDummySessions(3);
+        var eliminated = others[0];
         await RunUntilSynced();
         await Server.WaitPost(() =>
         {
@@ -583,7 +601,8 @@ public sealed class SpaceBlockTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(Server.System<MobStateSystem>().IsDead(first), Is.True);
-            Assert.That(Match.Members.Values.Count(m => m.RespawnAt != null), Is.EqualTo(1));
+            var waiting = Match.Members.Single(p => p.Value.RespawnAt != null);
+            Assert.That(SEntMan.HasComponent<GhostComponent>(Match.Cameras[waiting.Key]), Is.False);
             var team = Match.Members.Values.Single(m => m.Body == last).Team;
             Assert.That(Hit(Match.Base(team).Hub, Local.Body!.Value, 1800), Is.True);
             if (bothHubsLost)
@@ -594,6 +613,20 @@ public sealed class SpaceBlockTest : GameTest
         {
             Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
             Assert.That(Match.Members.Values.All(m => m.RespawnAt == null), Is.True);
+            eliminated = others.Single(session => session.UserId == Match.Cameras.Keys.Single());
+            var ghost = Match.Cameras.Values.Single();
+            Assert.That(SEntMan.HasComponent<GhostComponent>(ghost), Is.True);
+            Assert.That(SComp<SpaceBlockPlayerComponent>(ghost).Deadline, Is.EqualTo(Match.Deadline));
+        });
+        await Server.RemoveDummySession(eliminated);
+        await RunTicksSync(5);
+        var returning = await Server.AddDummySession(eliminated.Name);
+        await RunUntilSynced();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.System<GhostSystem>().CanGhostWarp(returning, out var ghost), Is.True);
+            Assert.That(Match.Cameras[returning.UserId], Is.EqualTo(ghost));
+            Assert.That(SComp<SpaceBlockPlayerComponent>(ghost).Watching, Is.True);
             Assert.That(Hit(last, Local.Body!.Value, 250), Is.True);
         });
         await RunTicksSync(5);
@@ -658,6 +691,73 @@ public sealed class SpaceBlockTest : GameTest
         });
         await RunSeconds(7.2f);
         await Server.WaitAssertion(() => Assert.That(respawning.Body, Is.Not.Null));
+    }
+
+    [TestCase(true, true, SpaceBlockResult.Red)]
+    [TestCase(false, true, SpaceBlockResult.Blue)]
+    [TestCase(false, false, null)]
+    public async Task SuddenDeathTimeout(bool downBlue, bool armBlue, SpaceBlockResult? expected)
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var pricing = Server.System<PricingSystem>();
+        await Server.AddDummySessions(3);
+        await RunUntilSynced();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            // Equalize the starting appraisals across randomized characters and team uniforms.
+            foreach (var member in Match.Members.Values)
+            {
+                var body = member.Body!.Value;
+                SEntMan.EnsureComponent<StaticPriceComponent>(body).Price += 10000 - pricing.GetPrice(body);
+                Assert.That(pricing.GetPrice(body), Is.EqualTo(10000).Within(0.001));
+            }
+            var blue = Match.Members.Values.Where(m => m.Team == SpaceBlockTeam.Blue).ToArray();
+            if (downBlue)
+                Server.System<MobStateSystem>().ChangeMobState(blue[0].Body!.Value, MobState.Critical);
+            if (armBlue)
+            {
+                var fighter = blue[1].Body!.Value;
+                var gun = SSpawnAtPosition("WeaponPistolMk58", SComp<TransformComponent>(fighter).Coordinates);
+                SEntMan.EnsureComponent<StaticPriceComponent>(gun).Price = 20000;
+                Assert.That(Server.System<SharedHandsSystem>().TryPickup(fighter, gun), Is.True);
+                Assert.That(pricing.GetPrice(fighter), Is.GreaterThan(20000));
+            }
+            SEntMan.DeleteEntity(Match.Blue.Hub);
+            SEntMan.DeleteEntity(Match.Red.Hub);
+        });
+        await RunUntilSynced();
+        await Client.WaitAssertion(() =>
+        {
+            var status = CEntMan.GetComponent<SpaceBlockPlayerComponent>(Client.AttachedEntity!.Value);
+            Assert.That(status.RedLost && status.BlueLost, Is.True);
+            Assert.That(status.Deadline, Is.Not.Null);
+        });
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
+            var remaining = Match.Deadline - Server.ResolveDependency<IGameTiming>().CurTime;
+            Assert.That(remaining?.TotalSeconds, Is.InRange(299d, 300d));
+            Match.Deadline = TimeSpan.Zero;
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.PostRound));
+            if (expected != null)
+                Assert.That(Match.Result, Is.EqualTo(expected));
+            else
+            {
+                Assert.That(Match.Result, Is.AnyOf(SpaceBlockResult.Red, SpaceBlockResult.Blue));
+                Assert.That(Match.TimeoutSummary, Does.Contain("coin toss"));
+            }
+        });
     }
 
     [Test]
@@ -748,6 +848,7 @@ public sealed class SpaceBlockTest : GameTest
             var view = SComp<SpaceBlockPlayerComponent>(observer.AttachedEntity!.Value);
             Assert.That(view.Watching, Is.True);
             Assert.That(view.Team, Is.Null);
+            Assert.That(SEntMan.HasComponent<GhostComponent>(observer.AttachedEntity), Is.False);
             Server.System<MobStateSystem>().ChangeMobState(body, MobState.Critical);
         });
         await Pair.RunTicksSync(5);
@@ -868,7 +969,8 @@ public sealed class SpaceBlockTest : GameTest
                     await Pair.RunTicksSync(5);
                     await Server.WaitAssertion(() =>
                     {
-                        Assert.That(Match.Deadline, Is.Null);
+                        var remaining = Match.Deadline - Server.ResolveDependency<IGameTiming>().CurTime;
+                        Assert.That(remaining?.TotalSeconds, Is.InRange(299d, 300d));
                         Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
                         SEntMan.DeleteEntity(Match.Members.Values.Single(m => m.Team == SpaceBlockTeam.Blue).Body!.Value);
                     });

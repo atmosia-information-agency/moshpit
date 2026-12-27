@@ -1,5 +1,6 @@
 using System;
 using Content.Moshpit.Shared.SpaceBlock;
+using Content.Server.Cargo.Systems;
 using Content.Server.Chat.Managers;
 using Content.Server.GameTicking;
 using Content.Server.RoundEnd;
@@ -20,6 +21,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
 
 namespace Content.Moshpit.Server.SpaceBlock;
 
@@ -27,6 +29,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
 {
     [Dependency] private IConfigurationManager _config = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private PricingSystem _pricing = default!;
     [Dependency] private ShuttleSystem _shuttles = default!;
     [Dependency] private ServerGameTicker _ticker = default!;
     [Dependency] private RoundEndSystem _roundEnd = default!;
@@ -151,8 +154,8 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         var changed = UpdateHubs(match);
         Supply(match, match.Red, match.Blue);
         Supply(match, match.Blue, match.Red);
-        var redAlive = false;
-        var blueAlive = false;
+        var redAlive = 0;
+        var blueAlive = 0;
         foreach (var (id, member) in match.Members)
         {
             if (member.Body is { } body && (Gone(body) || _mobs.IsDead(body)))
@@ -171,14 +174,12 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
 
             if (changed)
                 UpdateStatus(match, living);
-            // A downed player can still be rescued by a teammate. In vacuum they can stay
-            // critical indefinitely, so only a surviving fighter can keep a hubless team in play.
-            if (!match.JoiningClosed || member.ReconnectUntil <= Timing.CurTime || !_mobs.IsAlive(living))
+            if (!match.JoiningClosed || !IsSurvivor(member, living))
                 continue;
             if (member.Team == SpaceBlockTeam.Red)
-                redAlive = true;
+                redAlive++;
             else
-                blueAlive = true;
+                blueAlive++;
         }
 
         UpdateCameras(match);
@@ -186,13 +187,53 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         if (!match.JoiningClosed)
             return;
 
-        var redOut = match.Red.Lost && (!redAlive || match.Deadline <= Timing.CurTime);
-        var blueOut = match.Blue.Lost && (!blueAlive || match.Deadline <= Timing.CurTime);
-        if (!redOut && !blueOut)
+        var redOut = match.Red.Lost && redAlive == 0;
+        var blueOut = match.Blue.Lost && blueAlive == 0;
+        if (redOut || blueOut)
+            match.Result = redOut && blueOut ? SpaceBlockResult.Draw : redOut ? SpaceBlockResult.Blue : SpaceBlockResult.Red;
+        else if (match.Deadline <= Timing.CurTime)
+            match.Result = match.Red.Lost && match.Blue.Lost ? ScoreSurvivors(match, redAlive, blueAlive) :
+                match.Red.Lost ? SpaceBlockResult.Blue : SpaceBlockResult.Red;
+        else
             return;
 
-        match.Result = redOut && blueOut ? SpaceBlockResult.Draw : redOut ? SpaceBlockResult.Blue : SpaceBlockResult.Red;
         _roundEnd.EndRound();
+    }
+
+    // Critical players can still be rescued but can stay down indefinitely in vacuum.
+    private bool IsSurvivor(SpaceBlockMember member, EntityUid body) =>
+        (member.ReconnectUntil == null || member.ReconnectUntil > Timing.CurTime) && _mobs.IsAlive(body);
+
+    private SpaceBlockResult ScoreSurvivors(SpaceBlockRuleComponent match, int red, int blue)
+    {
+        if (red != blue)
+        {
+            match.TimeoutSummary = Loc.GetString("spaceblock-time-count", ("red", red), ("blue", blue));
+            return red > blue ? SpaceBlockResult.Red : SpaceBlockResult.Blue;
+        }
+
+        // Only walk inventories on a tie. Sum individual appraisals at the price gun's precision.
+        decimal redValue = 0, blueValue = 0;
+        foreach (var member in match.Members.Values)
+        {
+            if (member.Body is not { } body || !IsSurvivor(member, body))
+                continue;
+
+            var value = (decimal) Math.Round(_pricing.GetPrice(body), 2);
+            if (member.Team == SpaceBlockTeam.Red)
+                redValue += value;
+            else
+                blueValue += value;
+        }
+
+        if (redValue == blueValue)
+        {
+            match.TimeoutSummary = Loc.GetString("spaceblock-time-random");
+            return RobustRandom.Prob(0.5f) ? SpaceBlockResult.Red : SpaceBlockResult.Blue;
+        }
+
+        match.TimeoutSummary = Loc.GetString("spaceblock-time-value", ("red", $"{redValue:F2}"), ("blue", $"{blueValue:F2}"));
+        return redValue > blueValue ? SpaceBlockResult.Red : SpaceBlockResult.Blue;
     }
 
     private bool UpdateHubs(SpaceBlockRuleComponent match)
@@ -204,7 +245,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
 
         match.Red.Lost = redLost;
         match.Blue.Lost = blueLost;
-        match.Deadline = redLost && blueLost ? null : Timing.CurTime + match.LastStand;
+        match.Deadline = Timing.CurTime + (redLost && blueLost ? match.SuddenDeath : match.LastStand);
         _ticker.RefreshLateJoinAllowed();
         _chat.DispatchServerAnnouncement(Loc.GetString(redLost && blueLost ? "spaceblock-sudden-death" :
             redLost ? "spaceblock-red-lost" : "spaceblock-blue-lost"));
@@ -220,5 +261,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
                 SpaceBlockResult.Blue => "spaceblock-blue-win",
                 _ => "spaceblock-draw",
             }));
+        if (rule.Comp.TimeoutSummary is { } summary)
+            args.AddLine(summary);
     }
 }

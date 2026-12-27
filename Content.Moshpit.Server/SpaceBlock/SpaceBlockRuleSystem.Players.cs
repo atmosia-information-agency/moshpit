@@ -4,6 +4,7 @@ using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
 using Content.Server.GameTicking;
+using Content.Server.Ghost;
 using Content.Server.Mind;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
@@ -25,6 +26,7 @@ namespace Content.Moshpit.Server.SpaceBlock;
 public sealed partial class SpaceBlockRuleSystem
 {
     [Dependency] private ISharedPlayerManager _players = default!;
+    [Dependency] private GhostSystem _ghosts = default!;
     [Dependency] private MindSystem _mind = default!;
     [Dependency] private StationSpawningSystem _spawning = default!;
 
@@ -164,7 +166,7 @@ public sealed partial class SpaceBlockRuleSystem
 
     private void OnObserver(PlayerAttachedEvent args)
     {
-        // Replace the standard free-flying observer after the engine finishes attaching its mind.
+        // Route engine-created observers through the same spectator rules as deaths.
         if (GameTicker.RunLevel == GameRunLevel.InRound && HasComp<GhostComponent>(args.Entity) && ActiveMatch() is { } match)
             match.Cameras.TryAdd(args.Player.UserId, EntityUid.Invalid);
     }
@@ -174,29 +176,30 @@ public sealed partial class SpaceBlockRuleSystem
         foreach (var (id, current) in match.Cameras)
         {
             match.Members.TryGetValue(id, out var member);
-            var camera = current;
-            if (Gone(camera))
+            var free = member != null && match.Base(member.Team).Lost;
+            if (Gone(current) || free && !HasComp<GhostComponent>(current))
             {
-                if (!_mind.TryGetMind(id, out var mindId, out var mind))
+                if (CreateCamera(match, id, member, free) is not { } camera)
                     continue;
+                if (!Gone(current))
+                    QueueDel(current);
 
-                camera = SpawnAttachedTo("MoshpitSpaceBlockCamera", CameraPosition(match, member));
                 match.Cameras[id] = camera;
                 var status = EnsureComp<SpaceBlockPlayerComponent>(camera);
                 status.Team = member?.Team;
                 status.Watching = true;
-                mind.PreventGhosting = true;
-                _mind.TransferTo(mindId.Value, camera);
                 UpdateStatus(match, camera, member?.RespawnAt);
                 continue;
             }
 
-            var view = Comp<SpaceBlockPlayerComponent>(camera);
-            var parent = Transform(camera).ParentUid;
+            var view = Comp<SpaceBlockPlayerComponent>(current);
             var changed = view.RedLost != match.Red.Lost || view.BlueLost != match.Blue.Lost;
             if (changed || view.RespawnAt != member?.RespawnAt)
-                UpdateStatus(match, camera, member?.RespawnAt);
+                UpdateStatus(match, current, member?.RespawnAt);
+            if (free)
+                continue;
 
+            var parent = Transform(current).ParentUid;
             // A spectator can be waiting at the hub during a wipe. Only move when a target is available.
             var waiting = member == null && parent == match.Red.Grid;
             var targetDied = HasComp<SpaceBlockPlayerComponent>(parent) && _mobs.IsDead(parent);
@@ -205,18 +208,40 @@ public sealed partial class SpaceBlockRuleSystem
 
             var destination = CameraPosition(match, member);
             if (parent != destination.EntityId)
-                _transform.SetCoordinates(camera, destination);
+                _transform.SetCoordinates(current, destination);
         }
+    }
+
+    private EntityUid? CreateCamera(SpaceBlockRuleComponent match, NetUserId id, SpaceBlockMember? member, bool free)
+    {
+        if (!_mind.TryGetMind(id, out var mindId, out var mind))
+            return null;
+
+        if (free)
+        {
+            // Detached ghosts are deleted. On reconnect the ticker may already have supplied a new one.
+            if (member?.ReconnectUntil != null)
+                return null;
+            if (mind.OwnedEntity is { } ghost && !Gone(ghost) && HasComp<GhostComponent>(ghost))
+                return ghost;
+
+            return _ghosts.SpawnGhost((mindId.Value, mind), CameraPosition(match, member));
+        }
+
+        var camera = SpawnAttachedTo("MoshpitSpaceBlockCamera", CameraPosition(match, member));
+        mind.PreventGhosting = true;
+        _mind.TransferTo(mindId.Value, camera);
+        return camera;
     }
 
     private EntityCoordinates CameraPosition(SpaceBlockRuleComponent match, SpaceBlockMember? member)
     {
         var home = match.Base(member?.Team ?? SpaceBlockTeam.Red);
-        if (member == null || home.Lost)
+        if (member == null)
         {
             foreach (var other in match.Members.Values)
             {
-                if ((member == null || other.Team == member.Team) && other.Body is { } body)
+                if (other.Body is { } body)
                     return new EntityCoordinates(body, Vector2.Zero);
             }
         }

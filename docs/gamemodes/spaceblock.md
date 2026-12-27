@@ -127,14 +127,15 @@ hub losses and any active countdown.
 | First hub destroyed | Stop that team's respawns immediately. Start a single two-minute countdown. |
 | Team without a hub loses its last fighter | The team with the surviving hub wins immediately, including if the wipe preceded the hub loss. |
 | Two minutes elapse with one hub still intact | The team with that hub wins, even if enemy survivors are hiding. |
-| Second hub destroyed during the countdown | Cancel the countdown. Both teams enter sudden death without respawns. |
-| Both hubs destroyed together | Enter sudden death directly. |
+| Second hub destroyed during the countdown | Replace the countdown with five minutes of sudden death. Neither team can respawn. |
+| Both hubs destroyed together | Start the five-minute sudden death timer immediately. |
 | Sudden death | The last team with a player able to fight wins. Simultaneous elimination is a draw. |
+| Sudden death expires | The team with more survivors wins. If tied, compare the total appraised value of each team's survivors and their gear. A coin toss breaks an exact tie. |
 
 Hub destruction is permanent. A team that loses its hub can still force sudden death by finishing a counterattack.
-For example, if Red loses its hub at 18:00 and destroys Blue's at 19:50, the former 20:00 deadline no longer
-awards Blue a win. The server checks both hubs and both teams before awarding a result. A second hub lost on
-the expiry tick forces sudden death. An empty team loses as soon as its hub falls.
+For example, if Red loses its hub at 18:00 and destroys Blue's at 19:50, sudden death runs until 24:50
+unless a team is eliminated first. The server checks both hubs and both teams before awarding a result.
+A second hub lost on the expiry tick forces sudden death. An empty team loses as soon as its hub falls.
 
 **Candidate for stalled rounds.** After a grace period in sudden death, periodically reveal approximate survivor
 locations. If teams routinely fail to find each other before either hub falls, try progressively clearer hub
@@ -146,14 +147,15 @@ signatures late in the match. Preserve the initial search.
   hub loss closes both teams to new players. Reconnecting players keep their team and current body or camera.
 - Death or body destruction ends a life. A critical player can still be rescued, but cannot keep a team
   in the match alone after its hub falls. An otherwise healthy player who disconnects counts for another
-  30 seconds. Once that grace period expires, an unattended body cannot hold the round open.
+  30 seconds. These same rules determine who counts at timeout. For a tie, add up the appraisal gun values
+  of those survivors, including worn gear and carried items, to the nearest cent per person.
 - While the hub lives, respawn players after [up to 12 seconds](#uneven-teams) at one of eight points near it. Losing a hub cancels
   pending respawns. Protection lasts three seconds and ends early on a melee attack attempt, gunfire or a throw.
 - Respawn with basic clothing, team identification and minimal tools. Leave equipment on the body for recovery
   or theft. Teams manufacture replacement weapons. Cheap defensive weapons are available from the outset.
-- While waiting to respawn, view the friendly hub. Eliminated players automatically follow a living teammate.
-- Dedicated spectators sit out the match. The camera automatically follows a player from either side. There is
-  no free flight or manual target selection in this playtest.
+- While waiting to respawn, view the friendly hub. Once your hub falls, eliminated players can fly freely,
+  warp to players and follow either team. This includes anyone whose pending respawn was cancelled.
+- Dedicated spectators sit out the match and automatically follow a player from either side.
 
 ## The map
 

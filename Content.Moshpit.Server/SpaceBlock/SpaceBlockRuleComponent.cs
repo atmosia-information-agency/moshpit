@@ -35,6 +35,7 @@ public sealed partial class SpaceBlockRuleComponent : Component
     [DataField] public TimeSpan SpawnProtection = TimeSpan.FromSeconds(3);
     [DataField] public TimeSpan ReconnectGrace = TimeSpan.FromSeconds(30);
     [DataField] public TimeSpan LastStand = TimeSpan.FromMinutes(2);
+    [DataField] public TimeSpan SuddenDeath = TimeSpan.FromMinutes(5);
 
     [DataField(required: true)] public Dictionary<WreckKind, WreckProfile> Wrecks = new();
     public readonly SpaceBlockWreckField Field = new();
@@ -44,6 +45,7 @@ public sealed partial class SpaceBlockRuleComponent : Component
     public readonly Dictionary<NetUserId, EntityUid> Cameras = new();
     public TimeSpan? Deadline;
     public SpaceBlockResult? Result;
+    public string? TimeoutSummary;
 
     public SpaceBlockBase Base(SpaceBlockTeam team) => team == SpaceBlockTeam.Red ? Red : Blue;
     public bool JoiningClosed => Red.Lost || Blue.Lost;

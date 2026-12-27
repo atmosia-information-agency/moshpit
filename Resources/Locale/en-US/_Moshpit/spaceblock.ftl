@@ -11,7 +11,11 @@ spaceblock-red-lost = Red hub destroyed! Red can no longer respawn. Destroy the 
 spaceblock-blue-lost = Blue hub destroyed! Blue can no longer respawn. Destroy the red hub before time runs out to force sudden death.
 spaceblock-red-timer = Blue wins in { $time } if its hub survives
 spaceblock-blue-timer = Red wins in { $time } if its hub survives
-spaceblock-sudden-death = Sudden death! Last team standing wins.
+spaceblock-sudden-death = Sudden death! Eliminate the other team or have the most survivors in five minutes. Ties go to the higher total appraisal, then a coin toss.
+spaceblock-sudden-timer = Sudden death · { $time } remaining
+spaceblock-time-count = Time expired. Survivors · Red { $red } · Blue { $blue }
+spaceblock-time-value = Survivor counts tied when time ran out. Red's survivors were worth { $red } and Blue's were worth { $blue }.
+spaceblock-time-random = Survivor counts and appraisals tied when time ran out. A coin toss decided the winner.
 spaceblock-red-win = Red team wins!
 spaceblock-blue-win = Blue team wins!
 spaceblock-draw = Both teams were eliminated. Draw!
@@ -25,7 +29,9 @@ spaceblock-integrity = { $team }  ·  Hub { $percent }%
 spaceblock-welcome = Press X then Z to read the guide in your other hand. Your second pocket holds a scanner. Hold left click and sweep to find wrecks and the other base.
 spaceblock-guide =
     {"["}bold]SPACEBLOCK  /  Field guide[/bold]
-    Break the enemy hub with a wielded sledgehammer to stop respawns. Finish the survivors or hold your hub for two minutes. If both hubs fall, the last team standing wins. Critical players cannot keep a team in play alone.
+    Break the enemy hub with a wielded sledgehammer to stop respawns. Finish the survivors or hold your hub for two minutes. Critical players cannot keep a team in play alone.
+
+    If both hubs fall, eliminate the other team or have more survivors after five minutes. Ties go to the higher total value of survivors and their gear, then a coin toss. Once eliminated, you can spectate freely.
 
     {"["}bold]Find a target[/bold]
     Press Q to drop this guide. Take the scanner from your second pocket. Outside combat mode, hold left click and move the cursor. Each pulse checks a single line up to 90 m away. It skips your grid. Four wrecks start within 58 m of your hub. Sweep slowly so the beam catches them.

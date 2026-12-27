@@ -20,6 +20,7 @@
     respawnDelay: 12
     spawnProtection: 3
     lastStand: 120
+    suddenDeath: 300
     wrecks:
       Drydock:
         name: spaceblock-drydock
@@ -126,7 +127,7 @@
     pocket1: Crowbar
     pocket2: MoshpitSpaceBlockScanner
 
-# A fixed viewpoint while respawning or spectating. No ghost abilities or movement input.
+# Fixed viewpoint for pending respawns and unaffiliated spectators.
 - type: entity
   id: MoshpitSpaceBlockCamera
   name: SpaceBlock spectator
