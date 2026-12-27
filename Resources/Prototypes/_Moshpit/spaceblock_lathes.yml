@@ -1,0 +1,160 @@
+# Keep each machine's normal catalogue and add only recipes missing from its packs.
+- type: entity
+  parent: Autolathe
+  id: MoshpitSpaceBlockToolLathe
+  name: tool lathe
+  description: Makes tools and supplies. Salvage gold from a drydock to print a grappling gun.
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: SpaceBlockLathe
+    extraPacks: [SpaceBlockTools]
+
+- type: entity
+  parent: UniformPrinter
+  id: MoshpitSpaceBlockOutfitter
+  name: field outfitter
+  description: Load cloth to sew backpacks, boots, gloves and uniforms. A backpack uses your jetpack slot.
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: SpaceBlockLathe
+    extraPacks: [SpaceBlockClothing]
+
+- type: entity
+  parent: SecurityTechFab
+  id: MoshpitSpaceBlockArmory
+  name: weapons lathe
+  description: Prints weapons, ammunition and grenades. Salvage precious metals for advanced weapons.
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: SpaceBlockLathe
+    extraPacks: [SpaceBlockArmory]
+
+- type: entity
+  parent: Protolathe
+  id: MoshpitSpaceBlockProtolathe
+  name: protolathe
+  description: Prints advanced equipment from salvaged materials.
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: SpaceBlockLathe
+
+- type: entity
+  parent: CircuitImprinter
+  id: MoshpitSpaceBlockCircuitImprinter
+  name: circuit imprinter
+  description: Prints circuit boards for machines and computers.
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: SpaceBlockLathe
+
+- type: entity
+  parent: MedicalTechFab
+  id: MoshpitSpaceBlockMedical
+  name: medical techfab
+  description: Prints medical equipment and supplies.
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: SpaceBlockLathe
+
+- type: entity
+  parent: ExosuitFabricator
+  id: MoshpitSpaceBlockExosuit
+  name: exosuit fabricator
+  description: Prints mech parts and robotics equipment.
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: SpaceBlockLathe
+
+- type: entity
+  parent: CutterMachine
+  id: MoshpitSpaceBlockCutter
+  name: tile cutter
+  description: Cuts materials into floor tiles.
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: SpaceBlockLathe
+
+- type: latheRecipePack
+  id: SpaceBlockTools
+  recipes:
+  - WeaponGrapplingGun
+
+- type: latheRecipePack
+  id: SpaceBlockClothing
+  recipes:
+  - SpaceBlockBackpack
+  - SpaceBlockSatchel
+  - SpaceBlockDuffel
+  - SpaceBlockGloves
+  - SpaceBlockBoots
+
+- type: latheRecipe
+  id: SpaceBlockBackpack
+  result: ClothingBackpack
+  categories: [Clothing]
+  completetime: 3
+  materials: { Cloth: 400 }
+
+- type: latheRecipe
+  id: SpaceBlockSatchel
+  result: ClothingBackpackSatchel
+  categories: [Clothing]
+  completetime: 3
+  materials: { Cloth: 400 }
+
+- type: latheRecipe
+  id: SpaceBlockDuffel
+  result: ClothingBackpackDuffel
+  categories: [Clothing]
+  completetime: 4
+  materials: { Cloth: 600 }
+
+- type: latheRecipe
+  id: SpaceBlockGloves
+  result: ClothingHandsGlovesColorBlack
+  categories: [Clothing]
+  completetime: 2
+  materials: { Cloth: 200 }
+
+- type: latheRecipe
+  id: SpaceBlockBoots
+  result: ClothingShoesBootsWork
+  categories: [Clothing]
+  completetime: 3
+  materials: { Cloth: 300 }
+
+- type: latheRecipePack
+  id: SpaceBlockArmory
+  recipes:
+  - SpaceBlockSledgehammer
+  - SpaceBlockMk58
+  - SpaceBlockShrapnelGrenade
+
+# The stock frag recipe prints a launcher cartridge. Offer a throwable at the same cost.
+- type: latheRecipe
+  parent: GrenadeFrag
+  id: SpaceBlockShrapnelGrenade
+  result: GrenadeShrapnel
+  ignoreArbitrage: true # Arena-only recipe. SpaceBlock has no cargo sales or buyback.
+
+# The stock ammunition pack already includes loaded pistol magazines.
+- type: latheRecipe
+  parent: BaseWeaponRecipeMelee
+  id: SpaceBlockSledgehammer
+  result: Sledgehammer
+  materials: { Steel: 800 }
+
+- type: latheRecipe
+  parent: BaseWeaponRecipeSidearm
+  id: SpaceBlockMk58
+  result: WeaponPistolMk58
+  ignoreArbitrage: true # Retain the former 15-sheet price in this arena without cargo.
+  materials: { Steel: 1500 }

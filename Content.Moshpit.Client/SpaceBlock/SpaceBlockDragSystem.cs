@@ -1,6 +1,8 @@
 using System;
 using System.Numerics;
 using Content.Moshpit.Shared.SpaceBlock;
+using Content.Shared.CombatMode;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -27,7 +29,11 @@ public sealed partial class SpaceBlockDragSystem : EntitySystem
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SpaceBlockBridgeSystem _bridge = default!;
 
-    private TimeSpan? _next;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedCombatModeSystem _combat = default!;
+
+    private EntityUid? _held;
+    private TimeSpan _next;
 
     public override void Update(float frameTime)
     {
@@ -36,25 +42,40 @@ public sealed partial class SpaceBlockDragSystem : EntitySystem
             return;
 
         if (_input.CmdStates.GetState(EngineKeyFunctions.Use) != BoundKeyState.Down ||
-            _players.LocalEntity is not { } user || !HasComp<SpaceBlockPlayerComponent>(user))
+            _players.LocalEntity is not { } user || !HasComp<SpaceBlockPlayerComponent>(user) ||
+            _combat.IsInCombatMode(user) || !_hands.TryGetActiveItem(user, out var held))
         {
-            _next = null;
+            _held = null;
             return;
         }
 
         // The initial click belongs to the normal interaction system. A hold repeats as the player moves.
         var now = _timing.CurTime;
-        _next ??= now + TimeSpan.FromSeconds(0.12);
+        var scanning = TryComp<SpaceBlockScannerComponent>(held, out var scanner);
+        if (_held != held)
+        {
+            _held = held;
+            _next = now + (scanning ? scanner!.Cooldown : TimeSpan.FromSeconds(0.12));
+        }
         if (now < _next)
             return;
-        _next = now + TimeSpan.FromSeconds(0.1);
+        _next = now + (scanning ? scanner!.Cooldown : TimeSpan.FromSeconds(0.1));
 
         var xform = Transform(user);
         var cursor = _eye.PixelToMap(_mouse.MouseScreenPosition);
-        if (cursor.MapId != xform.MapID || xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var mapGrid))
+        if (cursor.MapId != xform.MapID)
             return;
 
         var aim = cursor.Position - _transform.GetWorldPosition(xform);
+        // A scout can keep sweeping while floating between grids.
+        if (scanning)
+        {
+            RaiseNetworkEvent(new SpaceBlockScanEvent(aim));
+            return;
+        }
+
+        if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var mapGrid))
+            return;
         var cell = _map.TileIndicesFor(grid, mapGrid, cursor);
         if (aim.LengthSquared() > SharedInteractionSystem.InteractionRangeSquared)
         {

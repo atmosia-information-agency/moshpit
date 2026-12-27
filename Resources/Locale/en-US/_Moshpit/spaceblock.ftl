@@ -19,6 +19,21 @@ spaceblock-scan-hit = Detected { $tile } at { $distance } m.
 spaceblock-scan-miss = No surface within { $range } m.
 spaceblock-hub-title = Team fabricator
 spaceblock-stock = Shared steel   { $steel } / { $capacity }     +1 every { $seconds } s
-spaceblock-collect = Click to spend steel. If both hands are full, look at your feet.
+spaceblock-collect = Stacks refill in your hands or bag. Check your feet for overflow.
 spaceblock-integrity = { $team }  ·  Hub { $percent }%
-spaceblock-welcome = Click your hub with an empty hand to spend team steel. Hold rods and drag to bridge. Scan with your pocket scanner or scout by jetpack. Wield a sledgehammer to break the enemy hub.
+spaceblock-welcome = Press X then Z to read the guide in your other hand. Your second pocket holds a scanner. Hold left click and sweep to find wrecks and the other base.
+spaceblock-guide =
+    {"["}bold]SPACEBLOCK  /  Field guide[/bold]
+    Break the enemy hub with a wielded sledgehammer to stop respawns. Finish the survivors or hold your hub for five minutes. Lose both hubs and the last team standing wins.
+
+    {"["}bold]Find a target[/bold]
+    Press Q to drop this guide. Take the scanner from your second pocket. Outside combat mode, hold left click and slowly sweep the cursor. Each pulse checks a single line up to 90 m away. It skips your grid. Look for black trim or colored deck tiles to distinguish bases from wrecks.
+
+    {"["}bold]Cross the gap[/bold]
+    Equip a blue jetpack and toggle it on. Coast to save gas. Stranded? Use /suicide to respawn while your hub stands. Or take rods, point ahead and hold left click while walking to build a bridge.
+
+    {"["}bold]Resupply[/bold]
+    Click your glowing hub empty-handed to spend shared steel. Load the northern machines with materials. Tools on the left, bags and medicine in the middle, boards and weapons on the right. Backpacks and jetpacks share a slot. Press G for construction.
+
+    {"["}bold]Salvage[/bold]
+    Bring back gold from a drydock for grappling guns or grenades. Search a clinic for silver and medicine. Both teams can reach the ruined armory for armor, a shotgun and an empty grenade launcher. Salvage plasteel for thrusters and print shuttle boards to fly a grid.

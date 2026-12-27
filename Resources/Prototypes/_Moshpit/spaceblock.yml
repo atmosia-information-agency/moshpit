@@ -14,8 +14,9 @@
   components:
   - type: SpaceBlockRule
     arena: MoshpitSpaceBlockArena
-    minSeparation: 120
-    maxSeparation: 220
+    duel: { minSeparation: 56, maxSeparation: 84, wreckDistance: 28, hubHealth: 1200, kits: 2, pistols: 1 }
+    small: { minSeparation: 85, maxSeparation: 140, wreckDistance: 37, hubHealth: 1800, kits: 4, pistols: 2 }
+    standard: { minSeparation: 120, maxSeparation: 220, wreckDistance: 48, hubHealth: 2400, kits: 7, pistols: 4 }
     respawnDelay: 12
     spawnProtection: 3
     lastStand: 300
@@ -70,7 +71,7 @@
   - type: MindContainer
     ghostOnShutdown: false
 
-# 300 crowbar hits, 55 wielded sledgehammer hits or 600 standard pistol rounds.
+# At full size, 300 crowbar hits, 55 wielded sledgehammer hits or 600 standard pistol rounds.
 - type: damageModifierSet
   id: SpaceBlockHubArmor
   coefficients:
@@ -100,12 +101,10 @@
     - { item: SheetGlass1, count: 10, cost: 10 }
     - { item: SheetPlastic1, count: 10, cost: 10 }
     - { item: MaterialCloth1, count: 10, cost: 5 }
+    - { item: MaterialWoodPlank1, count: 10, cost: 5 }
     - { item: CableApcStack1, count: 10, cost: 3 }
     - { item: ClothingBeltUtilityFilled, cost: 8 }
     - { item: JetpackBlueFilled, cost: 12 }
-    - { item: Sledgehammer, cost: 8 }
-    - { item: WeaponPistolMk58, cost: 15 }
-    - { item: MagazinePistol, cost: 5 }
     - { item: Gauze1, count: 5, cost: 3 }
     - { item: Brutepack1, count: 5, cost: 4 }
   - type: Sprite
@@ -115,14 +114,7 @@
     damageModifierSet: SpaceBlockHubArmor
   - type: Injurable
     damageContainer: StructuralInorganic
-  - type: Destructible
-    thresholds:
-    - trigger:
-        !type:DamageTrigger
-        damage: 2400
-      behaviors:
-      - !type:DoActsBehavior
-        acts: [ Destruction ]
+  - type: Destructible # Damage threshold is set from the starting population.
 
 - type: entity
   parent: MoshpitSpaceBlockHub
@@ -179,7 +171,7 @@
   parent: BaseItem
   id: MoshpitSpaceBlockScanner
   name: directional scanner
-  description: Hold it and click toward a distant surface. Scans 40 metres and skips your current grid. Detects lattice too.
+  description: Hold the use button and sweep the cursor to find surfaces up to 90 metres away. Skips your current grid and detects lattice.
   components:
   - type: Sprite
     sprite: Objects/Specific/Atmos/gasanalyzer.rsi
@@ -187,5 +179,14 @@
   - type: Item
     size: Small
   - type: SpaceBlockScanner
-    range: 40
+    range: 90
     cooldown: 0.6
+
+- type: entity
+  parent: Paper
+  id: MoshpitSpaceBlockGuide
+  name: SpaceBlock quick guide
+  description: Read this first. Switch hands with X and press Z to read, then Q to drop it.
+  components:
+  - type: Paper
+    content: spaceblock-guide

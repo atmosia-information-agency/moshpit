@@ -87,6 +87,14 @@ public sealed partial class SpaceBlockRuleSystem
         match.Members.Add(player.UserId, member);
         match.Base(member.Team).Members++;
         SpawnMember(match, player.UserId, member);
+        // Only on the first life. Leave the active hand free for the hub and starting gear.
+        var body = member.Body!.Value;
+        var guide = SpawnAtPosition("MoshpitSpaceBlockGuide", Transform(body).Coordinates);
+        foreach (var hand in _hands.EnumerateHands(body))
+        {
+            if (hand != _hands.GetActiveHand(body) && _hands.TryPickup(body, guide, hand))
+                break;
+        }
         _chat.DispatchServerMessage(player, Loc.GetString("spaceblock-welcome"));
     }
 

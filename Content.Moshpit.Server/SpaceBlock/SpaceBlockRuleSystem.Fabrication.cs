@@ -7,18 +7,36 @@ using Content.Shared.Damage.Systems;
 using Content.Shared.GameTicking;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
+using Content.Shared.Inventory;
+using Content.Shared.Lathe;
+using Content.Shared.Lathe.Prototypes;
+using Content.Shared.Lock;
 using Content.Shared.Stacks;
+using Content.Shared.Storage;
+using Content.Shared.Storage.EntitySystems;
 using Content.Shared.UserInterface;
 using Robust.Server.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.Manager.Attributes;
 
 namespace Content.Moshpit.Server.SpaceBlock;
 
+[RegisterComponent]
+public sealed partial class SpaceBlockLatheComponent : Component
+{
+    [DataField] public ProtoId<LatheRecipePackPrototype>[] ExtraPacks = [];
+}
+
 public sealed partial class SpaceBlockRuleSystem
 {
+    [Dependency] private SharedLatheSystem _lathes = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private SharedStackSystem _stacks = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private SharedStorageSystem _storage = default!;
+    [Dependency] private LockSystem _locks = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private ActionBlockerSystem _actions = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
@@ -27,10 +45,24 @@ public sealed partial class SpaceBlockRuleSystem
 
     private void InitializeFabrication()
     {
+        SubscribeLocalEvent<SpaceBlockLatheComponent, LatheGetRecipesEvent>(UnlockRecipes);
         SubscribeLocalEvent<SpaceBlockHubComponent, ActivatableUIOpenAttemptEvent>(OnOpenAttempt);
         SubscribeLocalEvent<SpaceBlockHubComponent, BeforeActivatableUIOpenEvent>(OnBeforeOpen);
         SubscribeLocalEvent<SpaceBlockHubComponent, SpaceBlockOrder>(OnOrder);
         SubscribeLocalEvent<SpaceBlockHubComponent, DamageDealtEvent>(OnHubDamage, after: [typeof(DamageableSystem)]);
+    }
+
+    // Let the upstream lathe check materials and run the queue. Unlock the same packs for
+    // both the UI and the server's recipe validation, including research and emag recipes.
+    private void UnlockRecipes(EntityUid uid, SpaceBlockLatheComponent machine, LatheGetRecipesEvent args)
+    {
+        _lathes.AddRecipesFromPacks(args.Recipes, args.Comp.DynamicPacks);
+        _lathes.AddRecipesFromPacks(args.Recipes, machine.ExtraPacks);
+        if (TryComp<EmagLatheRecipesComponent>(uid, out var emag))
+        {
+            _lathes.AddRecipesFromPacks(args.Recipes, emag.EmagStaticPacks);
+            _lathes.AddRecipesFromPacks(args.Recipes, emag.EmagDynamicPacks);
+        }
     }
 
     private void Supply(SpaceBlockBase home)
@@ -85,8 +117,43 @@ public sealed partial class SpaceBlockRuleSystem
         var item = SpawnAtPosition(product.Item, Transform(args.Actor).Coordinates);
         if (product.Count > 1)
             _stacks.SetCount((item, null), product.Count);
-        _hands.TryPickupAnyHand(args.Actor, item);
+        Deliver(args.Actor, item);
         SendStock(hub);
+    }
+
+    private void Deliver(EntityUid user, EntityUid item)
+    {
+        if (!TryComp<StackComponent>(item, out var stack))
+        {
+            _hands.TryPickupAnyHand(user, item);
+            return;
+        }
+
+        // Fill existing stacks before spending a free hand or backpack slot. A partial merge leaves
+        // the remainder on the original entity, which started at the buyer's feet.
+        foreach (var held in _hands.EnumerateHeld(user))
+        {
+            if (_stacks.TryMergeStacks((item, stack), held, out _) && stack.Count == 0)
+                return;
+        }
+
+        var slots = _inventory.GetSlotEnumerator(user);
+        while (slots.MoveNext(out var slot))
+        {
+            if (slot.ContainedEntity is not { } bag || !TryComp<StorageComponent>(bag, out var storage) ||
+                _locks.IsLocked(bag) || !_storage.CanInsert(bag, item, out _, storage))
+                continue;
+
+            foreach (var stored in storage.Container.ContainedEntities)
+            {
+                if (_stacks.TryMergeStacks((item, stack), stored, out _) && stack.Count == 0)
+                    return;
+            }
+        }
+
+        if (!_hands.TryPickupAnyHand(user, item) && _inventory.TryGetSlotEntity(user, "back", out var back) &&
+            TryComp<StorageComponent>(back, out var backpack) && !_locks.IsLocked(back.Value))
+            _storage.Insert(back.Value, item, out _, user, backpack);
     }
 
     private void OnHubDamage(Entity<SpaceBlockHubComponent> hub, ref DamageDealtEvent args)

@@ -5,7 +5,7 @@ base and bring home salvage to equip a raiding party. **Destroy the enemy hub to
 eliminate the survivors or protect your own hub for five minutes.**
 
 SpaceBlock is the default [Moshpit](../../README.md) playtest. The current build covers a full match with
-scouting, bridge construction and a steel economy. The [local playtest](#local-playtest) describes what you
+scouting, salvage, construction and manufacturing. The [local playtest](#local-playtest) describes what you
 can play now. Later sections also cover planned features. **Playtest values** are starting points for balance and
 **candidates** are options to try.
 
@@ -16,35 +16,42 @@ can play now. Later sections also cover planned features. **Playtest values** ar
 ## Local playtest
 
 [Start a local match](../../README.md#run-a-local-match) or [host for launcher users](../playtesting.md).
-Aim for **3v3 or 4v4**. Ready up in the lobby.
+Ready up in the lobby. Two players can start a **1v1**.
 One player can explore the arena alone. Teams are assigned automatically. The HUD shows your team, objective,
 spawn protection, damage to your hub and any active countdown. The lobby will get a mode vote when there are several full modes.
 
-1. Find your team's glowing hub in the middle of the platform. You start with a team uniform, hardhat,
-   shoes, a crowbar and a directional scanner. Click your hub with an empty hand to spend team steel.
-   Use the free starting gear on the floor first. Players have no hunger or thirst requirements.
-2. Equip a blue jetpack on your back and use **Toggle jetpack** to maneuver off the platform. Both teams
-   use blue jetpacks. Save gas by switching it off while coasting. You can survive and speak in vacuum.
-   If stranded, use `/suicide` to give up your current life and leave the gear behind. Check that your hub
-   still stands first. Once it falls, death eliminates you for the rest of the match.
-3. Search for the other 17 × 17 platform, 120–220 tiles away in a random direction. Send scouts in different
-   directions. Hold your scanner and click where you want to scan outside combat mode. It checks a line 40 m
-   long every 0.6 seconds at most. It skips your grid, including its bridges, and reports the first surface and
-   distance privately. A miss only rules out that line. Sweep across the horizon as you travel.
-   Pistols are for fighting players. Wield a sledgehammer to break a hub.
-4. After the first hub falls, watch the timer. If you lost yours, destroy the other hub before time runs out.
-   If yours is intact, defend it or hunt down the remaining opponents.
+1. Press **X** then **Z** to read the field guide in your other hand. Close it and press **Q** to drop it.
+   You receive one copy when you join. Your pockets hold a crowbar and a directional scanner on every life.
+2. Take the scanner from the second pocket. Outside combat mode, **hold left click and sweep slowly**.
+   Each pulse checks a single line up to **90 m** long, skipping your grid and its bridges. Only you see the
+   first surface and distance. A miss rules out just that line. Black, grey, red or blue shuttle floors suggest
+   a base. Both bases start within scanning distance of each other in a duel.
+3. Equip a blue jetpack and use **Toggle jetpack**. Coast to save gas. You can live and speak in vacuum
+   without food or water. If stranded, use `/suicide` while your hub stands to respawn and leave your gear
+   behind. Once your hub falls, death eliminates you.
+4. Check the floor for free gear. Take gold from a nearby drydock to print a grappling gun or grenades.
+   Use pistols against players and wield a sledgehammer to break a hub. After the first hub falls, defend
+   yours or hunt down the survivors. If you lost yours, destroy theirs before the timer expires.
 
-The [arena](../../Resources/Maps/_Moshpit/spaceblock.yml) has two fixed grids. The [prototypes](../../Resources/Prototypes/_Moshpit/spaceblock.yml)
-set the timers, equipment, separation and hub durability. At 2,400 damage a hub breaks. With the starting
-weapons that takes about 55 wielded sledgehammer hits, 300 crowbar hits or 600 standard pistol rounds.
-Direct attacks on your own hub are blocked. Power networks, team intercoms, research and salvage expeditions
-come later.
+### Starting conditions
+
+The [round rule](../../Resources/Prototypes/_Moshpit/spaceblock.yml) counts ready players once. Late joins
+leave both teams' settings unchanged. Each [platform](../../Resources/Maps/_Moshpit/spaceblock.yml) is 17 × 17.
+Distances below are measured at round start. Each kit is a jetpack and a sledgehammer. Each pistol comes
+with a spare magazine. Direct attacks on your own hub are blocked.
+
+| Ready players | Hub separation | Nearby wrecks, lateral offset | Hub health | Kits per team | Pistols per team |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1–2 | 56–84 m | 28 m | 1,200 | 2 | 1 |
+| 3–4 | 85–140 m | 37 m | 1,800 | 4 | 2 |
+| 5+ | 120–220 m | 48 m | 2,400 | 7 | 4 |
 
 ### Using team steel
 
 Each hub starts with **60 steel**, gains one sheet every three seconds and holds up to **120**. The team
-fabricator spends from this shared supply. Click a product to receive it in a free hand or at your feet.
+fabricator spends from this shared supply. Click your hub empty-handed to order. Stacks top up matching
+items in your hands and worn storage first. Leftovers go to a free hand, then a backpack, then your feet.
+Single pieces of equipment go into a free hand or land at your feet.
 Once the hub is gone, the team loses production and its remaining stock. Physical supplies stay in play.
 
 | Product | Steel cost |
@@ -52,12 +59,10 @@ Once the hub is gone, the team loses production and its remaining stock. Physica
 | 40 metal rods | 10 |
 | 20 steel floor tiles | 5 |
 | 10 steel, glass or plastic sheets | 10 |
-| 10 cloth | 5 |
+| 10 cloth or wood planks | 5 |
 | 10 LV cable coils | 3 |
-| Filled utility belt or sledgehammer | 8 |
+| Filled utility belt | 8 |
 | Filled jetpack | 12 |
-| Mk 58 pistol | 15 |
-| Pistol magazine | 5 |
 | 5 gauze rolls | 3 |
 | 5 bruise packs | 4 |
 
@@ -68,6 +73,20 @@ uses two sheets. A grille uses two rods. Recipes needing unavailable materials o
 
 The fabricator offers a bulk discount on rods. Spend 30 steel on three orders to carry 120 rods. There is no
 way to deposit products back into the hub for credit.
+
+### Printing equipment
+
+Click a machine with a material stack to load it, then use an empty hand to browse the catalogue. The eight
+[starting machines](../../Resources/Prototypes/_Moshpit/spaceblock_lathes.yml) work without external power.
+Each has its full stock catalogue, including research and emag packs. Advanced ingredients come from wrecks.
+You can run out of a material even while a recipe stays visible.
+
+- The north row runs from the tool lathe and protolathe on the left through the outfitter and medical techfab
+  to the circuit imprinter and weapons lathe on the right. The exosuit fabricator and tile cutter are south.
+- The outfitter makes a backpack or satchel from four cloth and a duffel from six. A jetpack occupies the same slot.
+- The weapons lathe makes sledgehammers for eight steel sheets, Mk 58 pistols for fifteen, magazines, throwable
+  shrapnel grenades and launcher rounds. The tool lathe makes a grappling gun for five steel, four glass and one gold.
+- The circuit imprinter makes computer and machine boards. Player-built equipment needs its usual parts and power.
 
 ### Building a bridge
 
@@ -120,13 +139,29 @@ signatures late in the match. Preserve the initial search.
 
 Place two premapped platforms in a finite region of otherwise empty space. Randomize absolute positions,
 relative bearing and hub separation within configured bounds. Give both teams equivalent layouts, starting
-materials, lathes and spawn access. Keep the starting grids fixed and intact. Their original floor tiles are
+materials, lathes and spawn access. The starting platforms can move. Their original floor tiles are
 indestructible. Structures on those tiles, including the hub, and player-built extensions can be destroyed.
 
 Leave the enemy location unknown. Check GPS, navigation displays, map origins, station names, research server
 lists, radio messages and spectator views for accidental clues. A player should be able to infer a base's
 location by following a bridge or watching traffic. A known map center and perfectly mirrored spawns would
 let them calculate it immediately.
+
+### Grid visibility
+
+The server currently sends every client the starting grids. The engine's
+[grid initialization hook](../../RobustToolbox/Robust.Server/GameStates/PvsOverrideSystem.cs) forces the grid
+entity into every session's potentially visible set (PVS). Its [full state](../../RobustToolbox/Robust.Shared/GameObjects/Systems/SharedMapSystem.Grid.cs)
+includes all terrain chunks. A modified client can therefore locate a base outside the normal view.
+
+A first experiment could withhold grid roots until an authorized viewer approaches occupied tiles, then keep
+that grid visible to the session. Include a margin for fast shuttles, lag and prediction. A bridge connected
+to the base would reveal the whole grid. A discovered mobile base would remain trackable. Audit independent
+location updates from radar, explosions, camera targets and overlays. Keep the scanner's server-side raycast.
+
+Before hiding grids again, test stock-client re-entry, collision indexing and full terrain synchronization
+after a chunk disappears out of view. Check what two clients actually receive during join, resync, splits,
+death and reconnect. Chunk-level secrecy would also require filtering fixtures, navigation data and origins.
 
 ### Vacuum, construction and travel
 
@@ -147,9 +182,10 @@ when laying long paths. Draw materials from inventory automatically. Aim for a t
 types, quick dismantling and material recovery. Candidates for later research include ranged construction and
 rapid deployment. Players should be able to cut bridges, salvage machines and turn wrecks into forward bases.
 
-**Disable shuttles for the initial game.** A later feature could allow expensive, slow and conspicuous mobile
-forward platforms for cargo, industry and coordinated assaults. A separate atmospheric variant could restore
-breathing and pressure requirements alongside EVA suits and convenient enclosed hallway construction.
+**Shuttle trial.** Build a powered shuttle console, thrusters and a gyroscope to fly a new grid, a wreck or
+an entire starting base. Salvage gold for the console board and plasteel for thrusters. Respawn points move
+with the platform. To anchor just the two bases, run `cvar spaceblock.fixed_bases true` in the server console
+before the next round. Set it back to `false` for mobile bases. Arrivals and evacuation remain disabled.
 
 ## Scouting and communications
 
@@ -190,7 +226,7 @@ and the resulting countdown must remain visible even to players away from receiv
 ## The hub and the economy
 
 The [playtest fabricator](#using-team-steel) handles purchases directly. The following design covers future
-lathes and research. Keep steel as the single currency and supply physical ingredients for existing recipes.
+power, automation and research. Keep steel as the single currency and supply physical ingredients for existing recipes.
 
 Each starting platform has a hub and lathes. The hub generates power, steel and research points over time,
 provides respawns and identifies the team that owns the base. Keep team research independent of replaceable consoles.
@@ -229,7 +265,7 @@ stall an assault indefinitely. Repairs cannot restore a destroyed hub.
 
 ## Research
 
-Each team has its own point balance, queue, unlocked technologies and lathe recipes. Both start with the same
+The current trial unlocks recipes immediately. A later trial could give each team its own points, queue and unlocks. Both start with the same
 fully visible technology tree. Follow Monolith's layout with explicit prerequisites, branch connections and
 point costs. Show the unlocks before purchase. Give teams room to specialize. A rapid assault with mobility
 and explosives should play differently from a fortified base with automated defenses.
@@ -263,7 +299,13 @@ should preserve the rule against upgrading passive income. Research may improve 
 
 ## Wreck expeditions
 
-Generate a field of premapped wrecks with hostile NPCs and physical loot. Leave out asteroids and rock fields.
+Five [salvage grids](../../Resources/Maps/_Moshpit/Wrecks) spawn with randomized orientation and position.
+Each base has a **Split Keel drydock** with gold, plasteel, plasma, diamonds and engineering gear on one flank,
+and a **Lifeline trauma bay** with silver, gold, medical supplies and durathread on the other. The **Breach Nine
+armory** starts equidistant from both hubs, off the direct route. It carries uranium, armor, a shotgun and an
+empty grenade launcher. Anyone can loot or refit a wreck. Stock is finite and there are no NPCs in this trial.
+
+For a later trial, test hostile NPCs once they can navigate in space. Leave out asteroids and rock fields.
 Give each team comparable access to nearby low-risk wrecks. Place the most valuable sites where both teams
 can contest them. Randomize the exact contents and locations so finding one site does not reveal the other
 team's route. Keep wreck density roughly constant as the map grows.
@@ -287,22 +329,22 @@ discounts and exceptional blueprint rewards are later candidates.
 
 ## Playtest values
 
-Use **3v3 or 4v4** for the first building and scouting test. Record time to first contact, rods spent per
+Compare **1v1** against **3v3 or 4v4**. Record time to first contact, rods spent per
 bridge, time to re-equip after a wipe and whether teams run out of steel. Check how often scouts return or
-get stranded. Keep the 40-tile scan range and 120–220 tile separation for this trial.
+get stranded. Record how often teams move their hubs and whether this prolongs the round.
 
 The longer-term target is **5v5** and **25–40 minutes**. There is no scheduled transition between stages. In a typical
 match, look for initial building and research in minutes 0–3, wreck expeditions and scouting around 3–8,
 first contacts and specialization around 8–15, raids and fortification around 15–25, then sieges and a final
 counterattack. The five-minute rule begins only on hub destruction.
 
-| Parameter | First trial |
+| Parameter | Trial or proposed follow-up |
 | --- | --- |
 | Starting platform per team | 17 × 17 tiles |
-| Hub-to-hub separation | 120–220 tiles |
-| Nearby wrecks per team | 2–3 guaranteed |
-| Directional scanner | 40 tiles, 0.5–1 second cooldown |
-| Grappling gun | 12 tiles |
+| Hub-to-hub separation | [By ready player count](#starting-conditions) |
+| Nearby wrecks per team | 2 plus a contested armory |
+| Directional scanner | 90 m, 0.6 second cooldown |
+| Grappling gun | Standard SS14 behaviour |
 | Jetpack glow | 50 tiles, fades over 2 seconds |
 | Hub proximity warning | 12 tiles |
 | Respawn delay | 12 seconds |
@@ -314,7 +356,7 @@ need to send out expeditions, and jetpacks making construction irrelevant.
 
 ### Population scaling
 
-For an initial model, let `n` be the average number of active players per team, excluding spectators. Use the
+For a future alternative to the [current tiers](#starting-conditions), let `n` be the average number of active players per team, excluding spectators. Use the
 same multipliers for both teams. These are examples before minimum and maximum limits.
 
 | Players per team | Linear distances `sqrt(n / 5)` | Hub material rate `(n / 5)^0.8` |
@@ -340,10 +382,10 @@ in Moshpit's server, shared and client assemblies. Follow the [upstream change p
 
 | Phase | Playable milestone |
 | --- | --- |
-| 3 | Assign teams, place platforms, survive vacuum, respawn and resolve hub losses. Supply a small selection of premapped gear so a match can finish. |
-| 4 | In progress. Team steel, hub fabrication, standard handcrafting, drag construction, jetpacks and directional scans are playable. Power networks, more movement tools and intercoms remain. |
+| 3 | Assign teams, place platforms, survive vacuum, respawn and resolve hub losses. Scale initial supplies and hub durability by player count. |
+| 4 | In progress. Team steel, hub fabrication, standard handcrafting, drag construction, jetpacks and directional scans are playable. Physical lathes and shuttle construction are available. Team intercoms remain. |
 | 5 | Introduce team research, leadership, the tree UI and advanced equipment. |
-| 6 | Generate wrecks with NPCs, salvage and physical research disks. |
+| 6 | Five salvage sites are playable. NPC navigation and research disks remain. |
 | 7 | Refine detection, defenses, population scaling, balance and performance under realistic load. |
 
 ### Reuse and verification
@@ -376,8 +418,8 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
   isolated, including automatic server selection and console replacement. Use Monolith and Goob as design
   references. Review individual licenses, attribution, dependencies and maintenance costs before any direct
   port. Their licensing varies across contributions, and Moshpit aims to retain MIT licensing for original code.
-- **World generation.** The current WizDen base lacks Monolith's `Content.Server/Worldgen` framework. First try
-  placing premapped wreck grids with the [existing map loader](../../Content.Server/GameTicking/Rules/LoadMapRuleSystem.cs).
+- **World generation.** The current WizDen base lacks Monolith's `Content.Server/Worldgen` framework. The [arena rule](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockRuleSystem.Arena.cs)
+  places premapped wreck grids with the existing map loader.
   Check for overlaps and comparable routes over many seeds. Bound generation, record entity counts and server
   tick times, and profile NPCs before adding proximity-based sleeping or other optimizations.
 

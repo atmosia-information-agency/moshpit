@@ -15,16 +15,17 @@ using Content.Shared.Shuttles.Components;
 using Content.Shared.Spawners.Components;
 using Content.Shared.Throwing;
 using Content.Shared.Weapons.Ranged.Events;
+using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Random;
 
 namespace Content.Moshpit.Server.SpaceBlock;
 
 public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRuleComponent>
 {
+    [Dependency] private IConfigurationManager _config = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private ShuttleSystem _shuttles = default!;
     [Dependency] private ServerGameTicker _ticker = default!;
@@ -60,7 +61,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
     protected override void Started(Entity<SpaceBlockRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
     {
         var match = rule.Comp1;
-        // The map is loaded but paused until after rules start. Move both intact grids before players spawn.
+        // The map is loaded but paused until after rules start. Place the platforms before players spawn.
         var hubs = AllEntityQuery<SpaceBlockHubComponent, TransformComponent>();
         while (hubs.MoveNext(out var uid, out var hub, out var xform))
         {
@@ -74,9 +75,8 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
             hub.NextSheet = Timing.CurTime + TimeSpan.FromSeconds(hub.SecondsPerSheet);
             home.Grid = grid;
             home.HubPosition = xform.LocalPosition;
-            // ShuttleSystem enables every grid at startup, even when the map specified static physics.
-            if (TryComp<ShuttleComponent>(grid, out var shuttle) && shuttle.Enabled)
-                _shuttles.Toggle(grid, shuttle);
+            if (_config.GetCVar(SpaceBlockCVars.FixedBases))
+                FixGrid(grid);
         }
 
         if (!match.Red.Hub.IsValid() || !match.Blue.Hub.IsValid() || match.Red.Grid == match.Blue.Grid)
@@ -95,10 +95,14 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         if (match.Red.SpawnPoints.Count == 0 || match.Blue.SpawnPoints.Count == 0)
             throw new InvalidOperationException("Each SpaceBlock platform needs spawn points.");
 
-        var center = RobustRandom.NextVector2Box(500, 500);
-        var offset = RobustRandom.NextVector2(match.MinSeparation, match.MaxSeparation) / 2;
-        _transform.SetWorldPosition(match.Red.Grid, center + offset);
-        _transform.SetWorldPosition(match.Blue.Grid, center - offset);
+        SetUpArena(match, GameTicker.ReadyPlayerCount());
+    }
+
+    private void FixGrid(EntityUid grid)
+    {
+        // ShuttleSystem enables every grid at startup, even when the map specified static physics.
+        if (TryComp<ShuttleComponent>(grid, out var shuttle) && shuttle.Enabled)
+            _shuttles.Toggle(grid, shuttle);
     }
 
     private void OnHubHit(Entity<SpaceBlockHubComponent> hub, ref BeforeDamageChangedEvent args)

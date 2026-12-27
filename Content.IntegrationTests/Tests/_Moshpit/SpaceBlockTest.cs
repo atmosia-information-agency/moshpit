@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
@@ -6,7 +7,10 @@ using Content.Moshpit.Server.SpaceBlock;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
+using Content.Server.Destructible;
 using Content.Server.GameTicking;
+using Content.Server.Lathe;
+using Content.Server.Materials;
 using Content.Server.Preferences.Managers;
 using Content.Shared.CCVar;
 using Content.Shared.Damage;
@@ -20,9 +24,15 @@ using Content.Shared.Inventory;
 using Content.Shared.Maps;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition.Components;
+using Content.Shared.Power.EntitySystems;
+using Content.Shared.Research.Prototypes;
+using Content.Shared.Shuttles.Components;
 using Content.Shared.Stacks;
+using Content.Shared.Storage;
 using Content.Shared.Temperature.Components;
+using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -49,6 +59,37 @@ public sealed class SpaceBlockTest : GameTest
         return Server.System<DamageableSystem>().TryChangeDamage(target, damage, origin: player);
     }
 
+    private string? Prototype(EntityUid uid) => SComp<MetaDataComponent>(uid).EntityPrototype?.ID;
+
+    private void CheckArena(float min, float max, int health, int kits, int pistols)
+    {
+        var transform = Server.System<SharedTransformSystem>();
+        var red = transform.GetMapCoordinates(Match.Red.Hub);
+        var blue = transform.GetMapCoordinates(Match.Blue.Hub);
+        var direction = blue.Position - red.Position;
+        Assert.That(direction.Length(), Is.InRange(min, max));
+        var grids = SEntMan.AllEntities<MapGridComponent>()
+            .Where(e => transform.GetMapCoordinates(e.Owner).MapId == red.MapId).ToArray();
+        Assert.That(grids, Has.Length.EqualTo(7));
+        foreach (var home in new[] { Match.Red, Match.Blue })
+        {
+            Assert.That(Server.System<DestructibleSystem>().TryGetDestroyedAt(home.Hub, out var threshold), Is.True);
+            Assert.That(threshold!.Value.Int(), Is.EqualTo(health));
+            var items = SEntMan.AllEntities<TransformComponent>().Where(e => e.Comp.ParentUid == home.Grid)
+                .Select(e => Prototype(e.Owner)).ToArray();
+            Assert.That(items.Count(id => id == "JetpackBlueFilled"), Is.EqualTo(kits));
+            Assert.That(items.Count(id => id == "Sledgehammer"), Is.EqualTo(kits));
+            Assert.That(items.Count(id => id == "WeaponPistolMk58"), Is.EqualTo(pistols));
+        }
+        if (max <= 90)
+        {
+            var scanner = Server.System<SpaceBlockScannerSystem>();
+            Assert.That(scanner.Scan(red, Match.Red.Grid, direction, 90)?.Tile.ID, Does.StartWith("SpaceBlock"));
+            Assert.That(scanner.Scan(blue, Match.Blue.Grid, -direction, 90)?.Tile.ID, Does.StartWith("SpaceBlock"));
+        }
+    }
+
+    [TestCase(2)]
     [TestCase(3)]
     [TestCase(4)]
     public async Task TeamRaid(int size)
@@ -68,6 +109,10 @@ public sealed class SpaceBlockTest : GameTest
         {
             Assert.That(Match.Red.Members, Is.EqualTo(size));
             Assert.That(Match.Blue.Members, Is.EqualTo(size));
+            if (size == 2)
+                CheckArena(85, 140, 1800, 4, 2);
+            else
+                CheckArena(120, 220, 2400, 7, 4);
             var positions = Match.Members.Values.Select(m => SComp<TransformComponent>(m.Body!.Value).Coordinates);
             Assert.That(positions.Distinct().Count(), Is.EqualTo(2 * size));
             foreach (var member in Match.Members.Values)
@@ -111,12 +156,15 @@ public sealed class SpaceBlockTest : GameTest
         var key = SpaceBlockHubUiKey.Key;
         await Server.AddDummySession();
         await Pair.RunUntilSynced();
-        EntityUid hub = default, body = default;
+        EntityUid hub = default, body = default, bag = default;
+        var hands = Server.System<SharedHandsSystem>();
+        var wood = -1;
         await Server.WaitAssertion(() =>
         {
             ticker.SetGamePreset("MoshpitSpaceBlock");
             ticker.ToggleReadyAll(true);
             ticker.StartRound();
+            CheckArena(56, 84, 1200, 2, 1);
             body = Local.Body!.Value;
             var home = Match.Base(Local.Team);
             hub = home.Hub;
@@ -135,7 +183,7 @@ public sealed class SpaceBlockTest : GameTest
             transform.SetCoordinates(body, new EntityCoordinates(home.Grid, home.HubPosition + Vector2.UnitX));
             interaction.InteractHand(body, hub);
             Assert.That(ui.IsUiOpen(hub, key, body), Is.True);
-            Assert.That(Hit(hub, enemy, 600), Is.True);
+            Assert.That(Hit(hub, enemy, 300), Is.True);
         });
         await Pair.RunTicksSync(10);
         await Client.WaitAssertion(() =>
@@ -154,14 +202,42 @@ public sealed class SpaceBlockTest : GameTest
             Assert.That(SComp<SpaceBlockHubComponent>(Match.Base(Enemy.Team).Hub).Steel, Is.EqualTo(60));
             Assert.That(Server.System<SharedHandsSystem>().TryGetActiveItem(body, out var rods), Is.True);
             Assert.That(stacks.GetCount(rods!.Value), Is.EqualTo(40));
+            Assert.That(hands.EnumerateHeld(body).Select(Prototype), Does.Contain("MoshpitSpaceBlockGuide"));
+            bag = SSpawnAtPosition("ClothingBackpack", SComp<TransformComponent>(body).Coordinates);
+            Assert.That(Server.System<InventorySystem>().TryEquip(body, bag, "back", force: true), Is.True);
+            wood = Array.FindIndex(stock.Products, p => p.Item.ToString() == "MaterialWoodPlank1");
+            Assert.That(wood, Is.Not.Negative);
+        });
+        async Task Order(params int[] indices)
+        {
+            await Client.WaitPost(() =>
+            {
+                Client.System<SharedUserInterfaceSystem>().TryGetOpenUi(ToClientUid(hub), key, out var menu);
+                foreach (var index in indices)
+                    menu!.SendMessage(new SpaceBlockOrder(index));
+            });
+            await Pair.RunTicksSync(5);
+        }
+        await Order(0, 0, 0);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(hands.TryGetActiveItem(body, out var rods), Is.True);
+            Assert.That(stacks.GetCount(rods!.Value), Is.EqualTo(120));
+            Assert.That(stacks.GetCount(SComp<StorageComponent>(bag).Container.ContainedEntities.Single()), Is.EqualTo(40));
+            SEntMan.DeleteEntity(rods.Value);
+        });
+        await Order(0, wood);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(stacks.GetCount(SComp<StorageComponent>(bag).Container.ContainedEntities.Single()), Is.EqualTo(80));
+            Assert.That(hands.TryGetActiveItem(body, out var planks), Is.True);
+            Assert.That(Prototype(planks!.Value), Is.EqualTo("MaterialWoodPlank1"));
+            Assert.That(stacks.GetCount(planks.Value), Is.EqualTo(10));
+            var stock = SComp<SpaceBlockHubComponent>(hub);
+            Assert.That(stock.Steel, Is.EqualTo(5));
             stock.Steel = 0;
         });
-        await Client.WaitPost(() =>
-        {
-            Client.System<SharedUserInterfaceSystem>().TryGetOpenUi(ToClientUid(hub), key, out var menu);
-            menu!.SendMessage(new SpaceBlockOrder(0));
-        });
-        await Pair.RunTicksSync(5);
+        await Order(0);
         await Server.WaitAssertion(() =>
         {
             var stock = SComp<SpaceBlockHubComponent>(hub);
@@ -181,6 +257,127 @@ public sealed class SpaceBlockTest : GameTest
         {
             var stock = SComp<SpaceBlockHubComponent>(hub);
             Assert.That(stock.Steel, Is.EqualTo(stock.Capacity));
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task PilotBase(bool fixedBases)
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var transform = Server.System<SharedTransformSystem>();
+        EntityUid console = default;
+        await Server.WaitPost(() =>
+        {
+            Server.CfgMan.SetCVar(SpaceBlockCVars.FixedBases, fixedBases);
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            var home = Match.Base(Local.Team);
+            var power = Server.System<SharedPowerReceiverSystem>();
+            // Supply test power to two stock machines and point the nozzle north into space.
+            var thruster = SSpawnAtPosition("Thruster", new EntityCoordinates(home.Grid, 8.5f, 16.5f));
+            console = SSpawnAtPosition("ComputerShuttle", new EntityCoordinates(home.Grid, 8.5f, 9.5f));
+            power.SetNeedsPower(thruster, false);
+            power.SetNeedsPower(console, false);
+            transform.SetCoordinates(Local.Body!.Value, new EntityCoordinates(home.Grid, 8.5f, 10.5f));
+        });
+        await Pair.RunTicksSync(15);
+        var start = Vector2.Zero;
+        await Server.WaitAssertion(() =>
+        {
+            var home = Match.Base(Local.Team);
+            var player = Local.Body!.Value;
+            var shuttle = SComp<ShuttleComponent>(home.Grid);
+            Assert.That(SComp<ShuttleComponent>(Match.Red.Grid).Enabled, Is.EqualTo(!fixedBases));
+            Assert.That(SComp<ShuttleComponent>(Match.Blue.Grid).Enabled, Is.EqualTo(!fixedBases));
+            var wrecks = SEntMan.AllEntities<MapGridComponent>().Where(e => e.Owner != Match.Red.Grid && e.Owner != Match.Blue.Grid &&
+                transform.GetMapCoordinates(e.Owner).MapId == ticker.DefaultMap).ToArray();
+            Assert.That(wrecks, Has.Length.EqualTo(5));
+            foreach (var wreck in wrecks)
+                Assert.That(SComp<ShuttleComponent>(wreck.Owner).Enabled, Is.True);
+            Assert.That(shuttle.LinearThrust.Sum(), Is.Positive);
+            Server.System<SharedInteractionSystem>().InteractHand(player, console);
+            Assert.That(SComp<PilotComponent>(player).Console, Is.EqualTo(console));
+            start = transform.GetWorldPosition(home.Hub);
+            SComp<PilotComponent>(player).HeldButtons = ShuttleButtons.StrafeDown;
+        });
+        await Pair.RunTicksSync(20);
+        await Server.WaitAssertion(() =>
+        {
+            var home = Match.Base(Local.Team);
+            var end = transform.GetWorldPosition(home.Hub);
+            if (fixedBases)
+                Assert.That(end, Is.EqualTo(start));
+            else
+                Assert.That(end.Y, Is.LessThan(start.Y));
+        });
+    }
+
+    [Test]
+    public async Task WreckSalvageAndPrinting()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await Pair.RunTicksSync(8);
+        var machines = Server.System<LatheSystem>();
+        var materials = Server.System<MaterialStorageSystem>();
+        EntityUid grid = default;
+        await Server.WaitAssertion(() =>
+        {
+            grid = Match.Base(Local.Team).Grid;
+            var lathes = SEntMan.AllEntities<SpaceBlockLatheComponent>()
+                .Where(e => SComp<TransformComponent>(e.Owner).GridUid == grid).ToArray();
+            Assert.That(lathes, Has.Length.EqualTo(8));
+            foreach (var lathe in lathes)
+                Assert.That(SComp<TransformComponent>(lathe.Owner).Anchored, Is.True, Prototype(lathe.Owner));
+            var gold = SEntMan.AllEntities<StackComponent>().Where(e => Prototype(e.Owner) == "IngotGold1").ToArray();
+            Assert.That(gold.Select(e => SComp<TransformComponent>(e.Owner).GridUid).Distinct().Count(), Is.EqualTo(5));
+            var launcher = SEntMan.AllEntities<BallisticAmmoProviderComponent>()
+                .Single(e => Prototype(e.Owner) == "WeaponLauncherChinaLake");
+            Assert.That(launcher.Comp.Count, Is.Zero);
+            var player = Local.Body!.Value;
+            var salvage = new Queue<EntityUid>(gold.Where(e => e.Comp.Count >= 3).Select(e => e.Owner));
+            void Print(string id, string recipe, params string[] supplies)
+            {
+                var machine = lathes.Single(e => Prototype(e.Owner) == "MoshpitSpaceBlock" + id).Owner;
+                Assert.That(machines.TryGetAvailableRecipes(machine, out var recipes), Is.True);
+                Assert.That(recipes, Does.Contain(new ProtoId<LatheRecipePrototype>(recipe)), recipe);
+                var design = SProtoMan.Index<LatheRecipePrototype>(recipe);
+                Assert.That(machines.TryAddToQueue(machine, design, 1), Is.False);
+                foreach (var material in supplies)
+                {
+                    var item = material == "IngotGold1" ? salvage.Dequeue()
+                        : SSpawnAtPosition(material, SComp<TransformComponent>(player).Coordinates);
+                    Assert.That(materials.TryInsertMaterialEntity(player, item, machine), Is.True, $"{id} rejected {material}");
+                }
+                Assert.That(machines.TryAddToQueue(machine, design, 1), Is.True, recipe);
+                Assert.That(machines.TryStartProducing(machine), Is.True, recipe);
+            }
+            Print("Outfitter", "SpaceBlockBackpack", "MaterialCloth");
+            Print("ToolLathe", "WeaponGrapplingGun", "SheetSteel", "SheetGlass", "IngotGold1");
+            Print("Armory", "GrenadeFrag", "SheetSteel", "SheetPlastic", "IngotGold1");
+            Print("CircuitImprinter", "AutolatheMachineCircuitboard", "SheetSteel", "SheetGlass");
+            var armory = lathes.Single(e => Prototype(e.Owner) == "MoshpitSpaceBlockArmory").Owner;
+            ProtoId<LatheRecipePrototype> grenade = "SpaceBlockShrapnelGrenade";
+            Assert.That(machines.TryAddToQueue(armory, SProtoMan.Index(grenade), 1), Is.True);
+            var imprinter = lathes.Single(e => Prototype(e.Owner) == "MoshpitSpaceBlockCircuitImprinter").Owner;
+            Assert.That(machines.TryGetAvailableRecipes(imprinter, out var boards), Is.True);
+            foreach (var board in new[] { "ShuttleConsoleCircuitboard", "GyroscopeMachineCircuitboard", "ThrusterMachineCircuitboard" })
+                Assert.That(boards, Does.Contain(new ProtoId<LatheRecipePrototype>(board)));
+        });
+        await Pair.RunTicksSync(400);
+        await Server.WaitAssertion(() =>
+        {
+            var output = SEntMan.AllEntities<TransformComponent>().Where(e => e.Comp.ParentUid == grid)
+                .Select(e => Prototype(e.Owner)).ToArray();
+            foreach (var item in new[] { "ClothingBackpack", "WeaponGrapplingGun", "GrenadeFrag", "GrenadeShrapnel", "AutolatheMachineCircuitboard" })
+                Assert.That(output, Does.Contain(item));
         });
     }
 
@@ -345,13 +542,13 @@ public sealed class SpaceBlockTest : GameTest
                 Assert.That(Match.Result, Is.Null);
                 var distance = Vector2.Distance(SComp<TransformComponent>(Match.Red.Grid).LocalPosition,
                     SComp<TransformComponent>(Match.Blue.Grid).LocalPosition);
-                Assert.That(distance, Is.InRange(Match.MinSeparation, Match.MaxSeparation));
+                Assert.That(distance, Is.InRange(56f, 84f));
                 foreach (var member in Match.Members.Values)
                 {
                     var body = member.Body!.Value;
                     var home = Match.Base(member.Team);
                     Assert.That(SComp<TransformComponent>(body).GridUid, Is.EqualTo(home.Grid));
-                    Assert.That(SComp<PhysicsComponent>(home.Grid).BodyType, Is.EqualTo(BodyType.Static));
+                    Assert.That(SComp<PhysicsComponent>(home.Grid).BodyType, Is.EqualTo(BodyType.Dynamic));
                     Assert.That(SEntMan.HasComponent<RespiratorComponent>(body), Is.False);
                     Assert.That(SEntMan.HasComponent<BarotraumaComponent>(body), Is.False);
                     Assert.That(SEntMan.HasComponent<SatiationComponent>(body), Is.False);
@@ -390,7 +587,7 @@ public sealed class SpaceBlockTest : GameTest
                     {
                         Assert.That(Local.RespawnAt, Is.Not.Null);
                         var hub = Match.Base(Local.Team).Hub;
-                        Assert.That(Hit(hub, Enemy.Body!.Value, 2399), Is.True);
+                        Assert.That(Hit(hub, Enemy.Body!.Value, 1199), Is.True);
                         Assert.That(SEntMan.IsQueuedForDeletion(hub), Is.False);
                         Assert.That(Hit(hub, Enemy.Body.Value, 1), Is.True);
                     });

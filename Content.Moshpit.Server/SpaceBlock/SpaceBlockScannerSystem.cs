@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Popups;
+using Content.Shared.ActionBlocker;
+using Content.Shared.CombatMode;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Maps;
 using Robust.Shared.GameObjects;
@@ -10,18 +14,9 @@ using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
-using Robust.Shared.Serialization.Manager.Attributes;
 using Robust.Shared.Timing;
 
 namespace Content.Moshpit.Server.SpaceBlock;
-
-[RegisterComponent]
-public sealed partial class SpaceBlockScannerComponent : Component
-{
-    [DataField] public float Range = 40;
-    [DataField] public TimeSpan Cooldown = TimeSpan.FromSeconds(0.6);
-    public TimeSpan NextScan;
-}
 
 public sealed partial class SpaceBlockScannerSystem : EntitySystem
 {
@@ -31,30 +26,51 @@ public sealed partial class SpaceBlockScannerSystem : EntitySystem
     [Dependency] private PopupSystem _popup = default!;
     [Dependency] private IGameTiming _timing = default!;
 
+    [Dependency] private SharedCombatModeSystem _combat = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private ActionBlockerSystem _actions = default!;
+
     public override void Initialize()
     {
         base.Initialize();
         SubscribeLocalEvent<SpaceBlockScannerComponent, AfterInteractEvent>(OnScan);
+        SubscribeNetworkEvent<SpaceBlockScanEvent>(OnRepeat);
+    }
+
+    private void OnRepeat(SpaceBlockScanEvent args, EntitySessionEventArgs session)
+    {
+        if (session.SenderSession.AttachedEntity is not { } user ||
+            !TryComp<SpaceBlockPlayerComponent>(user, out var player) || player.Watching ||
+            !_hands.TryGetActiveItem(user, out var held) || !TryComp<SpaceBlockScannerComponent>(held, out var scanner) ||
+            _combat.IsInCombatMode(user) || !_actions.CanInteract(user, held.Value))
+            return;
+
+        Pulse(scanner, user, args.Aim);
     }
 
     private void OnScan(Entity<SpaceBlockScannerComponent> scanner, ref AfterInteractEvent args)
     {
-        if (args.Handled || scanner.Comp.NextScan > _timing.CurTime)
+        if (args.Handled)
             return;
 
-        var user = Transform(args.User);
-        var start = _transform.GetMapCoordinates(user);
+        var start = _transform.GetMapCoordinates(args.User);
         var target = _transform.ToMapCoordinates(args.ClickLocation);
-        if (start.MapId != target.MapId || start.Position == target.Position)
-            return;
+        if (start.MapId == target.MapId)
+            args.Handled = Pulse(scanner.Comp, args.User, target.Position - start.Position);
+    }
 
-        args.Handled = true;
-        scanner.Comp.NextScan = _timing.CurTime + scanner.Comp.Cooldown;
-        var hit = Scan(start, user.GridUid, target.Position - start.Position, scanner.Comp.Range);
+    private bool Pulse(SpaceBlockScannerComponent scanner, EntityUid user, Vector2 aim)
+    {
+        if (scanner.NextScan > _timing.CurTime || aim == Vector2.Zero || !float.IsFinite(aim.LengthSquared()))
+            return false;
+
+        scanner.NextScan = _timing.CurTime + scanner.Cooldown;
+        var hit = Scan(_transform.GetMapCoordinates(user), Transform(user).GridUid, aim, scanner.Range);
         var message = hit is { } result
             ? Loc.GetString("spaceblock-scan-hit", ("tile", Loc.GetString(result.Tile.Name)), ("distance", result.Distance.ToString("0.0")))
-            : Loc.GetString("spaceblock-scan-miss", ("range", scanner.Comp.Range));
-        _popup.PopupEntity(message, args.User, args.User);
+            : Loc.GetString("spaceblock-scan-miss", ("range", scanner.Range));
+        _popup.PopupEntity(message, user, user);
+        return true;
     }
 
     public (ContentTileDefinition Tile, float Distance)? Scan(MapCoordinates start, EntityUid? skip, Vector2 aim, float range)

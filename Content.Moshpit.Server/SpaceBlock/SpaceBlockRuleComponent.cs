@@ -26,8 +26,9 @@ public sealed partial class SpaceBlockHubComponent : Component
 public sealed partial class SpaceBlockRuleComponent : Component
 {
     [DataField(required: true)] public ProtoId<GameMapPrototype> Arena;
-    [DataField] public float MinSeparation = 120;
-    [DataField] public float MaxSeparation = 220;
+    [DataField(required: true)] public SpaceBlockLayout Duel = default!;
+    [DataField(required: true)] public SpaceBlockLayout Small = default!;
+    [DataField(required: true)] public SpaceBlockLayout Standard = default!;
     [DataField] public TimeSpan RespawnDelay = TimeSpan.FromSeconds(12);
     [DataField] public TimeSpan SpawnProtection = TimeSpan.FromSeconds(3);
     [DataField] public TimeSpan LastStand = TimeSpan.FromMinutes(5);
@@ -41,6 +42,17 @@ public sealed partial class SpaceBlockRuleComponent : Component
 
     public SpaceBlockBase Base(SpaceBlockTeam team) => team == SpaceBlockTeam.Red ? Red : Blue;
     public bool JoiningClosed => Red.Lost || Blue.Lost;
+}
+
+[DataDefinition]
+public sealed partial class SpaceBlockLayout
+{
+    [DataField(required: true)] public float MinSeparation;
+    [DataField(required: true)] public float MaxSeparation;
+    [DataField(required: true)] public float WreckDistance;
+    [DataField(required: true)] public int HubHealth;
+    [DataField(required: true)] public int Kits;
+    [DataField(required: true)] public int Pistols;
 }
 
 public sealed class SpaceBlockBase
