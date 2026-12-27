@@ -12,6 +12,9 @@ map = ""
 map_pool = "MoshpitSpaceBlockPool"
 round_restart_time = 5
 
+[chat]
+chat_sanitizer_enabled = false
+
 [ic]
 random_characters = false
 restricted_names = false

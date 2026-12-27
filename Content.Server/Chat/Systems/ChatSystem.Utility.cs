@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text;
+using Content.Shared.CCVar;
 using Content.Shared.Chat;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Players;
@@ -107,6 +108,12 @@ public sealed partial class ChatSystem
     // ReSharper disable once InconsistentNaming
     private string SanitizeInGameICMessage(EntityUid source, string message, out string? emoteStr, bool capitalize = true, bool punctuate = false, bool capitalizeTheWordI = true)
     {
+        if (!Config.GetCVar(CCVars.ChatSanitizerEnabled))
+        {
+            emoteStr = null;
+            return message.Trim();
+        }
+
         var newMessage = SanitizeMessageReplaceWords(message.Trim());
 
         GetRadioKeycodePrefix(source, newMessage, out newMessage, out var prefix);

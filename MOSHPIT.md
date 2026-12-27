@@ -78,6 +78,14 @@ can help when compiled into the same assembly. If adapting a subsystem would be 
 a simpler replacement, give the mode its own system or prototype. Review upstream examples for correctness,
 performance, and lifecycle assumptions before reusing them.
 
+## Player chat
+
+The Moshpit preset disables `chat.chat_sanitizer_enabled` so players can type casual messages as written.
+`ChatSystem.Utility.cs` checks the switch before IC word substitution, automatic emotes, capitalization and
+punctuation. `SharedChatSystem.cs` also checks it when processing radio prefixes. `CCVars.Chat.cs` replicates
+the switch because the client parses those prefixes too. Keep channel selection, escaping, rate limits and
+explicit emotes independent of these formatting rules.
+
 ## Engine selection
 
 Moshpit pins `RobustToolbox` to Monolith commit `8679d43701862d379c4ea7fde4670f90a5a9d875` in the parent

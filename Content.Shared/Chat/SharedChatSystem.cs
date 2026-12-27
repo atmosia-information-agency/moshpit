@@ -224,7 +224,8 @@ public abstract partial class SharedChatSystem : EntitySystem
 
     public string SanitizeMessageCapital(string message)
     {
-        if (string.IsNullOrEmpty(message))
+        // Radio messages pass through here again after the channel prefix is removed.
+        if (string.IsNullOrEmpty(message) || !Config.GetCVar(CCVars.ChatSanitizerEnabled))
             return message;
         // Capitalize first letter
         message = OopsConcat(char.ToUpper(message[0]).ToString(), message.Remove(0, 1));
