@@ -539,7 +539,7 @@ entities:
     - type: Transform
       pos: 15.5,15.5
       parent: 2
-- proto: SpawnPointAnyJob
+- proto: SpawnPointPassenger
   entities:
   - uid: 89
     components:
