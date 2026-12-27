@@ -15,14 +15,15 @@ and remain available through the lobby. The next spawn closes the previous resul
 Override the default preset and map pool together for this test.
 
 ```sh
-dotnet run --project Content.Moshpit.Server -- --config-file "$PWD/moshpit.toml" \
+dotnet run --project Content.Moshpit.Server -- --config-file "$PWD/Resources/ConfigPresets/Moshpit.toml" \
+  --cvar net.bindto=127.0.0.1 --cvar status.enabled=false \
   --cvar game.defaultpreset=MoshpitButtonRace --cvar game.map_pool=MoshpitRacePool
 ```
 
-[`moshpit.toml`](../../moshpit.toml) binds to loopback, disables the status endpoint and preset voting, and clears the development map
-override so the preset can select Switchback. It also disables dungeon and shuttle preloading. The packaged
-server would otherwise load thousands of unused entities each round. The development client uses the local
-engine. To check player compatibility, load the packaged client Content with the matching stock engine from
+The command binds to loopback and disables the status endpoint. The [Moshpit preset](../../Resources/ConfigPresets/Moshpit.toml)
+disables preset voting and clears the development map override so Button Race can select Switchback.
+It also disables dungeon and shuttle preloading. The packaged server would otherwise load thousands of unused
+entities each round. The development client uses the local engine. To check player compatibility, load the packaged client Content with the matching stock engine from
 WizDen.
 
 The preset, map pool, rule and button are in `Resources/Prototypes/_Moshpit/button_race.yml`. The map lives in

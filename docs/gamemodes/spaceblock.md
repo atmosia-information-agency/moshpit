@@ -5,8 +5,9 @@ base and bring home salvage to equip a raiding party. **Destroy the enemy hub to
 eliminate the survivors or protect your own hub for five minutes.**
 
 SpaceBlock is the default [Moshpit](../../README.md) playtest. The current build covers a full match with
-scouting, bridge construction and a steel economy. The [local playtest](#local-playtest) describes what you can play now. Later sections
-also cover planned features. **Playtest values** are starting points for balance and **candidates** are options to try.
+scouting, bridge construction and a steel economy. The [local playtest](#local-playtest) describes what you
+can play now. Later sections also cover planned features. **Playtest values** are starting points for balance and
+**candidates** are options to try.
 
 - [Match flow and victory](#match-flow-and-victory) · [Map and travel](#the-map) · [Scouting and communications](#scouting-and-communications)
 - [Hub and economy](#the-hub-and-the-economy) · [Research](#research) · [Wreck expeditions](#wreck-expeditions)
@@ -14,7 +15,8 @@ also cover planned features. **Playtest values** are starting points for balance
 
 ## Local playtest
 
-[Start a server and client](../../README.md#run-a-local-match). Aim for **3v3 or 4v4**. Ready up in the lobby.
+[Start a local match](../../README.md#run-a-local-match) or [host for launcher users](../playtesting.md).
+Aim for **3v3 or 4v4**. Ready up in the lobby.
 One player can explore the arena alone. Teams are assigned automatically. The HUD shows your team, objective,
 spawn protection, damage to your hub and any active countdown. The lobby will get a mode vote when there are several full modes.
 
@@ -187,7 +189,10 @@ and the resulting countdown must remain visible even to players away from receiv
 
 ## The hub and the economy
 
-Each starting platform has a hub and lathes. The hub generates power, materials and research points over time,
+The [playtest fabricator](#using-team-steel) handles purchases directly. The following design covers future
+lathes and research. Keep steel as the single currency and supply physical ingredients for existing recipes.
+
+Each starting platform has a hub and lathes. The hub generates power, steel and research points over time,
 provides respawns and identifies the team that owns the base. Keep team research independent of replaceable consoles.
 Give the hub a bounded internal material store. Let players withdraw physical stacks for handcrafting and
 construction or feed connected lathes directly. Avoid generating loose items indefinitely.
@@ -383,5 +388,5 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
    lathes and research equipment behave?
 3. What happens when someone drifts beyond the generated region? Can players recover them? Should pressure
    differences still move players where atmosphere exists?
-4. Which materials come from the hub, which require salvage, and what are the starting stock, rates, storage
-   limits, recipe costs, fuel costs and final research paths?
+4. Which advanced ingredients should require salvage? How should steel income, storage, prices, fuel costs
+   and research paths change after playtesting?

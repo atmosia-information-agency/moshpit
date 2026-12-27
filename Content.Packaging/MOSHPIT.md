@@ -9,4 +9,7 @@ start at that project so the archive includes Moshpit and its upstream dependenc
 `bin/Content.Server` and `bin/Content.Client` directories. Verify that only Shared and the correct side's
 Moshpit DLLs are present in each archive after changing the project graph.
 
-The server archive keeps the upstream default configuration. Supply `moshpit.toml` separately for a local race.
+The server archive keeps the upstream default configuration. Select the `Moshpit` config preset for SpaceBlock.
+[Private launcher playtests](../docs/playtesting.md) use the development server instead. Its Magic ACZ provider
+calls `ClientPackaging.WriteResources` on the existing client build. Verify `/manifest.txt` includes the
+Moshpit Client and Shared assemblies when changing this list.

@@ -6,9 +6,12 @@ See the [README](README.md) for the project overview, game modes and local setup
 
 `README.md` replaces the upstream project introduction, community links, contribution policies and clone
 instructions with Moshpit's mode index and local launch commands. This directs readers to the fork's own
-projects and configuration. The launch guide follows the SpaceBlock default in `moshpit.toml` and links to
-the Button Race override for solo testing. When merging WizDen, check for changes to setup requirements, attribution and
-licensing. Keep the upstream credits and license notices current.
+projects and configuration. The README links [private hosting](docs/playtesting.md) separately from loopback
+play and the Button Race override. Both workflows use `Resources/ConfigPresets/Moshpit.toml` to keep gameplay
+defaults in one place. Local commands pass it directly with loopback overrides. Hosts select it through
+`config.presets` in the server's own `bin/Content.Server/server_config.toml`, keeping network settings and
+access control local. When merging WizDen, check for changes to setup requirements, attribution and licensing.
+Keep the upstream credits and license notices current.
 
 Keep mode-specific design, playtest values and verification steps in [docs/gamemodes](docs/gamemodes/).
 Link each mode from the [game mode index](README.md#game-modes) and update its status as it becomes playable.

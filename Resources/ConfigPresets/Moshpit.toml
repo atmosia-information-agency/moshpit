@@ -1,14 +1,8 @@
-# Local development match. Pass with --config-file moshpit.toml.
-[net]
-bindto = "127.0.0.1"
-
-[status]
-enabled = false
-
+# Shared gameplay defaults for local matches and launcher playtests.
 [game]
 hostname = "Moshpit"
-lobbyenabled = true
 lobbyduration = 15
+lobbyenabled = true
 defaultpreset = "MoshpitSpaceBlock"
 role_timers = false
 role_loadout_timers = false

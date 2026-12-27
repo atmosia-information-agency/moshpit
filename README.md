@@ -13,6 +13,12 @@ round-based games. Each server runs one match at a time. Roleplay is neither exp
 Once Moshpit has several full game modes, players will choose one by vote in the lobby. Button Race is a
 round lifecycle test and stays out of that vote.
 
+## Host a private playtest
+
+For 3v3 or 4v4 with launcher users, follow the [hosting guide](docs/playtesting.md). The development server
+serves matching client files directly. The guide covers account access, the whitelist and optional
+public hub advertising.
+
 ## Run a local match
 
 Install Git and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). From the root of a fresh
@@ -20,7 +26,8 @@ checkout, initialize the engine and start the SpaceBlock server.
 
 ```sh
 git submodule update --init --recursive
-dotnet run --project Content.Moshpit.Server -- --config-file "$PWD/moshpit.toml"
+dotnet run --project Content.Moshpit.Server -- --config-file "$PWD/Resources/ConfigPresets/Moshpit.toml" \
+  --cvar net.bindto=127.0.0.1 --cvar status.enabled=false
 ```
 
 Once the server is ready, open a second terminal in the same directory and connect the development client.
@@ -30,8 +37,8 @@ dotnet run --project Content.Moshpit.Client -- --connect --connect-address 127.0
 ```
 
 Ready up during the 15-second lobby. SpaceBlock assigns teams automatically. Try a second client with
-`--username Player2` appended to the client command for an opponent. The [local configuration](moshpit.toml)
-accepts connections from this machine only. Choose your character name in the editor. Digits, underscores
+`--username Player2` appended to the client command for an opponent. The command above accepts
+connections from this machine only. Choose your character name in the editor. Digits, underscores
 and mixed case are welcome.
 
 See the [SpaceBlock playtest guide](docs/gamemodes/spaceblock.md#local-playtest) for equipment and objectives.
