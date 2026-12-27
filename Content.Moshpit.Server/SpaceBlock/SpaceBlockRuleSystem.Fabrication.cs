@@ -51,10 +51,14 @@ public sealed partial class SpaceBlockRuleSystem
     [Dependency] private DestructibleSystem _destructible = default!;
     [Dependency] private DamageableSystem _damage = default!;
 
+    private static readonly ProtoId<LatheRecipePackPrototype> AutolatheTools = "ToolsStatic";
+    private static readonly ProtoId<LatheRecipePackPrototype> ScannerPack = "SpaceBlockScanners";
+
     private void InitializeFabrication()
     {
         SubscribeLocalEvent<SpaceBlockStarterMachineComponent, MapInitEvent>(SecureStarterMachine);
         SubscribeLocalEvent<SpaceBlockLatheComponent, LatheGetRecipesEvent>(UnlockRecipes);
+        SubscribeLocalEvent<LatheComponent, LatheGetRecipesEvent>(AddScannerRecipes);
         SubscribeLocalEvent<SpaceBlockHubComponent, ActivatableUIOpenAttemptEvent>(OnOpenAttempt);
         SubscribeLocalEvent<SpaceBlockHubComponent, BeforeActivatableUIOpenEvent>(OnBeforeOpen);
         SubscribeLocalEvent<SpaceBlockHubComponent, SpaceBlockOrder>(OnOrder);
@@ -81,6 +85,13 @@ public sealed partial class SpaceBlockRuleSystem
             _lathes.AddRecipesFromPacks(args.Recipes, emag.EmagStaticPacks);
             _lathes.AddRecipesFromPacks(args.Recipes, emag.EmagDynamicPacks);
         }
+    }
+
+    // Include player-built autolathes without giving them the starter machine's research unlocks.
+    private void AddScannerRecipes(EntityUid uid, LatheComponent lathe, LatheGetRecipesEvent args)
+    {
+        if (lathe.StaticPacks.Contains(AutolatheTools) && ActiveMatch() != null)
+            args.Recipes.UnionWith(_prototypes.Index(ScannerPack).Recipes);
     }
 
     private void Supply(SpaceBlockRuleComponent match, SpaceBlockBase home, SpaceBlockBase enemy)

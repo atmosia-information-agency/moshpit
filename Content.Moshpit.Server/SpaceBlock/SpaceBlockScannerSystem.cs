@@ -15,6 +15,7 @@ using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
 namespace Content.Moshpit.Server.SpaceBlock;
@@ -47,7 +48,7 @@ public sealed partial class SpaceBlockScannerSystem : EntitySystem
             _combat.IsInCombatMode(user) || !_actions.CanInteract(user, held.Value))
             return;
 
-        Pulse(scanner, user, args.Aim);
+        Pulse((held.Value, scanner), user, args.Aim);
     }
 
     private void OnScan(Entity<SpaceBlockScannerComponent> scanner, ref AfterInteractEvent args)
@@ -58,16 +59,26 @@ public sealed partial class SpaceBlockScannerSystem : EntitySystem
         var start = _transform.GetMapCoordinates(args.User);
         var target = _transform.ToMapCoordinates(args.ClickLocation);
         if (start.MapId == target.MapId)
-            args.Handled = Pulse(scanner.Comp, args.User, target.Position - start.Position);
+            args.Handled = Pulse(scanner, args.User, target.Position - start.Position);
     }
 
-    private bool Pulse(SpaceBlockScannerComponent scanner, EntityUid user, Vector2 aim)
+    private bool Pulse(Entity<SpaceBlockScannerComponent> device, EntityUid user, Vector2 aim)
     {
+        var scanner = device.Comp;
         if (scanner.NextScan > _timing.CurTime || aim == Vector2.Zero || !float.IsFinite(aim.LengthSquared()))
             return false;
 
         scanner.NextScan = _timing.CurTime + scanner.Cooldown;
-        var hit = Scan(_transform.GetMapCoordinates(user), Transform(user).GridUid, aim, scanner.Range);
+        var start = _transform.GetMapCoordinates(user);
+        var skip = Transform(user).GridUid;
+        if (scanner.ShowArcs && TryComp<ActorComponent>(user, out var actor))
+        {
+            var arcs = ScanArcs(start, skip, scanner.Range);
+            RaiseNetworkEvent(new SpaceBlockScanResult(GetNetEntity(user), GetNetEntity(device.Owner), arcs),
+                actor.PlayerSession.Channel);
+        }
+
+        var hit = Scan(start, skip, aim, scanner.Range);
         if (hit is { } result)
         {
             _popup.PopupEntity(Loc.GetString("spaceblock-scan-hit", ("tile", Loc.GetString(result.Tile.Name)),

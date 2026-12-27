@@ -341,6 +341,23 @@
     cooldown: 0.6
 
 - type: entity
+  parent: MoshpitSpaceBlockScanner
+  id: MoshpitSpaceBlockAdvancedScanner
+  name: advanced directional scanner
+  description: Hold left click to scan up to 90 metres in every direction. Wider arcs cover more of your view. Brighter arcs are closer. Aim for an exact reading.
+  components:
+  - type: Sprite
+    sprite: Objects/Tools/handheld_mass_scanner.rsi
+    layers:
+    - state: icon
+    - state: scanner
+      shader: unshaded
+  - type: Item
+    sprite: Objects/Tools/handheld_mass_scanner.rsi
+  - type: SpaceBlockScanner
+    showArcs: true
+
+- type: entity
   parent: Paper
   id: MoshpitSpaceBlockGuide
   name: SpaceBlock quick guide

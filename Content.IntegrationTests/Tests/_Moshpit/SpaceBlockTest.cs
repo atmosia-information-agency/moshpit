@@ -580,6 +580,62 @@ public sealed partial class SpaceBlockTest : GameTest
     }
 
     [Test]
+    public async Task PrintDirectionalScanners()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await Pair.RunTicksSync(8);
+        await Server.WaitAssertion(() =>
+        {
+            var player = Local.Body!.Value;
+            var grid = Match.Base(Local.Team).Grid;
+            var machine = SEntMan.AllEntities<SpaceBlockLatheComponent>().Single(e =>
+                Prototype(e.Owner) == "MoshpitSpaceBlockToolLathe" && SComp<TransformComponent>(e.Owner).GridUid == grid).Owner;
+            var lathes = Server.System<LatheSystem>();
+            var storage = Server.System<MaterialStorageSystem>();
+            void Load(string prototype)
+            {
+                var item = SSpawnAtPosition(prototype, SComp<TransformComponent>(player).Coordinates);
+                Assert.That(storage.TryInsertMaterialEntity(player, item, machine), Is.True, prototype);
+            }
+
+            ProtoId<LatheRecipePrototype> basic = "SpaceBlockScanner";
+            ProtoId<LatheRecipePrototype> upgrade = "SpaceBlockAdvancedScanner";
+            var built = SSpawnAtPosition("Autolathe", new EntityCoordinates(grid, 4.5f, 4.5f));
+            foreach (var lathe in new[] { machine, built })
+            {
+                Assert.That(lathes.TryGetAvailableRecipes(lathe, out var recipes), Is.True);
+                Assert.That(recipes, Does.Contain(basic));
+                Assert.That(recipes, Does.Contain(upgrade));
+            }
+            var advanced = SProtoMan.Index(upgrade);
+            Load("SheetSteel10");
+            Load("SheetGlass10");
+            Assert.That(lathes.TryAddToQueue(machine, SProtoMan.Index(basic), 1), Is.True);
+            Assert.That(lathes.TryAddToQueue(machine, advanced, 1), Is.False);
+            Load("IngotGold1");
+            Assert.That(lathes.TryAddToQueue(machine, advanced, 1), Is.False);
+            Load("IngotSilver1");
+            Assert.That(lathes.TryAddToQueue(machine, advanced, 1), Is.True);
+            Assert.That(storage.GetMaterialAmount(machine, "Gold"), Is.Zero);
+            Assert.That(storage.GetMaterialAmount(machine, "Silver"), Is.Zero);
+            Assert.That(lathes.TryStartProducing(machine), Is.True);
+        });
+        await Pair.RunTicksSync(400);
+        await Server.WaitAssertion(() =>
+        {
+            var scanners = SEntMan.AllEntities<SpaceBlockScannerComponent>()
+                .Where(e => SComp<TransformComponent>(e.Owner).ParentUid == Match.Base(Local.Team).Grid);
+            Assert.That(scanners.Select(e => e.Comp.ShowArcs), Is.EquivalentTo(new[] { false, true }));
+        });
+    }
+
+    [Test]
     public async Task WreckSalvageAndPrinting()
     {
         var ticker = Server.System<ServerGameTicker>();

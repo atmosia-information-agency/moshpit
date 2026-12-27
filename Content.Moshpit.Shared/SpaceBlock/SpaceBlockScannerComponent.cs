@@ -14,6 +14,7 @@ public sealed partial class SpaceBlockScannerComponent : Component
     [DataField] public SoundSpecifier? HitSound;
     [DataField] public SoundSpecifier? MissSound;
     [DataField] public float Range = 90;
+    [DataField] public bool ShowArcs;
     [DataField] public TimeSpan Cooldown = TimeSpan.FromSeconds(0.6);
     public TimeSpan NextScan;
 }
@@ -22,4 +23,16 @@ public sealed partial class SpaceBlockScannerComponent : Component
 public sealed class SpaceBlockScanEvent(Vector2 aim) : EntityEventArgs
 {
     public readonly Vector2 Aim = aim;
+}
+
+/// <summary>Counterclockwise span in world radians. Strength falls from 1 to 0 at maximum range.</summary>
+[Serializable, NetSerializable]
+public readonly record struct SpaceBlockScanArc(float Start, float Sweep, float Strength);
+
+[Serializable, NetSerializable]
+public sealed class SpaceBlockScanResult(NetEntity user, NetEntity scanner, SpaceBlockScanArc[] arcs) : EntityEventArgs
+{
+    public readonly NetEntity User = user;
+    public readonly NetEntity Scanner = scanner;
+    public readonly SpaceBlockScanArc[] Arcs = arcs;
 }

@@ -21,7 +21,7 @@
   parent: [MoshpitSpaceBlockStarterMachine, Autolathe]
   id: MoshpitSpaceBlockToolLathe
   name: tool lathe
-  description: Makes tools and supplies. Salvage gold from a drydock to print a grappling gun.
+  description: Makes tools and directional scanners. Salvage gold for a grappling gun or gold and silver for an advanced scanner.
   components:
   - type: Lathe
     producingSound: &FabricationSound
@@ -100,6 +100,26 @@
   id: SpaceBlockTools
   recipes:
   - WeaponGrapplingGun
+
+- type: latheRecipePack
+  id: SpaceBlockScanners
+  recipes:
+  - SpaceBlockScanner
+  - SpaceBlockAdvancedScanner
+
+- type: latheRecipe
+  id: SpaceBlockScanner
+  result: MoshpitSpaceBlockScanner
+  categories: [Tools]
+  completetime: 2
+  materials: { Steel: 200, Glass: 100 }
+
+- type: latheRecipe
+  id: SpaceBlockAdvancedScanner
+  result: MoshpitSpaceBlockAdvancedScanner
+  categories: [Tools]
+  completetime: 4
+  materials: { Steel: 200, Glass: 100, Gold: 100, Silver: 100 }
 
 - type: latheRecipePack
   id: SpaceBlockClothing

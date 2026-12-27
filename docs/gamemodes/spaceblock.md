@@ -131,6 +131,8 @@ Advanced ingredients come from wrecks. You can run out of a material even while 
 - The weapons lathe makes sledgehammers for eight steel sheets, Mk 58 pistols for fifteen, magazines, throwable
   shrapnel grenades and launcher rounds. Search for `pistol` to find the gun and its magazines.
   The tool lathe makes a grappling gun for five steel, four glass and one gold.
+- The tool lathe and player-built autolathes print a directional scanner for two steel and one glass.
+  Add one gold and one silver for the [advanced scanner](#directional-scanner). Clinics and solar wrecks carry both.
 - The circuit imprinter makes computer and machine boards. Player-built equipment needs its usual parts and power.
 
 ### Building a bridge
@@ -254,17 +256,17 @@ before the next round. Set it back to `false` for mobile bases. Arrivals and eva
 
 ### Directional scanner
 
-Give teams access to a handheld scanner from the start. Cast a single ray from the user toward the cursor,
-skip the current grid and empty space, and report the first actual tile on another grid and its distance.
-Lattice counts. A floating scout can scan for a landing site. Report neither ownership nor the people,
-machinery or loot on the grid.
+Every life starts with a directional scanner. Click to scan a line up to 90 m toward the cursor or hold to
+repeat every 0.6 seconds. A hit reports the first surface and distance. Nearby hits sound higher. Both
+scanners skip your current grid and its bridges. Lattice counts, so a floating scout can find a landing site.
 
-> Detected steel plating 32.4 metres away.
+The **advanced directional scanner** also shows arcs around you on every pulse, even when the aimed scan
+misses. Each arc covers the angle occupied by a grid's tiles within range. A wider arc means the grid fills
+more of your view. Brighter, thicker arcs indicate a closer surface. Grids in the same direction appear on
+separate rings, with the nearer signal inside. Aim at an arc to check the first surface along that line.
 
-> No surface detected within range.
-
-A scout might find a wreck, a bridge back to a base or a deliberately misleading trail. Candidates for research
-include extra range, a narrow fan of rays and a stationary scanning array. Start without omnidirectional radar.
+Only the operator receives the readings. The arcs fade after the last pulse and disappear when you put the
+scanner away. They reveal no team, crew or cargo.
 
 ### Team radio
 

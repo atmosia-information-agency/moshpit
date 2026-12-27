@@ -21,7 +21,7 @@ spaceblock-red-win = Red team wins!
 spaceblock-blue-win = Blue team wins!
 spaceblock-draw = Both teams were eliminated. Draw!
 spaceblock-scan-hit = Detected { $tile } at { $distance } m.
-spaceblock-scan-miss = No surface within { $range } m.
+spaceblock-scan-miss = No surface in this direction within { $range } m.
 spaceblock-hub-title = Team fabricator
 spaceblock-loaded-pistol = Loaded Mk 58 pistol
 spaceblock-stock = Shared steel   { $steel } / { $capacity }     +1 every { $seconds } s
@@ -41,6 +41,8 @@ spaceblock-guide =
 
     {"["}bold]Find a target[/bold]
     Press Q to drop this guide. Take the scanner from your second pocket. Outside combat mode, hold left click and move the cursor. Each pulse checks a single line up to 90 m away. It skips your grid. Four wrecks start within 58 m of your hub. Sweep slowly so the beam catches them.
+
+    Print a replacement at the tool lathe for two steel and one glass. Add one gold and one silver from a clinic or solar wreck to print the advanced scanner. Each pulse shows arcs all around you. Their width shows how much of the horizon each grid fills. Brighter arcs are closer. Aim at an arc for the surface and distance.
 
     {"["}bold]Cross the gap[/bold]
     Edge guard stops you at the edge. Toggle the green shield off to jump. The orange arrow means you can walk off. Your choice lasts through respawns.
