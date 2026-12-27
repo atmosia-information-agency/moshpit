@@ -7,6 +7,7 @@ using Content.Server.GameTicking;
 using Content.Server.Ghost;
 using Content.Server.Mind;
 using Content.Shared.Actions;
+using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Nutrition.Components;
@@ -141,6 +142,8 @@ public sealed partial class SpaceBlockRuleSystem
         RemComp<RespiratorComponent>(mob);
         RemComp<BarotraumaComponent>(mob);
         RemComp<SatiationComponent>(mob);
+        // Match a welding mask's protection on every life, including manual tool use.
+        EnsureComp<EyeProtectionComponent>(mob);
         if (TryComp<TemperatureDamageComponent>(mob, out var temperature))
             temperature.ColdDamageThreshold = 0;
 

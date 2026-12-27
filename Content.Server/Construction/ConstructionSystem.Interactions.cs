@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Server.Administration.Logs;
+using Content.Server.Construction.Completions;
 using Content.Server.Construction.Components;
 using Content.Server.Temperature.Components;
 using Content.Shared.Construction;
@@ -171,10 +172,11 @@ namespace Content.Server.Construction
         /// Advance a validated step after its inputs or tool action have been committed.
         /// Manual interactions and automated work share the same graph transitions.
         /// </summary>
-        public void CompleteStep(Entity<ConstructionComponent> entity, EntityUid? user, ConstructionGraphEdge edge)
+        public void CompleteStep(Entity<ConstructionComponent> entity, EntityUid? user, ConstructionGraphEdge edge,
+            bool dropSalvage = false)
         {
             var (uid, construction) = entity;
-            PerformActions(uid, user, edge.Steps[construction.StepIndex].Completed);
+            PerformActions(uid, user, edge.Steps[construction.StepIndex].Completed, dropSalvage);
             UpdatePathfinding(uid, construction);
 
             // Remember which edge owns a partial step, even when no ordinary interaction selected it.
@@ -186,7 +188,7 @@ namespace Content.Server.Construction
             if (construction.StepIndex >= edge.Steps.Count)
             {
                 // Edge finished!
-                PerformActions(uid, user, edge.Completed);
+                PerformActions(uid, user, edge.Completed, dropSalvage);
 
                 if (construction.Deleted)
                     return;
@@ -473,9 +475,11 @@ namespace Content.Server.Construction
         /// <param name="uid">The entity to perform the actions on.</param>
         /// <param name="userUid">An optional user entity to pass into the actions.</param>
         /// <param name="actions">The actions to perform.</param>
+        /// <param name="dropSalvage">Leave recovered items at the worksite so the next tool can use the free hand.</param>
         /// <remarks>This method checks whether the given target entity exists before performing any actions.
         ///          If the entity is deleted by an action, it will short-circuit and stop performing the rest of actions.</remarks>
-        public void PerformActions(EntityUid uid, EntityUid? userUid, IEnumerable<IGraphAction> actions)
+        public void PerformActions(EntityUid uid, EntityUid? userUid, IEnumerable<IGraphAction> actions,
+            bool dropSalvage = false)
         {
             foreach (var action in actions)
             {
@@ -483,7 +487,8 @@ namespace Content.Server.Construction
                 if (!Exists(uid))
                     break;
 
-                action.PerformAction(uid, userUid, EntityManager);
+                var recipient = dropSalvage && action is GivePrototype ? null : userUid;
+                action.PerformAction(uid, recipient, EntityManager);
             }
         }
 

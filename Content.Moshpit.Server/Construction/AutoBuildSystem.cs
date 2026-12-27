@@ -202,7 +202,7 @@ public sealed partial class AutoBuildSystem : EntitySystem
         {
             if (_delays.IsRunning(step.Delay))
                 _delays.Cancel(step.Delay);
-            _inventory.Return(step.Loan);
+            ReleaseTool(job, step);
         }
         if (job.Session.Status != SessionStatus.InGame)
             return;

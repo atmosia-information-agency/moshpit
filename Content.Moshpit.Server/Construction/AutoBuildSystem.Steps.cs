@@ -11,6 +11,7 @@ using Content.Shared.Construction.EntitySystems;
 using Content.Shared.Construction.Prototypes;
 using Content.Shared.Construction.Steps;
 using Content.Shared.DoAfter;
+using Content.Shared.Item.ItemToggle;
 using Content.Shared.Stacks;
 using Content.Shared.Tag;
 using Content.Shared.Tools;
@@ -27,6 +28,7 @@ namespace Content.Moshpit.Server.Construction;
 
 public sealed partial class AutoBuildSystem
 {
+    [Dependency] private ItemToggleSystem _toggle = default!;
     [Dependency] private SharedToolSystem _tools = default!;
     [Dependency] private AnchorableSystem _anchors = default!;
     [Dependency] private MachineFrameSystem _frames = default!;
@@ -47,6 +49,7 @@ public sealed partial class AutoBuildSystem
         public EntityUid? Board;
         public EntityUid? Tool;
         public BuildLoan? Loan;
+        public bool Ignited;
         public bool MachinePart;
         public bool Completed;
         public bool Committing;
@@ -228,10 +231,24 @@ public sealed partial class AutoBuildSystem
 
     private void StartTool(Job job, Work step, ProtoId<ToolQualityPrototype> type)
     {
+        var lowFuel = false;
         foreach (var item in _inventory.Items(job.User))
         {
             if (!TryComp<ToolComponent>(item, out var tool) || !_tools.HasQuality(item, type, tool))
                 continue;
+            var ignite = false;
+            if (TryComp<WelderComponent>(item, out var welder))
+            {
+                ignite = !_toggle.IsActivated(item);
+                var fuel = _tools.GetWelderFuelAndCapacity(item, welder).fuel;
+                if (ignite)
+                    fuel -= welder.FuelLitCost;
+                if (fuel <= 0 || step.Edge.Steps[step.Index] is ToolConstructionGraphStep weld && fuel < weld.Fuel)
+                {
+                    lowFuel = true;
+                    continue;
+                }
+            }
             if (!_inventory.TryEquip(job.User, item, out step.Loan))
             {
                 Stop(job, Loc.GetString("quick-build-hands"));
@@ -241,6 +258,15 @@ public sealed partial class AutoBuildSystem
             var target = job.Target!.Value;
             if (_actions.CanUseHeldEntity(job.User, item))
             {
+                if (ignite)
+                {
+                    if (!_toggle.TryActivate(item, job.User, predicted: false))
+                    {
+                        Stop(job, Loc.GetString("quick-build-tool-failed", ("tool", Name(item))));
+                        return;
+                    }
+                    step.Ignited = true;
+                }
                 if (step.Anchoring != null)
                     step.Delay = _anchors.TryToggleAnchor(target, job.User, item);
                 else if (step.Panel != null && TryComp<WiresPanelComponent>(target, out var wires))
@@ -259,7 +285,22 @@ public sealed partial class AutoBuildSystem
                 Stop(job, Loc.GetString("quick-build-tool-failed", ("tool", Name(item))));
             return;
         }
-        Stop(job, Loc.GetString("quick-build-missing", ("item", Loc.GetString(_protos.Index(type).ToolName))));
+        Stop(job, lowFuel ? Loc.GetString("quick-build-welder-fuel") :
+            Loc.GetString("quick-build-missing", ("item", Loc.GetString(_protos.Index(type).ToolName))));
+    }
+
+    private void ReleaseTool(Job job, Work step)
+    {
+        // Only undo our own ignition. Never stow a lit welder or toggle another player's tool.
+        if (step.Ignited && step.Tool is { } tool && !TerminatingOrDeleted(tool) &&
+            (_hands.IsHolding(job.User, tool) || !_containers.IsEntityInContainer(tool)))
+        {
+            step.Ignited = false;
+            if (!_toggle.TryDeactivate(tool, null, predicted: false))
+                return;
+        }
+        _inventory.Return(step.Loan);
+        step.Loan = null;
     }
 
     private void OnStep(BuildStepEvent ev)
@@ -292,7 +333,7 @@ public sealed partial class AutoBuildSystem
                 Stop(job, Loc.GetString("quick-build-interrupted"));
             else
             {
-                _inventory.Return(step.Loan);
+                ReleaseTool(job, step);
                 job.Step = null;
             }
             return;

@@ -7,3 +7,4 @@ quick-build-hands = Free a hand for the tool, then resume construction.
 quick-build-interrupted = Construction interrupted.
 quick-build-missing = You need { $item } in your inventory.
 quick-build-tool-failed = Check that your { $tool } is ready to use.
+quick-build-welder-fuel = Refuel your welder before continuing.

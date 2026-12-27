@@ -10,7 +10,11 @@ using Robust.Client.UserInterface;
 using Robust.Shared.Input;
 using Content.Server.Construction.Components;
 using Content.Shared.Construction.Prototypes;
+using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.Inventory;
+using Content.Shared.Item.ItemToggle;
+using Content.Shared.Stacks;
+using Content.Shared.Tools.Systems;
 using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Verbs;
@@ -159,6 +163,90 @@ public sealed class AutoBuildTest : InteractionTest
         {
             Assert.That(Built("Window"), Has.Length.EqualTo(2));
             Assert.That(Stack.GetCount(glass), Is.EqualTo(6));
+        });
+    }
+
+    [Test]
+    public async Task ManualWeldingStillGivesSteelToPlayer()
+    {
+        await SpawnTarget(WallSolid);
+        await InteractUsing(Weld);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Built("Girder"), Has.Length.EqualTo(1));
+            var sheets = HandSys.EnumerateHeld(SPlayer).Single(uid => SEntMan.HasComponent<StackComponent>(uid));
+            Assert.That(SComp<StackComponent>(sheets).StackTypeId == Steel);
+            Assert.That(Stack.GetCount(sheets), Is.EqualTo(2));
+        });
+    }
+
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public async Task DismantleWallWithOneFreeHand(bool held, bool lit)
+    {
+        EntityUid welder = default, occupied = default, wrench = default, screw = default;
+        var toggle = Server.System<ItemToggleSystem>();
+        var tools = Server.System<SharedToolSystem>();
+        float startingFuel = 0;
+        await Server.WaitAssertion(() =>
+        {
+            wrench = Store("Wrench");
+            screw = Store("Screwdriver");
+            welder = held ? Create("Welder") : Store("Welder");
+            occupied = held ? welder : Create("Crowbar");
+            Assert.That(HandSys.TryPickupAnyHand(SPlayer, occupied), Is.True);
+            if (lit)
+                Assert.That(toggle.TryActivate(welder, SPlayer), Is.True);
+            startingFuel = tools.GetWelderFuelAndCapacity(welder).fuel.Float();
+            var wall = SEntMan.SpawnAtPosition("WallSolid", SEntMan.GetCoordinates(TargetCoords));
+            UseVerb(wall, "Auto-deconstruct");
+        });
+        await RunSeconds(1);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(HandSys.IsHolding(SPlayer, welder));
+            Assert.That(toggle.IsActivated(welder));
+            Assert.That(SComp<BlindableComponent>(SPlayer).EyeDamage, Is.Positive, "Normal mode requires eye protection");
+        });
+        await RunSeconds(16);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Built("WallSolid"), Is.Empty);
+            Assert.That(Built("Girder"), Is.Empty);
+            Assert.That(toggle.IsActivated(welder), Is.EqualTo(lit));
+            Assert.That(tools.GetWelderFuelAndCapacity(welder).fuel.Float(), Is.LessThan(startingFuel));
+            Assert.That(Stored(welder), Is.EqualTo(!held));
+            Assert.That(Stored(wrench) && Stored(screw));
+            Assert.That(HandSys.EnumerateHeld(SPlayer).ToArray(), Is.EqualTo(new[] { occupied }));
+            var steel = SEntMan.AllEntities<StackComponent>().Where(e => e.Comp.StackTypeId == "Steel" &&
+                SComp<TransformComponent>(e.Owner).ParentUid == MapData.Grid.Owner);
+            Assert.That(steel.Sum(e => e.Comp.Count), Is.EqualTo(4));
+        });
+    }
+
+    [Test]
+    public async Task InterruptedWeldingReturnsUnlitTool()
+    {
+        EntityUid welder = default, wall = default;
+        var toggle = Server.System<ItemToggleSystem>();
+        await Server.WaitAssertion(() =>
+        {
+            welder = Store("Welder");
+            wall = SEntMan.SpawnAtPosition("WallSolid", SEntMan.GetCoordinates(TargetCoords));
+            UseVerb(wall, "Auto-deconstruct");
+        });
+        await RunSeconds(1);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(toggle.IsActivated(welder));
+            SEntMan.DeleteEntity(wall);
+        });
+        await RunTicks(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(toggle.IsActivated(welder), Is.False);
+            Assert.That(Stored(welder));
         });
     }
 

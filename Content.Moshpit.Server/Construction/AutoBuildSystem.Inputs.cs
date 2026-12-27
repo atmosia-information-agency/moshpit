@@ -165,9 +165,8 @@ public sealed partial class AutoBuildSystem
             Stop(job, Loc.GetString("quick-build-interrupted"));
             return;
         }
-        _inventory.Return(work.Loan);
-        work.Loan = null;
-        _construction.CompleteStep((target, comp), job.User, work.Edge);
+        ReleaseTool(job, work);
+        _construction.CompleteStep((target, comp), job.User, work.Edge, dropSalvage: job.Goal == comp.DeconstructionNode);
         job.Step = null;
         if (work.Edge.Target == job.Goal && work.Index == work.Edge.Steps.Count - 1)
             Finish(job, job.Target.Value);

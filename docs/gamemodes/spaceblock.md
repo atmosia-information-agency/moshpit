@@ -105,6 +105,11 @@ board needs confirmation. Closing the picker leaves the board in your inventory.
 and choose **Resume construction** after resupplying, or **Auto-deconstruct** to take it apart. Some steps
 such as heating or specialized assemblies still require manual interaction. Examine the project for details.
 
+Quickbuild lights a fueled welder when needed and turns it off again after the step, including interruptions.
+A welder you lit yourself stays on. Automatic dismantling leaves recovered sheets at the worksite so the
+wrench and screwdriver can use the same free hand. SpaceBlock players can weld without a mask. Other modes
+retain normal welding eye damage.
+
 ### Printing equipment
 
 Each platform starts with an empty **material silo** in the middle of the north row. Load it with a stack

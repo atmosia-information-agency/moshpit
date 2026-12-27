@@ -21,12 +21,14 @@ using Content.Shared.CCVar;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory;
+using Content.Shared.Item.ItemToggle;
 using Content.Shared.Light.Components;
 using Content.Shared.Maps;
 using Content.Shared.Materials.OreSilo;
@@ -41,6 +43,7 @@ using Content.Shared.Shuttles.Components;
 using Content.Shared.Stacks;
 using Content.Shared.Storage;
 using Content.Shared.Temperature.Components;
+using Content.Shared.Tools.Components;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Client.UserInterface;
@@ -355,6 +358,30 @@ public sealed partial class SpaceBlockTest : GameTest
                 Assert.That(end, Is.EqualTo(start));
             else
                 Assert.That(end.Y, Is.LessThan(start.Y));
+        });
+    }
+
+    [Test]
+    public async Task SpaceBlockWeldingDoesNotBlind()
+    {
+        await Server.WaitPost(() =>
+        {
+            var ticker = Server.System<ServerGameTicker>();
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            var user = Local.Body!.Value;
+            var welder = SSpawnAtPosition("Welder", SComp<TransformComponent>(user).Coordinates);
+            Assert.That(Server.System<SharedHandsSystem>().TryPickup(user, welder));
+            Assert.That(Server.System<ItemToggleSystem>().TryActivate(welder, user));
+            var attempt = new ToolUseAttemptEvent(user, 10);
+            SEntMan.EventBus.RaiseLocalEvent(welder, attempt);
+            Assert.That(attempt.Cancelled, Is.False);
+            Assert.That(SComp<BlindableComponent>(user).EyeDamage, Is.Zero);
         });
     }
 

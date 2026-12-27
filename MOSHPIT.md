@@ -138,7 +138,9 @@ path still handles manual construction and sends recipe acknowledgements to the 
 It reads existing construction graphs and rechecks the current step, inventory and placement before committing.
 The ordinary graph actions and node changes remain in the upstream system. `ConstructionSystem.Interactions.cs`
 exposes `CompleteStep` so a successful automated action and a manual interaction advance through the same
-transitions. `MachineFrameSystem.TryInsertPart` applies the normal board and part requirements to a chosen item.
+transitions. During automatic dismantling, `PerformActions` gives `GivePrototype` no recipient so the
+materials land at the worksite and the next tool still has a free hand. Other actions retain the actor.
+`MachineFrameSystem.TryInsertPart` applies the normal board and part requirements to a chosen item.
 `AnchorableSystem.TryToggleAnchor` returns the started action ID so cancellation also stops wrench work.
 `Content.Shared/Wires/SharedWiresSystem.cs` shares the maintenance panel interaction and its cancellable
 action with the queue. Keep ordinary tool, access, anchoring and machine checks in those systems when merging.
