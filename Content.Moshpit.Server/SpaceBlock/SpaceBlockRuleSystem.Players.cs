@@ -46,6 +46,7 @@ public sealed partial class SpaceBlockRuleSystem
         SubscribeLocalEvent<PlayerBeforeSpawnEvent>(OnLateJoin);
         SubscribeLocalEvent<RefreshLateJoinAllowedEvent>(OnRefreshLateJoin);
         SubscribeLocalEvent<PlayerAttachedEvent>(OnObserver);
+        SubscribeLocalEvent<PlayerJoinedLobbyEvent>(OnJoinedLobby);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, ToggleSpaceBlockEdgeGuardEvent>(OnToggleEdgeGuard);
     }
 
@@ -192,6 +193,16 @@ public sealed partial class SpaceBlockRuleSystem
         if (!home.Lost)
             member.RespawnAt = Timing.CurTime + match.RespawnDelay / Comp<SpaceBlockHubComponent>(home.Hub).Rate;
         match.Cameras.TryAdd(id, EntityUid.Invalid);
+    }
+
+    private void OnJoinedLobby(PlayerJoinedLobbyEvent args)
+    {
+        // Admin respawn wipes the observer's mind. A stale camera would consume the next
+        // late join without attaching the session to anything. Keep team respawns intact.
+        var id = args.PlayerSession.UserId;
+        if (ActiveMatch() is { } match && !match.Members.ContainsKey(id) &&
+            match.Cameras.Remove(id, out var camera) && !Gone(camera))
+            QueueDel(camera);
     }
 
     private void OnObserver(PlayerAttachedEvent args)
