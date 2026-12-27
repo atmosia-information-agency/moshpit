@@ -89,15 +89,17 @@ way to deposit products back into the hub for credit.
 
 ### Quickbuild
 
-**Tap G** to toggle your last construction view. Select **Recent** to keep a compact wheel open,
-or **hold G** for a temporary one at the cursor. The wheel remembers up to eight distinct builds this session.
-Right-click a slot to pin or unpin it. Hover to see fixed material costs. Click a structure to start placing it,
+**Tap G** to toggle your last construction view. Click **Recent builds wheel** above the recipes to keep it open,
+or **hold G** for a temporary one at the cursor. Drag the center grip to move the persistent wheel.
+It remembers up to 12 distinct builds this session. Right-click anywhere in a wedge to pin or unpin it.
+Hover to see fixed material costs. Click a structure to start placing it,
 or click an item to craft once. For example, one sheet of steel makes two rods by hand.
 
 Quickbuild starts enabled in all modes. Choose a recipe and place its outline. Shift-click a start point and
 click an endpoint for a line, or use Ctrl-click to start a rectangle on supported recipes. Right-click ends
 placement. The server works on one project at a time. Stay in reach and stand still during timed steps.
-Use **Cancel** to stop the queue. Turn Quickbuild off to plan ghosts and work by hand.
+The queue appears for timed work, waits, part choices and multiple jobs. Use **Cancel** to stop it.
+Turn Quickbuild off to plan ghosts and work by hand.
 
 Materials come from your hands, pockets and accessible carried storage. Keep one hand free for tools.
 You still need the right tools, fuel, boards and parts. Select a part when prompted. Even a single circuit

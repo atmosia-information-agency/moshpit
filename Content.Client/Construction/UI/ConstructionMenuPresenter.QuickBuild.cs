@@ -1,12 +1,13 @@
+using System.Linq;
 using System.Numerics;
 using System.Threading;
+using Content.Client.UserInterface.Controls;
 using Content.Client.UserInterface.Systems.MenuBar.Widgets;
 using Content.Shared.Construction.Prototypes;
 using Content.Shared.Construction.Steps;
 using Content.Shared.Input;
 using Content.Shared.Stacks;
 using Robust.Client.Input;
-using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Input;
 using Robust.Shared.Prototypes;
 using Timer = Robust.Shared.Timing.Timer;
@@ -42,7 +43,10 @@ internal sealed partial class ConstructionMenuPresenter
                 _held = false;
                 RefreshWheel();
                 if (_wheelPosition is { } position)
-                    _recentView.Open(position);
+                {
+                    _recentView.Open();
+                    _recentView.MoveWithinScreen(position);
+                }
                 else
                     _recentView.OpenCenteredLeft();
             }
@@ -51,8 +55,10 @@ internal sealed partial class ConstructionMenuPresenter
                 if (_selected != null)
                     PopulateInfo(_selected);
 
-                _constructionView.CompactButton.ToolTip = Loc.GetString("moshpit-construction-compact-hint",
-                    ("key", _input.GetKeyFunctionButtonString(ContentKeyFunctions.OpenCraftingMenu)));
+                _constructionView.CompactButton.Text = _input.TryGetKeyBinding(ContentKeyFunctions.OpenCraftingMenu, out var binding)
+                    ? Loc.GetString("moshpit-construction-wheel-shortcut", ("key", binding.GetKeyString()))
+                    : Loc.GetString("moshpit-construction-compact");
+                _constructionView.CompactButton.ToolTip = Loc.GetString("moshpit-construction-compact-hint");
                 if (_constructionView.IsOpen)
                     _constructionView.MoveToFront();
                 else if (_cataloguePositioned)
@@ -134,7 +140,7 @@ internal sealed partial class ConstructionMenuPresenter
         {
             if (_restoreWheel && _wheelPosition is { } position)
             {
-                LayoutContainer.SetPosition(_recentView, position);
+                _recentView.MoveWithinScreen(position);
                 _held = false;
             }
             else
@@ -152,7 +158,7 @@ internal sealed partial class ConstructionMenuPresenter
     private void OpenHeldWheel()
     {
         CancelHold();
-        if (!CraftingAvailable)
+        if (!CraftingAvailable || _uiManager.WindowRoot.Children.OfType<RadialMenu>().Any())
             return;
 
         _held = true;

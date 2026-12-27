@@ -1,15 +1,16 @@
-<DefaultWindow xmlns="https://spacestation14.io"
-               xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
-               xmlns:construction="clr-namespace:Content.Client.Construction.UI"
-               Title="{Loc moshpit-construction-recent}" Resizable="False">
-    <BoxContainer Orientation="Vertical">
-        <Control MinSize="200 200">
-            <controls:RadialContainer Name="Wheel" InitialRadius="42"/>
-            <BoxContainer Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Label Name="EmptyLabel" Access="Internal" Text="{Loc moshpit-construction-empty}" Align="Center"/>
-                <Button Name="ExpandButton" Access="Internal" Text="{Loc moshpit-construction-expand}"/>
-            </BoxContainer>
-        </Control>
+<construction:RecentBuildsWindow xmlns="https://spacestation14.io"
+                                xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
+                                xmlns:construction="clr-namespace:Content.Client.Construction.UI"
+                                MouseFilter="Stop" Resizable="False" SetSize="286 286">
+    <controls:RadialContainer Name="Wheel" InitialRadius="50" InnerRadiusMultiplier="0.7" OuterRadiusMultiplier="1.3"/>
+    <Label Name="EmptyLabel" Access="Internal" Text="{Loc moshpit-construction-empty}"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0 22 0 0"/>
+    <BoxContainer Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Button Name="ExpandButton" Access="Internal" Text="{Loc moshpit-construction-expand}"/>
+        <BoxContainer Orientation="Horizontal" MinHeight="32">
+            <Label Text="{Loc moshpit-construction-drag}" Align="Center" HorizontalExpand="True"/>
+            <TextureButton Name="CloseButton" StyleClasses="windowCloseButton" VerticalAlignment="Center"/>
+        </BoxContainer>
         <construction:QuickBuildButton Name="QuickBuildToggle" Access="Internal"/>
     </BoxContainer>
-</DefaultWindow>
+</construction:RecentBuildsWindow>

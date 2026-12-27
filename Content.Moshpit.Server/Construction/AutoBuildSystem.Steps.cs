@@ -102,6 +102,8 @@ public sealed partial class AutoBuildSystem
                     Stop(job, Loc.GetString("quick-build-location"));
                 else
                 {
+                    if (!job.Announced)
+                        Status(job);
                     job.WaitUntil ??= _time.CurTime + TimeSpan.FromSeconds(6);
                     job.NextCheck = _time.CurTime + TimeSpan.FromSeconds(0.1);
                     job.Budget++;
@@ -325,7 +327,11 @@ public sealed partial class AutoBuildSystem
             return;
         }
         if (_delays.IsRunning(step.Delay))
+        {
+            if (!job.Announced)
+                Status(job);
             return;
+        }
         if (step.Anchoring != null || step.Panel != null)
         {
             var uid = job.Target!.Value;

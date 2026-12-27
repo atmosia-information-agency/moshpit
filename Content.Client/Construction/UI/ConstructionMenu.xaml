@@ -34,6 +34,7 @@
                         Text="{Loc construction-menu-history-select-next-recipe}" />
                 </Button>
             </BoxContainer>
+            <Button Name="CompactButton" Access="Public" Text="{Loc moshpit-construction-compact}" Margin="0 0 0 5"/>
             <controls:ListContainer Name="ListViewRecipes" Access="Public" Group="True" Toggle="True" VerticalExpand="True" />
             <ScrollContainer Name="GridViewRecipesScrollContainer" VerticalExpand="True" Access="Public" Visible="False">
                 <GridContainer Name="GridViewRecipes" Columns="5" Access="Public"/>
@@ -57,10 +58,7 @@
             </Control>
             <ItemList Name="RecipeStepList" Access="Public" VerticalExpand="True" Margin="0 0 0 5"/>
             <BoxContainer Orientation="Vertical">
-                <BoxContainer>
-                    <construction:QuickBuildButton Name="QuickBuildToggle" Access="Public" HorizontalExpand="True"/>
-                    <Button Name="CompactButton" Access="Public" Text="{Loc moshpit-construction-compact}"/>
-                </BoxContainer>
+                <construction:QuickBuildButton Name="QuickBuildToggle" Access="Public" HorizontalExpand="True"/>
                 <Button Name="BuildButton" Disabled="True" ToggleMode="True"
                         VerticalExpand="True" SizeFlagsStretchRatio="0.5"/>
                 <BoxContainer Orientation="Horizontal" VerticalExpand="True" SizeFlagsStretchRatio="0.5">

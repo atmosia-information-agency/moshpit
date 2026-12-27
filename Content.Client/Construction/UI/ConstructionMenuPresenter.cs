@@ -60,7 +60,9 @@ namespace Content.Client.Construction.UI
             get => _uiManager.GetActiveUIWidgetOrNull<GameTopMenuBar>()?.CraftingButton.Visible == true;
             set
             {
-                _uiManager.GetActiveUIWidget<GameTopMenuBar>().CraftingButton.Visible = value;
+                var button = _uiManager.GetActiveUIWidget<GameTopMenuBar>().CraftingButton;
+                button.Visible = value;
+                button.ToolTip = Loc.GetString("moshpit-construction-hud-hint");
                 if (!value)
                     WindowOpen = false;
             }

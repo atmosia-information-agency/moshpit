@@ -58,6 +58,7 @@ public sealed partial class AutoBuildSystem : EntitySystem
         public Direction Direction;
         public EntityUid? Target;
         public int Token;
+        public bool Announced;
         public Queue<Job> Queue = new();
         public TimeSpan? WaitUntil;
         public TimeSpan NextCheck;
@@ -164,11 +165,14 @@ public sealed partial class AutoBuildSystem : EntitySystem
     {
         _jobs.Add(job.User, job);
         job.Token = ++_token;
-        Status(job);
     }
 
-    private void Status(Job job) => RaiseNetworkEvent(new BuildStatusEvent(job.Token, job.Label,
-        job.Queue.Count + 1), job.Session.Channel);
+    // A single instant craft never needs a panel. Only announce actual waits, choices and queues.
+    private void Status(Job job)
+    {
+        job.Announced = true;
+        RaiseNetworkEvent(new BuildStatusEvent(job.Token, job.Label, job.Queue.Count + 1), job.Session.Channel);
+    }
 
     private void OnCancel(BuildCancelEvent ev, EntitySessionEventArgs args)
     {
@@ -191,7 +195,8 @@ public sealed partial class AutoBuildSystem : EntitySystem
             if (next.Ghost == null || ev.Ghost != null && ev.Ghost != next.Ghost)
                 job.Queue.Enqueue(next);
         }
-        Status(job);
+        if (job.Announced)
+            Status(job);
     }
 
     private void Stop(Job job, string? error = null, bool success = false)
@@ -214,9 +219,11 @@ public sealed partial class AutoBuildSystem : EntitySystem
         {
             next.Queue = job.Queue;
             Start(next);
+            Status(next);
             return;
         }
-        RaiseNetworkEvent(new BuildStatusEvent(job.Token, string.Empty, 0), job.Session.Channel);
+        if (job.Announced)
+            RaiseNetworkEvent(new BuildStatusEvent(job.Token, string.Empty, 0), job.Session.Channel);
     }
 
     public override void Update(float frameTime)

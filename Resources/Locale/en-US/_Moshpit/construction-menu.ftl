@@ -2,9 +2,12 @@ moshpit-construction-quickbuild-on = Quickbuild on
 moshpit-construction-quickbuild-off = Quickbuild off
 moshpit-construction-quickbuild-hint = Enable to build with carried materials and tools.
     Disable to place ghosts and build by hand.
-moshpit-construction-compact = Recent
-moshpit-construction-compact-hint = Show recent builds. Hold { $key } for a temporary wheel at the cursor.
-moshpit-construction-recent = Recent builds
+moshpit-construction-compact = Recent builds wheel
+moshpit-construction-wheel-shortcut = Recent builds wheel · Hold { $key }
+moshpit-construction-compact-hint = Click to keep your last 12 builds open in a wheel.
+    Right-click a slot to pin a recipe.
+moshpit-construction-hud-hint = Open construction. Hold the shortcut key for the recent builds wheel at your cursor.
+moshpit-construction-drag = Drag to move
 moshpit-construction-empty = No builds yet
 moshpit-construction-expand = Catalogue
 moshpit-construction-brush = Place structure

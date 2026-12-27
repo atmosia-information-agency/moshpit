@@ -135,6 +135,7 @@ and identify the builder's accepted recipes for local history. The legacy `Const
 path still handles manual construction and sends recipe acknowledgements to the builder alone.
 
 `Content.Moshpit.Server/Construction/AutoBuildSystem` owns the queue, part selection and material checks.
+Only send status for waits, part choices and queued work. A single instant craft never opens the panel.
 It reads existing construction graphs and rechecks the current step, inventory and placement before committing.
 The ordinary graph actions and node changes remain in the upstream system. `ConstructionSystem.Interactions.cs`
 exposes `CompleteStep` so a successful automated action and a manual interaction advance through the same

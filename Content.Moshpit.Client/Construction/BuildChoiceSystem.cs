@@ -84,7 +84,7 @@ public sealed partial class BuildChoiceSystem : EntitySystem
                 RaiseNetworkEvent(new BuildCancelEvent(token));
             };
             var row = new BoxContainer { SeparationOverride = 8, Children = { label, cancel } };
-            var panel = new PanelContainer { StyleClasses = { StyleClass.PanelDark }, Children = { row } };
+            var panel = new PanelContainer { Name = "QuickBuildStatus", StyleClasses = { StyleClass.PanelDark }, Children = { row } };
             LayoutContainer.SetAnchorPreset(panel, LayoutContainer.LayoutPreset.CenterTop);
             LayoutContainer.SetGrowHorizontal(panel, LayoutContainer.GrowDirection.Both);
             LayoutContainer.SetMarginTop(panel, 64);

@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Content.Client.Construction;
 using Content.Client.UserInterface.Controls;
 using Content.IntegrationTests.Tests.Interaction;
@@ -19,6 +20,7 @@ using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Verbs;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
 using Robust.Shared.Maths;
 
 namespace Content.IntegrationTests.Tests.Moshpit;
@@ -298,6 +300,9 @@ public sealed class AutoBuildTest : InteractionTest
             screw = Store("Screwdriver");
             board = Store("IDComputerCircuitboard");
         });
+        await PressKey(ContentKeyFunctions.OpenCraftingMenu);
+        await ClickControl<ConstructionMenu>("CompactButton");
+        var wheel = GetWindow<RecentBuildsWindow>();
         await Place("Computer");
         await RunSeconds(5);
         await Server.WaitAssertion(() =>
@@ -307,11 +312,19 @@ public sealed class AutoBuildTest : InteractionTest
             Assert.That(SComp<TransformComponent>(Built("ComputerFrame").Single()).Anchored);
         });
         var picker = GetWindow<SimpleRadialMenu>();
+        await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Down);
+        await RunSeconds(0.5f);
+        Assert.That(wheel.IsOpen && picker.IsOpen);
+        Assert.That(wheel.GetPositionInParent(), Is.LessThan(picker.GetPositionInParent()));
+        await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Up);
         var option = Descendants(picker).OfType<RadialMenuButton>().Single();
         if (cancel)
             await Client.WaitPost(picker.Close);
         else
             await ClickControl(option);
+        Assert.That(wheel.IsOpen);
+        await ClickControl<RecentBuildsWindow>("ExpandButton");
+        await PressKey(ContentKeyFunctions.OpenCraftingMenu);
         await RunSeconds(4);
         await Server.WaitAssertion(() =>
         {
@@ -404,6 +417,44 @@ public sealed class AutoBuildTest : InteractionTest
     }
 
     [Test]
+    public async Task OnlyTimedWorkShowsProgressForOneRecipe()
+    {
+        await Server.WaitAssertion(() => Store("SheetSteel10"));
+        var panels = 0;
+        void OnChildAdded(Control child)
+        {
+            if (child.Name == "QuickBuildStatus")
+                panels++;
+        }
+
+        // Count actual additions to catch even a panel that closed within the same frame.
+        await Client.WaitPost(() => UiMan.WindowRoot.OnChildAdded += OnChildAdded);
+        try
+        {
+            await Client.WaitPost(() => CConSys.TryStartItemConstruction("MetalRod"));
+            await RunTicks(15);
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(CConSys.RecentBuilds[0].PrototypeId, Is.EqualTo("MetalRod"));
+                Assert.That(panels, Is.Zero);
+            });
+            await Place("Wall");
+            await RunSeconds(0.5f);
+            await Client.WaitAssertion(() => Assert.That(panels, Is.EqualTo(1)));
+            await RunSeconds(4);
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(panels, Is.EqualTo(1));
+                Assert.That(UiMan.WindowRoot.Children.Any(c => c.Name == "QuickBuildStatus"), Is.False);
+            });
+        }
+        finally
+        {
+            await Client.WaitPost(() => UiMan.WindowRoot.OnChildAdded -= OnChildAdded);
+        }
+    }
+
+    [Test]
     public async Task CatalogueAndWheel()
     {
         EntityUid steel = default;
@@ -411,16 +462,63 @@ public sealed class AutoBuildTest : InteractionTest
         await Client.WaitPost(() => CConSys.TryStartItemConstruction("MetalRod"));
         await RunTicks(15);
         await PressKey(ContentKeyFunctions.OpenCraftingMenu);
+        var wheelButton = GetWindow<ConstructionMenu>().CompactButton;
+        Assert.That(wheelButton.Text, Does.Contain("Recent builds wheel").And.Contain("Hold"));
         await ClickControl<ConstructionMenu>("CompactButton");
         await ClickControl<RecentBuildsWindow>("QuickBuildToggle");
         Assert.That(CConSys.QuickBuild, Is.False);
         await ClickControl<RecentBuildsWindow>("QuickBuildToggle");
-        var slot = GetControlFromField<Control>("Wheel", GetWindow<RecentBuildsWindow>()).GetChild(0);
+        var wheel = GetWindow<RecentBuildsWindow>();
+        var ring = GetControlFromField<RadialContainer>("Wheel", wheel);
+        var slot = ring.GetChild(0);
         await ClickControl(slot, EngineKeyFunctions.UIRightClick);
         Assert.That(CConSys.RecentBuilds[0].Pinned);
+        await ClickControl(slot, ContentKeyFunctions.AltActivateItemInWorld);
+        await RunTicks(12);
+        await Server.WaitAssertion(() => Assert.That(Stack.GetCount(steel), Is.EqualTo(9)));
         await ClickControl(slot);
         await RunTicks(12);
         await Server.WaitAssertion(() => Assert.That(Stack.GetCount(steel), Is.EqualTo(8)));
+        await Client.WaitAssertion(() =>
+        {
+            var recipes = CProtoMan.EnumeratePrototypes<ConstructionPrototype>()
+                .Where(p => p.ID != "MetalRod" && !p.Hide && CConSys.TryGetRecipePrototype(p.ID, out _)).Take(12).ToArray();
+            foreach (var recipe in recipes)
+                CConSys.RecordBuild(recipe.ID);
+            Assert.That(CConSys.RecentBuilds[0], Is.EqualTo(("MetalRod", true)));
+            Assert.That(CConSys.RecentBuilds.Skip(1).Select(slot => slot.PrototypeId),
+                Is.EqualTo(recipes.Reverse().Take(11).Select(p => p.ID)));
+            Assert.That(ring.ChildCount, Is.EqualTo(12));
+            Assert.That(ring.CalculatedRadius, Is.Positive);
+            var center = wheel.Size / 2;
+            Control? Hit(Vector2 point) => UiMan.MouseGetControl(
+                new ScreenCoordinates(wheel.GlobalPixelPosition + point * wheel.UIScale, wheel.Window!.Id));
+            Assert.That(Hit(center), Is.SameAs(wheel));
+            Assert.That(Hit(Vector2.One)?.GetSelfAndLogicalAncestors(), Does.Not.Contain(wheel));
+            foreach (var sector in ring.Children)
+            {
+                var direction = Vector2.Normalize(sector.Position + sector.Size / 2 - center);
+                // Both points lie outside the icon, within the full clickable wedge.
+                Assert.That(Hit(center + direction * (ring.CalculatedRadius * ring.InnerRadiusMultiplier + 4)), Is.SameAs(sector));
+                Assert.That(Hit(center + direction * (ring.CalculatedRadius * ring.OuterRadiusMultiplier - 4)), Is.SameAs(sector));
+            }
+        });
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(UiMan.KeyboardFocused, Is.Null);
+            wheel.MoveWithinScreen(new Vector2(-20, -40));
+            Assert.That(wheel.Position, Is.EqualTo(Vector2.Zero));
+            wheel.MoveWithinScreen(new Vector2(30, 60));
+        });
+        var saved = wheel.Position;
+        await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Down);
+        await RunSeconds(0.5f);
+        await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Up);
+        Assert.That(wheel.IsOpen);
+        Assert.That(wheel.Position, Is.EqualTo(saved));
+        await ClickControl<RecentBuildsWindow>("CloseButton");
+        await PressKey(ContentKeyFunctions.OpenCraftingMenu);
+        Assert.That(GetWindow<RecentBuildsWindow>().Position, Is.EqualTo(saved));
         await ClickControl<RecentBuildsWindow>("ExpandButton");
         await PressKey(ContentKeyFunctions.OpenCraftingMenu);
         await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Down);

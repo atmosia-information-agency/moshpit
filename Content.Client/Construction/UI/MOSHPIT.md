@@ -4,11 +4,16 @@
 movement and placement in every mode. Search takes focus only when clicked. Enter releases it. The existing
 `OpenCraftingMenu` binding forwards both key states from `ConstructionSystem.cs` to the presenter. Tap to
 toggle the last view or hold for 300 ms to bring the wheel to the cursor until release. Switching views
-preserves the current placement brush and the wheel's saved position.
+preserves the current placement brush and the wheel's saved position. Keep the wheel button above the
+recipe list. The presenter shows the current binding on the button and explains the hold gesture in the
+hammer tooltip, so players can discover the wheel without opening a separate help screen.
 
 `ConstructionMenuPresenter.QuickBuild.cs` connects the two `QuickBuildButton`s to `ConstructionSystem.QuickBuild`
-(default on). `RecentBuildsWindow` uses a draggable window, `RadialContainer` and recipe sprites. A click
-crafts an item once or selects a structure for the existing placement system. Right-click fixes a slot in place.
+(default on). `RecentBuildsWindow` uses the native `RadialContainer` and `RadialMenuButtonWithSector` in a
+frameless `BaseWindow`. Keep the whole translucent wedge clickable. Its center grip moves the wheel, and
+transparent corners pass input through. The standard `RadialMenu` outer button would capture outside clicks.
+An open parts picker takes priority over the hold gesture. Left-click crafts an item once or selects a
+structure for placement. Right-click fixes a slot in place.
 The catalogue keeps its recipe guide, favorites and browsing history. Start placement once per selection.
-`ConstructionSystem.QuickBuild.cs` tracks up to eight distinct recipes from server acknowledgements, with
+`ConstructionSystem.QuickBuild.cs` tracks up to 12 distinct recipes from server acknowledgements, with
 pinned positions preserved. Keep this separate from recipes the player has merely browsed.

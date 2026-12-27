@@ -4,7 +4,7 @@ public sealed partial class ConstructionSystem
 {
     public bool QuickBuild { get; set; } = true;
 
-    internal const int RecentBuildLimit = 8;
+    internal const int RecentBuildLimit = 12;
     private readonly (string? PrototypeId, bool Pinned)[] _recentBuilds = new (string?, bool)[RecentBuildLimit];
     internal IReadOnlyList<(string? PrototypeId, bool Pinned)> RecentBuilds => _recentBuilds;
     internal event Action? RecentBuildsChanged;
