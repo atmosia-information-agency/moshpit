@@ -1,13 +1,21 @@
 #nullable enable
 using System.Linq;
 using System.Numerics;
+using Content.Moshpit.Server.SpaceBlock;
 using Content.Moshpit.Shared.SpaceBlock;
+using Content.Server.Construction.Components;
 using Content.Server.GameTicking;
+using Content.Shared.CombatMode;
+using Content.Shared.Construction.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Materials.OreSilo;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 
@@ -15,6 +23,95 @@ namespace Content.IntegrationTests.Tests.Moshpit;
 
 public sealed partial class SpaceBlockTest
 {
+    private async Task StartDefenseRound()
+    {
+        await Server.AddDummySession();
+        await RunUntilSynced();
+        await Server.WaitPost(() =>
+        {
+            var ticker = Server.System<ServerGameTicker>();
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunTicksSync(5);
+    }
+
+    [Test]
+    public async Task StarterProductionIsFixedAndIndestructible()
+    {
+        await StartDefenseRound();
+        await Server.WaitAssertion(() =>
+        {
+            foreach (var member in Match.Members.Values)
+            {
+                var home = Match.Base(member.Team);
+                var machines = SEntMan.AllEntities<SpaceBlockLatheComponent>().Select(e => e.Owner)
+                    .Concat(SEntMan.AllEntities<OreSiloComponent>().Select(e => e.Owner))
+                    .Where(uid => SComp<TransformComponent>(uid).GridUid == home.Grid).ToArray();
+                Assert.That(machines, Has.Length.EqualTo(9));
+                foreach (var machine in machines)
+                {
+                    var name = Prototype(machine);
+                    Assert.That(SComp<TransformComponent>(machine).Anchored, Is.True, name);
+                    Assert.That(SEntMan.HasComponent<AnchorableComponent>(machine), Is.False, name);
+                    Assert.That(SEntMan.HasComponent<ConstructionComponent>(machine), Is.False, name);
+                    Assert.That(Hit(machine, Local.Body!.Value, 5000), Is.False, name);
+                    Assert.That(Hit(machine, Enemy.Body!.Value, 5000), Is.False, name);
+                }
+            }
+
+            // A replacement built from an ordinary board must still behave like a regular machine.
+            var lathe = SSpawnAtPosition("Autolathe", new EntityCoordinates(Match.Red.Grid, 4.5f, 4.5f));
+            Assert.That(SEntMan.HasComponent<AnchorableComponent>(lathe), Is.True);
+            Assert.That(SEntMan.HasComponent<ConstructionComponent>(lathe), Is.True);
+            Assert.That(Hit(lathe, Local.Body!.Value, 50), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task DestroySentryBeforeHub()
+    {
+        await StartDefenseRound();
+        await Server.WaitAssertion(() =>
+        {
+            var home = Match.Base(Local.Team);
+            var raider = Enemy.Body!.Value;
+            var target = SComp<TransformComponent>(home.Sentry).Coordinates;
+            var position = target.Offset(Vector2.UnitX * 2);
+            var transform = Server.System<SharedTransformSystem>();
+            transform.SetCoordinates(Local.Body!.Value, target.Offset(-Vector2.UnitX * 3));
+            transform.SetCoordinates(raider, position);
+
+            // Leave one point of health and verify a boarder's bullet can hit the powered sentry.
+            Assert.That(Hit(home.Sentry, raider, 299), Is.True);
+            Assert.That(SEntMan.IsQueuedForDeletion(home.Sentry), Is.False);
+            var pistol = SSpawnAtPosition("WeaponPistolMk58", position);
+            Assert.That(Server.System<SharedHandsSystem>().TryPickup(raider, pistol), Is.True);
+            Server.System<SharedGunSystem>().UseChambered(pistol, SComp<ChamberMagazineAmmoProviderComponent>(pistol), raider);
+            Server.System<SharedCombatModeSystem>().SetInCombatMode(raider, true);
+        });
+        await RunSeconds(0.5f); // Drawing a pistol starts its firing cooldown.
+        await Server.WaitAssertion(() =>
+        {
+            var raider = Enemy.Body!.Value;
+            var sentry = Match.Base(Local.Team).Sentry;
+            var guns = Server.System<SharedGunSystem>();
+            Assert.That(guns.TryGetGun(raider, out var gun), Is.True);
+            Assert.That(guns.AttemptShoot(raider, gun, SComp<TransformComponent>(sentry).Coordinates, sentry), Is.True);
+        });
+        await RunSeconds(4);
+        await Server.WaitAssertion(() =>
+        {
+            var home = Match.Base(Local.Team);
+            Assert.That(SEntMan.Deleted(home.Sentry), Is.True);
+            Assert.That(SEntMan.Deleted(home.Hub), Is.False);
+            Assert.That(home.Lost, Is.False);
+            Assert.That(Match.Deadline, Is.Null);
+            Assert.That(Server.System<MobStateSystem>().IsAlive(Enemy.Body!.Value), Is.True);
+        });
+    }
+
     [Test]
     public async Task SpaceBlockDefense()
     {

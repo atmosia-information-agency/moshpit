@@ -110,7 +110,8 @@ such as heating or specialized assemblies still require manual interaction. Exam
 Each platform starts with an empty **material silo** in the middle of the north row. Load it with a stack
 or feed a linked lathe directly. All eight [starting machines](../../Resources/Prototypes/_Moshpit/spaceblock_lathes.yml)
 share the deposited materials. Each machine sees the materials its recipes use. The hub's steel for purchases
-stays separate. The silo and starting machines work without external power.
+stays separate. The silo and all eight starting machines work without external power. They are fixed to the
+platform and immune to damage and dismantling. Machines built during the round follow normal rules.
 
 Click a machine with an empty hand to browse its full stock catalogue, including research and emag packs.
 Advanced ingredients come from wrecks. You can run out of a material even while a recipe stays visible.
@@ -182,7 +183,8 @@ signatures late in the match. Preserve the initial search.
 Place two premapped platforms in a finite region of otherwise empty space. Randomize absolute positions,
 relative bearing and hub separation within configured bounds. Give both teams equivalent layouts, starting
 materials, lathes and spawn access. The starting platforms can move. Their original floor tiles are
-indestructible. Structures on those tiles, including the hub, and player-built extensions can be destroyed.
+indestructible. The starting production line is protected. The hub, sentry, perimeter walls, doors and
+player-built extensions can all be destroyed independently.
 
 Leave the enemy location unknown. Check GPS, navigation displays, map origins, station names, research server
 lists, radio messages and spectator views for accidental clues. A player should be able to infer a base's

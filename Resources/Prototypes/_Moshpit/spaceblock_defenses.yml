@@ -59,7 +59,7 @@
   parent: BaseStructure
   id: MoshpitSpaceBlockSentry
   name: hub sentry
-  description: Tracks enemy boarders inside the perimeter. Destroy the hub to shut it down.
+  description: Tracks enemy boarders inside the perimeter. Destroy the sentry directly or knock out its hub to cut power.
   components:
   - type: InteractionOutline
   - type: Fixtures

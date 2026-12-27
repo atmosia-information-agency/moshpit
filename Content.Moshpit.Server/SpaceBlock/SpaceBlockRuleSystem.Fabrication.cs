@@ -1,7 +1,9 @@
 using System;
 using Content.Moshpit.Shared.SpaceBlock;
+using Content.Server.Construction.Components;
 using Content.Server.Destructible;
 using Content.Shared.ActionBlocker;
+using Content.Shared.Construction.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.GameTicking;
@@ -15,6 +17,7 @@ using Content.Shared.Stacks;
 using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.UserInterface;
+using Content.Shared.Wires;
 using Robust.Server.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
@@ -22,6 +25,9 @@ using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager.Attributes;
 
 namespace Content.Moshpit.Server.SpaceBlock;
+
+[RegisterComponent]
+public sealed partial class SpaceBlockStarterMachineComponent : Component;
 
 [RegisterComponent]
 public sealed partial class SpaceBlockLatheComponent : Component
@@ -45,11 +51,21 @@ public sealed partial class SpaceBlockRuleSystem
 
     private void InitializeFabrication()
     {
+        SubscribeLocalEvent<SpaceBlockStarterMachineComponent, MapInitEvent>(SecureStarterMachine);
         SubscribeLocalEvent<SpaceBlockLatheComponent, LatheGetRecipesEvent>(UnlockRecipes);
         SubscribeLocalEvent<SpaceBlockHubComponent, ActivatableUIOpenAttemptEvent>(OnOpenAttempt);
         SubscribeLocalEvent<SpaceBlockHubComponent, BeforeActivatableUIOpenEvent>(OnBeforeOpen);
         SubscribeLocalEvent<SpaceBlockHubComponent, SpaceBlockOrder>(OnOrder);
         SubscribeLocalEvent<SpaceBlockHubComponent, DamageDealtEvent>(OnHubDamage, after: [typeof(DamageableSystem)]);
+    }
+
+    private void SecureStarterMachine(Entity<SpaceBlockStarterMachineComponent> machine, ref MapInitEvent args)
+    {
+        // Both manual work and Quickbuild use the inherited construction graph. Keeping the
+        // machine and its internal parts intact also preserves the map's original silo links.
+        RemCompDeferred<ConstructionComponent>(machine);
+        RemCompDeferred<AnchorableComponent>(machine);
+        RemCompDeferred<WiresPanelComponent>(machine);
     }
 
     // Let the upstream lathe check materials and run the queue. Unlock the same packs for

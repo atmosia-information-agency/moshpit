@@ -1,93 +1,83 @@
 - type: entity
-  parent: MachineMaterialSilo
-  id: MoshpitSpaceBlockSilo
-  description: Load materials here to supply all eight starting machines on this platform.
+  abstract: true
+  id: MoshpitSpaceBlockStarterMachine
   components:
   - type: ApcPowerReceiver
     needsPower: false
+  - type: Godmode
+  - type: SpaceBlockStarterMachine
+
+- type: entity
+  parent: [MoshpitSpaceBlockStarterMachine, MachineMaterialSilo]
+  id: MoshpitSpaceBlockSilo
+  description: Load materials here to supply all eight starting machines on this platform.
 
 # Keep each machine's normal catalogue and add only recipes missing from its packs.
 - type: entity
-  parent: Autolathe
+  parent: [MoshpitSpaceBlockStarterMachine, Autolathe]
   id: MoshpitSpaceBlockToolLathe
   name: tool lathe
   description: Makes tools and supplies. Salvage gold from a drydock to print a grappling gun.
   components:
-  - type: ApcPowerReceiver
-    needsPower: false
   - type: SpaceBlockLathe
     extraPacks: [SpaceBlockTools]
 
 - type: entity
-  parent: UniformPrinter
+  parent: [MoshpitSpaceBlockStarterMachine, UniformPrinter]
   id: MoshpitSpaceBlockOutfitter
   name: field outfitter
   description: Load cloth to sew backpacks, boots, gloves and uniforms.
   components:
-  - type: ApcPowerReceiver
-    needsPower: false
   - type: SpaceBlockLathe
     extraPacks: [SpaceBlockClothing]
 
 - type: entity
-  parent: SecurityTechFab
+  parent: [MoshpitSpaceBlockStarterMachine, SecurityTechFab]
   id: MoshpitSpaceBlockArmory
   name: weapons lathe
   description: Prints loaded Mk 58 pistols, magazines, grenades and advanced weapons.
   components:
-  - type: ApcPowerReceiver
-    needsPower: false
   - type: SpaceBlockLathe
     extraPacks: [SpaceBlockArmory]
 
 - type: entity
-  parent: Protolathe
+  parent: [MoshpitSpaceBlockStarterMachine, Protolathe]
   id: MoshpitSpaceBlockProtolathe
   name: protolathe
   description: Prints advanced equipment from salvaged materials.
   components:
-  - type: ApcPowerReceiver
-    needsPower: false
   - type: SpaceBlockLathe
 
 - type: entity
-  parent: CircuitImprinter
+  parent: [MoshpitSpaceBlockStarterMachine, CircuitImprinter]
   id: MoshpitSpaceBlockCircuitImprinter
   name: circuit imprinter
   description: Prints circuit boards for machines and computers.
   components:
-  - type: ApcPowerReceiver
-    needsPower: false
   - type: SpaceBlockLathe
 
 - type: entity
-  parent: MedicalTechFab
+  parent: [MoshpitSpaceBlockStarterMachine, MedicalTechFab]
   id: MoshpitSpaceBlockMedical
   name: medical techfab
   description: Prints medical equipment and supplies.
   components:
-  - type: ApcPowerReceiver
-    needsPower: false
   - type: SpaceBlockLathe
 
 - type: entity
-  parent: ExosuitFabricator
+  parent: [MoshpitSpaceBlockStarterMachine, ExosuitFabricator]
   id: MoshpitSpaceBlockExosuit
   name: exosuit fabricator
   description: Prints mech parts and robotics equipment.
   components:
-  - type: ApcPowerReceiver
-    needsPower: false
   - type: SpaceBlockLathe
 
 - type: entity
-  parent: CutterMachine
+  parent: [MoshpitSpaceBlockStarterMachine, CutterMachine]
   id: MoshpitSpaceBlockCutter
   name: tile cutter
   description: Cuts materials into floor tiles.
   components:
-  - type: ApcPowerReceiver
-    needsPower: false
   - type: SpaceBlockLathe
 
 - type: latheRecipePack
