@@ -557,6 +557,8 @@ public sealed class AutoBuildTest : InteractionTest
         var saved = wheel.Position;
         await ClickControl<RecentBuildsWindow>("CloseButton");
         await PressKey(ContentKeyFunctions.OpenCraftingMenu);
+        Assert.That(UiMan.WindowRoot.Children.OfType<RecentBuildsWindow>(), Is.Empty);
+        await ClickControl<ConstructionMenu>("CompactButton");
         Assert.That(GetWindow<RecentBuildsWindow>().Position, Is.EqualTo(saved));
         await ClickControl<RecentBuildsWindow>("ExpandButton");
         await PressKey(ContentKeyFunctions.OpenCraftingMenu);
@@ -574,7 +576,8 @@ public sealed class AutoBuildTest : InteractionTest
         await PressKey(ContentKeyFunctions.OpenCraftingMenu);
         Assert.That(UiMan.WindowRoot.Children.OfType<RecentBuildsWindow>(), Is.Empty);
         await PressKey(ContentKeyFunctions.OpenCraftingMenu);
-        await ClickControl<RecentBuildsWindow>("ExpandButton");
+        Assert.That(GetWindow<ConstructionMenu>().IsOpen);
+        Assert.That(UiMan.WindowRoot.Children.OfType<RecentBuildsWindow>(), Is.Empty);
         await PressKey(ContentKeyFunctions.OpenCraftingMenu);
 
         async Task HoldAndRelease()

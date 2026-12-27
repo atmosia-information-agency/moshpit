@@ -3,9 +3,9 @@
 `ConstructionMenu.xaml`, its code-behind and `ConstructionMenuPresenter` keep the catalogue usable alongside
 movement and placement in every mode. Search takes focus only when clicked. Enter releases it. The existing
 `OpenCraftingMenu` binding forwards both key states from `ConstructionSystem.cs` to the presenter. Tap to
-toggle the last view. Holding for 300 ms switches to the wheel at the cursor and consumes the pending tap.
+close either view or open the full catalogue. The presenter never remembers the wheel as the default view. Holding for 300 ms switches to the wheel at the cursor and consumes the pending tap.
 Releasing the key leaves the wheel in place so players can use it without holding a key. Closing the wheel saves its
-position for the next tap. Switching views preserves the current placement brush. Keep the wheel button above the
+position for the catalogue’s wheel button. Switching views preserves the current placement brush. Keep the wheel button above the
 recipe list. The presenter shows the current binding on the button and explains the hold gesture in the
 hammer tooltip, so players can discover the wheel without opening a separate help screen.
 

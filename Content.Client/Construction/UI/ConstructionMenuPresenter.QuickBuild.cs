@@ -18,7 +18,6 @@ internal sealed partial class ConstructionMenuPresenter
 {
     [Dependency] private IInputManager _input = default!;
 
-    private bool _compact;
     private bool _cataloguePositioned;
     private Vector2? _wheelPosition;
     private CancellationTokenSource? _pendingHold;
@@ -36,35 +35,22 @@ internal sealed partial class ConstructionMenuPresenter
                 return;
             }
 
-            if (_compact)
-            {
-                RefreshWheel();
-                if (_wheelPosition is { } position)
-                {
-                    _recentView.Open();
-                    _recentView.MoveWithinScreen(position);
-                }
-                else
-                    _recentView.OpenCenteredLeft();
-            }
+            _recentView.Close();
+            if (_selected != null)
+                PopulateInfo(_selected);
+
+            _constructionView.CompactButton.Text = _input.TryGetKeyBinding(ContentKeyFunctions.OpenCraftingMenu, out var binding)
+                ? Loc.GetString("moshpit-construction-wheel-shortcut", ("key", binding.GetKeyString()))
+                : Loc.GetString("moshpit-construction-compact");
+            _constructionView.CompactButton.ToolTip = Loc.GetString("moshpit-construction-compact-hint");
+            if (_constructionView.IsOpen)
+                _constructionView.MoveToFront();
+            else if (_cataloguePositioned)
+                _constructionView.Open();
             else
             {
-                if (_selected != null)
-                    PopulateInfo(_selected);
-
-                _constructionView.CompactButton.Text = _input.TryGetKeyBinding(ContentKeyFunctions.OpenCraftingMenu, out var binding)
-                    ? Loc.GetString("moshpit-construction-wheel-shortcut", ("key", binding.GetKeyString()))
-                    : Loc.GetString("moshpit-construction-compact");
-                _constructionView.CompactButton.ToolTip = Loc.GetString("moshpit-construction-compact-hint");
-                if (_constructionView.IsOpen)
-                    _constructionView.MoveToFront();
-                else if (_cataloguePositioned)
-                    _constructionView.Open();
-                else
-                {
-                    _constructionView.OpenCenteredLeft();
-                    _cataloguePositioned = true;
-                }
+                _constructionView.OpenCenteredLeft();
+                _cataloguePositioned = true;
             }
 
             SyncHudButton();
@@ -79,18 +65,8 @@ internal sealed partial class ConstructionMenuPresenter
             _wheelPosition = _recentView.Position;
             SyncHudButton();
         };
-        _constructionView.CompactButton.OnPressed += _ =>
-        {
-            _constructionView.Close();
-            _compact = true;
-            WindowOpen = true;
-        };
-        _recentView.ExpandButton.OnPressed += _ =>
-        {
-            _recentView.Close();
-            _compact = false;
-            WindowOpen = true;
-        };
+        _constructionView.CompactButton.OnPressed += _ => OpenWheel(atCursor: false);
+        _recentView.ExpandButton.OnPressed += _ => WindowOpen = true;
         _constructionView.QuickBuildToggle.OnToggled += args => SetQuickBuild(args.Pressed);
         _recentView.QuickBuildToggle.OnToggled += args => SetQuickBuild(args.Pressed);
         _recentView.BuildRequested += BuildRecent;
@@ -124,7 +100,7 @@ internal sealed partial class ConstructionMenuPresenter
 
             CancelHold();
             _pendingHold = new CancellationTokenSource();
-            Timer.Spawn(300, OpenHeldWheel, _pendingHold.Token);
+            Timer.Spawn(300, () => OpenWheel(atCursor: true), _pendingHold.Token);
         }
         else if (_pendingHold != null)
         {
@@ -140,17 +116,27 @@ internal sealed partial class ConstructionMenuPresenter
         _pendingHold = null;
     }
 
-    private void OpenHeldWheel()
+    private void OpenWheel(bool atCursor)
     {
         CancelHold();
-        if (!CraftingAvailable || _uiManager.WindowRoot.Children.OfType<RadialMenu>().Any())
+        if (!CraftingAvailable || (atCursor && _uiManager.WindowRoot.Children.OfType<RadialMenu>().Any()))
             return;
 
         _constructionView.Close();
-        _compact = true;
         RefreshWheel();
-        _recentView.OpenCenteredAt(_input.MouseScreenPosition.Position / _uiManager.WindowRoot.PixelSize);
-        _recentView.MoveToFront();
+        if (atCursor)
+        {
+            _recentView.OpenCenteredAt(_input.MouseScreenPosition.Position / _uiManager.WindowRoot.PixelSize);
+            _recentView.MoveToFront();
+        }
+        else if (_wheelPosition is { } position)
+        {
+            _recentView.Open();
+            _recentView.MoveWithinScreen(position);
+        }
+        else
+            _recentView.OpenCenteredLeft();
+
         SyncHudButton();
     }
 

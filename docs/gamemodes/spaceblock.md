@@ -89,7 +89,7 @@ way to deposit products back into the hub for credit.
 
 ### Quickbuild
 
-**Tap G** to toggle your last construction view. **Hold G** to bring the recent builds wheel to your cursor.
+**Tap G** to open the full catalogue or close either construction view. **Hold G** to bring the recent builds wheel to your cursor.
 It stays open when you release G. You can also click **Recent builds wheel** above the recipes.
 Drag the center grip to move it. Tap G or click the close button to dismiss it.
 The client remembers up to 12 recent builds and their pins across Moshpit servers and characters.
