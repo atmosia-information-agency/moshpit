@@ -6,7 +6,8 @@ See the [README](README.md) for the project overview, game modes and local setup
 
 `README.md` replaces the upstream project introduction, community links, contribution policies and clone
 instructions with Moshpit's mode index and local launch commands. This directs readers to the fork's own
-projects and configuration. When merging WizDen, check for changes to setup requirements, attribution and
+projects and configuration. The launch guide follows the SpaceBlock default in `moshpit.toml` and links to
+the Button Race override for solo testing. When merging WizDen, check for changes to setup requirements, attribution and
 licensing. Keep the upstream credits and license notices current.
 
 Keep mode-specific design, playtest values and verification steps in [docs/gamemodes](docs/gamemodes/).
@@ -47,9 +48,13 @@ For example, a patch to `Content.Server/Voting/Managers/VoteManager.DefaultVotes
 
 ## Game modes and code organization
 
-Use SS14's lobby, game presets, map pools, game rules, and round cleanup. Each mode owns its player setup,
-objectives, win conditions, and results. Extract shared features when multiple modes need them. Keep match state
-on the server and make its lifetime explicit, including disconnects, respawns, and round cleanup.
+Use SS14's lobby, game presets, map pools, game rules, and round cleanup. Keep voting disabled until a second
+full mode exists. Run the mode vote during the lobby, before map loading, and limit choices to playable Moshpit
+modes. Button Race stays available for tests only.
+
+Each mode owns its player setup, objectives, win conditions, and results. Extract shared features when multiple
+modes need them. Keep match state on the server and make its lifetime explicit, including disconnects, respawns,
+and round cleanup.
 
 Follow the useful part of [Goobstation's module design](https://github.com/Goob-Station/Goob-Station).
 Keep fork gameplay in downstream client, shared, and server code. Put contracts needed by both upstream and

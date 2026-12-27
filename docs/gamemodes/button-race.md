@@ -1,7 +1,7 @@
 # Button Race
 
 Button Race exercises the [Moshpit](../../README.md) match lifecycle before [SpaceBlock](spaceblock.md).
-Follow the [local launch instructions](../../README.md#run-a-local-match) to start the server and client.
+Follow the [local launch instructions](../../README.md#run-a-local-match) with the server command below.
 
 ## Playing on Switchback
 
@@ -11,6 +11,13 @@ reaches the button in 60 seconds, the race ends without a winner. Results appear
 and remain available through the lobby. The next spawn closes the previous results window.
 
 ## Local configuration
+
+Override the default preset and map pool together for this test.
+
+```sh
+dotnet run --project Content.Moshpit.Server -- --config-file "$PWD/moshpit.toml" \
+  --cvar game.defaultpreset=MoshpitButtonRace --cvar game.map_pool=MoshpitRacePool
+```
 
 [`moshpit.toml`](../../moshpit.toml) binds to loopback, disables the status endpoint and preset voting, and clears the development map
 override so the preset can select Switchback. It also disables dungeon and shuttle preloading. The packaged

@@ -1,0 +1,196 @@
+using System;
+using System.Numerics;
+using Content.Moshpit.Shared.SpaceBlock;
+using Content.Server.Atmos.Components;
+using Content.Server.Body.Components;
+using Content.Server.GameTicking;
+using Content.Server.Mind;
+using Content.Shared.GameTicking;
+using Content.Shared.Ghost.Components;
+using Content.Shared.Preferences;
+using Content.Shared.Station.Systems;
+using Content.Shared.Temperature.Components;
+using Robust.Shared.GameObjects;
+using Robust.Shared.IoC;
+using Robust.Shared.Map;
+using Robust.Shared.Network;
+using Robust.Shared.Player;
+using Robust.Shared.Random;
+
+namespace Content.Moshpit.Server.SpaceBlock;
+
+public sealed partial class SpaceBlockRuleSystem
+{
+    [Dependency] private MindSystem _mind = default!;
+    [Dependency] private StationSpawningSystem _spawning = default!;
+
+    private void InitializePlayers()
+    {
+        SubscribeLocalEvent<RulePlayerSpawningEvent>(OnStartSpawning);
+        SubscribeLocalEvent<PlayerBeforeSpawnEvent>(OnLateJoin);
+        SubscribeLocalEvent<RefreshLateJoinAllowedEvent>(OnRefreshLateJoin);
+        SubscribeLocalEvent<PlayerAttachedEvent>(OnObserver);
+    }
+
+    private SpaceBlockRuleComponent? ActiveMatch()
+    {
+        var rules = QueryActiveRules();
+        return rules.MoveNext(out _, out var match, out _, out _) ? match : null;
+    }
+
+    private void OnStartSpawning(RulePlayerSpawningEvent args)
+    {
+        if (ActiveMatch() is not { } match)
+            return;
+
+        RobustRandom.Shuffle(args.PlayerPool);
+        foreach (var session in args.PlayerPool)
+        {
+            Join(match, session, args.Profiles[session.UserId]);
+            GameTicker.PlayerJoinGame(session);
+        }
+        args.PlayerPool.Clear();
+    }
+
+    private void OnRefreshLateJoin(RefreshLateJoinAllowedEvent args)
+    {
+        if (ActiveMatch() is { JoiningClosed: true })
+            args.Disallow();
+    }
+
+    private void OnLateJoin(PlayerBeforeSpawnEvent args)
+    {
+        if (args.Handled || ActiveMatch() is not { } match)
+            return;
+
+        args.Handled = true;
+        if (match.Members.ContainsKey(args.Player.UserId) || match.Cameras.ContainsKey(args.Player.UserId))
+            return;
+
+        // The lobby update can lag the destruction event by a tick.
+        if (match.JoiningClosed || Gone(match.Red.Hub) || Gone(match.Blue.Hub))
+        {
+            _ticker.SpawnObserver(args.Player);
+            return;
+        }
+
+        Join(match, args.Player, args.Profile);
+    }
+
+    private void Join(SpaceBlockRuleComponent match, ICommonSession player, HumanoidCharacterProfile profile)
+    {
+        var red = match.Red.Members < match.Blue.Members ||
+                  match.Red.Members == match.Blue.Members && RobustRandom.Prob(0.5f);
+        var member = new SpaceBlockMember(red ? SpaceBlockTeam.Red : SpaceBlockTeam.Blue, profile);
+        match.Members.Add(player.UserId, member);
+        match.Base(member.Team).Members++;
+        SpawnMember(match, player.UserId, member);
+    }
+
+    private void SpawnMember(SpaceBlockRuleComponent match, NetUserId id, SpaceBlockMember member)
+    {
+        var home = match.Base(member.Team);
+        var position = home.SpawnPoints[home.NextSpawn++ % home.SpawnPoints.Count];
+        var mob = _spawning.SpawnPlayerMob(new EntityCoordinates(home.Grid, position), null, member.Profile, null);
+        RemComp<RespiratorComponent>(mob);
+        RemComp<BarotraumaComponent>(mob);
+        if (TryComp<TemperatureDamageComponent>(mob, out var temperature))
+            temperature.ColdDamageThreshold = 0;
+
+        _spawning.EquipStartingGear(mob, member.Team == SpaceBlockTeam.Red ? "SpaceBlockRedGear" : "SpaceBlockBlueGear");
+        member.Body = mob;
+        member.RespawnAt = null;
+        var status = EnsureComp<SpaceBlockPlayerComponent>(mob);
+        status.Team = member.Team;
+        status.ProtectionUntil = Timing.CurTime + match.SpawnProtection;
+        UpdateStatus(match, mob);
+
+        // Keep one mind per player across lives. The old body and its inventory stay in the world.
+        var mind = _mind.GetOrCreateMind(id);
+        mind.Comp.CharacterName = member.Profile.Name;
+        mind.Comp.PreventGhosting = true;
+        _mind.TransferTo(mind.Owner, mob);
+        if (match.Cameras.Remove(id, out var camera) && !Gone(camera))
+            QueueDel(camera);
+    }
+
+    private void OnDeath(SpaceBlockRuleComponent match, NetUserId id, SpaceBlockMember member)
+    {
+        member.Body = null;
+        if (!match.Base(member.Team).Lost)
+            member.RespawnAt = Timing.CurTime + match.RespawnDelay;
+        match.Cameras.TryAdd(id, EntityUid.Invalid);
+    }
+
+    private void OnObserver(PlayerAttachedEvent args)
+    {
+        // Replace the standard free-flying observer after the engine finishes attaching its mind.
+        if (GameTicker.RunLevel == GameRunLevel.InRound && HasComp<GhostComponent>(args.Entity) && ActiveMatch() is { } match)
+            match.Cameras.TryAdd(args.Player.UserId, EntityUid.Invalid);
+    }
+
+    private void UpdateCameras(SpaceBlockRuleComponent match)
+    {
+        foreach (var (id, current) in match.Cameras)
+        {
+            match.Members.TryGetValue(id, out var member);
+            var camera = current;
+            if (Gone(camera))
+            {
+                if (!_mind.TryGetMind(id, out var mindId, out var mind))
+                    continue;
+
+                camera = SpawnAttachedTo("MoshpitSpaceBlockCamera", CameraPosition(match, member));
+                match.Cameras[id] = camera;
+                var status = EnsureComp<SpaceBlockPlayerComponent>(camera);
+                status.Team = member?.Team;
+                status.Watching = true;
+                mind.PreventGhosting = true;
+                _mind.TransferTo(mindId.Value, camera);
+                UpdateStatus(match, camera, member?.RespawnAt);
+                continue;
+            }
+
+            var view = Comp<SpaceBlockPlayerComponent>(camera);
+            var parent = Transform(camera).ParentUid;
+            var changed = view.RedLost != match.Red.Lost || view.BlueLost != match.Blue.Lost;
+            if (changed)
+                UpdateStatus(match, camera, member?.RespawnAt);
+
+            // A spectator can be waiting at the hub during a wipe. Only move when a target is available.
+            var waiting = member == null && parent == match.Red.Grid;
+            var targetDied = HasComp<SpaceBlockPlayerComponent>(parent) && _mobs.IsDead(parent);
+            if (!changed && !waiting && !targetDied)
+                continue;
+
+            var destination = CameraPosition(match, member);
+            if (parent != destination.EntityId)
+                _transform.SetCoordinates(camera, destination);
+        }
+    }
+
+    private EntityCoordinates CameraPosition(SpaceBlockRuleComponent match, SpaceBlockMember? member)
+    {
+        var home = match.Base(member?.Team ?? SpaceBlockTeam.Red);
+        if (member == null || home.Lost)
+        {
+            foreach (var other in match.Members.Values)
+            {
+                if ((member == null || other.Team == member.Team) && other.Body is { } body)
+                    return new EntityCoordinates(body, Vector2.Zero);
+            }
+        }
+
+        return new EntityCoordinates(home.Grid, home.HubPosition);
+    }
+
+    private void UpdateStatus(SpaceBlockRuleComponent match, EntityUid uid, TimeSpan? respawnAt = null)
+    {
+        var status = Comp<SpaceBlockPlayerComponent>(uid);
+        status.RedLost = match.Red.Lost;
+        status.BlueLost = match.Blue.Lost;
+        status.Deadline = match.Deadline;
+        status.RespawnAt = respawnAt;
+        Dirty(uid, status);
+    }
+}

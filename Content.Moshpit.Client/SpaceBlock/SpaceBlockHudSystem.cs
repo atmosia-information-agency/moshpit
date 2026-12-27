@@ -1,0 +1,96 @@
+using System;
+using System.Linq;
+using Content.Client.RoundEnd;
+using Content.Moshpit.Shared.SpaceBlock;
+using Robust.Client.Player;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
+using Robust.Shared.GameObjects;
+using Robust.Shared.IoC;
+using Robust.Shared.Localization;
+using Robust.Shared.Player;
+using Robust.Shared.Timing;
+
+namespace Content.Moshpit.Client.SpaceBlock;
+
+public sealed partial class SpaceBlockHudSystem : EntitySystem
+{
+    [Dependency] private IUserInterfaceManager _ui = default!;
+    [Dependency] private IPlayerManager _players = default!;
+    [Dependency] private IGameTiming _timing = default!;
+
+    private Label? _label;
+    private TimeSpan _nextUpdate;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<SpaceBlockPlayerComponent, LocalPlayerAttachedEvent>(OnAttached);
+    }
+
+    private void OnAttached(Entity<SpaceBlockPlayerComponent> player, ref LocalPlayerAttachedEvent args)
+    {
+        foreach (var summary in _ui.WindowRoot.Children.OfType<RoundEndSummaryWindow>().ToArray())
+            summary.Close();
+        _nextUpdate = TimeSpan.Zero;
+    }
+
+    public override void FrameUpdate(float frameTime)
+    {
+        base.FrameUpdate(frameTime);
+        if (!TryComp<SpaceBlockPlayerComponent>(_players.LocalEntity, out var status))
+        {
+            _label?.Orphan();
+            _label = null;
+            return;
+        }
+
+        if (_timing.CurTime < _nextUpdate && _label != null)
+            return;
+        _nextUpdate = _timing.CurTime + TimeSpan.FromSeconds(0.2);
+        if (_label == null)
+        {
+            _label = new Label
+            {
+                MouseFilter = Control.MouseFilterMode.Ignore,
+                Align = Label.AlignMode.Center,
+            };
+            _ui.WindowRoot.AddChild(_label);
+        }
+
+        var team = Loc.GetString(status.Team switch
+        {
+            SpaceBlockTeam.Red => "spaceblock-red",
+            SpaceBlockTeam.Blue => "spaceblock-blue",
+            _ => "spaceblock-observer",
+        });
+        var objective = status.RedLost && status.BlueLost ? Loc.GetString("spaceblock-sudden-death") :
+            status.Deadline is { } end ? Loc.GetString(status.RedLost ? "spaceblock-red-timer" : "spaceblock-blue-timer",
+                ("time", Remaining(end))) : Loc.GetString("spaceblock-objective");
+        if (status.RespawnAt is { } respawn)
+            team = Loc.GetString("spaceblock-respawn", ("team", team), ("time", Remaining(respawn)));
+        else if (status.Watching && status.Team != null)
+            team = Loc.GetString("spaceblock-out", ("team", team));
+        else if (status.ProtectionUntil > _timing.CurTime)
+            team = Loc.GetString("spaceblock-protected", ("team", team));
+
+        var text = $"{team}\n{objective}";
+        if (_label.Text == text)
+            return;
+
+        _label.Text = text;
+        LayoutContainer.SetAnchorAndMarginPreset(_label, LayoutContainer.LayoutPreset.CenterTop, margin: 8);
+    }
+
+    private string Remaining(TimeSpan end)
+    {
+        var seconds = (int) Math.Max(0, Math.Ceiling((end - _timing.CurTime).TotalSeconds));
+        return $"{seconds / 60}:{seconds % 60:00}";
+    }
+
+    public override void Shutdown()
+    {
+        _label?.Orphan();
+        base.Shutdown();
+    }
+}

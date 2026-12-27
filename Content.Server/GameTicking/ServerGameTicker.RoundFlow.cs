@@ -435,11 +435,13 @@ public sealed partial class ServerGameTicker
         _startingRound = false;
     }
 
-    private void RefreshLateJoinAllowed()
+    public void RefreshLateJoinAllowed()
     {
         var refresh = new RefreshLateJoinAllowedEvent();
         RaiseLocalEvent(refresh);
         DisallowLateJoin = refresh.DisallowLateJoin;
+        if (RunLevel == GameRunLevel.InRound)
+            UpdateLateJoinStatus();
     }
 
     public override void EndRound(string text = "")

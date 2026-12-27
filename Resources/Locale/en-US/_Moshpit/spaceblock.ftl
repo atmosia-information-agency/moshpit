@@ -1,0 +1,17 @@
+spaceblock-title = SpaceBlock
+spaceblock-description = Find the enemy platform and destroy its hub. Eliminate the survivors or hold your own hub for five minutes.
+spaceblock-red = Red team
+spaceblock-blue = Blue team
+spaceblock-observer = Spectating
+spaceblock-objective = Destroy the enemy hub
+spaceblock-protected = { $team } (protected)
+spaceblock-respawn = { $team } (respawn in { $time })
+spaceblock-out = { $team } (eliminated)
+spaceblock-red-lost = Red hub destroyed! Red can no longer respawn. Destroy the blue hub before time runs out to force sudden death.
+spaceblock-blue-lost = Blue hub destroyed! Blue can no longer respawn. Destroy the red hub before time runs out to force sudden death.
+spaceblock-red-timer = Blue wins in { $time } if its hub survives
+spaceblock-blue-timer = Red wins in { $time } if its hub survives
+spaceblock-sudden-death = Sudden death! Last team alive wins.
+spaceblock-red-win = Red team wins!
+spaceblock-blue-win = Blue team wins!
+spaceblock-draw = Both teams were eliminated. Draw!

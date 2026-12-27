@@ -1,0 +1,149 @@
+- type: gamePreset
+  id: MoshpitSpaceBlock
+  alias: [spaceblock]
+  name: spaceblock-title
+  description: spaceblock-description
+  showInVote: false
+  supportedMaps: MoshpitSpaceBlockPool
+  rules:
+  - MoshpitSpaceBlockRule
+
+- type: entity
+  parent: BaseGameRule
+  id: MoshpitSpaceBlockRule
+  components:
+  - type: SpaceBlockRule
+    arena: MoshpitSpaceBlockArena
+    minSeparation: 120
+    maxSeparation: 220
+    respawnDelay: 12
+    spawnProtection: 3
+    lastStand: 300
+
+- type: gameMapPool
+  id: MoshpitSpaceBlockPool
+  maps:
+  - MoshpitSpaceBlockArena
+
+- type: gameMap
+  id: MoshpitSpaceBlockArena
+  mapName: SpaceBlock
+  mapPath: /Maps/_Moshpit/spaceblock.yml
+  minPlayers: 0
+  randomRotation: false
+  stations:
+    SpaceBlock:
+      stationProto: StandardStationArena
+      components:
+      - type: StationNameSetup
+        mapNameTemplate: SpaceBlock
+      - type: StationJobs
+        availableJobs:
+          Passenger: [ -1, -1 ]
+
+- type: startingGear
+  id: SpaceBlockRedGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitColorRed
+    shoes: ClothingShoesColorBlack
+    head: ClothingHeadHatHardhatRed
+    pocket1: Crowbar
+
+- type: startingGear
+  id: SpaceBlockBlueGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitColorBlue
+    shoes: ClothingShoesColorBlack
+    head: ClothingHeadHatHardhatBlue
+    pocket1: Crowbar
+
+# A fixed viewpoint while respawning or spectating. No ghost abilities or movement input.
+- type: entity
+  id: MoshpitSpaceBlockCamera
+  name: SpaceBlock spectator
+  categories: [ HideSpawnMenu ]
+  save: false
+  components:
+  - type: Eye
+  - type: MindContainer
+    ghostOnShutdown: false
+
+# 300 crowbar hits, 55 wielded sledgehammer hits or 600 standard pistol rounds.
+- type: damageModifierSet
+  id: SpaceBlockHubArmor
+  coefficients:
+    Piercing: 0.25
+    Structural: 2
+
+- type: entity
+  abstract: true
+  parent: BaseStructure
+  id: MoshpitSpaceBlockHub
+  description: Destroy this hub to stop its team's respawns.
+  components:
+  - type: Sprite
+    sprite: Structures/Power/Generation/rtg.rsi
+    state: rtg
+  - type: Damageable
+    damageModifierSet: SpaceBlockHubArmor
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 2400
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ Destruction ]
+
+- type: entity
+  parent: MoshpitSpaceBlockHub
+  id: MoshpitSpaceBlockHubRed
+  name: red team hub
+  components:
+  - type: SpaceBlockHub
+    team: Red
+  - type: PointLight
+    color: '#FF453A'
+    radius: 5
+    energy: 2
+
+- type: entity
+  parent: MoshpitSpaceBlockHub
+  id: MoshpitSpaceBlockHubBlue
+  name: blue team hub
+  components:
+  - type: SpaceBlockHub
+    team: Blue
+  - type: PointLight
+    color: '#409CFF'
+    radius: 5
+    energy: 2
+
+# Foundations have no removable layer. Extensions use normal destructible tiles.
+- type: tile
+  id: SpaceBlockDeck
+  name: tiles-grey-shuttle-floor
+  sprite: /Textures/Tiles/Shuttle/shuttle-gray.png
+  indestructible: true
+  footstepSounds:
+    collection: FootstepFloor
+
+- type: tile
+  id: SpaceBlockRed
+  parent: SpaceBlockDeck
+  name: tiles-red-shuttle-floor
+  sprite: /Textures/Tiles/Shuttle/shuttle-red.png
+
+- type: tile
+  id: SpaceBlockBlue
+  parent: SpaceBlockDeck
+  name: tiles-blue-shuttle-floor
+  sprite: /Textures/Tiles/Shuttle/shuttle-blue.png
+
+- type: tile
+  id: SpaceBlockTrim
+  parent: SpaceBlockDeck
+  name: tiles-black-shuttle-floor
+  sprite: /Textures/Tiles/Shuttle/shuttle-black.png

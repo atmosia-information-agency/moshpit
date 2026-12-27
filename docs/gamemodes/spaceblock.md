@@ -4,12 +4,34 @@ Two teams start on small platforms in open space. Each knows where its own hub i
 base and bring home salvage to equip a raiding party. **Destroy the enemy hub to stop their respawns, then
 eliminate the survivors or protect your own hub for five minutes.**
 
-SpaceBlock is the planned pilot mode for [Moshpit](../../README.md). The rules describe the intended game.
-**Playtest values** are starting points for balance and **candidates** are options to try.
+SpaceBlock is the default [Moshpit](../../README.md) playtest. Phase 3 covers the match from the lobby through
+victory and restart. The [local playtest](#local-playtest) describes what you can play now. Later sections
+also cover planned features. **Playtest values** are starting points for balance and **candidates** are options to try.
 
 - [Match flow and victory](#match-flow-and-victory) · [Map and travel](#the-map) · [Scouting and communications](#scouting-and-communications)
 - [Hub and economy](#the-hub-and-the-economy) · [Research](#research) · [Wreck expeditions](#wreck-expeditions)
 - [Playtest values](#playtest-values) · [Implementation plan](#implementation-plan) · [Open questions](#open-questions)
+
+## Local playtest
+
+[Start a server and client](../../README.md#run-a-local-match). Ready up with two or more players for a fight.
+One player can explore the arena alone. Teams are assigned automatically. The HUD shows your team, objective,
+spawn protection and any active countdown. The lobby will get a mode vote when there are several full modes.
+
+1. Find your team's glowing hub in the middle of the platform. You start with a team uniform, hardhat,
+   shoes and a crowbar. Each team has the same limited supply of gear on the floor.
+2. Equip a blue jetpack on your back and use **Toggle jetpack** to maneuver off the platform. Both teams
+   use blue jetpacks. Save gas by switching it off while coasting. You can survive and speak in vacuum.
+3. Search for the other 17 × 17 platform, 120–220 tiles away in a random direction. Send scouts in different
+   directions. There is no scanner yet. Pistols are for fighting players. Wield a sledgehammer to break a hub.
+4. After the first hub falls, watch the timer. If you lost yours, destroy the other hub before time runs out.
+   If yours is intact, defend it or hunt down the remaining opponents.
+
+The [arena](../../Resources/Maps/_Moshpit/spaceblock.yml) has two fixed grids. The [prototypes](../../Resources/Prototypes/_Moshpit/spaceblock.yml)
+set the timers, equipment, separation and hub durability. At 2,400 damage a hub breaks. With the starting
+weapons that takes about 55 wielded sledgehammer hits, 300 crowbar hits or 600 standard pistol rounds.
+Direct attacks on your own hub are blocked. The gear on the floor is temporary while we develop manufacturing,
+construction tools, scouting and communications. Research and salvage expeditions come later.
 
 ## Match flow and victory
 
@@ -29,7 +51,8 @@ hub losses and any active countdown.
 
 Hub destruction is permanent. A team that loses its hub can still force sudden death by finishing a counterattack.
 For example, if Red loses its hub at 18:00 and destroys Blue's at 22:50, the former 23:00 deadline no longer
-awards Blue a win. Resolve simultaneous losses together so event ordering cannot award two results.
+awards Blue a win. The server checks both hubs and both teams before awarding a result. A second hub lost on
+the expiry tick forces sudden death. An empty team loses as soon as its hub falls.
 
 **Candidate for stalled rounds.** After a grace period in sudden death, periodically reveal approximate survivor
 locations. If teams routinely fail to find each other before either hub falls, try progressively clearer hub
@@ -37,16 +60,17 @@ signatures late in the match. Preserve the initial search.
 
 ### Players, death and spectating
 
-- Balance the two teams at round start. Assign late joiners to the smaller eligible team, accounting for
-  reconnects. Keep team membership across death and reconnects.
-- While the hub lives, respawn players after a short delay at one of several protected locations near it.
-  Recheck the hub when the delay expires. Brief spawn protection ends on offensive action.
+- Balance teams at round start and assign late joiners to the smaller roster. Break ties randomly. The first
+  hub loss closes both teams to new players. Reconnecting players keep their team and current body or camera.
+- Death or body destruction ends a life. Critical, unconscious and disconnected players with living bodies
+  still count. A corpse that could be revived does not count.
+- While the hub lives, respawn players after 12 seconds at one of eight points near it. Losing a hub cancels
+  pending respawns. Protection lasts three seconds and ends early on a melee attack attempt, gunfire or a throw.
 - Respawn with basic clothing, team identification and minimal tools. Leave equipment on the body for recovery
   or theft. Teams manufacture replacement weapons. Cheap defensive weapons are available from the outset.
-- While waiting to respawn, follow a teammate or view the friendly hub. Eliminated players can follow surviving
-  teammates. Keep players who have participated in a match out of unrestricted spectator views.
-- Dedicated spectators can follow players on either team and sit out that match. Disable free flight initially.
-  If spectators may join later, assign them a team before they start watching and restrict them to that side.
+- While waiting to respawn, view the friendly hub. Eliminated players automatically follow a living teammate.
+- Dedicated spectators sit out the match. The camera automatically follows a player from either side. There is
+  no free flight or manual target selection in this playtest.
 
 ## The map
 
@@ -273,13 +297,19 @@ in Moshpit's server, shared and client assemblies. Follow the [upstream change p
 
 ### Reuse and verification
 
+Run the focused arena, preset, lifecycle and client sandbox checks from the repository root.
+
+```sh
+dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|FullyQualifiedName~Utility.SandboxTest'
+```
+
 - **Round lifecycle.** Test both orders of hub loss, a second loss just before expiry, a wipe before hub loss,
   simultaneous losses and a queued respawn interrupted by hub destruction. Run consecutive matches on one
   server. Verify cleanup of grids, timers, team assignments, votes, research and spectator permissions.
-- **Vacuum.** Evaluate omitting [RespiratorComponent](../../Content.Server/Body/Components/RespiratorComponent.cs)
-  and [BarotraumaComponent](../../Content.Server/Atmos/Components/BarotraumaComponent.cs) on a dedicated player
-  prototype or removing them during setup. Check initialization effects and [temperature damage](../../Content.Server/Temperature/Systems/TemperatureSystem.Damage.cs)
-  separately. Player survival does not require disabling world atmosphere simulation.
+- **Vacuum.** The rule removes [RespiratorComponent](../../Content.Server/Body/Components/RespiratorComponent.cs)
+  and [BarotraumaComponent](../../Content.Server/Atmos/Components/BarotraumaComponent.cs) from each new body.
+  It sets the [cold damage threshold](../../Content.Server/Temperature/Systems/TemperatureSystem.Damage.cs)
+  to zero kelvin. Check survival across species and preserve heat damage and world atmosphere simulation.
 - **Scouting.** [Lattice](../../Resources/Prototypes/Tiles/plating.yml) has `isSpace: true`. Test it explicitly
   alongside empty space, multiple grids and scanning from open space. Calculate hits on the server. Send only
   the scan result or glow direction and intensity needed for display.
@@ -302,12 +332,10 @@ in Moshpit's server, shared and client assemblies. Follow the [upstream change p
 
 ## Open questions
 
-1. Which critical, unconscious, revivable or disconnected players count as alive? How do we handle an empty
-   team, a late join after hub loss and a second hub destroyed on the exact expiry tick?
-2. How are leader ties, inactivity, replacement votes and fallback proposal quorums resolved?
-3. What can teammates damage or dismantle beyond the protected hub? How should stolen or rebuilt intercoms,
+1. How are leader ties, inactivity, replacement votes and fallback proposal quorums resolved?
+2. What can teammates damage or dismantle beyond the protected hub? How should stolen or rebuilt intercoms,
    lathes and research equipment behave?
-4. What happens when someone drifts beyond the generated region? Can players recover them? Should pressure
+3. What happens when someone drifts beyond the generated region? Can players recover them? Should pressure
    differences still move players where atmosphere exists?
-5. Which materials come from the hub, which require salvage, and what are the starting stock, rates, storage
+4. Which materials come from the hub, which require salvage, and what are the starting stock, rates, storage
    limits, recipe costs, fuel costs and final research paths?

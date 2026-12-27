@@ -7,13 +7,16 @@ round-based games. Each server runs one match at a time. Roleplay is neither exp
 
 | Mode | Status | Objective |
 | --- | --- | --- |
-| [Button Race](docs/gamemodes/button-race.md) | Playable locally | Race through Switchback and press the finish button before the 60-second timer expires. |
-| [SpaceBlock](docs/gamemodes/spaceblock.md) | In design | Build a base, salvage wrecks and find the enemy team. Destroy their hub to stop respawns, then eliminate the survivors or defend your hub for five minutes. |
+| [SpaceBlock](docs/gamemodes/spaceblock.md) | Default playtest | Find the other platform, destroy its hub and eliminate the survivors or hold your hub for five minutes. |
+| [Button Race](docs/gamemodes/button-race.md) | Test mode | Race through Switchback and press the finish button before the 60-second timer expires. |
+
+Once Moshpit has several full game modes, players will choose one by vote in the lobby. Button Race is a
+round lifecycle test and stays out of that vote.
 
 ## Run a local match
 
 Install Git and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). From the root of a fresh
-checkout, initialize the engine and start the Button Race server.
+checkout, initialize the engine and start the SpaceBlock server.
 
 ```sh
 git submodule update --init --recursive
@@ -26,9 +29,13 @@ Once the server is ready, open a second terminal in the same directory and conne
 dotnet run --project Content.Moshpit.Client -- --connect --connect-address 127.0.0.1:1212
 ```
 
-Ready up as a Passenger. From the checkered start, head north through the gaps in the walls and press the
-lit button. You can try it solo. The [local configuration](moshpit.toml) accepts connections from this machine
-only. See the [Button Race guide](docs/gamemodes/button-race.md) for round timing and verification.
+Ready up during the 15-second lobby. SpaceBlock assigns teams automatically. Try a second client with
+`--username Player2` appended to the client command for an opponent. The [local configuration](moshpit.toml)
+accepts connections from this machine only. Choose your character name in the editor. Digits, underscores
+and mixed case are welcome.
+
+See the [SpaceBlock playtest guide](docs/gamemodes/spaceblock.md#local-playtest) for equipment and objectives.
+For a solo race, use the [Button Race server command](docs/gamemodes/button-race.md#local-configuration).
 
 ## Development
 

@@ -1,0 +1,199 @@
+using System;
+using Content.Moshpit.Shared.SpaceBlock;
+using Content.Server.Chat.Managers;
+using Content.Server.GameTicking;
+using Content.Server.RoundEnd;
+using Content.Server.Shuttles.Systems;
+using Content.Shared.Damage.Systems;
+using Content.Shared.GameTicking;
+using Content.Shared.GameTicking.Components;
+using Content.Shared.GameTicking.Rules;
+using Content.Shared.Interaction.Events;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Shuttles.Components;
+using Content.Shared.Spawners.Components;
+using Content.Shared.Throwing;
+using Content.Shared.Weapons.Ranged.Events;
+using Robust.Shared.GameObjects;
+using Robust.Shared.IoC;
+using Robust.Shared.Localization;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
+
+namespace Content.Moshpit.Server.SpaceBlock;
+
+public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRuleComponent>
+{
+    [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private ShuttleSystem _shuttles = default!;
+    [Dependency] private ServerGameTicker _ticker = default!;
+    [Dependency] private RoundEndSystem _roundEnd = default!;
+    [Dependency] private MobStateSystem _mobs = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private IChatManager _chat = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        InitializePlayers();
+        SubscribeLocalEvent<LoadingMapsEvent>(OnLoadingMaps);
+        SubscribeLocalEvent<SpaceBlockHubComponent, BeforeDamageChangedEvent>(OnHubHit);
+        SubscribeLocalEvent<SpaceBlockPlayerComponent, BeforeDamageChangedEvent>(OnPlayerHit);
+        SubscribeLocalEvent<SpaceBlockPlayerComponent, AttackAttemptEvent>(OnAttack);
+        SubscribeLocalEvent<SpaceBlockPlayerComponent, SelfBeforeGunShotEvent>(OnShoot);
+        SubscribeLocalEvent<SpaceBlockPlayerComponent, ThrowEvent>(OnThrow);
+    }
+
+    private void OnLoadingMaps(LoadingMapsEvent args)
+    {
+        // A development map override can bypass the preset pool. This rule requires both starting grids.
+        foreach (var rule in GameTicker.GetAddedGameRules<SpaceBlockRuleComponent>())
+        {
+            args.Maps[0] = _prototypes.Index(rule.Comp.Arena);
+            break;
+        }
+    }
+
+    protected override void Started(Entity<SpaceBlockRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
+    {
+        var match = rule.Comp1;
+        // The map is loaded but paused until after rules start. Move both intact grids before players spawn.
+        var hubs = AllEntityQuery<SpaceBlockHubComponent, TransformComponent>();
+        while (hubs.MoveNext(out var uid, out var hub, out var xform))
+        {
+            if (xform.GridUid is not { } grid || xform.MapID != _ticker.DefaultMap)
+                continue;
+
+            var home = match.Base(hub.Team);
+            if (home.Hub.IsValid())
+                throw new InvalidOperationException($"Duplicate {hub.Team} SpaceBlock hub");
+            home.Hub = uid;
+            home.Grid = grid;
+            home.HubPosition = xform.LocalPosition;
+            // ShuttleSystem enables every grid at startup, even when the map specified static physics.
+            if (TryComp<ShuttleComponent>(grid, out var shuttle) && shuttle.Enabled)
+                _shuttles.Toggle(grid, shuttle);
+        }
+
+        if (!match.Red.Hub.IsValid() || !match.Blue.Hub.IsValid() || match.Red.Grid == match.Blue.Grid)
+            throw new InvalidOperationException("SpaceBlock needs two separate platforms with one hub each.");
+
+        var spawns = AllEntityQuery<SpawnPointComponent, TransformComponent>();
+        while (spawns.MoveNext(out _, out var point, out var transform))
+        {
+            if (point.SpawnType is not (SpawnPointType.LateJoin or SpawnPointType.Job))
+                continue;
+            if (transform.GridUid == match.Red.Grid)
+                match.Red.SpawnPoints.Add(transform.LocalPosition);
+            else if (transform.GridUid == match.Blue.Grid)
+                match.Blue.SpawnPoints.Add(transform.LocalPosition);
+        }
+        if (match.Red.SpawnPoints.Count == 0 || match.Blue.SpawnPoints.Count == 0)
+            throw new InvalidOperationException("Each SpaceBlock platform needs spawn points.");
+
+        var center = RobustRandom.NextVector2Box(500, 500);
+        var offset = RobustRandom.NextVector2(match.MinSeparation, match.MaxSeparation) / 2;
+        _transform.SetWorldPosition(match.Red.Grid, center + offset);
+        _transform.SetWorldPosition(match.Blue.Grid, center - offset);
+    }
+
+    private void OnHubHit(Entity<SpaceBlockHubComponent> hub, ref BeforeDamageChangedEvent args)
+    {
+        if (TryComp<SpaceBlockPlayerComponent>(args.Origin, out var player) && player.Team == hub.Comp.Team)
+            args.Cancelled = true;
+    }
+
+    private void OnPlayerHit(Entity<SpaceBlockPlayerComponent> player, ref BeforeDamageChangedEvent args)
+    {
+        if (Timing.CurTime < player.Comp.ProtectionUntil && args.Damage.GetTotal() > 0)
+            args.Cancelled = true;
+    }
+
+    private void OnAttack(Entity<SpaceBlockPlayerComponent> player, ref AttackAttemptEvent args) => EndProtection(player);
+    private void OnShoot(Entity<SpaceBlockPlayerComponent> player, ref SelfBeforeGunShotEvent args) => EndProtection(player);
+    private void OnThrow(Entity<SpaceBlockPlayerComponent> player, ref ThrowEvent args) => EndProtection(player);
+
+    private void EndProtection(Entity<SpaceBlockPlayerComponent> player)
+    {
+        if (player.Comp.ProtectionUntil <= Timing.CurTime)
+            return;
+
+        player.Comp.ProtectionUntil = TimeSpan.Zero;
+        Dirty(player);
+    }
+
+    private bool Gone(EntityUid uid) => TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid);
+
+    protected override void ActiveTick(EntityUid uid, SpaceBlockRuleComponent match, GameRuleComponent rule, float frameTime)
+    {
+        if (GameTicker.RunLevel != GameRunLevel.InRound || match.Result != null)
+            return;
+
+        // Resolve both sides from one snapshot. A second loss on the deadline tick takes priority over expiry.
+        var changed = UpdateHubs(match);
+        var redAlive = false;
+        var blueAlive = false;
+        foreach (var (id, member) in match.Members)
+        {
+            if (member.Body is { } body && (Gone(body) || _mobs.IsDead(body)))
+                OnDeath(match, id, member);
+
+            if (member.Body == null)
+            {
+                if (match.Base(member.Team).Lost)
+                    member.RespawnAt = null;
+                else if (member.RespawnAt <= Timing.CurTime)
+                    SpawnMember(match, id, member);
+            }
+
+            if (member.Body is not { } living)
+                continue;
+
+            if (changed)
+                UpdateStatus(match, living);
+            if (member.Team == SpaceBlockTeam.Red)
+                redAlive = true;
+            else
+                blueAlive = true;
+        }
+
+        UpdateCameras(match);
+        if (!match.JoiningClosed)
+            return;
+
+        var redOut = match.Red.Lost && (!redAlive || match.Deadline <= Timing.CurTime);
+        var blueOut = match.Blue.Lost && (!blueAlive || match.Deadline <= Timing.CurTime);
+        if (!redOut && !blueOut)
+            return;
+
+        match.Result = redOut && blueOut ? SpaceBlockResult.Draw : redOut ? SpaceBlockResult.Blue : SpaceBlockResult.Red;
+        _roundEnd.EndRound();
+    }
+
+    private bool UpdateHubs(SpaceBlockRuleComponent match)
+    {
+        var redLost = Gone(match.Red.Hub);
+        var blueLost = Gone(match.Blue.Hub);
+        if (redLost == match.Red.Lost && blueLost == match.Blue.Lost)
+            return false;
+
+        match.Red.Lost = redLost;
+        match.Blue.Lost = blueLost;
+        match.Deadline = redLost && blueLost ? null : Timing.CurTime + match.LastStand;
+        _ticker.RefreshLateJoinAllowed();
+        _chat.DispatchServerAnnouncement(Loc.GetString(redLost && blueLost ? "spaceblock-sudden-death" :
+            redLost ? "spaceblock-red-lost" : "spaceblock-blue-lost"));
+        return true;
+    }
+
+    protected override void AppendRoundEndText(Entity<SpaceBlockRuleComponent> rule, ref RoundEndTextAppendEvent args)
+    {
+        if (rule.Comp.Result is { } result)
+            args.AddLine(Loc.GetString(result switch
+            {
+                SpaceBlockResult.Red => "spaceblock-red-win",
+                SpaceBlockResult.Blue => "spaceblock-blue-win",
+                _ => "spaceblock-draw",
+            }));
+    }
+}

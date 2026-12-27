@@ -157,7 +157,8 @@ public sealed class AllGamePresetsStartTest : AntagTest
             // Maps now exist
             Assert.That(SEntMan.Count<MapComponent>(), Is.GreaterThan(0));
             Assert.That(SEntMan.Count<MapGridComponent>(), Is.GreaterThan(0));
-            Assert.That(SEntMan.Count<StationCentcommComponent>(), Is.EqualTo(1));
+            // SpaceBlock loads its two platforms in place of the fixture station. There is no evacuation.
+            Assert.That(SEntMan.Count<StationCentcommComponent>(), Is.EqualTo(presetId == "MoshpitSpaceBlock" ? 0 : 1));
         }
 
         // Clear game preset and return to lobby

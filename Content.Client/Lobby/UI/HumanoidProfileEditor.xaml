@@ -17,9 +17,6 @@
                                 <Label Text="{Loc 'humanoid-profile-editor-name-label'}" />
                                 <LineEdit Name="NameEdit" MinSize="270 0" VerticalAlignment="Center" Margin="5 0 0 0" />
                             </BoxContainer>
-                            <RichTextLabel Name="WarningLabel" HorizontalExpand="False"
-                                            VerticalExpand="True" MaxWidth="425"
-                                            HorizontalAlignment="Left" />
                         </BoxContainer>
                     </ui:HighlightedContainer>
                 </BoxContainer>
