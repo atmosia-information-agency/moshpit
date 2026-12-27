@@ -22,7 +22,9 @@ There is no general vacuum mute in the tested playback paths. Timed tools and fo
 client on SpaceBlock platforms. In 108 simulated seconds at a base the client started two general
 ambient clips and no continuous machinery loop. WizDen removed continuous pipe and low- and
 medium-voltage cable ambience in `f9355c61518` in January 2024. The hub now supplies one positional
-fan loop within eight tiles. It follows the existing ambience slider and stops out of range.
+fan loop within eight tiles. Each listener hears it fade by 10 dB over 20 seconds, leaving a faint
+background hum. It stops out of range. The volume recovers gradually over 30 seconds away or muted,
+so a short trip out and back keeps the hub quiet. The ambience slider still applies.
 
 The global ambient player waits 40–100 seconds after entering play and between tracks. The separate
 space playlist requires open space with no grid within three tiles and excludes ghosts. This explains

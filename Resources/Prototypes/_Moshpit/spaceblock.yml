@@ -228,6 +228,10 @@
     volume: -7
     sound:
       collection: ServerFans
+  - type: AmbientFade
+    reduction: 10
+    fadeSeconds: 20
+    recoverySeconds: 30
   - type: SpaceBlockHub
     buySuccessSound:
       path: /Audio/Effects/kaching.ogg

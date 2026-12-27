@@ -153,6 +153,12 @@ The [sound audit](docs/sound-audit.md) records the source and license for the ad
 SpaceBlock's hub, scanner and starter machines use their own prototypes to control local ambience,
 private confirmations and fabrication sounds. Keep each lathe's inherited material filters and recipes.
 
+`Content.Client/Audio/AmbientSoundSystem.cs` raises `GetAmbientVolumeEvent` before starting a local
+loop and when applying slider changes. Only sources that request updates get the event on subsequent
+ambient checks. `Content.Moshpit.Client/Audio/AmbientFadeSystem.cs` uses it for the SpaceBlock hubs.
+Track listening time on each client's copy of the source. Reduce the fan volume over 20 seconds and
+recover over 30 seconds away or muted. Keep the regular distance falloff and purchase sound independent.
+
 ## Automatic construction
 
 All modes share the G catalogue, Quickbuild and the recent builds wheel. See the [menu notes](Content.Client/Construction/UI/MOSHPIT.md)

@@ -390,6 +390,73 @@ public sealed partial class SpaceBlockTest : GameTest
     }
 
     [Test]
+    public async Task HubHumFadesAndRecovers()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var transform = Server.System<SharedTransformSystem>();
+        EntityUid hub = default, body = default;
+        EntityCoordinates near = default, away = default;
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            body = Local.Body!.Value;
+            var home = Match.Base(Local.Team);
+            hub = home.Hub;
+            near = new EntityCoordinates(home.Grid, home.HubPosition + Vector2.UnitX);
+            away = new EntityCoordinates(home.Grid, home.HubPosition + new Vector2(8, 2));
+            transform.SetCoordinates(body, near);
+        });
+
+        AudioComponent Hum() => CEntMan.AllEntities<AudioComponent>()
+            .Single(e => e.Comp.FileName == "/Audio/Ambience/Objects/server_fans.ogg").Comp;
+
+        await RunSeconds(0.5f);
+        var initial = 0f;
+        await Client.WaitAssertion(() => initial = Hum().Params.Volume);
+        await RunSeconds(10);
+        await Client.WaitAssertion(() => Assert.That(Hum().Params.Volume, Is.EqualTo(initial - 5).Within(0.5)));
+        await RunSeconds(13);
+        await Client.WaitAssertion(() =>
+        {
+            var quiet = Hum().Params.Volume;
+            Assert.That(quiet, Is.EqualTo(initial - 10).Within(0.5));
+            var slider = Client.CfgMan.GetCVar(CCVars.AmbienceVolume);
+            Client.CfgMan.SetCVar(CCVars.AmbienceVolume, slider / 2);
+            Assert.That(Hum().Params.Volume, Is.LessThan(quiet));
+            Client.CfgMan.SetCVar(CCVars.AmbienceVolume, slider);
+            Assert.That(Hum().Params.Volume, Is.EqualTo(quiet).Within(0.01));
+        });
+        await Server.WaitPost(() => transform.SetCoordinates(body, away));
+        await RunSeconds(6);
+        await Client.WaitAssertion(() =>
+        {
+            var local = ToClientUid(hub);
+            Assert.That(Client.System<AmbientSoundSystem>().IsActive((local, CComp<AmbientSoundComponent>(local))), Is.False);
+        });
+        await Server.WaitPost(() => transform.SetCoordinates(body, near));
+        await RunSeconds(0.5f);
+        await Client.WaitAssertion(() => Assert.That(Hum().Params.Volume, Is.EqualTo(initial - 8).Within(0.6)));
+        await Server.WaitPost(() => transform.SetCoordinates(body, away));
+        await RunSeconds(31);
+        await Server.WaitPost(() => transform.SetCoordinates(body, near));
+        await RunSeconds(0.5f);
+        await Client.WaitAssertion(() => Assert.That(Hum().Params.Volume, Is.EqualTo(initial).Within(0.5)));
+
+        // A muted loop should not accumulate listening time.
+        var gain = Client.CfgMan.GetCVar(CCVars.AmbienceVolume);
+        await Client.WaitPost(() => Client.CfgMan.SetCVar(CCVars.AmbienceVolume, 0f));
+        await RunSeconds(5);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(float.IsNegativeInfinity(Hum().Params.Volume));
+            Client.CfgMan.SetCVar(CCVars.AmbienceVolume, gain);
+            Assert.That(Hum().Params.Volume, Is.EqualTo(initial).Within(0.5));
+        });
+    }
+
+    [Test]
     public async Task LoadedPistolsFromHubAndLathe()
     {
         var ticker = Server.System<ServerGameTicker>();

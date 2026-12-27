@@ -14,6 +14,11 @@ using Robust.Shared.Audio.Systems;
 using Robust.Shared.Player;
 
 namespace Content.Client.Audio;
+
+/// <summary>Adjust a local loop at startup. Request updates to keep adjusting it during playback.</summary>
+[ByRefEvent]
+public record struct GetAmbientVolumeEvent(float Volume, bool Starting, bool Refresh = false);
+
 //TODO: This is using a incomplete version of the whole "only play nearest sounds" algo, that breaks down a bit should the ambient sound cap get hit.
 //TODO: This'll be fixed when GetEntitiesInRange produces consistent outputs.
 
@@ -54,7 +59,7 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
     /// </summary>
     private int MaxSingleSound => (int) (_maxAmbientCount / (16.0f / 6.0f));
 
-    private readonly Dictionary<Entity<AmbientSoundComponent>, (EntityUid? Stream, SoundSpecifier Sound, string Path)> _playingSounds = new();
+    private readonly Dictionary<Entity<AmbientSoundComponent>, (EntityUid? Stream, SoundSpecifier Sound, string Path, bool Refresh)> _playingSounds = new();
     private readonly Dictionary<string, int> _playingCount = new();
 
     public bool OverlayEnabled
@@ -123,10 +128,17 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
             if (values.Stream == null)
                 continue;
 
-            var stream = values.Stream;
-            _audio.SetVolume(stream, _params.Volume + ent.Comp.Volume + _ambienceVolume);
+            _audio.SetVolume(values.Stream, GetVolume(ent, starting: false).Volume);
         }
     }
+
+    private GetAmbientVolumeEvent GetVolume(Entity<AmbientSoundComponent> source, bool starting)
+    {
+        var ev = new GetAmbientVolumeEvent(_params.Volume + source.Comp.Volume + _ambienceVolume, starting);
+        RaiseLocalEvent(source.Owner, ref ev);
+        return ev;
+    }
+
     private void SetCooldown(float value) => _cooldown = value;
     private void SetAmbientCount(int value) => _maxAmbientCount = value;
     private void SetAmbientRange(float value) => _maxAmbientRange = value;
@@ -141,7 +153,7 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
     {
         var count = 0;
 
-        foreach (var (_, (_, sound, path)) in _playingSounds)
+        foreach (var (_, _, path, _) in _playingSounds.Values)
         {
             if (path.Equals(countSound))
                 count++;
@@ -177,7 +189,7 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
 
     private void ClearSounds()
     {
-        foreach (var (stream, _, _) in _playingSounds.Values)
+        foreach (var (stream, _, _, _) in _playingSounds.Values)
         {
             _audio.Stop(stream);
         }
@@ -257,7 +269,11 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
                     : _xformSystem.GetWorldPosition(xform) - mapPos.Position;
 
                 if (distance.LengthSquared() < comp.Range * comp.Range)
+                {
+                    if (sound.Refresh)
+                        _audio.SetVolume(sound.Stream, GetVolume(ent, starting: false).Volume);
                     continue;
+                }
             }
 
             _audio.Stop(sound.Stream);
@@ -295,8 +311,9 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
                     Paused(uid))
                     continue;
 
+                var volume = GetVolume(sourceEntity, starting: true);
                 var audioParams = _params
-                    .AddVolume(comp.Volume + _ambienceVolume)
+                    .WithVolume(volume.Volume)
                     // Randomise start so 2 sources don't increase their volume.
                     .WithPlayOffset(_random.NextFloat(0.0f, 100.0f))
                     .WithMaxDistance(comp.Range);
@@ -305,7 +322,7 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
                 if (stream == null)
                     continue;
 
-                _playingSounds[sourceEntity] = (stream.Value.Entity, comp.Sound, key);
+                _playingSounds[sourceEntity] = (stream.Value.Entity, comp.Sound, key, volume.Refresh);
                 playingCount++;
 
                 if (_playingSounds.Count >= _maxAmbientCount)
