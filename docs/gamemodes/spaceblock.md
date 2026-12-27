@@ -41,7 +41,9 @@ spawn protection, damage to your hub and any active countdown. The lobby will ge
 The [round rule](../../Resources/Prototypes/_Moshpit/spaceblock.yml) counts ready players once. Late joins
 do not change the layout or starting equipment. Each [platform](../../Resources/Maps/_Moshpit/spaceblock.yml) is 17 × 17.
 Distances below are measured at round start. Each starting pistol comes with a spare magazine.
-Direct attacks on your own hub are blocked.
+Direct attacks on your own hub are blocked. A solid wall surrounds the workshop. Walk into any of the four
+team airlocks to reach the one-tile walkway around the outside. The doors work without grid power and
+recognize teammates after respawns. Watch for raiders slipping through behind you.
 
 | Ready players | Hub separation | Drydock and clinic offset | Hub health | Sledgehammers per team | Pistols per team |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -278,10 +280,13 @@ salvage tools, cargo handling, magnetic retrieval, wreck detection or improved a
 
 ### Attacking and defending
 
-Start with durable hubs, cheap unlocked weapons, reinforcements close to home and the proximity alert. These
-should give defenders a chance to swarm an early attacker. Protect hubs against friendly damage. Keep deliberate
-demolition viable for attackers who invested in the equipment. Test the following uninterrupted attack times
-before settling on health and resistances.
+Each hub has one [laser sentry](../../Resources/Prototypes/_Moshpit/spaceblock_defenses.yml) immediately
+south of it. It fires at the nearest visible enemy inside the wall ring, up to 10 m away. It ignores players
+under spawn protection and stops firing when its hub falls. An exposed raider can go down in under three
+seconds. Work from the walkway, use machinery as cover, or bring a partner to destroy the sentry (300 damage)
+before committing to the hub. Defenders can block their own sentry's line of fire.
+
+Test these uninterrupted attack times before settling on hub health and resistances.
 
 | Attack | Playtest target |
 | --- | --- |
@@ -338,8 +343,21 @@ bearings away from the opposing hub. The first armory starts equidistant from bo
 All nine sites have generated hulls, damage, fittings and supplies. Farther out, you can encounter all seven
 wreck types, including signal boxes and checkpoints.
 
-Every site has a **75% chance** of space carp, including clinics and armories. Matching starter wrecks have
-the same guard roll for both teams. An outer site's roll persists when the sector unloads and reloads.
+Each wreck carries its essential supplies plus two to four draws from a pool of twelve items specific to that
+site. Look for welding tools at drydocks, first aid kits in clinics and grenades in armories. The
+[loot tables](../../Resources/Prototypes/_Moshpit/spaceblock.yml) also give each wreck three independent rolls.
+
+- **Bonus item** – 25% chance of a rare find tied to the site, 3% chance of a jackpot, 72% chance of neither.
+  A drydock can yield a mining drill, a clinic a combat medkit and an armory a loaded rifle. Any wreck can
+  yield a pulse pistol, X-ray cannon, Tesla gun, double energy sword, energy shield, thermal glasses,
+  backpack of holding or self-recharging experimental RCD.
+- **Gas** – 50% chance of one full, unlocked 1,500 L canister with its valve closed. Check the label before
+  opening it. Air, oxygen, nitrogen, water vapor, carbon dioxide, plasma, tritium, ammonia, nitrous oxide and
+  frezon are equally likely.
+- **Guards** – 75% chance of space carp, including at clinics and armories.
+
+Matching starter wrecks share their bonus item, gas and guard rolls. Hulls and ordinary supplies vary.
+An outer site's rolls persist when its sector unloads and reloads.
 
 | Site | Recognition and salvage | Carp when guarded |
 | --- | --- | ---: |
@@ -348,8 +366,8 @@ the same guard roll for both teams. An outer site's roll persists when the secto
 | Breach Nine armory | Dark hull with red markings, uranium, armor, shotgun, shells and empty grenade launcher | 2 |
 | Daybreak solar relay | Blue spine with solar wings, gold, silver, power cells and cable | 1 |
 | Long Haul freighter | Segmented cargo bays, steel, wood, plasteel and plasma | 1 |
-| Switchback signal box | Offset wings, purple stripe, wirecutters, flashlight, cable and red and blue crayons for trail marking | 1 |
-| Deadbolt checkpoint | Orange hourglass with a narrow crossing, helmet, gauze, glass, flare and screwdriver | 1 |
+| Switchback signal box | Offset wings, purple stripe, wirecutters, flashlight, cable and a chance of signaling tools or crayons | 1 |
+| Deadbolt checkpoint | Orange hourglass with a narrow crossing, helmet, gauze, glass and a chance of security gear | 1 |
 
 Watch for space carp on approach. They can chase you across open gaps and swim back to their home grid.
 Use cover to break sight. You can strip, occupy or refit any wreck. Salvage brought home aboard a captured

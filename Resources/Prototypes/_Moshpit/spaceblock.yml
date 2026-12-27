@@ -21,6 +21,11 @@
     spawnProtection: 3
     lastStand: 120
     suddenDeath: 300
+    loot:
+      jackpots: [WeaponPulsePistol, WeaponXrayCannon, WeaponTeslaGun, EnergySwordDouble,
+                 EnergyShield, ClothingEyesGlassesThermal, ClothingBackpackHolding, RCDExperimental]
+      canisters: [AirCanister, OxygenCanister, NitrogenCanister, WaterVaporCanister, CarbonDioxideCanister,
+                  PlasmaCanister, TritiumCanister, AmmoniaCanister, NitrousOxideCanister, FrezonCanister]
     wrecks:
       Drydock:
         name: spaceblock-drydock
@@ -34,7 +39,11 @@
         - { item: MaterialDiamond1, min: 1, max: 3 }
         - { item: Welder }
         - { item: SheetSteel10 }
-        extras: [ClothingHeadHatWelding, ClothingShoesBootsMag, CableApcStack, PowerCellHigh, ToolboxMechanical, MaterialWoodPlank10]
+        extras: [ClothingHeadHatWelding, ClothingShoesBootsMag, CableApcStack, PowerCellHigh, ToolboxMechanical,
+                 MaterialWoodPlank10, WelderIndustrial, ClothingEyesGlassesMeson, ClothingBeltUtilityFilled,
+                 RCDAmmo, SeismicCharge, Pickaxe]
+        rare: [PowerDrill, JawsOfLife, WelderExperimental, MiningDrill, WeaponCrusher, RCD,
+               ClothingOuterHardsuitEngineering]
       Clinic:
         name: spaceblock-clinic
         deck: FloorWhite
@@ -47,7 +56,10 @@
         - { item: MedicatedSuture }
         - { item: RegenerativeMesh }
         - { item: EmergencyMedipen }
-        extras: [Gauze, Brutepack, Bloodpack, HandheldHealthAnalyzer, RollerBed, EmergencyMedipen]
+        extras: [Gauze, Brutepack, Bloodpack, HandheldHealthAnalyzer, RollerBed, EmergencyMedipen,
+                 ClothingEyesHudMedical, Ointment, Syringe, BodyBagFolded, MedkitBurnFilled, MedkitBruteFilled]
+        rare: [MedkitCombatFilled, CombatMedipen, ChemistryBottleOmnizine, DefibrillatorCompact,
+               MedkitAdvancedFilled, Stimpack]
       Armory:
         name: spaceblock-armory
         deck: FloorDark
@@ -61,7 +73,11 @@
         - { item: BoxLethalshot }
         - { item: MoshpitWreckLauncher }
         - { item: ClothingOuterArmorBasic }
-        extras: [MagazinePistol, ClothingHeadHelmetBasic, ClothingHandsGlovesCombat, FlashlightSeclite, SheetPlasma1, BoxLethalshot]
+        extras: [MagazinePistol, ClothingHeadHelmetBasic, ClothingHandsGlovesCombat, FlashlightSeclite,
+                 SheetPlasma1, BoxLethalshot, GrenadeFlashBang, CombatKnife, ClothingBeltMilitaryWebbing,
+                 BoxBeanbag, MagazineRifle, MagazinePistolSubMachineGun]
+        rare: [WeaponRifleAk, WeaponRifleLecter, WeaponSubMachineGunC20r, WeaponSubMachineGunDrozd,
+               WeaponLaserCarbine, WeaponRevolverPython, GrenadeShrapnel]
       Solar:
         name: spaceblock-solar
         deck: FloorSteel
@@ -73,7 +89,11 @@
         - { item: PowerCellHigh }
         - { item: CableHVStack }
         - { item: CableMVStack }
-        extras: [PowerCellHigh, ToolboxElectrical, SolarAssembly, CableApcStack, SheetGlass10, FlashlightLantern]
+        extras: [PowerCellHigh, ToolboxElectrical, SolarAssembly, CableApcStack, SheetGlass10,
+                 FlashlightLantern, ClothingHandsGlovesColorYellow, PowerCellHyper, Multitool, CrowbarYellow,
+                 GasAnalyzer, CableHVStack]
+        rare: [PowerCellMicroreactor, PowerCellAntiqueProto, WeaponLaserCannon, WeaponAdvancedLaser,
+               RiotLaserShield, ClothingOuterArmorReflective]
       Freighter:
         name: spaceblock-freighter
         deck: FloorMetalDiamond
@@ -84,7 +104,11 @@
         - { item: SheetPlasteel1, min: 6, max: 15 }
         - { item: SheetPlasma1, min: 4, max: 10 }
         - { item: MaterialWoodPlank10 }
-        extras: [SheetPlastic10, SheetGlass10, ToolboxMechanical, ClothingBackpackDuffel, FlashlightLantern, SheetSteel10]
+        extras: [SheetPlastic10, SheetGlass10, ToolboxMechanical, ClothingBackpackDuffel, FlashlightLantern,
+                 SheetSteel10, ClothingBeltSalvageWebbing, ClothingShoesBootsMag, Flare, CableMVStack,
+                 SheetPlasteel1, ClothingHandsGlovesCombat]
+        rare: [WeaponGrapplingGun, ClothingOuterHardsuitSalvage, WeaponCrusherGlaive, SyndicateJawsOfLife,
+               ClothingShoesBootsSpeed, WeaponShotgunKammerer]
       SignalBox:
         name: spaceblock-signal-box
         deck: FloorTechMaint2
@@ -94,7 +118,10 @@
         - { item: Wirecutter }
         - { item: FlashlightSeclite }
         - { item: CableApcStack1, min: 4, max: 4 }
-        extras: [CrayonRed, CrayonBlue]
+        extras: [CrayonRed, CrayonBlue, RadioHandheld, Multitool, GasAnalyzer, PowerCellHigh, FlashlightLantern,
+                 ClothingHandsGlovesColorYellow, CableMVStack, RemoteSignaller, PowerCellHyper, Screwdriver]
+        rare: [EmpGrenade, PowerCellMicroreactor, WeaponAntiqueLaser, WeaponDisablerSMG, WeaponGrapplingGun,
+               PowerDrill]
       Checkpoint:
         name: spaceblock-checkpoint
         deck: FloorSteelMono
@@ -104,7 +131,11 @@
         - { item: ClothingHeadHelmetBasic }
         - { item: Gauze }
         - { item: SheetGlass1, min: 3, max: 3 }
-        extras: [Flare, Screwdriver]
+        extras: [Flare, Screwdriver, CombatKnife, MagazinePistol, BoxLethalshot, FlashlightSeclite,
+                 ClothingOuterArmorBasic, ClothingHandsGlovesCombat, ClothingBeltMilitaryWebbing,
+                 EmergencyMedipen, Handcuffs, GrenadeFlashBang]
+        rare: [RiotBulletShield, RiotLaserShield, WeaponCrusherDagger, WeaponRevolverPython,
+               WeaponShotgunKammerer, EnergySword]
 
 - type: entity
   parent: BaseAction

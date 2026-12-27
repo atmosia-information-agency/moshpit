@@ -38,6 +38,7 @@ public sealed partial class SpaceBlockRuleComponent : Component
     [DataField] public TimeSpan SuddenDeath = TimeSpan.FromMinutes(5);
 
     [DataField(required: true)] public Dictionary<WreckKind, WreckProfile> Wrecks = new();
+    [DataField(required: true)] public WreckLoot Loot = default!;
     public readonly SpaceBlockWreckField Field = new();
     public readonly SpaceBlockBase Red = new();
     public readonly SpaceBlockBase Blue = new();
@@ -66,6 +67,8 @@ public sealed class SpaceBlockBase
 {
     public EntityUid Grid;
     public EntityUid Hub;
+    public EntityUid Sentry;
+    public TimeSpan NextScan;
     public bool Lost;
     public int Integrity = 100;
     // Connected team members, including those waiting for a respawn.

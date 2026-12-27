@@ -1,0 +1,103 @@
+# Use ordinary door electronics so the airlocks can still be bypassed or dismantled.
+- type: accessLevel
+  id: SpaceBlockRed
+  name: spaceblock-red
+  canAddToIdCard: false
+
+- type: accessLevel
+  id: SpaceBlockBlue
+  name: spaceblock-blue
+  canAddToIdCard: false
+
+- type: entity
+  parent: DoorElectronics
+  id: MoshpitSpaceBlockBoardRed
+  suffix: SpaceBlock, Red
+  components:
+  - type: AccessReader
+    access: [[SpaceBlockRed]]
+
+- type: entity
+  parent: DoorElectronics
+  id: MoshpitSpaceBlockBoardBlue
+  suffix: SpaceBlock, Blue
+  components:
+  - type: AccessReader
+    access: [[SpaceBlockBlue]]
+
+- type: entity
+  parent: AirlockSecurity
+  id: MoshpitSpaceBlockAirlockRed
+  name: red team airlock
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: ContainerFill
+    containers:
+      board: [MoshpitSpaceBlockBoardRed]
+
+- type: entity
+  parent: AirlockCommand
+  id: MoshpitSpaceBlockAirlockBlue
+  name: blue team airlock
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: ContainerFill
+    containers:
+      board: [MoshpitSpaceBlockBoardBlue]
+
+- type: entity
+  parent: RedLaser
+  id: MoshpitSpaceBlockLaser
+  components:
+  - type: HitscanBasicRaycast
+    maxDistance: 11
+    collisionMask: [Opaque, BulletImpassable]
+
+- type: entity
+  parent: BaseStructure
+  id: MoshpitSpaceBlockSentry
+  name: hub sentry
+  description: Tracks enemy boarders inside the perimeter. Destroy the hub to shut it down.
+  components:
+  - type: InteractionOutline
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeCircle
+          radius: 0.45
+        density: 60
+        mask: [MachineMask]
+        layer: [MachineLayer]
+  - type: Sprite
+    sprite: Objects/Weapons/Guns/Turrets/turrets.rsi
+    drawdepth: Mobs
+    layers:
+    - state: syndie_off
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.PowerDeviceVisuals.Powered:
+        enum.PowerDeviceVisualLayers.Powered:
+          True: { state: syndie_lethal }
+          False: { state: syndie_off }
+  - type: Gun
+    fireRate: 3.5
+    minAngle: 0
+    maxAngle: 0
+    angleIncrease: 0
+    soundGunshot: /Audio/Weapons/Guns/Gunshots/laser.ogg
+  - type: BasicEntityAmmoProvider
+    proto: MoshpitSpaceBlockLaser
+  - type: Damageable
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 300
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [Destruction]

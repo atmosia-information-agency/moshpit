@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Shared.Atmos.Piping.Unary.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Gravity;
 using Content.Shared.Light.Components;
@@ -110,16 +111,18 @@ public sealed partial class SpaceBlockRuleSystem
 
     private void PlaceWreck(SpaceBlockRuleComponent match, WreckKind kind, Vector2 center, int seed)
     {
-        var grid = PlaceWreck(match, kind, center, seed, out _);
+        // Pair special finds across the two starts, independently of hull shape and ordinary supplies.
+        var grid = PlaceWreck(match, kind, center, seed, out _, HashCode.Combine(match.Field.Seed, kind, 1));
         if (match.Field.StarterGuarded(kind))
             SpawnGuards(grid, match.Wrecks[kind]);
     }
 
     private Entity<MapGridComponent> PlaceWreck(SpaceBlockRuleComponent match, WreckKind kind, Vector2 center, int seed,
-        out WreckObject[] objects)
+        out WreckObject[] objects, int? starterLootSeed = null)
     {
         var profile = match.Wrecks[kind];
-        var plan = new SpaceBlockWreckPlan(kind, profile, seed);
+        var loot = match.Loot.Roll(profile, starterLootSeed ?? HashCode.Combine(seed, 1));
+        var plan = new SpaceBlockWreckPlan(kind, profile, seed, loot);
         var rotation = Angle.FromDegrees(90 * plan.QuarterTurns);
         var grid = _map.CreateGridEntity(_ticker.DefaultMap);
         _transform.SetWorldPositionRotation(grid, center - rotation.RotateVec(WreckCenter), rotation);
@@ -140,6 +143,9 @@ public sealed partial class SpaceBlockRuleSystem
         foreach (var (cell, item, count) in plan.Contents)
         {
             var uid = SpawnAtPosition(item, _map.GridTileToLocal(grid, grid.Comp, cell));
+            // Salvagers have no station ID to unlock hazardous gas controls.
+            if (HasComp<GasCanisterComponent>(uid))
+                _locks.Unlock(uid, null);
             if (count > 1)
                 _stacks.SetCount((uid, null), count);
             objects[index++] = new WreckObject(uid, cell,

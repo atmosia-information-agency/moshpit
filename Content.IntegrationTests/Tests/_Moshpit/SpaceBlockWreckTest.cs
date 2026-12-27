@@ -5,10 +5,14 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Moshpit.Server.SpaceBlock;
 using Content.Server.GameTicking;
+using Content.Shared.Atmos.Piping.Unary.Components;
+using Content.Shared.Lock;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 using static Content.Moshpit.Server.SpaceBlock.SpaceBlockWreckField;
 
 namespace Content.IntegrationTests.Tests.Moshpit;
@@ -63,6 +67,57 @@ public sealed class SpaceBlockWreckTest : GameTest
     }
 
     [Test]
+    public async Task SalvageRolls()
+    {
+        await Start();
+        await Server.WaitAssertion(() =>
+        {
+            var loot = Match.Loot;
+            var clinic = Match.Wrecks[WreckKind.Clinic];
+            var rolls = Enumerable.Range(0, 20000).Select(seed => loot.Roll(clinic, seed)).ToArray();
+            var rares = rolls.Where(r => r.Bonus is { } item && clinic.Rare.Contains(item)).ToArray();
+            var jackpots = rolls.Where(r => r.Bonus is { } item && loot.Jackpots.Contains(item)).ToArray();
+            Assert.That(rares.Length, Is.InRange(4700, 5300));
+            Assert.That(jackpots.Length, Is.InRange(500, 700));
+            Assert.That(rolls.Count(r => r.Bonus == null), Is.EqualTo(rolls.Length - rares.Length - jackpots.Length));
+            Assert.That(rolls.Count(r => r.Canister != null), Is.InRange(9700, 10300));
+            Assert.That(rares.Count(r => r.Canister != null) / (double) rares.Length, Is.InRange(0.45, 0.55));
+            Assert.That(jackpots.Count(r => r.Canister != null) / (double) jackpots.Length, Is.InRange(0.4, 0.6));
+            Assert.That(rolls.Select(r => r.Canister).OfType<EntProtoId>().Distinct(),
+                Is.EquivalentTo(loot.Canisters));
+            Assert.That(loot.Canisters, Has.Length.EqualTo(10));
+            foreach (var id in loot.Canisters)
+            {
+                var uid = SSpawnAtPosition(id, new EntityCoordinates(Match.Red.Grid, 8.5f, 9.5f));
+                var gas = SComp<GasCanisterComponent>(uid);
+                Assert.That(gas.Air.TotalMoles, Is.EqualTo(2769.36f).Within(0.1), id.Id);
+                Assert.That(gas.Volume, Is.EqualTo(1500), id.Id);
+                Assert.That(gas.ReleaseValveOpen || gas.SafetyValveOpen, Is.False, id.Id);
+                SEntMan.DeleteEntity(uid);
+            }
+            // The paired hulls may differ, but neither team should start with better special finds.
+            var outer = Match.Field.Loaded.Values.Select(w => w.Grid).ToHashSet();
+            var grids = SEntMan.AllEntities<MapGridComponent>().Where(g => !outer.Contains(g.Owner)).ToArray();
+            var contents = SEntMan.AllEntities<TransformComponent>().ToLookup(e => e.Comp.ParentUid,
+                e => SComp<MetaDataComponent>(e.Owner).EntityPrototype?.ID);
+            foreach (var kind in new[] { WreckKind.Drydock, WreckKind.Clinic, WreckKind.Solar, WreckKind.Freighter })
+            {
+                var profile = Match.Wrecks[kind];
+                var name = Loc.GetString(profile.Name);
+                var pair = grids.Where(g => SComp<MetaDataComponent>(g.Owner).EntityName == name).ToArray();
+                Assert.That(pair, Has.Length.EqualTo(2), name);
+                var special = profile.Rare.Concat(loot.Jackpots).Concat(loot.Canisters).Select(id => id.Id).ToHashSet();
+                var first = contents[pair[0].Owner].Where(id => id != null && special.Contains(id));
+                var second = contents[pair[1].Owner].Where(id => id != null && special.Contains(id));
+                Assert.That(first, Is.EquivalentTo(second), name);
+            }
+            var locks = Server.System<LockSystem>();
+            foreach (var can in SEntMan.AllEntities<GasCanisterComponent>())
+                Assert.That(locks.IsLocked(can.Owner), Is.False);
+        });
+    }
+
+    [Test]
     public async Task ConnectedLayouts()
     {
         await Start();
@@ -74,12 +129,22 @@ public sealed class SpaceBlockWreckTest : GameTest
                 var profile = Match.Wrecks[kind];
                 Assert.That(tiles[profile.Deck].ID, Is.EqualTo(profile.Deck.Id));
                 Assert.That(tiles[profile.Stripe].ID, Is.EqualTo(profile.Stripe.Id));
-                var items = profile.Cargo.Select(c => c.Item).Concat(profile.Extras).Concat(profile.Fixtures);
+                Assert.That(profile.Extras, Has.Length.EqualTo(12));
+                Assert.That(profile.Extras, Is.Unique);
+                Assert.That(profile.Rare, Is.Unique);
+                var items = profile.Cargo.Select(c => c.Item).Concat(profile.Extras).Concat(profile.Fixtures)
+                    .Concat(profile.Rare).Concat(Match.Loot.Jackpots).Concat(Match.Loot.Canisters);
                 Assert.That(items.Any(item => SProtoMan.Index(item).Components.ContainsKey("Jetpack")), Is.False);
                 var layouts = new HashSet<string>();
                 for (var seed = 0; seed < 100; seed++)
                 {
-                    var plan = new SpaceBlockWreckPlan(kind, profile, seed);
+                    var loot = Match.Loot.Roll(profile, seed);
+                    var plan = new SpaceBlockWreckPlan(kind, profile, seed, loot);
+                    if (loot.Bonus is { } bonus)
+                        Assert.That(plan.Contents.Count(item => item.Item == bonus), Is.EqualTo(1));
+                    if (loot.Canister is { } canister)
+                        Assert.That(plan.Contents.Count(item => item.Item == canister), Is.EqualTo(1));
+                    Assert.That(plan.Contents.Count(item => profile.Extras.Contains(item.Item)), Is.AtLeast(2));
                     var cells = plan.Tiles.Select(t => t.Cell).ToHashSet();
                     layouts.Add(string.Join(" ", cells));
                     Assert.That(cells.Count, Is.EqualTo(plan.Tiles.Count));

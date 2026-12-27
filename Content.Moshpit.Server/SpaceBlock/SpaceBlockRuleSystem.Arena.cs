@@ -49,6 +49,8 @@ public sealed partial class SpaceBlockRuleSystem
             Behaviors = { new DoActsBehavior { Acts = ThresholdActs.Destruction } },
         }, null);
 
+        SetUpDefenses(home);
+
         void Drop(EntProtoId id, int x, int y) =>
             SpawnAtPosition(id, new EntityCoordinates(home.Grid, home.HubPosition + new Vector2(x, y)));
 

@@ -50,11 +50,11 @@ public sealed partial class SpaceBlockTest
             Match.RespawnDelay = TimeSpan.FromSeconds(1);
             body = Local.Body!.Value;
             grid = Match.Base(Local.Team).Grid;
-            transform.SetCoordinates(body, new EntityCoordinates(grid, 15.5f, 8.5f));
+            transform.SetCoordinates(body, new EntityCoordinates(grid, 14.5f, 8.5f));
         });
         await RunUntilSynced();
         await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Down);
-        await RunSeconds(1);
+        await RunSeconds(2);
         await Server.WaitAssertion(() =>
         {
             var pose = SComp<TransformComponent>(body);

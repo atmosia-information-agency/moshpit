@@ -34,6 +34,9 @@ spaceblock-guide =
 
     If both hubs fall, eliminate the other team or have more survivors after five minutes. Ties go to the higher total value of survivors and their gear, then a coin toss. Once eliminated, you can spectate freely.
 
+    {"["}bold]Board a base[/bold]
+    Walk through any team airlock to reach the outer walkway. Follow enemies inside or breach a wall. Stay behind cover until you destroy the laser sentry south of their hub. Losing the hub shuts it down.
+
     {"["}bold]Find a target[/bold]
     Press Q to drop this guide. Take the scanner from your second pocket. Outside combat mode, hold left click and move the cursor. Each pulse checks a single line up to 90 m away. It skips your grid. Four wrecks start within 58 m of your hub. Sweep slowly so the beam catches them.
 
@@ -46,7 +49,7 @@ spaceblock-guide =
     Feed materials to the silo in the middle of the north row to supply all eight machines. Click your glowing hub empty-handed to buy a loaded Mk 58 pistol for 15 shared steel. Search for "pistol" at the northeast weapons lathe to print guns and spare magazines. Smaller teams earn steel and respawn faster. Press G for construction.
 
     {"["}bold]Salvage[/bold]
-    Nearby drydocks have gold for grappling guns and grenades, and plasteel for thrusters. Clinics have medicine and silver. About three in four wrecks have space carp. Farther out, look for signal boxes with tools and checkpoints with helmets. Loot runs out. You can fly a wreck home with a powered console and thrusters.
+    Nearby drydocks have gold for grappling guns and grenades, and plasteel for thrusters. Clinics have medicine and silver. About three in four wrecks have space carp. Farther out, look for signal boxes with tools and checkpoints with helmets. Each wreck has a 25% chance of rare gear or a 3% chance of a jackpot. Half carry a full gas canister. Check the label before opening the valve! Loot runs out. You can fly a wreck home with a powered console and thrusters.
 
 spaceblock-drydock = Split Keel drydock
 spaceblock-clinic = Lifeline trauma bay

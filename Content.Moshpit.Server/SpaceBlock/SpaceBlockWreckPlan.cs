@@ -28,6 +28,7 @@ public sealed partial class WreckProfile
     [DataField(required: true)] public EntProtoId[] Fixtures = [];
     [DataField(required: true)] public WreckCargo[] Cargo = [];
     [DataField(required: true)] public EntProtoId[] Extras = [];
+    [DataField(required: true)] public EntProtoId[] Rare = [];
     [DataField] public int Guards = 1;
 }
 
@@ -39,6 +40,27 @@ public sealed partial class WreckCargo
     [DataField] public int Max = 1;
 }
 
+[DataDefinition]
+public sealed partial class WreckLoot
+{
+    [DataField(required: true)] public EntProtoId[] Jackpots = [];
+    [DataField(required: true)] public EntProtoId[] Canisters = [];
+
+    public (EntProtoId? Bonus, EntProtoId? Canister) Roll(WreckProfile profile, int seed)
+    {
+        var random = new Random(seed);
+        var tier = random.Next(100);
+        EntProtoId? canister = random.Next(2) == 0 ? Canisters[random.Next(Canisters.Length)] : (EntProtoId?) null;
+        EntProtoId? bonus = tier switch
+        {
+            < 3 => Jackpots[random.Next(Jackpots.Length)],
+            < 28 => profile.Rare[random.Next(profile.Rare.Length)],
+            _ => (EntProtoId?) null,
+        };
+        return (bonus, canister);
+    }
+}
+
 /// <summary>One grid chunk per wreck. All random choices use the site's own seed.</summary>
 public sealed class SpaceBlockWreckPlan
 {
@@ -47,11 +69,12 @@ public sealed class SpaceBlockWreckPlan
     public readonly List<(Vector2i Cell, EntProtoId Item, int Count)> Contents = new();
     public readonly int QuarterTurns;
 
-    public SpaceBlockWreckPlan(WreckKind kind, WreckProfile profile, int seed)
+    public SpaceBlockWreckPlan(WreckKind kind, WreckProfile profile, int seed,
+        (EntProtoId? Bonus, EntProtoId? Canister) loot)
     {
         var random = new Random(seed);
         QuarterTurns = random.Next(4);
-        var length = random.Next(4, 7);
+        var length = random.Next(kind == WreckKind.Drydock ? 5 : 4, 7);
         var beam = random.Next(4, 7);
         var breach = random.Next(-length + 1, length);
         var tornSide = random.Next(2) == 0 ? 1 : -1;
@@ -114,7 +137,7 @@ public sealed class SpaceBlockWreckPlan
             }
         }
 
-        // Aisles border the clear spine, so even the narrowest drydock has eight reachable
+        // Aisles border the clear spine, so even the narrowest drydock has ten reachable
         // cargo positions. Keep bulky machines and broken furniture in the outer bays.
         random.Shuffle(CollectionsMarshal.AsSpan(fittings));
         var fixtureCount = Math.Min(fittings.Count, random.Next(4, 8));
@@ -125,6 +148,10 @@ public sealed class SpaceBlockWreckPlan
         var index = 0;
         foreach (var cargo in profile.Cargo)
             Contents.Add((slots[index++], cargo.Item, random.Next(cargo.Min, cargo.Max + 1)));
+        if (loot.Bonus is { } bonus)
+            Contents.Add((slots[index++], bonus, 1));
+        if (loot.Canister is { } canister)
+            Contents.Add((slots[index++], canister, 1));
         var extras = (EntProtoId[]) profile.Extras.Clone();
         random.Shuffle(extras);
         var extra = Math.Min(random.Next(2, 5), extras.Length);

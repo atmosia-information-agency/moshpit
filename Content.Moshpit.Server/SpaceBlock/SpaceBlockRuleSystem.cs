@@ -12,6 +12,7 @@ using Content.Shared.GameTicking.Components;
 using Content.Shared.GameTicking.Rules;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Power;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Spawners.Components;
 using Content.Shared.Throwing;
@@ -152,6 +153,8 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
 
         // Resolve both sides from one snapshot. A second loss on the deadline tick takes priority over expiry.
         var changed = UpdateHubs(match);
+        DefendBase(match, SpaceBlockTeam.Red);
+        DefendBase(match, SpaceBlockTeam.Blue);
         Supply(match, match.Red, match.Blue);
         Supply(match, match.Blue, match.Red);
         var redAlive = 0;
@@ -248,6 +251,10 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         if (redLost == match.Red.Lost && blueLost == match.Blue.Lost)
             return false;
 
+        if (redLost && !match.Red.Lost && !Gone(match.Red.Sentry))
+            _appearance.SetData(match.Red.Sentry, PowerDeviceVisuals.Powered, false);
+        if (blueLost && !match.Blue.Lost && !Gone(match.Blue.Sentry))
+            _appearance.SetData(match.Blue.Sentry, PowerDeviceVisuals.Powered, false);
         match.Red.Lost = redLost;
         match.Blue.Lost = blueLost;
         match.Deadline = Timing.CurTime + (redLost && blueLost ? match.SuddenDeath : match.LastStand);
