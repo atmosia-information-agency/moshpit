@@ -4,6 +4,11 @@
   name: backpack
   description: You wear this on your back and put items into it.
   components:
+  - type: EmitSoundOnDrop
+    positional: true
+    sound:
+      path: /Audio/_Moshpit/Handling/backpack_drop.ogg
+      params: { volume: -9, variation: 0.04 }
   - type: Sprite
     sprite: Clothing/Back/Backpacks/backpack.rsi
     state: icon

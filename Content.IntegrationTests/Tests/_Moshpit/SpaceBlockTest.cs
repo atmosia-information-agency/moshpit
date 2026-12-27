@@ -390,6 +390,53 @@ public sealed partial class SpaceBlockTest : GameTest
     }
 
     [Test]
+    public async Task SpaceMusicOnPlatform()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var tracks = new List<string>();
+        void OnInitialized(Entity<MetaDataComponent> entity)
+        {
+            if (CEntMan.TryGetComponent<AudioComponent>(entity.Owner, out var sound) &&
+                sound.FileName is "/Audio/Ambience/starlight.ogg" or "/Audio/Ambience/drifting.ogg" or "/Audio/Ambience/constellations.ogg")
+                tracks.Add(sound.FileName);
+        }
+        await Client.WaitPost(() => CEntMan.EntityInitialized += OnInitialized);
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunSeconds(2);
+        Assert.That(tracks, Is.Empty);
+        await RunSeconds(4);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CComp<TransformComponent>(Client.AttachedEntity!.Value).GridUid, Is.Not.Null);
+            Assert.That(tracks, Has.Count.EqualTo(1));
+            var stream = CEntMan.AllEntities<AudioComponent>().Single(e => e.Comp.FileName == tracks[0]);
+            Assert.That(stream.Comp.Params.Volume, Is.InRange(-31f, -21f), "The track should still be fading in");
+            Client.CfgMan.SetCVar(CCVars.AmbientMusicVolume, 0f);
+        });
+        await RunSeconds(2);
+        await Client.WaitAssertion(() =>
+        {
+            var stream = CEntMan.AllEntities<AudioComponent>().Single(e => e.Comp.FileName == tracks[0]);
+            Assert.That(float.IsNegativeInfinity(stream.Comp.Params.Volume));
+            Client.CfgMan.SetCVar(CCVars.AmbientMusicVolume, 1f);
+            Assert.That(stream.Comp.Params.Volume, Is.EqualTo(-10f).Within(0.01));
+            // End the track early to exercise the gap and track rotation.
+            CEntMan.DeleteEntity(stream.Owner);
+        });
+        await RunSeconds(9);
+        Assert.That(tracks, Has.Count.EqualTo(1));
+        await RunSeconds(12);
+        await Client.WaitPost(() => CEntMan.EntityInitialized -= OnInitialized);
+        Assert.That(tracks, Has.Count.EqualTo(2));
+        Assert.That(tracks[1], Is.Not.EqualTo(tracks[0]));
+    }
+
+    [Test]
     public async Task HubHumFadesAndRecovers()
     {
         var ticker = Server.System<ServerGameTicker>();
@@ -456,9 +503,19 @@ public sealed partial class SpaceBlockTest : GameTest
         });
     }
 
-    [Test]
-    public async Task LoadedPistolsFromHubAndLathe()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task LoadedPistolsFromHubAndLathe(bool muteInterface)
     {
+        if (muteInterface)
+            await Client.WaitPost(() => Client.CfgMan.SetCVar(CCVars.InterfaceVolume, 0f));
+        var opens = 0;
+        void OnInitialized(Entity<MetaDataComponent> entity)
+        {
+            if (CEntMan.TryGetComponent<AudioComponent>(entity.Owner, out var sound) && sound.FileName == "/Audio/Machines/quickbeep.ogg")
+                opens++;
+        }
+        await Client.WaitPost(() => CEntMan.EntityInitialized += OnInitialized);
         var ticker = Server.System<ServerGameTicker>();
         var transform = Server.System<SharedTransformSystem>();
         var interaction = Server.System<SharedInteractionSystem>();
@@ -494,6 +551,7 @@ public sealed partial class SpaceBlockTest : GameTest
         await RunUntilSynced();
         await Client.WaitAssertion(() =>
         {
+            Assert.That(opens, Is.EqualTo(muteInterface ? 0 : 1));
             var local = ToClientUid(hub);
             Assert.That(Client.System<AmbientSoundSystem>().IsActive((local, CComp<AmbientSoundComponent>(local))));
             Assert.That(CEntMan.AllEntities<AudioComponent>().Count(e => e.Comp.FileName == "/Audio/Effects/kaching.ogg"), Is.EqualTo(1));
@@ -546,6 +604,8 @@ public sealed partial class SpaceBlockTest : GameTest
         await RunUntilSynced();
         await Client.WaitAssertion(() => Assert.That(CEntMan.AllEntities<AudioComponent>()
             .Any(e => e.Comp.FileName == "/Audio/Items/drill_use.ogg")));
+        await Client.WaitPost(() => CEntMan.EntityInitialized -= OnInitialized);
+        Assert.That(opens, Is.EqualTo(muteInterface ? 0 : 2));
         await RunSeconds(7);
         await Server.WaitAssertion(() =>
         {

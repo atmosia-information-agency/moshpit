@@ -5,6 +5,11 @@
   abstract: true
   suffix: Machine Board
   components:
+    - type: EmitSoundOnDrop
+      positional: true
+      sound:
+        path: /Audio/_Moshpit/Handling/component_drop.ogg
+        params: { volume: -4, variation: 0.04 }
     - type: MachineBoard
     - type: Sprite
       sprite: Objects/Misc/module.rsi

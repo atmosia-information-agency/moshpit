@@ -3,6 +3,11 @@
   id: BasePaper
   abstract: true
   components:
+  - type: EmitSoundOnDrop
+    positional: true
+    sound:
+      path: /Audio/_Moshpit/Handling/paper_drop.ogg
+      params: { volume: -5, variation: 0.04 }
   - type: Tag
     tags:
     - Document

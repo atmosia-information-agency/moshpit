@@ -4,6 +4,11 @@
   name: computer board
   abstract: true
   components:
+    - type: EmitSoundOnDrop
+      positional: true
+      sound:
+        path: /Audio/_Moshpit/Handling/component_drop.ogg
+        params: { volume: -4, variation: 0.04 }
     - type: ComputerBoard
     - type: Sprite
       sprite: Objects/Misc/module.rsi

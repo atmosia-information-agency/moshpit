@@ -7,7 +7,6 @@ using Content.Shared.GameTicking;
 using Robust.Client.Player;
 using Robust.Client.State;
 using Robust.Shared.Audio;
-using Robust.Shared.Audio.Components;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Configuration;
 using Robust.Shared.Player;
@@ -17,6 +16,10 @@ using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 
 namespace Content.Client.Audio;
+
+/// <summary>Adjust the wait for this listener without replacing the ambient player or its volume controls.</summary>
+[ByRefEvent]
+public record struct AmbientMusicDelayEvent(bool FirstTrack, TimeSpan Delay);
 
 public sealed partial class ContentAudioSystem
 {
@@ -32,10 +35,11 @@ public sealed partial class ContentAudioSystem
     private readonly TimeSpan _maxAmbienceTime = TimeSpan.FromSeconds(100);
 
     private const float AmbientMusicFadeTime = 10f;
-    private static float _volumeSlider;
+    private float _volumeSlider;
 
     // Don't need to worry about this being serializable or pauseable as it doesn't affect the sim.
     private TimeSpan _nextAudio;
+    private bool _waitingForPlayer;
 
     private EntityUid? _ambientMusicStream;
     private AmbientMusicPrototype? _musicProto;
@@ -76,6 +80,8 @@ public sealed partial class ContentAudioSystem
 
         if (_ambientMusicStream != null && _musicProto != null)
         {
+            // The old fade target must not override a live volume change or unmute the stream.
+            _fadingIn.Remove(_ambientMusicStream.Value);
             _audio.SetVolume(_ambientMusicStream, _musicProto.Sound.Params.Volume + _volumeSlider);
         }
     }
@@ -97,8 +103,16 @@ public sealed partial class ContentAudioSystem
         if (obj.NewState is not GameplayState)
             return;
 
-        // If they go to game then reset the ambience timer.
-        _nextAudio = _timing.CurTime + _random.Next(_minAmbienceTime, _maxAmbienceTime);
+        // The local body and its mode-specific components can arrive after the state change.
+        _waitingForPlayer = true;
+    }
+
+    private void ScheduleAmbience(bool firstTrack)
+    {
+        var delay = new AmbientMusicDelayEvent(firstTrack, _random.Next(_minAmbienceTime, _maxAmbienceTime));
+        if (_player.LocalEntity is { } player)
+            RaiseLocalEvent(player, ref delay);
+        _nextAudio = _timing.CurTime + delay.Delay;
     }
 
     private void SetupAmbientSounds()
@@ -108,7 +122,6 @@ public sealed partial class ContentAudioSystem
         {
             var tracks = _ambientSounds.GetOrNew(ambience.ID);
             RefreshTracks(ambience.Sound, tracks, null);
-            _random.Shuffle(tracks);
         }
     }
 
@@ -116,7 +129,9 @@ public sealed partial class ContentAudioSystem
     {
         // If scoreboard shows then just stop the music
         _ambientMusicStream = _audio.Stop(_ambientMusicStream);
-        _nextAudio = TimeSpan.FromMinutes(3);
+        _waitingForPlayer = false;
+        _interruptable = false;
+        _nextAudio = TimeSpan.MaxValue;
     }
 
     private void RefreshTracks(SoundSpecifier sound, List<ResPath> tracks, ResPath? lastPlayed)
@@ -137,6 +152,7 @@ public sealed partial class ContentAudioSystem
                 break;
         }
 
+        _random.Shuffle(tracks);
         // Just so the same track doesn't play twice
         if (tracks.Count > 1 && tracks[^1] == lastPlayed)
         {
@@ -151,16 +167,22 @@ public sealed partial class ContentAudioSystem
         {
             _ambientMusicStream = Audio.Stop(_ambientMusicStream);
             _musicProto = null;
+            _interruptable = false;
             return;
         }
 
-        bool? isDone = null;
-
-        if (TryComp(_ambientMusicStream, out AudioComponent? audioComp))
+        if (_waitingForPlayer)
         {
-            isDone = !audioComp.Playing;
+            if (_player.LocalEntity == null)
+                return;
+
+            _waitingForPlayer = false;
+            ScheduleAmbience(firstTrack: true);
         }
 
+        // A non-looping stream is removed at the end of its audio. The driver can report
+        // Playing == false during startup, while paused or when no audio device is available.
+        var active = Exists(_ambientMusicStream);
         if (_interruptable)
         {
             var player = _player.LocalSession?.AttachedEntity;
@@ -170,20 +192,17 @@ public sealed partial class ContentAudioSystem
                 FadeOut(_ambientMusicStream, duration: AmbientMusicFadeTime);
                 _musicProto = null;
                 _interruptable = false;
-                isDone = true;
+                active = false;
             }
         }
 
         // Still running existing ambience
-        if (isDone == false)
+        if (active)
             return;
 
-        // If ambience finished reset the CD (this also means if we have long ambience it won't clip)
-        if (isDone == true)
-        {
-            // Also don't need to worry about rounding here as it doesn't affect the sim
-            _nextAudio = _timing.CurTime + _random.Next(_minAmbienceTime, _maxAmbienceTime);
-        }
+        // Begin the gap after playback, including streams already removed by the audio system.
+        if (_ambientMusicStream != null)
+            ScheduleAmbience(firstTrack: false);
 
         _ambientMusicStream = null;
 
@@ -195,7 +214,7 @@ public sealed partial class ContentAudioSystem
         if (_musicProto == null || _musicProto == _lastMusicProto && !_musicProto.AllowRepeat)
         {
             _interruptable = false;
-            _nextAudio = _timing.CurTime + _random.Next(_minAmbienceTime, _maxAmbienceTime);
+            ScheduleAmbience(firstTrack: false);
             return;
         }
 
@@ -211,6 +230,11 @@ public sealed partial class ContentAudioSystem
             false,
             AudioParams.Default.AddVolume(_musicProto.Sound.Params.Volume + _volumeSlider));
 
+        if (strim == null)
+        {
+            _interruptable = false;
+            ScheduleAmbience(firstTrack: false);
+        }
         _ambientMusicStream = strim?.Entity;
 
         if (_musicProto.FadeIn && strim != null)

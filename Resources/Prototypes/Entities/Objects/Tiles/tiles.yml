@@ -189,6 +189,11 @@
   parent: FloorTileItemBase
   id: FloorTileItemSteel
   components:
+  - type: EmitSoundOnDrop
+    positional: true
+    sound:
+      collection: MetalThud
+      params: { volume: -10, variation: 0.04 }
   - type: Sprite
     state: steel
   - type: Item

@@ -4,6 +4,11 @@
   id: SheetMetalBase
   description: A sheet of metal, used often on the station in various applications.
   components:
+  - type: EmitSoundOnDrop
+    positional: true
+    sound:
+      collection: MetalThud
+      params: { volume: -10, variation: 0.04 }
   - type: Sprite
     sprite: Objects/Materials/Sheets/metal.rsi
   - type: Item

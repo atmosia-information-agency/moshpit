@@ -12,6 +12,7 @@ using Robust.Shared.Input;
 using Content.Server.Construction.Components;
 using Content.Shared.Construction.Prototypes;
 using Content.Shared.Eye.Blinding.Components;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Stacks;
@@ -241,6 +242,34 @@ public sealed class AutoBuildTest : InteractionTest
             SEntMan.EventBus.RaiseLocalEvent(uid, ref land);
             Assert.That(SEntMan.AllEntities<AudioComponent>().Count(e => e.Comp.FileName == "/Audio/Items/wrench_drop.ogg"), Is.EqualTo(1));
         });
+    }
+
+    [TestCase("WeaponPistolMk58", "/Audio/_Moshpit/Handling/generic_drop")]
+    [TestCase("SheetSteel1", "/Audio/Effects/metal_thud")]
+    [TestCase("PartRodMetal1", "/Audio/Effects/metal_thud")]
+    [TestCase("FloorTileItemSteel", "/Audio/Effects/metal_thud")]
+    [TestCase("MoshpitSpaceBlockGuide", "/Audio/_Moshpit/Handling/paper_drop")]
+    [TestCase("ClothingBackpack", "/Audio/_Moshpit/Handling/backpack_drop")]
+    [TestCase("IDComputerCircuitboard", "/Audio/_Moshpit/Handling/component_drop")]
+    [TestCase("Wrench", "/Audio/Items/wrench_drop")]
+    public async Task DropFeedback(string item, string expected)
+    {
+        var held = await PlaceInHands(item, enableToggleable: false);
+        await RunUntilSynced();
+        await Client.WaitAssertion(() => Assert.That(Client.System<SharedHandsSystem>()
+            .GetActiveItem(CPlayer), Is.EqualTo(CEntMan.GetEntity(held))));
+        var sounds = new List<string>();
+        void OnInitialized(Entity<MetaDataComponent> entity)
+        {
+            if (CEntMan.TryGetComponent<AudioComponent>(entity.Owner, out var sound))
+                sounds.Add(sound.FileName);
+        }
+        await Client.WaitPost(() => CEntMan.EntityInitialized += OnInitialized);
+        await PressKey(ContentKeyFunctions.Drop, coordinates: TargetCoords);
+        await RunTicks(4);
+        await Client.WaitPost(() => CEntMan.EntityInitialized -= OnInitialized);
+        Assert.That(sounds, Has.Count.EqualTo(1));
+        Assert.That(sounds.Single(), Does.StartWith(expected));
     }
 
     [Test]

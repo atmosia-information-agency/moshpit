@@ -159,6 +159,24 @@ ambient checks. `Content.Moshpit.Client/Audio/AmbientFadeSystem.cs` uses it for 
 Track listening time on each client's copy of the source. Reduce the fan volume over 20 seconds and
 recover over 30 seconds away or muted. Keep the regular distance falloff and purchase sound independent.
 
+`Resources/Prototypes/Entities/Objects/base_item.yml` supplies ordinary hand drops through
+`EmitSoundOnDrop`. Previously most items only had a thrown landing cue. The five generic effects
+and the SpaceBlock playlist are in `Resources/Prototypes/_Moshpit/audio.yml`. Backpacks, paper,
+metal supplies and circuit boards override the inherited sound like the existing tools. Keep these
+on the drop event so moving items between inventory slots does not play an impact.
+
+`Content.Client/Lathe/UI/LatheBoundUserInterface.cs` and `SpaceBlockHubBoundUserInterface` call
+`ContentAudioSystem.PlayMachineOpenSound` when creating their local windows. This respects interface
+volume and avoids repeating the cue on stock changes, queue updates or purchases.
+
+WizDen's space music condition excludes grids, including open-air platforms. The SpaceBlock ambient
+prototype matches `SpaceBlockPlayer` on the listener instead. `ContentAudioSystem.AmbientMusic.cs`
+raises `AmbientMusicDelayEvent` after attachment and between tracks so `SpaceBlockAudioSystem` can
+shorten the wait for this mode. Keep a single ambient player, playlist shuffle and volume slider.
+The audio entity lifetime covers the whole non-looping track. A driver's initial playing flag and gain
+can both be zero. `Content.Client/Audio/ContentAudioSystem.cs` uses the requested volume in `Params`
+for fades and cancels the pending fade-in when the player moves the slider.
+
 ## Automatic construction
 
 All modes share the G catalogue, Quickbuild and the recent builds wheel. See the [menu notes](Content.Client/Construction/UI/MOSHPIT.md)
