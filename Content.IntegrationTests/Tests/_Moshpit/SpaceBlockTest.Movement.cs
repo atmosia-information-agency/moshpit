@@ -9,6 +9,7 @@ using Content.Shared.Damage.Systems;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Components;
 using Robust.Client.Input;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
@@ -73,6 +74,7 @@ public sealed partial class SpaceBlockTest
         await Client.WaitAssertion(() =>
         {
             var player = Client.AttachedEntity!.Value;
+            Assert.That(CComp<MovementSpeedModifierComponent>(player).BaseSprintSpeed, Is.EqualTo(6f));
             Assert.That(CComp<SpaceBlockPlayerComponent>(player).EdgeGuard, Is.True);
             Assert.That(CComp<TransformComponent>(player).LocalPosition.X, Is.InRange(17.5f, 18f));
             var actions = Client.System<ActionsSystem>();
@@ -94,6 +96,7 @@ public sealed partial class SpaceBlockTest
         {
             Assert.That(Local.Body, Is.Not.Null.And.Not.EqualTo(body));
             Assert.That(SComp<SpaceBlockPlayerComponent>(Local.Body!.Value).EdgeGuard, Is.False);
+            Assert.That(SComp<MovementSpeedModifierComponent>(Local.Body.Value).BaseSprintSpeed, Is.EqualTo(6f));
         });
     }
 

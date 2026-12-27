@@ -10,6 +10,8 @@ using Content.Shared.Actions;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
+using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition.Components;
 using Content.Shared.Preferences;
 using Content.Shared.Station.Systems;
@@ -32,6 +34,7 @@ public sealed partial class SpaceBlockRuleSystem
     [Dependency] private SharedActionsSystem _playerActions = default!;
     [Dependency] private GhostSystem _ghosts = default!;
     [Dependency] private MindSystem _mind = default!;
+    [Dependency] private MovementSpeedModifierSystem _movementSpeed = default!;
     [Dependency] private StationSpawningSystem _spawning = default!;
 
     private static readonly EntProtoId EdgeGuardAction = "ActionSpaceBlockEdgeGuard";
@@ -142,6 +145,8 @@ public sealed partial class SpaceBlockRuleSystem
         RemComp<RespiratorComponent>(mob);
         RemComp<BarotraumaComponent>(mob);
         RemComp<SatiationComponent>(mob);
+        var speed = Comp<MovementSpeedModifierComponent>(mob);
+        _movementSpeed.ChangeBaseSpeed(mob, speed.BaseWalkSpeed, 6f, speed.Acceleration, speed);
         // Match a welding mask's protection on every life, including manual tool use.
         EnsureComp<EyeProtectionComponent>(mob);
         if (TryComp<TemperatureDamageComponent>(mob, out var temperature))
