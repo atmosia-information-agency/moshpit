@@ -162,11 +162,8 @@ public sealed class SpaceBlockTest : GameTest
                 case 0:
                     // A wipe while the hub stands is recoverable. The old body stays behind.
                     var previous = Pair.Player!.AttachedEntity!.Value;
-                    await Server.WaitPost(() =>
-                    {
-                        Match.RespawnDelay = TimeSpan.FromSeconds(1);
-                        Server.System<MobStateSystem>().ChangeMobState(previous, MobState.Dead);
-                    });
+                    await Server.WaitPost(() => Match.RespawnDelay = TimeSpan.FromSeconds(1));
+                    await Pair.WaitClientCommand("suicide");
                     await Pair.RunTicksSync(5);
                     await Server.WaitAssertion(() =>
                     {

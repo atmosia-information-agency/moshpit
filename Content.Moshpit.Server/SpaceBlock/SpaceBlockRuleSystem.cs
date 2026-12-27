@@ -4,6 +4,7 @@ using Content.Server.Chat.Managers;
 using Content.Server.GameTicking;
 using Content.Server.RoundEnd;
 using Content.Server.Shuttles.Systems;
+using Content.Server.Suicide;
 using Content.Shared.Damage.Systems;
 using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Components;
@@ -39,6 +40,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         SubscribeLocalEvent<LoadingMapsEvent>(OnLoadingMaps);
         SubscribeLocalEvent<SpaceBlockHubComponent, BeforeDamageChangedEvent>(OnHubHit);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, BeforeDamageChangedEvent>(OnPlayerHit);
+        SubscribeLocalEvent<SpaceBlockPlayerComponent, SuicideGhostEvent>(OnGiveUp, before: [typeof(SuicideSystem)]);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, AttackAttemptEvent>(OnAttack);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, SelfBeforeGunShotEvent>(OnShoot);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, ThrowEvent>(OnThrow);
@@ -107,6 +109,16 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
     {
         if (Timing.CurTime < player.Comp.ProtectionUntil && args.Damage.GetTotal() > 0)
             args.Cancelled = true;
+    }
+
+    private void OnGiveUp(Entity<SpaceBlockPlayerComponent> player, ref SuicideGhostEvent args)
+    {
+        // /suicide normally creates a free ghost before dealing damage. Our death handler owns the camera.
+        if (player.Comp.Watching || GameTicker.RunLevel != GameRunLevel.InRound)
+            return;
+
+        EndProtection(player);
+        args.Handled = true;
     }
 
     private void OnAttack(Entity<SpaceBlockPlayerComponent> player, ref AttackAttemptEvent args) => EndProtection(player);

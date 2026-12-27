@@ -48,6 +48,7 @@
     shoes: ClothingShoesColorBlack
     head: ClothingHeadHatHardhatRed
     pocket1: Crowbar
+    pocket2: MoshpitSpaceBlockScanner
 
 - type: startingGear
   id: SpaceBlockBlueGear
@@ -56,6 +57,7 @@
     shoes: ClothingShoesColorBlack
     head: ClothingHeadHatHardhatBlue
     pocket1: Crowbar
+    pocket2: MoshpitSpaceBlockScanner
 
 # A fixed viewpoint while respawning or spectating. No ghost abilities or movement input.
 - type: entity
@@ -147,3 +149,18 @@
   parent: SpaceBlockDeck
   name: tiles-black-shuttle-floor
   sprite: /Textures/Tiles/Shuttle/shuttle-black.png
+
+- type: entity
+  parent: BaseItem
+  id: MoshpitSpaceBlockScanner
+  name: directional scanner
+  description: Hold it and click toward a distant surface. Scans 40 metres and skips your current grid. Detects lattice too.
+  components:
+  - type: Sprite
+    sprite: Objects/Specific/Atmos/gasanalyzer.rsi
+    state: icon
+  - type: Item
+    size: Small
+  - type: SpaceBlockScanner
+    range: 40
+    cooldown: 0.6

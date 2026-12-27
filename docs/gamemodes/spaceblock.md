@@ -19,11 +19,16 @@ One player can explore the arena alone. Teams are assigned automatically. The HU
 spawn protection and any active countdown. The lobby will get a mode vote when there are several full modes.
 
 1. Find your team's glowing hub in the middle of the platform. You start with a team uniform, hardhat,
-   shoes and a crowbar. Each team has the same limited supply of gear on the floor.
+   shoes, a crowbar and a directional scanner. Each team has the same limited supply of gear on the floor.
 2. Equip a blue jetpack on your back and use **Toggle jetpack** to maneuver off the platform. Both teams
    use blue jetpacks. Save gas by switching it off while coasting. You can survive and speak in vacuum.
+   If stranded, use `/suicide` to give up your current life and leave the gear behind. Check that your hub
+   still stands first. Once it falls, death eliminates you for the rest of the match.
 3. Search for the other 17 × 17 platform, 120–220 tiles away in a random direction. Send scouts in different
-   directions. There is no scanner yet. Pistols are for fighting players. Wield a sledgehammer to break a hub.
+   directions. Hold your scanner and click where you want to scan outside combat mode. It checks a line 40 m
+   long every 0.6 seconds at most. It skips your grid, including its bridges, and reports the first surface and
+   distance privately. A miss only rules out that line. Sweep across the horizon as you travel.
+   Pistols are for fighting players. Wield a sledgehammer to break a hub.
 4. After the first hub falls, watch the timer. If you lost yours, destroy the other hub before time runs out.
    If yours is intact, defend it or hunt down the remaining opponents.
 
@@ -31,7 +36,7 @@ The [arena](../../Resources/Maps/_Moshpit/spaceblock.yml) has two fixed grids. T
 set the timers, equipment, separation and hub durability. At 2,400 damage a hub breaks. With the starting
 weapons that takes about 55 wielded sledgehammer hits, 300 crowbar hits or 600 standard pistol rounds.
 Direct attacks on your own hub are blocked. The gear on the floor is temporary while we develop manufacturing,
-construction tools, scouting and communications. Research and salvage expeditions come later.
+construction tools and communications. Research and salvage expeditions come later.
 
 ## Match flow and victory
 

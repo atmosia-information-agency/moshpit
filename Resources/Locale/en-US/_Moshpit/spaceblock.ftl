@@ -15,3 +15,5 @@ spaceblock-sudden-death = Sudden death! Last team alive wins.
 spaceblock-red-win = Red team wins!
 spaceblock-blue-win = Blue team wins!
 spaceblock-draw = Both teams were eliminated. Draw!
+spaceblock-scan-hit = Detected { $tile } at { $distance } m.
+spaceblock-scan-miss = No surface within { $range } m.
