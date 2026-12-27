@@ -86,6 +86,18 @@ punctuation. `SharedChatSystem.cs` also checks it when processing radio prefixes
 the switch because the client parses those prefixes too. Keep channel selection, escaping, rate limits and
 explicit emotes independent of these formatting rules.
 
+## Controls
+
+Avoid requiring repeated clicks for routine actions across Moshpit modes. For continuous work, let players
+hold a control or select a quantity. Keep a single click precise and stop on release or item changes.
+For layered construction, one drag applies at most one layer to each tile it crosses.
+
+## Floor placement
+
+`Content.Shared/Tiles/FloorTileSystem.cs` exposes `CanPlaceOn` so Moshpit's drag controls can check the same
+base turf and whitelist rules as a single click. The regular interaction still handles placement, permission,
+obstructions and stack consumption. Keep the two paths on the same rules when merging tile changes.
+
 ## Engine selection
 
 Moshpit pins `RobustToolbox` to Monolith commit `8679d43701862d379c4ea7fde4670f90a5a9d875` in the parent

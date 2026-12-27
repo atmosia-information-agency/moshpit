@@ -92,9 +92,13 @@ You can run out of a material even while a recipe stays visible.
 
 Hold metal rods outside combat mode. Click next to the platform to place one lattice tile, or **hold the mouse
 button and walk toward the cursor** to keep extending the bridge. Aim several tiles ahead to build straight.
-Drag nearby to fill individual cells. A stack holds 120 rods. Each new lattice tile consumes one rod. Drag steel
-floor tiles over lattice to upgrade it to plating. Repeated placement stays on the current grid and never
-replaces an existing deck. Use wirecutters on exposed lattice to cut a path and recover the rod.
+Drag nearby to fill individual cells. A stack holds 120 rods. Each new lattice tile consumes one rod.
+Use wirecutters on exposed lattice to cut a path and recover the rod.
+
+All Moshpit modes support dragging with floor materials. Each held click applies **one layer per tile**,
+including the first tile. Drag steel or wood tiles over lattice to add plating. Release and drag again to
+finish the floor. Passing back over a tile during one hold consumes no extra material. Normal placement
+rules still apply, including reach, obstruction and the list of compatible surfaces.
 
 ## Match flow and victory
 

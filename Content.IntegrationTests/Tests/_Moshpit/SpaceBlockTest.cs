@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Moshpit.Server.SpaceBlock;
+using Content.Moshpit.Shared.Interaction;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
@@ -409,7 +410,13 @@ public sealed class SpaceBlockTest : GameTest
         await Pair.RunTicksSync(10);
         async Task Drag(Vector2i cell)
         {
-            await Client.WaitPost(() => CEntMan.RaisePredictiveEvent(new SpaceBlockBuildEvent(netGrid, cell)));
+            await Client.WaitPost(() =>
+            {
+                var clientGrid = CEntMan.GetEntity(netGrid);
+                var tile = Client.System<SharedMapSystem>().GetTileRef(clientGrid, CComp<MapGridComponent>(clientGrid), cell);
+                var item = Client.System<SharedHandsSystem>().GetActiveItem(Client.AttachedEntity!.Value)!.Value;
+                CEntMan.RaisePredictiveEvent(new FloorDragEvent(netGrid, cell, CEntMan.GetNetEntity(item), tile.Tile.TypeId));
+            });
             await Pair.RunTicksSync(5);
         }
         await Drag(edge + Vector2i.Right);
