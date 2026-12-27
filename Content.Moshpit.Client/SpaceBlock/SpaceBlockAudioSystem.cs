@@ -1,23 +1,21 @@
 using Content.Client.Audio;
 using Content.Moshpit.Shared.SpaceBlock;
 using Robust.Shared.GameObjects;
-using Robust.Shared.IoC;
-using Robust.Shared.Random;
 
 namespace Content.Moshpit.Client.SpaceBlock;
 
 public sealed partial class SpaceBlockAudioSystem : EntitySystem
 {
-    [Dependency] private IRobustRandom _random = default!;
-
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<SpaceBlockPlayerComponent, AmbientMusicDelayEvent>(OnMusicDelay);
+        SubscribeLocalEvent<SpaceBlockPlayerComponent, GetScheduledMusicEvent>(OnMusic);
     }
 
-    private void OnMusicDelay(Entity<SpaceBlockPlayerComponent> player, ref AmbientMusicDelayEvent args)
+    private void OnMusic(Entity<SpaceBlockPlayerComponent> player, ref GetScheduledMusicEvent args)
     {
-        args.Delay = TimeSpan.FromSeconds(args.FirstTrack ? 4 : _random.Next(10, 21));
+        var music = player.Comp.Music;
+        var (path, volume) = music.Recording;
+        args = new GetScheduledMusicEvent(path, music.Start, volume, music.Finale ? 1f : 10f);
     }
 }

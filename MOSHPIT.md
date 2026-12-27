@@ -161,7 +161,7 @@ recover over 30 seconds away or muted. Keep the regular distance falloff and pur
 
 `Resources/Prototypes/Entities/Objects/base_item.yml` supplies ordinary hand drops through
 `EmitSoundOnDrop`. Previously most items only had a thrown landing cue. The five generic effects
-and the SpaceBlock playlist are in `Resources/Prototypes/_Moshpit/audio.yml`. Backpacks, paper,
+are in `Resources/Prototypes/_Moshpit/audio.yml`. Backpacks, paper,
 metal supplies and circuit boards override the inherited sound like the existing tools. Keep these
 on the drop event so moving items between inventory slots does not play an impact.
 
@@ -169,13 +169,19 @@ on the drop event so moving items between inventory slots does not play an impac
 `ContentAudioSystem.PlayMachineOpenSound` when creating their local windows. This respects interface
 volume and avoids repeating the cue on stock changes, queue updates or purchases.
 
-WizDen's space music condition excludes grids, including open-air platforms. The SpaceBlock ambient
-prototype matches `SpaceBlockPlayer` on the listener instead. `ContentAudioSystem.AmbientMusic.cs`
-raises `AmbientMusicDelayEvent` after attachment and between tracks so `SpaceBlockAudioSystem` can
-shorten the wait for this mode. Keep a single ambient player, playlist shuffle and volume slider.
-The audio entity lifetime covers the whole non-looping track. A driver's initial playing flag and gain
-can both be zero. `Content.Client/Audio/ContentAudioSystem.cs` uses the requested volume in `Params`
-for fades and cancels the pending fade-in when the player moves the slider.
+WizDen's space music condition excludes grids, including open-air platforms. In
+`Content.Client/Audio/ContentAudioSystem.AmbientMusic.cs`, `GetScheduledMusicEvent` lets a mode
+supply a song and start time for the listener. `SpaceBlockAudioSystem` reads the shared selection
+from `SpaceBlockPlayerComponent`. The same client player handles ambient volume, seeks to the game
+clock on late arrival and stops on the scoreboard. A driver's initial playing flag and gain can both
+be zero. `Content.Client/Audio/ContentAudioSystem.cs` uses the requested volume in `Params` for fades.
+Moving the slider cancels the pending fade-in so mute takes effect immediately.
+
+`SpaceBlockRuleSystem.Music.cs` chooses one song per match at a time. Sample opposing players only
+when choosing the next song. Keep distances, identities and the roll on the server. A single shared
+random choice limits what listeners can infer about an approach. A threshold crossing must never
+cause a track change. Each hub loss schedules a finale using the recording length and the new
+absolute deadline. The second loss supersedes the first song even if it is already playing.
 
 ## Automatic construction
 

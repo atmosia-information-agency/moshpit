@@ -17,9 +17,9 @@ using Robust.Shared.Utility;
 
 namespace Content.Client.Audio;
 
-/// <summary>Adjust the wait for this listener without replacing the ambient player or its volume controls.</summary>
+/// <summary>A mode can schedule a specific track on the game clock, including for late listeners.</summary>
 [ByRefEvent]
-public record struct AmbientMusicDelayEvent(bool FirstTrack, TimeSpan Delay);
+public record struct GetScheduledMusicEvent(string? Path, TimeSpan Start, float Volume, float FadeIn);
 
 public sealed partial class ContentAudioSystem
 {
@@ -39,7 +39,7 @@ public sealed partial class ContentAudioSystem
 
     // Don't need to worry about this being serializable or pauseable as it doesn't affect the sim.
     private TimeSpan _nextAudio;
-    private bool _waitingForPlayer;
+    private GetScheduledMusicEvent _scheduled;
 
     private EntityUid? _ambientMusicStream;
     private AmbientMusicPrototype? _musicProto;
@@ -78,11 +78,12 @@ public sealed partial class ContentAudioSystem
     {
         _volumeSlider = SharedAudioSystem.GainToVolume(obj);
 
-        if (_ambientMusicStream != null && _musicProto != null)
+        if (_ambientMusicStream is { } stream && Exists(stream))
         {
             // The old fade target must not override a live volume change or unmute the stream.
-            _fadingIn.Remove(_ambientMusicStream.Value);
-            _audio.SetVolume(_ambientMusicStream, _musicProto.Sound.Params.Volume + _volumeSlider);
+            _fadingIn.Remove(stream);
+            var volume = _musicProto?.Sound.Params.Volume ?? _scheduled.Volume;
+            _audio.SetVolume(stream, volume + _volumeSlider);
         }
     }
 
@@ -103,16 +104,12 @@ public sealed partial class ContentAudioSystem
         if (obj.NewState is not GameplayState)
             return;
 
-        // The local body and its mode-specific components can arrive after the state change.
-        _waitingForPlayer = true;
+        ScheduleAmbience();
     }
 
-    private void ScheduleAmbience(bool firstTrack)
+    private void ScheduleAmbience()
     {
-        var delay = new AmbientMusicDelayEvent(firstTrack, _random.Next(_minAmbienceTime, _maxAmbienceTime));
-        if (_player.LocalEntity is { } player)
-            RaiseLocalEvent(player, ref delay);
-        _nextAudio = _timing.CurTime + delay.Delay;
+        _nextAudio = _timing.CurTime + _random.Next(_minAmbienceTime, _maxAmbienceTime);
     }
 
     private void SetupAmbientSounds()
@@ -129,7 +126,7 @@ public sealed partial class ContentAudioSystem
     {
         // If scoreboard shows then just stop the music
         _ambientMusicStream = _audio.Stop(_ambientMusicStream);
-        _waitingForPlayer = false;
+        _scheduled = default;
         _interruptable = false;
         _nextAudio = TimeSpan.MaxValue;
     }
@@ -166,18 +163,36 @@ public sealed partial class ContentAudioSystem
         if (_state.CurrentState is not GameplayState)
         {
             _ambientMusicStream = Audio.Stop(_ambientMusicStream);
+            _scheduled = default;
             _musicProto = null;
             _interruptable = false;
             return;
         }
 
-        if (_waitingForPlayer)
+        // A scoreboard can keep the player attached until the lobby loads.
+        if (_nextAudio == TimeSpan.MaxValue)
+            return;
+
+        if (_player.LocalEntity is { } listener)
+        {
+            var schedule = new GetScheduledMusicEvent();
+            RaiseLocalEvent(listener, ref schedule);
+            if (schedule.Path != null)
+            {
+                PlayScheduledMusic(schedule);
+                return;
+            }
+        }
+
+        // Keep the stream across a brief detach during a body or camera change.
+        if (_scheduled.Path != null)
         {
             if (_player.LocalEntity == null)
                 return;
 
-            _waitingForPlayer = false;
-            ScheduleAmbience(firstTrack: true);
+            _ambientMusicStream = _audio.Stop(_ambientMusicStream);
+            _scheduled = default;
+            ScheduleAmbience();
         }
 
         // A non-looping stream is removed at the end of its audio. The driver can report
@@ -202,7 +217,7 @@ public sealed partial class ContentAudioSystem
 
         // Begin the gap after playback, including streams already removed by the audio system.
         if (_ambientMusicStream != null)
-            ScheduleAmbience(firstTrack: false);
+            ScheduleAmbience();
 
         _ambientMusicStream = null;
 
@@ -214,7 +229,7 @@ public sealed partial class ContentAudioSystem
         if (_musicProto == null || _musicProto == _lastMusicProto && !_musicProto.AllowRepeat)
         {
             _interruptable = false;
-            ScheduleAmbience(firstTrack: false);
+            ScheduleAmbience();
             return;
         }
 
@@ -233,7 +248,7 @@ public sealed partial class ContentAudioSystem
         if (strim == null)
         {
             _interruptable = false;
-            ScheduleAmbience(firstTrack: false);
+            ScheduleAmbience();
         }
         _ambientMusicStream = strim?.Entity;
 
@@ -249,6 +264,32 @@ public sealed partial class ContentAudioSystem
         }
 
         _lastMusicProto = _musicProto;
+    }
+
+    private void PlayScheduledMusic(GetScheduledMusicEvent schedule)
+    {
+        if (_scheduled == schedule || _timing.CurTime < schedule.Start)
+            return;
+
+        _scheduled = schedule;
+        _ambientMusicStream = _audio.Stop(_ambientMusicStream);
+        _musicProto = null;
+        _interruptable = false;
+
+        // Joining during a gap must not replay the previous song. Seek the audio clock as well
+        // as the source, so a late listener's stream is removed at the same time as everyone else's.
+        var song = new ResolvedPathSpecifier(schedule.Path!);
+        var elapsed = _timing.CurTime - schedule.Start;
+        if (elapsed >= _audio.GetAudioLength(song))
+            return;
+
+        var parameters = AudioParams.Default.WithVolume(schedule.Volume + _volumeSlider);
+        if (_audio.PlayGlobal(song, Filter.Local(), false, parameters) is not { } stream)
+            return;
+
+        _ambientMusicStream = stream.Entity;
+        _audio.SetPlaybackPosition(stream.Entity, (float) elapsed.TotalSeconds);
+        FadeIn(stream.Entity, stream.Component, schedule.FadeIn);
     }
 
     private AmbientMusicPrototype? GetAmbience()

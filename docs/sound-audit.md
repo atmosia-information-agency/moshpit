@@ -31,10 +31,10 @@ requires open space with no grid within three tiles and excludes ghosts. Players
 and bridges rarely meet these conditions. Goob uses the same seven space entries and a separate
 three-track selection for stargazing.
 
-SpaceBlock now starts the three-track selection four seconds after attachment. The music fades in
-over ten seconds and continues when moving between grids. A new track follows a 10–20 second gap.
-Use **Ambient music volume** for these tracks and **Ambience volume** for the fan. The game leaves
-all other modes on their own ambient conditions and default timers.
+SpaceBlock starts music four seconds into a round. A song continues across grid changes, deaths
+and respawns. Late listeners join at the current position. Use **Ambient music volume** for all
+round tracks and **Ambience volume** for the fan. Other modes keep their own ambient conditions
+and default timers.
 
 Lattice exposes its occupants to map atmosphere. That flag also affects spills and construction
 conditions such as `TileNotBlocked`. In free drift, gravity checks suppress footsteps and thrown-item
@@ -61,21 +61,42 @@ game soundtracks without equivalent permission. No music, fork code or fork prot
 
 ### SpaceBlock track selection
 
-The existing [Ambience credits](../Resources/Audio/Ambience/attributions.yml) list `starlight.ogg`,
-`drifting.ogg` and `constellations.ogg` individually under CC BY-SA 3.0 via BeeStation. The game
-uses those files in place. The mono jukebox versions have separate records.
+The server opens with either *Endless Space* or *Voyage Neverending*. Normal songs fade in over
+ten seconds, with a 10–20 second gap between them. The pair alternates unless the server picks
+one of Goob's three calmer stargazing tracks. A calmer track always leads back to the main pair.
 
-Two alternatives in the local library merit a listening test. These measurements use FFmpeg's
-EBU R128 analysis over each complete recording. They describe the files before game volume settings.
-The selected tracks range from −17.2 to −14.3 LUFS.
+Before either hub falls, the server checks proximity once when choosing a successor to a main track.
+The chance of a calmer song is 10% if any two living, connected opponents are less than 120 tiles
+apart and 35% otherwise. Clients receive the same song and start time. A choice can hint at player
+activity, especially in a duel. Crossing the threshold sends no update, and reconnecting gives no
+extra rolls.
 
-| Candidate | Integrated loudness | Credit in this checkout |
-| --- | ---: | --- |
-| [Endless Space](../Resources/Audio/Lobby/attributions.yml) | −19.2 LUFS | SolusLunes, CC BY 3.0, converted from MP3 to Ogg |
-| [Voyage Neverending](../Resources/Audio/Ambience/attributions.yml) | −14.6 LUFS | derflerp, CC0 1.0 |
+| Hubs lost | Countdown | Final track | Starts after loss |
+| --- | ---: | --- | ---: |
+| One | 2:00 | Sound Station 14 | 16.64 s |
+| Both | 5:00 | Blatantly Nuclear | 103.71 s |
 
-Both candidates have a measured loudness range of 2.8 LU. Neither was added to the playlist.
-The attribution records are project metadata. Original permissions were not independently verified.
+Normal music can continue until the final track starts. The server skips starting another normal
+song for a window shorter than 20 seconds. Losing the second hub cancels the first finale and
+returns to normal music until the new cue. Each finale fades in over one second and ends at the
+deadline or when the round ends early. *Running Out* is omitted because its voice refers to a nuke.
+
+These are the existing stereo recordings. The volume adjustments target about −26 LUFS in normal
+play and −23 LUFS during countdowns before the listener's slider. Levels use FFmpeg's integrated
+EBU R128 measurements. The source files are unchanged.
+
+| Track | Original loudness | Adjustment | Credit in this checkout |
+| --- | ---: | ---: | --- |
+| [Endless Space](../Resources/Audio/Lobby/attributions.yml) | −19.2 LUFS | −7 dB | SolusLunes, CC BY 3.0, converted from MP3 to Ogg |
+| [Voyage Neverending](../Resources/Audio/Ambience/attributions.yml) | −14.6 LUFS | −11 dB | derflerp, CC0 1.0 |
+| [Starlight](../Resources/Audio/Ambience/attributions.yml) | −17.2 LUFS | −9 dB | BeeStation, CC BY-SA 3.0 |
+| [Drifting](../Resources/Audio/Ambience/attributions.yml) | −15.9 LUFS | −10 dB | BeeStation, CC BY-SA 3.0 |
+| [Constellations](../Resources/Audio/Ambience/attributions.yml) | −14.3 LUFS | −12 dB | BeeStation, CC BY-SA 3.0 |
+| [Sound Station 14](../Resources/Audio/StationEvents/attributions.yml) | −10.2 LUFS | −13 dB | Donchan, CC BY 3.0 |
+| [Blatantly Nuclear](../Resources/Audio/StationEvents/attributions.yml) | −12.3 LUFS | −11 dB | mrjajkes, CC BY 3.0 |
+
+The mono jukebox versions have separate records. The attribution records are project metadata.
+Original permissions were not independently verified.
 
 ## Effect sources
 

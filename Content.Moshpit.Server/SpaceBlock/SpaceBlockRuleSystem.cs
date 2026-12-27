@@ -100,6 +100,8 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
             throw new InvalidOperationException("Each SpaceBlock platform needs spawn points.");
 
         SetUpArena(match, GameTicker.ReadyPlayerCount());
+        StartSong(match, RobustRandom.Prob(0.5f) ? SpaceBlockSong.EndlessSpace : SpaceBlockSong.VoyageNeverending,
+            Timing.CurTime + TimeSpan.FromSeconds(4));
     }
 
     private void FixGrid(EntityUid grid)
@@ -153,6 +155,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
 
         // Resolve both sides from one snapshot. A second loss on the deadline tick takes priority over expiry.
         var changed = UpdateHubs(match);
+        changed |= UpdateMusic(match);
         DefendBase(match, SpaceBlockTeam.Red);
         DefendBase(match, SpaceBlockTeam.Blue);
         Supply(match, match.Red, match.Blue);
@@ -257,7 +260,9 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
             _appearance.SetData(match.Blue.Sentry, PowerDeviceVisuals.Powered, false);
         match.Red.Lost = redLost;
         match.Blue.Lost = blueLost;
-        match.Deadline = Timing.CurTime + (redLost && blueLost ? match.SuddenDeath : match.LastStand);
+        var both = redLost && blueLost;
+        match.Deadline = Timing.CurTime + (both ? match.SuddenDeath : match.LastStand);
+        ScheduleFinale(match, both ? SpaceBlockSong.BlatantlyNuclear : SpaceBlockSong.SoundStation14, match.Deadline.Value);
         _ticker.RefreshLateJoinAllowed();
         _chat.DispatchServerAnnouncement(Loc.GetString(redLost && blueLost ? "spaceblock-sudden-death" :
             redLost ? "spaceblock-red-lost" : "spaceblock-blue-lost"));

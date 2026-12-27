@@ -23,6 +23,7 @@ public sealed partial class SpaceBlockPlayerComponent : Component
     [AutoNetworkedField] public bool RedLost;
     [AutoNetworkedField] public bool BlueLost;
     [AutoNetworkedField] public TimeSpan? Deadline;
+    [AutoNetworkedField] public SpaceBlockMusic Music;
     [AutoNetworkedField] public TimeSpan? RespawnAt;
     [AutoNetworkedField] public TimeSpan ProtectionUntil;
     [AutoNetworkedField] public bool Watching;
