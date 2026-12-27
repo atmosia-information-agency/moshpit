@@ -22,8 +22,6 @@ internal sealed partial class ConstructionMenuPresenter
     private bool _cataloguePositioned;
     private Vector2? _wheelPosition;
     private CancellationTokenSource? _pendingHold;
-    private bool _held;
-    private bool _restoreWheel;
 
     private bool WindowOpen
     {
@@ -40,7 +38,6 @@ internal sealed partial class ConstructionMenuPresenter
 
             if (_compact)
             {
-                _held = false;
                 RefreshWheel();
                 if (_wheelPosition is { } position)
                 {
@@ -79,9 +76,7 @@ internal sealed partial class ConstructionMenuPresenter
         _constructionView.OnClose += SyncHudButton;
         _recentView.OnClose += () =>
         {
-            if (!_held)
-                _wheelPosition = _recentView.Position;
-            _held = false;
+            _wheelPosition = _recentView.Position;
             SyncHudButton();
         };
         _constructionView.CompactButton.OnPressed += _ =>
@@ -136,16 +131,6 @@ internal sealed partial class ConstructionMenuPresenter
             CancelHold();
             WindowOpen = !WindowOpen;
         }
-        else if (_held)
-        {
-            if (_restoreWheel && _wheelPosition is { } position)
-            {
-                _recentView.MoveWithinScreen(position);
-                _held = false;
-            }
-            else
-                _recentView.Close();
-        }
     }
 
     private void CancelHold()
@@ -161,11 +146,8 @@ internal sealed partial class ConstructionMenuPresenter
         if (!CraftingAvailable || _uiManager.WindowRoot.Children.OfType<RadialMenu>().Any())
             return;
 
-        _held = true;
-        _restoreWheel = _recentView.IsOpen;
-        if (_restoreWheel)
-            _wheelPosition = _recentView.Position;
-
+        _constructionView.Close();
+        _compact = true;
         RefreshWheel();
         _recentView.OpenCenteredAt(_input.MouseScreenPosition.Position / _uiManager.WindowRoot.PixelSize);
         _recentView.MoveToFront();

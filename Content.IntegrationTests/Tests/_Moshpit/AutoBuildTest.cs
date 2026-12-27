@@ -510,22 +510,42 @@ public sealed class AutoBuildTest : InteractionTest
             Assert.That(wheel.Position, Is.EqualTo(Vector2.Zero));
             wheel.MoveWithinScreen(new Vector2(30, 60));
         });
+        await ClickControl(slot, EngineKeyFunctions.UIRightClick);
+        Assert.That(CConSys.RecentBuilds[0].Pinned, Is.False);
         var saved = wheel.Position;
-        await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Down);
-        await RunSeconds(0.5f);
-        await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Up);
-        Assert.That(wheel.IsOpen);
-        Assert.That(wheel.Position, Is.EqualTo(saved));
         await ClickControl<RecentBuildsWindow>("CloseButton");
         await PressKey(ContentKeyFunctions.OpenCraftingMenu);
         Assert.That(GetWindow<RecentBuildsWindow>().Position, Is.EqualTo(saved));
         await ClickControl<RecentBuildsWindow>("ExpandButton");
         await PressKey(ContentKeyFunctions.OpenCraftingMenu);
-        await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Down);
-        await RunSeconds(0.5f);
-        Assert.That(GetWindow<RecentBuildsWindow>().IsOpen);
-        await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Up);
-        await RunTicks(3);
+    }
+
+    [Test]
+    public async Task HoldKeepsWheelOpenAfterRelease()
+    {
+        // Start closed, then summon the same wheel again while open and from the catalogue.
+        await RunTicks(4);
+        await HoldAndRelease();
+        await HoldAndRelease();
+        await ClickControl<RecentBuildsWindow>("ExpandButton");
+        await HoldAndRelease();
+        await PressKey(ContentKeyFunctions.OpenCraftingMenu);
         Assert.That(UiMan.WindowRoot.Children.OfType<RecentBuildsWindow>(), Is.Empty);
+        await PressKey(ContentKeyFunctions.OpenCraftingMenu);
+        await ClickControl<RecentBuildsWindow>("ExpandButton");
+        await PressKey(ContentKeyFunctions.OpenCraftingMenu);
+
+        async Task HoldAndRelease()
+        {
+            await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Down);
+            await RunSeconds(0.5f);
+            var wheel = GetWindow<RecentBuildsWindow>();
+            var position = wheel.Position;
+            await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Up);
+            await RunTicks(3);
+            Assert.That(GetWindow<RecentBuildsWindow>(), Is.SameAs(wheel));
+            Assert.That(wheel.Position, Is.EqualTo(position));
+            Assert.That(UiMan.WindowRoot.Children.OfType<ConstructionMenu>(), Is.Empty);
+        }
     }
 }

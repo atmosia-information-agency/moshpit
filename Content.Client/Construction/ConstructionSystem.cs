@@ -41,6 +41,7 @@ namespace Content.Client.Construction
             base.Initialize();
 
             WarmupRecipesCache();
+            LoadRecentBuilds();
 
             UpdatesOutsidePrediction = true;
             SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypeReload);

@@ -89,9 +89,11 @@ way to deposit products back into the hub for credit.
 
 ### Quickbuild
 
-**Tap G** to toggle your last construction view. Click **Recent builds wheel** above the recipes to keep it open,
-or **hold G** for a temporary one at the cursor. Drag the center grip to move the persistent wheel.
-It remembers up to 12 distinct builds this session. Right-click anywhere in a wedge to pin or unpin it.
+**Tap G** to toggle your last construction view. **Hold G** to bring the recent builds wheel to your cursor.
+It stays open when you release G. You can also click **Recent builds wheel** above the recipes.
+Drag the center grip to move it. Tap G or click the close button to dismiss it.
+The client remembers up to 12 recent builds and their pins across Moshpit servers and characters.
+Right-click anywhere in a wedge to pin or unpin it.
 Hover to see fixed material costs. Click a structure to start placing it,
 or click an item to craft once. For example, one sheet of steel makes two rods by hand.
 

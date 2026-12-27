@@ -4,7 +4,7 @@ moshpit-construction-quickbuild-hint = Enable to build with carried materials an
     Disable to place ghosts and build by hand.
 moshpit-construction-compact = Recent builds wheel
 moshpit-construction-wheel-shortcut = Recent builds wheel · Hold { $key }
-moshpit-construction-compact-hint = Click to keep your last 12 builds open in a wheel.
+moshpit-construction-compact-hint = Show your last 12 builds. The wheel stays open after you release the key.
     Right-click a slot to pin a recipe.
 moshpit-construction-hud-hint = Open construction. Hold the shortcut key for the recent builds wheel at your cursor.
 moshpit-construction-drag = Drag to move

@@ -3,8 +3,9 @@
 `ConstructionMenu.xaml`, its code-behind and `ConstructionMenuPresenter` keep the catalogue usable alongside
 movement and placement in every mode. Search takes focus only when clicked. Enter releases it. The existing
 `OpenCraftingMenu` binding forwards both key states from `ConstructionSystem.cs` to the presenter. Tap to
-toggle the last view or hold for 300 ms to bring the wheel to the cursor until release. Switching views
-preserves the current placement brush and the wheel's saved position. Keep the wheel button above the
+toggle the last view. Holding for 300 ms switches to the wheel at the cursor and consumes the pending tap.
+Releasing the key leaves the wheel in place so players can use it without holding a key. Closing the wheel saves its
+position for the next tap. Switching views preserves the current placement brush. Keep the wheel button above the
 recipe list. The presenter shows the current binding on the button and explains the hold gesture in the
 hammer tooltip, so players can discover the wheel without opening a separate help screen.
 
@@ -16,4 +17,5 @@ An open parts picker takes priority over the hold gesture. Left-click crafts an 
 structure for placement. Right-click fixes a slot in place.
 The catalogue keeps its recipe guide, favorites and browsing history. Start placement once per selection.
 `ConstructionSystem.QuickBuild.cs` tracks up to 12 distinct recipes from server acknowledgements, with
-pinned positions preserved. Keep this separate from recipes the player has merely browsed.
+pinned positions preserved. Save changed slots in the client's `/moshpit-recent-builds.txt` for use across
+characters and servers. Keep this separate from recipes the player has merely browsed.

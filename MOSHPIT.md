@@ -137,7 +137,9 @@ All modes share the G catalogue, Quickbuild and the recent builds wheel. See the
 for the controls. `Content.Client/Construction/ConstructionSystem.cs` forwards both key states, sends a request
 for each new placement or craft when Quickbuild is enabled and withdraws pending ghosts when erased. The
 messages in `Content.Shared/Construction/QuickBuildEvents.cs` carry the recipe and placement to the server
-and identify the builder's accepted recipes for local history. The legacy `ConstructionSystem.Initial.cs`
+and identify the builder's accepted recipes for local history. Load the wheel from client user data after
+warming the recipe cache in `ConstructionSystem.Initialize` so missing recipes can be skipped on join.
+The legacy `ConstructionSystem.Initial.cs`
 path still handles manual construction and sends recipe acknowledgements to the builder alone.
 
 `Content.Moshpit.Server/Construction/AutoBuildSystem` owns the queue, part selection and material checks.
