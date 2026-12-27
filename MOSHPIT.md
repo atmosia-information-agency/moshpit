@@ -124,3 +124,25 @@ The initial WizDen Content base is `18dc4e6fcb98a0a516689f82f49cdce027152806`. I
 `git -C RobustToolbox switch --detach <commit>` to select an available revision. Build individual projects for
 the comparison because `BuildChecker` can reset the engine during a solution build. Restore the Moshpit pin
 with `git submodule update --init --recursive -- RobustToolbox`. A stock server needs its matching stock client.
+
+## Automatic construction
+
+All modes share the G catalogue, Quickbuild and the recent builds wheel. See the [menu notes](Content.Client/Construction/UI/MOSHPIT.md)
+for the controls. `Content.Client/Construction/ConstructionSystem.cs` forwards both key states, sends a request
+for each new placement or craft when Quickbuild is enabled and withdraws pending ghosts when erased. The
+messages in `Content.Shared/Construction/QuickBuildEvents.cs` carry the recipe and placement to the server
+and identify the builder's accepted recipes for local history. The legacy `ConstructionSystem.Initial.cs`
+path still handles manual construction and sends recipe acknowledgements to the builder alone.
+
+`Content.Moshpit.Server/Construction/AutoBuildSystem` owns the queue, part selection and material checks.
+It reads existing construction graphs and rechecks the current step, inventory and placement before committing.
+The ordinary graph actions and node changes remain in the upstream system. `ConstructionSystem.Interactions.cs`
+exposes `CompleteStep` so a successful automated action and a manual interaction advance through the same
+transitions. `MachineFrameSystem.TryInsertPart` applies the normal board and part requirements to a chosen item.
+`AnchorableSystem.TryToggleAnchor` returns the started action ID so cancellation also stops wrench work.
+`Content.Shared/Wires/SharedWiresSystem.cs` shares the maintenance panel interaction and its cancellable
+action with the queue. Keep ordinary tool, access, anchoring and machine checks in those systems when merging.
+
+`Content.Shared/Hands/EntitySystems/SharedHandsSystem.Pickup.cs` checks unequipping a slot against its wearer.
+Passing the item as the inventory owner denied pickup of pocket tools. The shared check lets `BuildInventorySystem`
+borrow and return a tool through ordinary hand events while respecting slot restrictions and occupied hands.

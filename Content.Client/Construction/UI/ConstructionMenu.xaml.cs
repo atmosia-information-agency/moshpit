@@ -25,6 +25,8 @@ namespace Content.Client.Construction.UI
         string[] Categories { get; set; }
         OptionButton OptionCategories { get; }
 
+        QuickBuildButton QuickBuildToggle { get; }
+        Button CompactButton { get; }
         bool EraseButtonPressed { get; set; }
         bool GridViewButtonPressed { get; set; }
         bool BuildButtonPressed { get; set; }
@@ -49,7 +51,8 @@ namespace Content.Client.Construction.UI
         void SetRecipeInfo(string name, string description, EntityPrototype? targetPrototype, bool isItem, bool isFavorite);
         void ResetPlacement();
         void TrySelectCategory(int categoryId);
-        void TrySelectListViewButton(ProtoId<ConstructionPrototype> constructionProtoId);
+        void ResetRecipeFilters();
+        bool TrySelectListViewButton(ProtoId<ConstructionPrototype> constructionProtoId);
         void TrySelectGridViewButton(ContainerButton button, ContainerButton? previousButton);
         void TogglePreviousRecipeButton(bool enabled);
         void ToggleNextRecipeButton(bool enabled);
@@ -61,9 +64,9 @@ namespace Content.Client.Construction.UI
 
         bool IsOpen { get; }
 
-        void OpenCentered();
+        void Open();
+        void OpenCenteredLeft();
         void MoveToFront();
-        bool IsAtFront();
         void Close();
 
         #endregion
@@ -94,7 +97,7 @@ namespace Content.Client.Construction.UI
 
         public ConstructionMenu()
         {
-            SetSize = new Vector2(560, 450);
+            SetSize = new Vector2(560, 480);
             MinSize = new Vector2(560, 320);
 
             IoCManager.InjectDependencies(this);
@@ -102,7 +105,6 @@ namespace Content.Client.Construction.UI
 
             Title = Loc.GetString("construction-menu-title");
 
-            BuildButton.Text = Loc.GetString("construction-menu-place-ghost");
             ListViewRecipes.ItemPressed += (_, data) => RecipeSelected?.Invoke(this, data as ConstructionMenuListData);
             ListViewRecipes.NoItemSelected += () => RecipeSelected?.Invoke(this, null);
             ListViewRecipes.GenerateItem += (data, button) =>
@@ -134,11 +136,12 @@ namespace Content.Client.Construction.UI
                 button.AddStyleClass(ListContainer.StyleClassListContainerButton);
             };
 
+            SearchBar.OnTextEntered += _ => SearchBar.ReleaseKeyboardFocus();
             SearchBar.OnTextChanged += _ =>
                 PopulateRecipes?.Invoke(this, (SearchBar.Text, Categories[OptionCategories.SelectedId]));
             OptionCategories.OnItemSelected += obj => OnCategorySelected(obj.Id);
 
-            BuildButton.Text = Loc.GetString("construction-menu-place-ghost");
+            BuildButton.Text = Loc.GetString("moshpit-construction-brush");
             BuildButton.OnToggled += args => BuildButtonToggled?.Invoke(this, args.Pressed);
             ClearButton.Text = Loc.GetString("construction-menu-clear-all");
             ClearButton.OnPressed += _ => ClearAllGhosts?.Invoke(this, EventArgs.Empty);
@@ -152,13 +155,6 @@ namespace Content.Client.Construction.UI
 
             MenuGridViewButton.OnPressed += _ =>
                 PopulateRecipes?.Invoke(this, (SearchBar.Text, Categories[OptionCategories.SelectedId]));
-        }
-
-        protected override void Opened()
-        {
-            base.Opened();
-
-            SearchBar.GrabKeyboardFocus();
         }
 
         public event EventHandler? ClearAllGhosts;
@@ -184,7 +180,8 @@ namespace Content.Client.Construction.UI
             bool isFavorite)
         {
             BuildButton.Disabled = false;
-            BuildButton.Text = Loc.GetString(isItem ? "construction-menu-place-ghost" : "construction-menu-craft");
+            BuildButton.Text = Loc.GetString(isItem ? "construction-menu-craft" :
+                QuickBuildToggle.Pressed ? "moshpit-construction-brush" : "construction-menu-place-ghost");
             TargetName.SetMessage(name);
             TargetDesc.SetMessage(description);
             TargetTexture.SetPrototype(targetPrototype?.ID);
@@ -212,7 +209,6 @@ namespace Content.Client.Construction.UI
         {
             OptionCategories.SelectId(categoryId);
             SearchBar.SetText(string.Empty);
-            SearchBar.GrabKeyboardFocus();
             PopulateRecipes?.Invoke(this, (SearchBar.Text, Categories[categoryId]));
         }
 
@@ -231,24 +227,27 @@ namespace Content.Client.Construction.UI
             OnCategorySelected(categoryId);
         }
 
+        public void ResetRecipeFilters() => OnCategorySelected(0);
+
         /// <summary>
         /// Attempts to select specified list view button using recipe ID. Only works when in list view.
         /// </summary>
         /// <returns>Whether it was successful.</returns>
-        public void TrySelectListViewButton(ProtoId<ConstructionPrototype> constructionProtoId)
+        public bool TrySelectListViewButton(ProtoId<ConstructionPrototype> constructionProtoId)
         {
             var isGridView = GridViewButtonPressed;
             if (isGridView)
-                return;
+                return false;
 
             if (!ListViewRecipes.Data.TryFirstOrDefault(
                     data => ((ConstructionMenuListData)data).ConstructionProto.ID == constructionProtoId,
                     out var matchingData))
             {
-                return;
+                return false;
             }
 
             ListViewRecipes.Select(matchingData);
+            return true;
         }
 
         /// <summary>

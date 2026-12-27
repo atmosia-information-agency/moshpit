@@ -1,6 +1,7 @@
 using Content.Shared.Administration.Logs;
 using Content.Shared.Database;
 using Content.Shared.Examine;
+using Content.Shared.DoAfter;
 using Content.Shared.Interaction;
 using Content.Shared.Tools.Systems;
 using Content.Shared.UserInterface;
@@ -56,26 +57,20 @@ public abstract partial class SharedWiresSystem : EntitySystem
 
     private void OnInteractUsing(Entity<WiresPanelComponent> ent, ref InteractUsingEvent args)
     {
-        if (!Tool.HasQuality(args.Used, ent.Comp.OpeningTool))
-            return;
+        if (TryStartPanelToggle(ent, args.User, args.Used, out _))
+            args.Handled = true;
+    }
 
-        if (!CanTogglePanel(ent, args.User))
-            return;
-
-        if (!Tool.UseTool(
-                args.Used,
-                args.User,
-                ent,
-                (float) ent.Comp.OpenDelay.TotalSeconds,
-                ent.Comp.OpeningTool,
-                new WirePanelDoAfterEvent()))
-        {
-            return;
-        }
+    public bool TryStartPanelToggle(Entity<WiresPanelComponent> ent, EntityUid user, EntityUid tool, out DoAfterId? delay)
+    {
+        delay = null;
+        if (!Tool.HasQuality(tool, ent.Comp.OpeningTool) || !CanTogglePanel(ent, user) ||
+            !Tool.UseTool(tool, user, ent, ent.Comp.OpenDelay, [ent.Comp.OpeningTool], new WirePanelDoAfterEvent(), out delay))
+            return false;
 
         AdminLogger.Add(LogType.Action, LogImpact.Low,
-            $"{ToPrettyString(args.User):user} is screwing {ToPrettyString(ent):target}'s {(ent.Comp.Open ? "open" : "closed")} maintenance panel at {Transform(ent).Coordinates:targetlocation}");
-        args.Handled = true;
+            $"{ToPrettyString(user):user} is screwing {ToPrettyString(ent):target}'s {(ent.Comp.Open ? "open" : "closed")} maintenance panel at {Transform(ent).Coordinates:targetlocation}");
+        return true;
     }
 
     private void OnExamine(EntityUid uid, WiresPanelComponent component, ExaminedEvent args)

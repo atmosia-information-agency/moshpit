@@ -321,8 +321,9 @@ namespace Content.Server.Construction
 
         private async void HandleStartItemConstruction(TryStartItemConstructionMessage ev, EntitySessionEventArgs args)
         {
-            if (args.SenderSession.AttachedEntity is {Valid: true} user)
-                await TryStartItemConstruction(ev.PrototypeName, user);
+            if (args.SenderSession.AttachedEntity is {Valid: true} user &&
+                await TryStartItemConstruction(ev.PrototypeName, user))
+                RaiseNetworkEvent(new RecipeBuiltEvent(ev.PrototypeName), args.SenderSession.Channel);
         }
 
         // LEGACY CODE. See warning at the top of the file!
@@ -410,14 +411,14 @@ namespace Content.Server.Construction
             if (!ProtoMan.TryIndex(ev.PrototypeName, out ConstructionPrototype? constructionPrototype))
             {
                 Log.Error($"Tried to start construction of invalid recipe '{ev.PrototypeName}'!");
-                RaiseNetworkEvent(new AckStructureConstructionMessage(ev.Ack));
+                RaiseNetworkEvent(new AckStructureConstructionMessage(ev.Ack), args.SenderSession.Channel);
                 return;
             }
 
             if (!ProtoMan.TryIndex(constructionPrototype.Graph, out ConstructionGraphPrototype? constructionGraph))
             {
                 Log.Error($"Invalid construction graph '{constructionPrototype.Graph}' in recipe '{ev.PrototypeName}'!");
-                RaiseNetworkEvent(new AckStructureConstructionMessage(ev.Ack));
+                RaiseNetworkEvent(new AckStructureConstructionMessage(ev.Ack), args.SenderSession.Channel);
                 return;
             }
 
@@ -548,7 +549,8 @@ namespace Content.Server.Construction
                 return;
             }
 
-            RaiseNetworkEvent(new AckStructureConstructionMessage(ev.Ack, GetNetEntity(structure)));
+            RaiseNetworkEvent(new AckStructureConstructionMessage(ev.Ack, GetNetEntity(structure)), args.SenderSession.Channel);
+            RaiseNetworkEvent(new RecipeBuiltEvent(ev.PrototypeName), args.SenderSession.Channel);
             _adminLogger.Add(LogType.Construction, LogImpact.Low, $"{ToPrettyString(user):player} has turned a {ev.PrototypeName} construction ghost into {ToPrettyString(structure)} at {Transform(structure).Coordinates}");
             Cleanup();
         }

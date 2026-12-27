@@ -1,0 +1,345 @@
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using Content.Client.Construction;
+using Content.Client.UserInterface.Controls;
+using Content.IntegrationTests.Tests.Interaction;
+using Content.Client.Construction.UI;
+using Content.Shared.Input;
+using Robust.Client.UserInterface;
+using Robust.Shared.Input;
+using Content.Server.Construction.Components;
+using Content.Shared.Construction.Prototypes;
+using Content.Shared.Inventory;
+using Content.Shared.Storage;
+using Content.Shared.Storage.EntitySystems;
+using Content.Shared.Verbs;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Maths;
+
+namespace Content.IntegrationTests.Tests.Moshpit;
+
+public sealed class AutoBuildTest : InteractionTest
+{
+    protected override string PlayerPrototype => "MobHuman";
+    private EntityUid _bag;
+    private EntityUid Create(string id) => SEntMan.SpawnAtPosition(id, SEntMan.GetCoordinates(PlayerCoords));
+
+    private EntityUid Store(string id)
+    {
+        if (_bag == default)
+        {
+            _bag = Create("ClothingBackpack");
+            Assert.That(Server.System<InventorySystem>().TryEquip(SPlayer, _bag, "back"));
+        }
+        var item = Create(id);
+        Assert.That(Server.System<SharedStorageSystem>().Insert(_bag, item, out _), Is.True, id);
+        return item;
+    }
+
+    private bool Stored(EntityUid item) => SComp<StorageComponent>(_bag).StoredItems.ContainsKey(item);
+    private EntityUid[] Built(string id) => SEntMan.AllEntities<ConstructionComponent>()
+        .Where(e => SComp<MetaDataComponent>(e.Owner).EntityPrototype?.ID == id).Select(e => e.Owner).ToArray();
+
+    private void UseVerb(EntityUid target, string name)
+    {
+        var verbs = Server.System<SharedVerbSystem>();
+        var options = verbs.GetLocalVerbs(target, SPlayer, typeof(Verb));
+        var verb = options.Single(v => v.Text == name);
+        verbs.ExecuteVerb(verb, SPlayer, target);
+    }
+
+    private async Task Place(string id)
+    {
+        await RunTicks(4);
+        await Client.WaitAssertion(() =>
+        {
+            CConSys.QuickBuild = true;
+            CConSys.SpawnGhost(CProtoMan.Index<ConstructionPrototype>(id), CEntMan.GetCoordinates(TargetCoords), Direction.South);
+            Assert.That(CEntMan.AllEntities<ConstructionGhostComponent>().Any(), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task WallAndRods()
+    {
+        EntityUid steel = default;
+        await Server.WaitAssertion(() => steel = Store("SheetSteel10"));
+        await Place("Wall");
+        await RunSeconds(1.6f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Built("Girder"), Has.Length.EqualTo(1));
+            Assert.That(Stack.GetCount(steel), Is.EqualTo(8));
+        });
+        await RunSeconds(2.4f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Built("WallSolid"), Has.Length.EqualTo(1));
+            Assert.That(Stack.GetCount(steel), Is.EqualTo(6));
+        });
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.AllEntities<ConstructionGhostComponent>(), Is.Empty);
+            Assert.That(CConSys.RecentBuilds[0].PrototypeId, Is.EqualTo("Wall"));
+            CConSys.TryStartItemConstruction("MetalRod");
+        });
+        await RunTicks(12);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Stack.GetCount(steel), Is.EqualTo(5));
+            Assert.That(Stack.GetCount(HandSys.GetActiveItem(SPlayer)!.Value), Is.EqualTo(2));
+        });
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CConSys.RecentBuilds[0].PrototypeId, Is.EqualTo("MetalRod"));
+            Assert.That(CConSys.RecentBuilds[1].PrototypeId, Is.EqualTo("Wall"));
+        });
+    }
+
+    [Test]
+    public async Task ResumePartialBuild()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var supplies = Store("SheetSteel10");
+            Stack.SetCount((supplies, null), 2);
+            Create("SheetSteel10"); // Shared ground stock must not be used by automation.
+        });
+        await Place("Wall");
+        await RunSeconds(2);
+        EntityUid refill = default;
+        await Server.WaitAssertion(() =>
+        {
+            var girder = Built("Girder").Single();
+            refill = Store("SheetSteel10");
+            UseVerb(girder, "Resume construction");
+        });
+        await RunSeconds(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Built("WallSolid"), Has.Length.EqualTo(1));
+            Assert.That(Stack.GetCount(refill), Is.EqualTo(8));
+        });
+    }
+
+    [Test]
+    public async Task ErasingPendingGhostCancelsWork()
+    {
+        EntityUid glass = default;
+        await Server.WaitAssertion(() => glass = Store("SheetGlass10"));
+        await Place("Window");
+        await RunSeconds(0.5f);
+        await Client.WaitPost(CConSys.ClearAllGhosts);
+        await RunSeconds(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Built("Window"), Is.Empty);
+            Assert.That(Stack.GetCount(glass), Is.EqualTo(10));
+        });
+    }
+
+    [Test]
+    public async Task SerialGhostQueue()
+    {
+        EntityUid glass = default;
+        await Server.WaitAssertion(() => glass = Store("SheetGlass10"));
+        var second = new Robust.Shared.Map.NetCoordinates(PlayerCoords.NetEntity, PlayerCoords.Position + System.Numerics.Vector2.UnitY);
+        await SetTile(Plating, second, MapData.Grid);
+        await Place("Window");
+        await Client.WaitAssertion(() =>
+        {
+            CConSys.SpawnGhost(CProtoMan.Index(new Robust.Shared.Prototypes.ProtoId<ConstructionPrototype>("Window")), CEntMan.GetCoordinates(second), Direction.South);
+            Assert.That(CEntMan.AllEntities<ConstructionGhostComponent>().Count(), Is.EqualTo(2));
+        });
+        await RunSeconds(4);
+        await Server.WaitAssertion(() => Assert.That(Built("Window"), Has.Length.EqualTo(1)));
+        await RunSeconds(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Built("Window"), Has.Length.EqualTo(2));
+            Assert.That(Stack.GetCount(glass), Is.EqualTo(6));
+        });
+    }
+
+    [Test]
+    public async Task FullHandsAndDeconstruction()
+    {
+        EntityUid screw = default, wrench = default, held = default, other = default;
+        await Server.WaitAssertion(() =>
+        {
+            Store("SheetGlass10");
+            screw = Store("Screwdriver");
+            wrench = Store("Wrench");
+            held = Create("Crowbar");
+            other = Create("Wirecutter");
+            Assert.That(HandSys.TryPickupAnyHand(SPlayer, held));
+            Assert.That(HandSys.TryPickupAnyHand(SPlayer, other));
+        });
+        await Place("Window");
+        await RunSeconds(4);
+        await Server.WaitAssertion(() => UseVerb(Built("Window").Single(), "Auto-deconstruct"));
+        await RunSeconds(1);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(HandSys.IsHolding(SPlayer, held) && HandSys.IsHolding(SPlayer, other));
+            Assert.That(Stored(screw) && Stored(wrench));
+            Assert.That(HandSys.TryDrop(SPlayer, other));
+            UseVerb(Built("Window").Single(), "Auto-deconstruct");
+        });
+        await RunSeconds(8);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Built("Window"), Is.Empty);
+            Assert.That(HandSys.IsHolding(SPlayer, held));
+            Assert.That(Stored(screw) && Stored(wrench));
+        });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ConfirmSingleBoard(bool cancel)
+    {
+        EntityUid board = default, wrench = default, screw = default;
+        await Server.WaitAssertion(() =>
+        {
+            Store("SheetSteel10");
+            Store("CableApcStack10");
+            Store("SheetGlass10");
+            wrench = Store("Wrench");
+            screw = Store("Screwdriver");
+            board = Store("IDComputerCircuitboard");
+        });
+        await Place("Computer");
+        await RunSeconds(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Stored(board));
+            Assert.That(Stored(wrench));
+            Assert.That(SComp<TransformComponent>(Built("ComputerFrame").Single()).Anchored);
+        });
+        var picker = GetWindow<SimpleRadialMenu>();
+        var option = Descendants(picker).OfType<RadialMenuButton>().Single();
+        if (cancel)
+            await Client.WaitPost(picker.Close);
+        else
+            await ClickControl(option);
+        await RunSeconds(4);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Stored(board), Is.EqualTo(cancel));
+            Assert.That(Stored(screw) && Stored(wrench));
+            Assert.That(Built("ComputerId"), Has.Length.EqualTo(cancel ? 0 : 1));
+            Assert.That(Built("ComputerFrame"), Has.Length.EqualTo(cancel ? 1 : 0));
+        });
+    }
+
+    private static IEnumerable<Control> Descendants(Control root)
+    {
+        foreach (var child in root.Children)
+        {
+            yield return child;
+            foreach (var entry in Descendants(child))
+                yield return entry;
+        }
+    }
+
+    [Test]
+    public async Task MachineBoardAndStockParts()
+    {
+        EntityUid spare = default, chosen = default, wrench = default, screw = default;
+        EntityUid crowbar = default, cutters = default;
+        await Server.WaitAssertion(() =>
+        {
+            Store("SheetSteel10");
+            Store("CableApcStack10");
+            Store("SheetGlass10");
+            wrench = Store("Wrench");
+            screw = Store("Screwdriver");
+            spare = Store("ProtolatheMachineCircuitboard");
+            chosen = Store("AutolatheMachineCircuitboard");
+            Stack.SetCount((Store(Manipulator1), null), 4);
+        });
+        await Place("MachineFrame");
+        await RunSeconds(5);
+        var picker = GetWindow<SimpleRadialMenu>();
+        var options = Descendants(picker).OfType<RadialMenuButton>().ToArray();
+        Assert.That(options, Has.Length.EqualTo(2));
+        await ClickControl(options.Single(o => o.ToolTip == "autolathe machine board"));
+        await RunSeconds(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Stored(spare) && !Stored(chosen));
+            Assert.That(Stored(screw) && Stored(wrench));
+            crowbar = Store("Crowbar");
+            cutters = Store("Wirecutter");
+            UseVerb(Built("Autolathe").Single(), "Auto-deconstruct");
+        });
+        await RunSeconds(12);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Built("Autolathe"), Is.Empty);
+            Assert.That(Built("MachineFrame"), Is.Empty);
+            Assert.That(Built("UnfinishedMachineFrame"), Is.Empty);
+            Assert.That(Stored(crowbar) && Stored(cutters) && Stored(screw));
+            Assert.That(SEntMan.EntityExists(chosen));
+            Assert.That(SComp<TransformComponent>(chosen).ParentUid, Is.EqualTo(MapData.Grid.Owner));
+        });
+    }
+
+    [Test]
+    public async Task OnlyBoardsPromptForOneCandidate()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            Store("SheetSteel10");
+            Store("CableApcStack10");
+            Store("Wrench");
+            Store("Screwdriver");
+            Store("ProtolatheMachineCircuitboard");
+            Stack.SetCount((Store(Manipulator1), null), 4);
+            Store("Beaker");
+            Store("Beaker");
+        });
+        await Place("MachineFrame");
+        await RunSeconds(5);
+        var board = Descendants(GetWindow<SimpleRadialMenu>()).OfType<RadialMenuButton>().Single();
+        Assert.That(board.ToolTip, Is.EqualTo("protolathe machine board"));
+        await ClickControl(board);
+        await RunSeconds(1);
+        var beakers = Descendants(GetWindow<SimpleRadialMenu>()).OfType<RadialMenuButton>().ToArray();
+        Assert.That(beakers, Has.Length.EqualTo(2));
+        await ClickControl(beakers[0]);
+        // The last matching beaker is ordinary stock and should go straight into the frame.
+        await RunSeconds(3);
+        await Server.WaitAssertion(() => Assert.That(Built("Protolathe"), Has.Length.EqualTo(1)));
+    }
+
+    [Test]
+    public async Task CatalogueAndWheel()
+    {
+        EntityUid steel = default;
+        await Server.WaitAssertion(() => steel = Store("SheetSteel10"));
+        await Client.WaitPost(() => CConSys.TryStartItemConstruction("MetalRod"));
+        await RunTicks(15);
+        await PressKey(ContentKeyFunctions.OpenCraftingMenu);
+        await ClickControl<ConstructionMenu>("CompactButton");
+        await ClickControl<RecentBuildsWindow>("QuickBuildToggle");
+        Assert.That(CConSys.QuickBuild, Is.False);
+        await ClickControl<RecentBuildsWindow>("QuickBuildToggle");
+        var slot = GetControlFromField<Control>("Wheel", GetWindow<RecentBuildsWindow>()).GetChild(0);
+        await ClickControl(slot, EngineKeyFunctions.UIRightClick);
+        Assert.That(CConSys.RecentBuilds[0].Pinned);
+        await ClickControl(slot);
+        await RunTicks(12);
+        await Server.WaitAssertion(() => Assert.That(Stack.GetCount(steel), Is.EqualTo(8)));
+        await ClickControl<RecentBuildsWindow>("ExpandButton");
+        await PressKey(ContentKeyFunctions.OpenCraftingMenu);
+        await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Down);
+        await RunSeconds(0.5f);
+        Assert.That(GetWindow<RecentBuildsWindow>().IsOpen);
+        await SetKey(ContentKeyFunctions.OpenCraftingMenu, BoundKeyState.Up);
+        await RunTicks(3);
+        Assert.That(UiMan.WindowRoot.Children.OfType<RecentBuildsWindow>(), Is.Empty);
+    }
+}

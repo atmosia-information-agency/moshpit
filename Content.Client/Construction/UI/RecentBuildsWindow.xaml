@@ -1,0 +1,15 @@
+<DefaultWindow xmlns="https://spacestation14.io"
+               xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
+               xmlns:construction="clr-namespace:Content.Client.Construction.UI"
+               Title="{Loc moshpit-construction-recent}" Resizable="False">
+    <BoxContainer Orientation="Vertical">
+        <Control MinSize="200 200">
+            <controls:RadialContainer Name="Wheel" InitialRadius="42"/>
+            <BoxContainer Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Label Name="EmptyLabel" Access="Internal" Text="{Loc moshpit-construction-empty}" Align="Center"/>
+                <Button Name="ExpandButton" Access="Internal" Text="{Loc moshpit-construction-expand}"/>
+            </BoxContainer>
+        </Control>
+        <construction:QuickBuildButton Name="QuickBuildToggle" Access="Internal"/>
+    </BoxContainer>
+</DefaultWindow>

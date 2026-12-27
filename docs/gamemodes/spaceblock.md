@@ -84,13 +84,26 @@ Once the hub is gone, the team loses production and its remaining stock. Physica
 | 5 gauze rolls | 3 |
 | 5 bruise packs | 4 |
 
-Use **G** for standard SS14 construction. The fabricator provides common ingredients, so recipes retain their
-original requirements. For example, take glass, search for *window*, choose the ordinary window and place its
-construction ghost. Right-click to stop placing ghosts, then click the outline with glass in hand. A window
-uses two sheets. A grille uses two rods. Recipes needing unavailable materials or machines remain in the menu.
-
 The fabricator offers a bulk discount on rods. Spend 30 steel on three orders to carry 120 rods. There is no
 way to deposit products back into the hub for credit.
+
+### Quickbuild
+
+**Tap G** to toggle your last construction view. Select **Recent** to keep a compact wheel open,
+or **hold G** for a temporary one at the cursor. The wheel remembers up to eight distinct builds this session.
+Right-click a slot to pin or unpin it. Hover to see fixed material costs. Click a structure to start placing it,
+or click an item to craft once. For example, one sheet of steel makes two rods by hand.
+
+Quickbuild starts enabled in all modes. Choose a recipe and place its outline. Shift-click a start point and
+click an endpoint for a line, or use Ctrl-click to start a rectangle on supported recipes. Right-click ends
+placement. The server works on one project at a time. Stay in reach and stand still during timed steps.
+Use **Cancel** to stop the queue. Turn Quickbuild off to plan ghosts and work by hand.
+
+Materials come from your hands, pockets and accessible carried storage. Keep one hand free for tools.
+You still need the right tools, fuel, boards and parts. Select a part when prompted. Even a single circuit
+board needs confirmation. Closing the picker leaves the board in your inventory. Right-click unfinished work
+and choose **Resume construction** after resupplying, or **Auto-deconstruct** to take it apart. Some steps
+such as heating or specialized assemblies still require manual interaction. Examine the project for details.
 
 ### Printing equipment
 

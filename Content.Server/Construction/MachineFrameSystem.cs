@@ -46,6 +46,14 @@ public sealed partial class MachineFrameSystem : EntitySystem
         }
     }
 
+    /// <summary>Apply a preselected part using the same requirements and progress as hand insertion.</summary>
+    public bool TryInsertPart(Entity<MachineFrameComponent> frame, EntityUid user, EntityUid item)
+    {
+        var args = new InteractUsingEvent(user, item, frame.Owner, Transform(frame.Owner).Coordinates);
+        OnInteractUsing(frame.Owner, frame.Comp, args);
+        return args.Handled;
+    }
+
     private void OnInteractUsing(EntityUid uid, MachineFrameComponent component, InteractUsingEvent args)
     {
         if (args.Handled)

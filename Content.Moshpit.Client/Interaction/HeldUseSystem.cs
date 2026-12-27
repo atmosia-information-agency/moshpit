@@ -11,6 +11,7 @@ using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Input;
 using Robust.Client.Player;
+using Robust.Client.Placement;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
 using Robust.Shared.Input.Binding;
@@ -24,6 +25,7 @@ namespace Content.Moshpit.Client.Interaction;
 
 public sealed partial class HeldUseSystem : EntitySystem
 {
+    [Dependency] private PlacementSystem _placement = default!;
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private InputSystem _input = default!;
     [Dependency] private IInputManager _mouse = default!;
@@ -62,7 +64,7 @@ public sealed partial class HeldUseSystem : EntitySystem
 
         _visited.Clear();
         _held = null;
-        if (args.State != BoundKeyState.Down || _players.LocalEntity is not { } user ||
+        if (args.State != BoundKeyState.Down || _placement.Hijack != null || _players.LocalEntity is not { } user ||
             _combat.IsInCombatMode(user) || !_hands.TryGetActiveItem(user, out var held))
             return false;
 
@@ -97,7 +99,7 @@ public sealed partial class HeldUseSystem : EntitySystem
 
     public void ContinueUse(MapCoordinates cursor)
     {
-        if (_held is not { } held || _players.LocalEntity is not { } user || _combat.IsInCombatMode(user) ||
+        if (_held is not { } held || _placement.Hijack != null || _players.LocalEntity is not { } user || _combat.IsInCombatMode(user) ||
             !_hands.TryGetActiveItem(user, out var item) || item != held)
         {
             _held = null;

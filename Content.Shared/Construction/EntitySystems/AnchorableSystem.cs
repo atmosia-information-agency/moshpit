@@ -75,29 +75,30 @@ public sealed partial class AnchorableSystem : EntitySystem
     /// <summary>
     ///     Tries to unanchor the entity.
     /// </summary>
-    /// <returns>true if unanchored, false otherwise</returns>
-    private void TryUnAnchor(EntityUid uid, EntityUid userUid, EntityUid usingUid,
+    /// <returns>The (un)anchoring action, if started.</returns>
+    private DoAfterId? TryUnAnchor(EntityUid uid, EntityUid userUid, EntityUid usingUid,
         AnchorableComponent? anchorable = null,
         TransformComponent? transform = null,
         ToolComponent? usingTool = null)
     {
         if (!Resolve(uid, ref anchorable, ref transform))
-            return;
+            return null;
 
         if (!Resolve(usingUid, ref usingTool))
-            return;
+            return null;
 
         if (!Valid(uid, userUid, usingUid, false, out var failMessage, out var actualDelay))
         {
             if (failMessage != null)
                 _popup.PopupEntity(failMessage, uid, userUid);
-            return;
+            return null;
         }
 
         // Log unanchor attempt (server only)
         _adminLogger.Add(LogType.Anchor, LogImpact.Low, $"{ToPrettyString(userUid):user} is trying to unanchor {ToPrettyString(uid):entity} from {transform.Coordinates:targetlocation}");
 
-        _tool.UseTool(usingUid, userUid, uid, actualDelay, usingTool.Qualities, new TryUnanchorCompletedEvent());
+        _tool.UseTool(usingUid, userUid, uid, TimeSpan.FromSeconds(actualDelay), usingTool.Qualities, new TryUnanchorCompletedEvent(), out var id);
+        return id;
     }
 
     private void OnInteractUsing(EntityUid uid, AnchorableComponent anchorable, InteractUsingEvent args)
@@ -206,65 +207,66 @@ public sealed partial class AnchorableSystem : EntitySystem
     ///     Tries to toggle the anchored status of this component's owner.
     ///     override is used due to popup and adminlog being server side systems in this case.
     /// </summary>
-    /// <returns>true if toggled, false otherwise</returns>
-    public void TryToggleAnchor(EntityUid uid, EntityUid userUid, EntityUid usingUid,
+    /// <returns>The (un)anchoring action, if started.</returns>
+    public DoAfterId? TryToggleAnchor(EntityUid uid, EntityUid userUid, EntityUid usingUid,
         AnchorableComponent? anchorable = null,
         TransformComponent? transform = null,
         PullableComponent? pullable = null,
         ToolComponent? usingTool = null)
     {
         if (!Resolve(uid, ref transform))
-            return;
+            return null;
 
         if (transform.Anchored)
         {
-            TryUnAnchor(uid, userUid, usingUid, anchorable, transform, usingTool);
+            return TryUnAnchor(uid, userUid, usingUid, anchorable, transform, usingTool);
         }
         else
         {
-            TryAnchor(uid, userUid, usingUid, anchorable, transform, pullable, usingTool);
+            return TryAnchor(uid, userUid, usingUid, anchorable, transform, pullable, usingTool);
         }
     }
 
     /// <summary>
     ///     Tries to anchor the entity.
     /// </summary>
-    /// <returns>true if anchored, false otherwise</returns>
-    private void TryAnchor(EntityUid uid, EntityUid userUid, EntityUid usingUid,
+    /// <returns>The (un)anchoring action, if started.</returns>
+    private DoAfterId? TryAnchor(EntityUid uid, EntityUid userUid, EntityUid usingUid,
             AnchorableComponent? anchorable = null,
             TransformComponent? transform = null,
             PullableComponent? pullable = null,
             ToolComponent? usingTool = null)
     {
         if (!Resolve(uid, ref anchorable, ref transform))
-            return;
+            return null;
 
         // Optional resolves.
         Resolve(uid, ref pullable, false);
 
         if (!Resolve(usingUid, ref usingTool))
-            return;
+            return null;
 
         if (!Valid(uid, userUid, usingUid, true, out var failMessage, out var actualDelay, anchorable, usingTool))
         {
             if (failMessage != null)
                 _popup.PopupEntity(Loc.GetString(failMessage), uid, userUid);
-            return;
+            return null;
         }
 
         // Log anchor attempt (server only)
         _adminLogger.Add(LogType.Anchor, LogImpact.Low, $"{ToPrettyString(userUid):user} is trying to anchor {ToPrettyString(uid):entity} to {transform.Coordinates:targetlocation}");
 
         if (!CanAnchorAt(uid, transform.Coordinates, userUid))
-            return;
+            return null;
 
         if (AnyUnstackable(uid, transform.Coordinates))
         {
             _popup.PopupEntity(Loc.GetString("construction-step-condition-no-unstackable-in-tile"), uid, userUid);
-            return;
+            return null;
         }
 
-        _tool.UseTool(usingUid, userUid, uid, actualDelay, usingTool.Qualities, new TryAnchorCompletedEvent());
+        _tool.UseTool(usingUid, userUid, uid, TimeSpan.FromSeconds(actualDelay), usingTool.Qualities, new TryAnchorCompletedEvent(), out var id);
+        return id;
     }
 
     /// <summary>

@@ -46,11 +46,12 @@ namespace Content.Client.Construction
             SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypeReload);
             SubscribeLocalEvent<LocalPlayerAttachedEvent>(HandlePlayerAttached);
             SubscribeNetworkEvent<AckStructureConstructionMessage>(HandleAckStructure);
+            SubscribeNetworkEvent<RecipeBuiltEvent>(ev => RecordBuild(ev.Recipe));
             SubscribeNetworkEvent<ResponseConstructionGuide>(OnConstructionGuideReceived);
 
             CommandBinds.Builder
                 .Bind(ContentKeyFunctions.OpenCraftingMenu,
-                    new PointerInputCmdHandler(HandleOpenCraftingMenu, outsidePrediction: true))
+                    new PointerInputCmdHandler(HandleOpenCraftingMenu, ignoreUp: false, outsidePrediction: true))
                 .Bind(EngineKeyFunctions.Use,
                     new PointerInputCmdHandler(HandleUse, outsidePrediction: true))
                 .Bind(ContentKeyFunctions.EditorFlipObject,
@@ -63,7 +64,7 @@ namespace Content.Client.Construction
 
         private void HandleGhostComponentShutdown(EntityUid uid, ConstructionGhostComponent component, ref ComponentShutdown args)
         {
-            ClearGhost(component.GhostId);
+            _ghosts.Remove(component.GhostId);
         }
 
         public bool TryGetRecipePrototype(string constructionProtoId, [NotNullWhen(true)] out string? targetProtoId)
@@ -196,13 +197,13 @@ namespace Content.Client.Construction
 
         public event EventHandler<CraftingAvailabilityChangedArgs>? CraftingAvailabilityChanged;
         public event EventHandler<string>? ConstructionGuideAvailable;
-        public event EventHandler? ToggleCraftingWindow;
+        internal event Action<BoundKeyState>? CraftingKeyChanged;
         public event EventHandler? FlipConstructionPrototype;
 
         private void HandleAckStructure(AckStructureConstructionMessage msg)
         {
             // We get sent a NetEntity but it actually corresponds to our local Entity.
-            ClearGhost(msg.GhostId);
+            RemoveGhost(msg.GhostId);
         }
 
         private void HandlePlayerAttached(LocalPlayerAttachedEvent msg)
@@ -213,8 +214,7 @@ namespace Content.Client.Construction
 
         private bool HandleOpenCraftingMenu(in PointerInputCmdHandler.PointerInputCmdArgs args)
         {
-            if (args.State == BoundKeyState.Down)
-                ToggleCraftingWindow?.Invoke(this, EventArgs.Empty);
+            CraftingKeyChanged?.Invoke(args.State);
             return true;
         }
 
@@ -251,7 +251,7 @@ namespace Content.Client.Construction
             if (!HasComp<ConstructionGhostComponent>(args.EntityUid))
                 return false;
 
-            TryStartConstruction(args.EntityUid);
+            UseGhost(args.EntityUid);
             return true;
         }
 
@@ -259,7 +259,10 @@ namespace Content.Client.Construction
         /// Creates a construction ghost at the given location.
         /// </summary>
         public void SpawnGhost(ConstructionPrototype prototype, EntityCoordinates loc, Direction dir)
-            => TrySpawnGhost(prototype, loc, dir, out _);
+        {
+            if (TrySpawnGhost(prototype, loc, dir, out var ghost) && QuickBuild)
+                UseGhost(ghost.Value);
+        }
 
         /// <summary>
         /// Creates a construction ghost at the given location.
@@ -369,6 +372,19 @@ namespace Content.Client.Construction
             return false;
         }
 
+        private void UseGhost(EntityUid uid)
+        {
+            var ghost = Comp<ConstructionGhostComponent>(uid);
+            if (!QuickBuild)
+            {
+                TryStartConstruction(uid, ghost);
+                return;
+            }
+            var transform = Transform(uid);
+            RaiseNetworkEvent(new QuickBuildRequest(ghost.Prototype!.ID, ghost.GhostId,
+                GetNetCoordinates(transform.Coordinates), transform.LocalRotation.GetCardinalDir()));
+        }
+
         public void TryStartConstruction(EntityUid ghostId, ConstructionGhostComponent? ghostComp = null)
         {
             if (!Resolve(ghostId, ref ghostComp))
@@ -389,7 +405,10 @@ namespace Content.Client.Construction
         /// </summary>
         public void TryStartItemConstruction(string prototypeName)
         {
-            RaiseNetworkEvent(new TryStartItemConstructionMessage(prototypeName));
+            if (QuickBuild)
+                RaiseNetworkEvent(new QuickBuildRequest(prototypeName));
+            else
+                RaiseNetworkEvent(new TryStartItemConstructionMessage(prototypeName));
         }
 
         /// <summary>
@@ -397,11 +416,16 @@ namespace Content.Client.Construction
         /// </summary>
         public void ClearGhost(int ghostId)
         {
-            if (!_ghosts.TryGetValue(ghostId, out var ghost))
-                return;
+            if (RemoveGhost(ghostId))
+                RaiseNetworkEvent(new WithdrawGhost(ghostId));
+        }
 
+        private bool RemoveGhost(int ghostId)
+        {
+            if (!_ghosts.Remove(ghostId, out var ghost))
+                return false;
             QueueDel(ghost);
-            _ghosts.Remove(ghostId);
+            return true;
         }
 
         /// <summary>
@@ -409,6 +433,8 @@ namespace Content.Client.Construction
         /// </summary>
         public void ClearAllGhosts()
         {
+            if (_ghosts.Count != 0)
+                RaiseNetworkEvent(new WithdrawGhost(null));
             foreach (var ghost in _ghosts.Values)
             {
                 QueueDel(ghost);

@@ -37,6 +37,7 @@ namespace Content.Client.Construction.UI
         private readonly ISawmill _sawmill;
 
         private readonly IConstructionMenuView _constructionView;
+        private readonly RecentBuildsWindow _recentView;
         private readonly EntityWhitelistSystem _whitelistSystem;
 
         private ConstructionSystem? _constructionSystem;
@@ -56,37 +57,12 @@ namespace Content.Client.Construction.UI
 
         private bool CraftingAvailable
         {
-            get => _uiManager.GetActiveUIWidget<GameTopMenuBar>().CraftingButton.Visible;
+            get => _uiManager.GetActiveUIWidgetOrNull<GameTopMenuBar>()?.CraftingButton.Visible == true;
             set
             {
                 _uiManager.GetActiveUIWidget<GameTopMenuBar>().CraftingButton.Visible = value;
                 if (!value)
-                    _constructionView.Close();
-            }
-        }
-
-        /// <summary>
-        /// Does the window have focus? If the window is closed, this will always return false.
-        /// </summary>
-        private bool IsAtFront => _constructionView.IsOpen && _constructionView.IsAtFront();
-
-        private bool WindowOpen
-        {
-            get => _constructionView.IsOpen;
-            set
-            {
-                if (value && CraftingAvailable)
-                {
-                    if (_constructionView.IsOpen)
-                        _constructionView.MoveToFront();
-                    else
-                        _constructionView.OpenCentered();
-
-                    if (_selected != null)
-                        PopulateInfo(_selected);
-                }
-                else
-                    _constructionView.Close();
+                    WindowOpen = false;
             }
         }
 
@@ -98,6 +74,8 @@ namespace Content.Client.Construction.UI
             // This is a lot easier than a factory
             IoCManager.InjectDependencies(this);
             _constructionView = new ConstructionMenu();
+            _recentView = new RecentBuildsWindow();
+            InitializeQuickBuild();
             _whitelistSystem = _entManager.System<EntityWhitelistSystem>();
             _spriteSystem = _entManager.System<SpriteSystem>();
             _sawmill = _logManager.GetSawmill("construction.ui");
@@ -112,8 +90,6 @@ namespace Content.Client.Construction.UI
             _systemManager.SystemLoaded += OnSystemLoaded;
             _systemManager.SystemUnloaded += OnSystemUnloaded;
 
-            _constructionView.OnClose +=
-                () => _uiManager.GetActiveUIWidget<GameTopMenuBar>().CraftingButton.Pressed = false;
             _constructionView.ClearAllGhosts += (_, _) => _constructionSystem?.ClearAllGhosts();
             _constructionView.PopulateRecipes += OnViewPopulateRecipes;
             _constructionView.RecipeSelected +=
@@ -186,12 +162,7 @@ namespace Content.Client.Construction.UI
 
             foreach (var recipe in _prototypeManager.EnumeratePrototypes<ConstructionPrototype>())
             {
-                if (recipe.Hide)
-                    continue;
-
-                if (_playerManager.LocalSession == null
-                    || _playerManager.LocalEntity == null
-                    || _whitelistSystem.IsWhitelistFail(recipe.EntityWhitelist, _playerManager.LocalEntity.Value))
+                if (!CanShowRecipe(recipe))
                     continue;
 
                 if (!string.IsNullOrEmpty(search) && (recipe.Name is { } name &&
@@ -246,7 +217,7 @@ namespace Content.Client.Construction.UI
                 prototype.Name!,
                 prototype.Description!,
                 proto,
-                prototype.Type != ConstructionType.Item,
+                prototype.Type == ConstructionType.Item,
                 !_favoritedRecipes.Contains(prototype));
 
             var stepList = _constructionView.RecipeStepList;
@@ -303,13 +274,6 @@ namespace Content.Client.Construction.UI
                     return;
                 }
 
-                _placementManager.BeginPlacing(new PlacementInformation
-                    {
-                        IsTile = false,
-                        PlacementOption = _selected.PlacementMode
-                    },
-                    new ConstructionPlacementHijack(_selected));
-
                 UpdateGhostPlacement();
             }
             else
@@ -336,7 +300,8 @@ namespace Content.Client.Construction.UI
             if (_placementManager is { IsActive: true, Eraser: false })
                 UpdateGhostPlacement();
 
-            PopulateInfo(_selected);
+            if (_constructionView.IsOpen)
+                PopulateInfo(_selected);
         }
 
         #region View mode: Grid
@@ -608,8 +573,6 @@ namespace Content.Client.Construction.UI
                 return;
             }
 
-            var constructSystem = _systemManager.GetEntitySystem<ConstructionSystem>();
-
             _placementManager.BeginPlacing(new PlacementInformation()
                 {
                     IsTile = false,
@@ -671,6 +634,8 @@ namespace Content.Client.Construction.UI
         /// <inheritdoc />
         public void Dispose()
         {
+            CancelHold();
+            _recentView.Close();
             _constructionView.Dispose();
 
             SystemBindingChanged(null);
@@ -725,7 +690,9 @@ namespace Content.Client.Construction.UI
 
             OnViewPopulateRecipes(_constructionView, (string.Empty, string.Empty));
 
-            system.ToggleCraftingWindow += SystemOnToggleMenu;
+            system.CraftingKeyChanged += OnCraftingKeyChanged;
+            system.RecentBuildsChanged += OnRecentBuildsChanged;
+            SetQuickBuild(system.QuickBuild);
             system.FlipConstructionPrototype += SystemFlipConstructionPrototype;
             system.CraftingAvailabilityChanged += SystemCraftingAvailabilityChanged;
             system.ConstructionGuideAvailable += SystemGuideAvailable;
@@ -742,7 +709,9 @@ namespace Content.Client.Construction.UI
             if (system is null)
                 throw new InvalidOperationException();
 
-            system.ToggleCraftingWindow -= SystemOnToggleMenu;
+            CancelHold();
+            system.CraftingKeyChanged -= OnCraftingKeyChanged;
+            system.RecentBuildsChanged -= OnRecentBuildsChanged;
             system.FlipConstructionPrototype -= SystemFlipConstructionPrototype;
             system.CraftingAvailabilityChanged -= SystemCraftingAvailabilityChanged;
             system.ConstructionGuideAvailable -= SystemGuideAvailable;
@@ -754,30 +723,6 @@ namespace Content.Client.Construction.UI
             if (_uiManager.ActiveScreen == null)
                 return;
             CraftingAvailable = e.Available;
-        }
-
-        private void SystemOnToggleMenu(object? sender, EventArgs eventArgs)
-        {
-            if (!CraftingAvailable)
-                return;
-
-            if (WindowOpen)
-            {
-                if (IsAtFront)
-                {
-                    WindowOpen = false;
-                    _uiManager.GetActiveUIWidget<GameTopMenuBar>()
-                        .CraftingButton.SetClickPressed(false); // This does not call CraftingButtonToggled
-                }
-                else
-                    _constructionView.MoveToFront();
-            }
-            else
-            {
-                WindowOpen = true;
-                _uiManager.GetActiveUIWidget<GameTopMenuBar>()
-                    .CraftingButton.SetClickPressed(true); // This does not call CraftingButtonToggled
-            }
         }
 
         private void SystemFlipConstructionPrototype(object? sender, EventArgs eventArgs)
@@ -801,7 +746,7 @@ namespace Content.Client.Construction.UI
             if (!CraftingAvailable)
                 return;
 
-            if (!WindowOpen)
+            if (!_constructionView.IsOpen)
                 return;
 
             if (_selected == null)

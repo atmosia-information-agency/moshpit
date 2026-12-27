@@ -48,7 +48,7 @@ spaceblock-guide =
     Buy rods at your hub. Point ahead and hold left click while walking to bridge to a wreck. Drag floor tiles once for plating, then again to finish the floor. Stranded? Use /suicide to respawn while your hub stands.
 
     {"["}bold]Resupply[/bold]
-    Feed materials to the silo in the middle of the north row to supply all eight machines. Click your glowing hub empty-handed to buy a loaded Mk 58 pistol for 15 shared steel. Search for "pistol" at the northeast weapons lathe to print guns and spare magazines. Smaller teams earn steel and respawn faster. Press G for construction.
+    Feed materials to the silo in the middle of the north row to supply all eight machines. Click your glowing hub empty-handed to buy a loaded Mk 58 pistol for 15 shared steel. Search for "pistol" at the northeast weapons lathe to print guns and spare magazines. Smaller teams earn steel and respawn faster. Tap G for construction or hold G for recent builds. Quickbuild uses carried supplies. Leave a hand free for tools.
 
     {"["}bold]Salvage[/bold]
     Nearby drydocks have gold for grappling guns and grenades, and plasteel for thrusters. Clinics have medicine and silver. About three in four wrecks have space carp. Farther out, look for signal boxes with tools and checkpoints with helmets. Each wreck has a 25% chance of rare gear or a 3% chance of a jackpot. Half carry a full gas canister. Check the label before opening the valve! Loot runs out. You can fly a wreck home with a powered console and thrusters.

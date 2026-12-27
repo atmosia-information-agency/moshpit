@@ -156,14 +156,30 @@ namespace Content.Server.Construction
             if (!CheckConditions(uid, edge.Conditions))
                 return HandleResult.False;
 
-            var handle = HandleStep(uid, ev, step, validation, out var user, construction);
+            var handle = HandleInteraction(uid, ev, step, validation, out var user, construction);
             if (handle is not HandleResult.True)
                 return handle;
 
             // Handle step should never handle the interaction during validation.
             DebugTools.Assert(!validation);
 
-            // We increase the step index, meaning we move to the next step!
+            CompleteStep((uid, construction), user, edge);
+            return HandleResult.True;
+        }
+
+        /// <summary>
+        /// Advance a validated step after its inputs or tool action have been committed.
+        /// Manual interactions and automated work share the same graph transitions.
+        /// </summary>
+        public void CompleteStep(Entity<ConstructionComponent> entity, EntityUid? user, ConstructionGraphEdge edge)
+        {
+            var (uid, construction) = entity;
+            PerformActions(uid, user, edge.Steps[construction.StepIndex].Completed);
+            UpdatePathfinding(uid, construction);
+
+            // Remember which edge owns a partial step, even when no ordinary interaction selected it.
+            if (construction.StepIndex + 1 < edge.Steps.Count)
+                construction.EdgeIndex ??= GetCurrentNode(uid, construction)?.GetEdgeIndex(edge.Target);
             construction.StepIndex++;
 
             // Check if the new step index is greater than the amount of steps in the edge...
@@ -173,7 +189,7 @@ namespace Content.Server.Construction
                 PerformActions(uid, user, edge.Completed);
 
                 if (construction.Deleted)
-                    return HandleResult.True;
+                    return;
 
                 construction.TargetEdgeIndex = null;
                 construction.EdgeIndex = null;
@@ -182,43 +198,11 @@ namespace Content.Server.Construction
                 // We change the node now.
                 ChangeNode(uid, user, edge.Target, true, construction);
             }
-
-            return HandleResult.True;
         }
 
         /// <summary>
         ///     Takes in an entity, a <see cref="ConstructionGraphStep"/> and an object event, and handles any possible
-        ///     construction interaction. Unlike <see cref="HandleInteraction"/>, if this succeeds it will perform the
-        ///     step's completion actions. Also sets the out parameter to the user's EntityUid.
-        /// </summary>
-        /// <remarks>When <see cref="validation"/> is true, this method will simply return whether the interaction
-        ///          would be handled by the entity or not. It essentially becomes a pure method that modifies nothing.</remarks>
-        /// <returns>The result of this interaction with the entity.</returns>
-        private HandleResult HandleStep(EntityUid uid, object ev, ConstructionGraphStep step, bool validation, out EntityUid? user, ConstructionComponent? construction = null)
-        {
-            user = null;
-            if (!Resolve(uid, ref construction))
-                return HandleResult.False;
-
-            // Let HandleInteraction actually handle the event for this step.
-            // We can only perform the rest of our logic if it returns true.
-            var handle = HandleInteraction(uid, ev, step, validation, out user, construction);
-            if (handle is not HandleResult.True)
-                return handle;
-
-            DebugTools.Assert(!validation);
-
-            // Actually perform the step completion actions, since the step was handled correctly.
-            PerformActions(uid, user, step.Completed);
-
-            UpdatePathfinding(uid, construction);
-
-            return HandleResult.True;
-        }
-
-        /// <summary>
-        ///     Takes in an entity, a <see cref="ConstructionGraphStep"/> and an object event, and handles any possible
-        ///     construction interaction. Unlike <see cref="HandleStep"/>, this only handles the interaction itself
+        ///     construction interaction. Unlike <see cref="CompleteStep"/>, this only handles the interaction itself
         ///     and doesn't perform any step completion actions. Also sets the out parameter to the user's EntityUid.
         /// </summary>
         /// <remarks>When <see cref="validation"/> is true, this method will simply return whether the interaction
