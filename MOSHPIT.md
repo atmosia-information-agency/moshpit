@@ -13,6 +13,9 @@ defaults in one place. Local commands pass it directly with loopback overrides. 
 access control local. When merging WizDen, check for changes to setup requirements, attribution and licensing.
 Keep the upstream credits and license notices current.
 
+The SpaceBlock objective in `README.md` follows the first hub loss countdown in the `MoshpitSpaceBlockRule`
+prototype. Keep it synchronized with `lastStand` when tuning the time defenders have to counterattack.
+
 Keep mode-specific design, playtest values and verification steps in [docs/gamemodes](docs/gamemodes/).
 Link each mode from the [game mode index](README.md#game-modes) and update its status as it becomes playable.
 
@@ -77,6 +80,12 @@ extension point, prefer a small general-purpose hook with the behavior implement
 can help when compiled into the same assembly. If adapting a subsystem would be harder to maintain than owning
 a simpler replacement, give the mode its own system or prototype. Review upstream examples for correctness,
 performance, and lifecycle assumptions before reusing them.
+
+## SpaceBlock visibility
+
+`Resources/ConfigPresets/Moshpit.toml` disables `accessibility.vacuum_overlay` on the server. Most Moshpit
+decks are open to space, so the vacuum shader washes out team colors throughout play. The preset leaves
+personal overlay intensity settings and the simulation of vacuum unchanged.
 
 ## Player chat
 

@@ -30,9 +30,10 @@ public sealed partial class SpaceBlockRuleSystem
         match.Field.Seed = RobustRandom.Next();
         match.Field.RedStart = center + offset;
         match.Field.BlueStart = center - offset;
-        match.Field.StartRadius = layout.WreckDistance + 24;
+        // Reserve room for the four local wrecks even after crews tow them away.
+        match.Field.StartRadius = Math.Max(58, layout.WreckDistance) + 24;
         PlaceFlanks(match, layout, center + offset, axis, side);
-        PlaceFlanks(match, layout, center - offset, axis, side);
+        PlaceFlanks(match, layout, center - offset, -axis, side);
 
         // Both teams have the same distance to the armory. Leave the direct line between hubs clear.
         match.Field.Armory = center + side * (RobustRandom.Prob(0.5f) ? 1 : -1) * layout.WreckDistance * 0.55f;
@@ -70,5 +71,13 @@ public sealed partial class SpaceBlockRuleSystem
         var flank = side * layout.WreckDistance * (RobustRandom.Prob(0.5f) ? 1 : -1);
         PlaceWreck(match, WreckKind.Drydock, position + flank + axis * RobustRandom.NextFloat(-8, 8), RobustRandom.Next());
         PlaceWreck(match, WreckKind.Clinic, position - flank + axis * RobustRandom.NextFloat(-8, 8), RobustRandom.Next());
+
+        // The guarded sites face away from the opposing hub, on separate bearings from the
+        // two flanks. Even the farthest center (50 m out, 29 m across) is within 58 m.
+        var across = RobustRandom.Prob(0.5f) ? side : -side;
+        Vector2 Outward(Vector2 lateral) =>
+            position + axis * RobustRandom.NextFloat(44, 50) + lateral * RobustRandom.NextFloat(23, 29);
+        PlaceWreck(match, WreckKind.Freighter, Outward(across), RobustRandom.Next());
+        PlaceWreck(match, WreckKind.Solar, Outward(-across), RobustRandom.Next());
     }
 }

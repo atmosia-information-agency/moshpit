@@ -19,6 +19,8 @@ public sealed partial class SpaceBlockHubComponent : Component
     [DataField] public int Steel = 60;
     [DataField] public int Capacity = 120;
     [DataField] public int SecondsPerSheet = 3;
+    public double Rate = 1;
+    public double SheetInterval => SecondsPerSheet / Rate;
     public TimeSpan NextSheet;
 }
 
@@ -31,7 +33,8 @@ public sealed partial class SpaceBlockRuleComponent : Component
     [DataField(required: true)] public SpaceBlockLayout Standard = default!;
     [DataField] public TimeSpan RespawnDelay = TimeSpan.FromSeconds(12);
     [DataField] public TimeSpan SpawnProtection = TimeSpan.FromSeconds(3);
-    [DataField] public TimeSpan LastStand = TimeSpan.FromMinutes(5);
+    [DataField] public TimeSpan ReconnectGrace = TimeSpan.FromSeconds(30);
+    [DataField] public TimeSpan LastStand = TimeSpan.FromMinutes(2);
 
     [DataField(required: true)] public Dictionary<WreckKind, WreckProfile> Wrecks = new();
     public readonly SpaceBlockWreckField Field = new();
@@ -63,6 +66,7 @@ public sealed class SpaceBlockBase
     public EntityUid Hub;
     public bool Lost;
     public int Integrity = 100;
+    // Connected team members, including those waiting for a respawn.
     public int Members;
     public readonly List<Vector2> SpawnPoints = new();
     public Vector2 HubPosition;
@@ -75,6 +79,7 @@ public sealed class SpaceBlockMember(SpaceBlockTeam team, HumanoidCharacterProfi
     public readonly HumanoidCharacterProfile Profile = profile;
     public EntityUid? Body;
     public TimeSpan? RespawnAt;
+    public TimeSpan? ReconnectUntil;
 }
 
 public enum SpaceBlockResult : byte

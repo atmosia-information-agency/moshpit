@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Client.Lathe.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.Moshpit.Server.SpaceBlock;
 using Content.Moshpit.Shared.Interaction;
@@ -36,6 +37,9 @@ using Content.Shared.Stacks;
 using Content.Shared.Storage;
 using Content.Shared.Temperature.Components;
 using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Systems;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -43,6 +47,7 @@ using Robust.Shared.Maths;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests.Moshpit;
 
@@ -73,7 +78,7 @@ public sealed class SpaceBlockTest : GameTest
         Assert.That(direction.Length(), Is.InRange(min, max));
         var grids = SEntMan.AllEntities<MapGridComponent>()
             .Where(e => transform.GetMapCoordinates(e.Owner).MapId == red.MapId).ToArray();
-        Assert.That(grids, Has.Length.EqualTo(7 + Match.Field.Loaded.Count));
+        Assert.That(grids, Has.Length.EqualTo(11 + Match.Field.Loaded.Count));
         Assert.That(SEntMan.AllEntities<JetpackComponent>(), Is.Empty);
         foreach (var home in new[] { Match.Red, Match.Blue })
         {
@@ -83,6 +88,25 @@ public sealed class SpaceBlockTest : GameTest
                 .Select(e => Prototype(e.Owner)).ToArray();
             Assert.That(items.Count(id => id == "Sledgehammer"), Is.EqualTo(sledgehammers));
             Assert.That(items.Count(id => id == "WeaponPistolMk58"), Is.EqualTo(pistols));
+
+            var start = transform.GetMapCoordinates(home.Hub);
+            var other = home == Match.Red ? blue : red;
+            var scanner = Server.System<SpaceBlockScannerSystem>();
+            var nearby = 0;
+            foreach (var grid in grids)
+            {
+                if (grid.Owner == Match.Red.Grid || grid.Owner == Match.Blue.Grid)
+                    continue;
+                var center = transform.ToMapCoordinates(new EntityCoordinates(grid.Owner, 7.5f, 7.5f)).Position;
+                var aim = center - start.Position;
+                if (aim.Length() > 58 || aim.LengthSquared() >= Vector2.DistanceSquared(center, other.Position) ||
+                    Vector2.DistanceSquared(center, Match.Field.Armory) < 1)
+                    continue;
+                var hit = scanner.Scan(start, home.Grid, aim, 90);
+                Assert.That(hit?.Distance, Is.InRange(aim.Length() - 10, aim.Length() + 1));
+                nearby++;
+            }
+            Assert.That(nearby, Is.EqualTo(4));
         }
         if (max <= 90)
         {
@@ -297,7 +321,7 @@ public sealed class SpaceBlockTest : GameTest
             Assert.That(SComp<ShuttleComponent>(Match.Blue.Grid).Enabled, Is.EqualTo(!fixedBases));
             var wrecks = SEntMan.AllEntities<MapGridComponent>().Where(e => e.Owner != Match.Red.Grid && e.Owner != Match.Blue.Grid &&
                 transform.GetMapCoordinates(e.Owner).MapId == ticker.DefaultMap).ToArray();
-            Assert.That(wrecks, Has.Length.EqualTo(5 + Match.Field.Loaded.Count));
+            Assert.That(wrecks, Has.Length.EqualTo(9 + Match.Field.Loaded.Count));
             foreach (var wreck in wrecks)
             {
                 Assert.That(SComp<ShuttleComponent>(wreck.Owner).Enabled, Is.True);
@@ -323,6 +347,77 @@ public sealed class SpaceBlockTest : GameTest
     }
 
     [Test]
+    public async Task LoadedPistolsFromHubAndLathe()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var transform = Server.System<SharedTransformSystem>();
+        var interaction = Server.System<SharedInteractionSystem>();
+        var guns = Server.System<SharedGunSystem>();
+        EntityUid hub = default, body = default, machine = default;
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            body = Local.Body!.Value;
+            var home = Match.Base(Local.Team);
+            hub = home.Hub;
+            transform.SetCoordinates(body, new EntityCoordinates(home.Grid, home.HubPosition + Vector2.UnitX));
+            interaction.InteractHand(body, hub);
+        });
+        await RunUntilSynced();
+        await Client.WaitAssertion(() =>
+        {
+            var ui = Client.System<SharedUserInterfaceSystem>();
+            var key = SpaceBlockHubUiKey.Key;
+            Assert.That(ui.TryGetUiState<SpaceBlockStock>(ToClientUid(hub), key, out var stock), Is.True);
+            var index = Array.FindIndex(stock!.Products, p => p.Item == "WeaponPistolMk58");
+            Assert.That(index, Is.Not.Negative);
+            Assert.That(stock.Products[index].Cost, Is.EqualTo(15));
+            Assert.That(ui.TryGetOpenUi(ToClientUid(hub), key, out var menu), Is.True);
+            menu!.SendMessage(new SpaceBlockOrder(index));
+        });
+        await RunUntilSynced();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<SpaceBlockHubComponent>(hub).Steel, Is.EqualTo(45));
+            var bought = Server.System<SharedHandsSystem>().GetActiveItem(body)!.Value;
+            Assert.That(Prototype(bought), Is.EqualTo("WeaponPistolMk58"));
+            Assert.That(guns.GetAmmoCount(bought), Is.EqualTo(10));
+            SEntMan.DeleteEntity(bought);
+            var grid = Match.Base(Local.Team).Grid;
+            machine = SEntMan.AllEntities<SpaceBlockLatheComponent>().Single(e =>
+                SComp<TransformComponent>(e.Owner).GridUid == grid && Prototype(e.Owner) == "MoshpitSpaceBlockArmory").Owner;
+            var position = SComp<TransformComponent>(machine).Coordinates.Offset(-Vector2.UnitY);
+            transform.SetCoordinates(body, position);
+            var steel = SSpawnAtPosition("SheetSteel", position);
+            Server.System<SharedStackSystem>().SetCount((steel, null), 15);
+            Assert.That(Server.System<MaterialStorageSystem>().TryInsertMaterialEntity(body, steel, machine), Is.True);
+            interaction.InteractHand(body, machine);
+        });
+        await RunUntilSynced();
+        await Client.WaitAssertion(() =>
+        {
+            var ui = Client.ResolveDependency<IUserInterfaceManager>();
+            var window = ui.WindowRoot.Children.OfType<LatheMenu>().Single(w => w.Entity == ToClientUid(machine));
+            window.FindControl<LineEdit>("SearchBar").SetText("pistol", invokeEvent: true);
+            var results = window.FindControl<BoxContainer>("RecipeList").Children.OfType<RecipeControl>().ToArray();
+            Assert.That(results.Any(r => r.RecipeId == "MagazinePistol"), Is.True);
+            var pistol = results.Single(r => r.RecipeId == "SpaceBlockMk58");
+            Assert.That(pistol.FindControl<Button>("Button").Disabled, Is.False);
+            pistol.OnButtonPressed!.Invoke(pistol.RecipeId);
+        });
+        await RunSeconds(7);
+        await Server.WaitAssertion(() =>
+        {
+            var position = SComp<TransformComponent>(machine).Coordinates;
+            var printed = SEntMan.AllEntities<GunComponent>().Single(e => Prototype(e.Owner) == "WeaponPistolMk58" &&
+                SComp<TransformComponent>(e.Owner).Coordinates.InRange(SEntMan, position, 1));
+            Assert.That(guns.GetAmmoCount(printed.Owner), Is.EqualTo(10));
+        });
+    }
+
+    [Test]
     public async Task WreckSalvageAndPrinting()
     {
         var ticker = Server.System<ServerGameTicker>();
@@ -343,17 +438,22 @@ public sealed class SpaceBlockTest : GameTest
                 .Where(e => SComp<TransformComponent>(e.Owner).GridUid == grid).ToArray();
             Assert.That(lathes, Has.Length.EqualTo(8));
             foreach (var lathe in lathes)
+            {
                 Assert.That(SComp<TransformComponent>(lathe.Owner).Anchored, Is.True, Prototype(lathe.Owner));
+                Assert.That(machines.TryGetAvailableRecipes(lathe.Owner, out var designs), Is.True);
+                Assert.That(designs!.Any(id => SProtoMan.Index(id).Result is { } item &&
+                    SProtoMan.Index(item).Components.ContainsKey("Jetpack")), Is.False);
+            }
             var outer = Match.Field.Loaded.Values.Select(w => w.Grid).ToHashSet();
             var gold = SEntMan.AllEntities<StackComponent>().Where(e => Prototype(e.Owner) == "IngotGold1" &&
                 !outer.Contains(SComp<TransformComponent>(e.Owner).ParentUid)).ToArray();
-            Assert.That(gold.Select(e => SComp<TransformComponent>(e.Owner).GridUid).Distinct().Count(), Is.EqualTo(5));
+            Assert.That(gold.Select(e => SComp<TransformComponent>(e.Owner).GridUid).Distinct().Count(), Is.EqualTo(7));
             var launcher = SEntMan.AllEntities<BallisticAmmoProviderComponent>()
                 .Single(e => Prototype(e.Owner) == "MoshpitWreckLauncher" && !outer.Contains(SComp<TransformComponent>(e.Owner).ParentUid));
             Assert.That(launcher.Comp.Count, Is.Zero);
             var player = Local.Body!.Value;
             var salvage = new Queue<EntityUid>(gold.Where(e => e.Comp.Count >= 3).Select(e => e.Owner));
-            LatheRecipePrototype Print(string id, string recipe, params string[] supplies)
+            void Print(string id, string recipe, params string[] supplies)
             {
                 var machine = lathes.Single(e => Prototype(e.Owner) == "MoshpitSpaceBlock" + id).Owner;
                 Assert.That(machines.TryGetAvailableRecipes(machine, out var recipes), Is.True);
@@ -368,13 +468,9 @@ public sealed class SpaceBlockTest : GameTest
                 }
                 Assert.That(machines.TryAddToQueue(machine, design, 1), Is.True, recipe);
                 Assert.That(machines.TryStartProducing(machine), Is.True, recipe);
-                return design;
             }
             Print("Outfitter", "SpaceBlockBackpack", "MaterialCloth");
             Print("ToolLathe", "WeaponGrapplingGun", "SheetSteel", "SheetGlass", "IngotGold1");
-            var jetpack = Print("Protolathe", "SpaceBlockJetpack", "SheetPlasteel", "IngotGold1");
-            Assert.That(jetpack.Materials["Plasteel"], Is.EqualTo(400));
-            Assert.That(jetpack.Materials["Gold"], Is.EqualTo(200));
             Print("Armory", "GrenadeFrag", "SheetSteel", "SheetPlastic", "IngotGold1");
             Print("CircuitImprinter", "AutolatheMachineCircuitboard", "SheetSteel", "SheetGlass");
             var armory = lathes.Single(e => Prototype(e.Owner) == "MoshpitSpaceBlockArmory").Owner;
@@ -390,7 +486,7 @@ public sealed class SpaceBlockTest : GameTest
         {
             var output = SEntMan.AllEntities<TransformComponent>().Where(e => e.Comp.ParentUid == grid)
                 .Select(e => Prototype(e.Owner)).ToArray();
-            foreach (var item in new[] { "ClothingBackpack", "WeaponGrapplingGun", "MoshpitSpaceBlockJetpack", "GrenadeFrag", "GrenadeShrapnel", "AutolatheMachineCircuitboard" })
+            foreach (var item in new[] { "ClothingBackpack", "WeaponGrapplingGun", "GrenadeFrag", "GrenadeShrapnel", "AutolatheMachineCircuitboard" })
                 Assert.That(output, Does.Contain(item));
         });
     }
@@ -461,6 +557,142 @@ public sealed class SpaceBlockTest : GameTest
         });
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task LastDeathWithBodiesLeftBehind(bool bothHubsLost)
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        await Server.AddDummySessions(3);
+        await RunUntilSynced();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunSeconds(4);
+        EntityUid first = default, last = default;
+        await Server.WaitAssertion(() =>
+        {
+            var enemies = Match.Members.Values.Where(m => m.Team != Local.Team).ToArray();
+            first = enemies[0].Body!.Value;
+            last = enemies[1].Body!.Value;
+            Assert.That(Hit(first, Local.Body!.Value, 250), Is.True);
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.System<MobStateSystem>().IsDead(first), Is.True);
+            Assert.That(Match.Members.Values.Count(m => m.RespawnAt != null), Is.EqualTo(1));
+            var team = Match.Members.Values.Single(m => m.Body == last).Team;
+            Assert.That(Hit(Match.Base(team).Hub, Local.Body!.Value, 1800), Is.True);
+            if (bothHubsLost)
+                Assert.That(Hit(Match.Base(Local.Team).Hub, last, 1800), Is.True);
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
+            Assert.That(Match.Members.Values.All(m => m.RespawnAt == null), Is.True);
+            Assert.That(Hit(last, Local.Body!.Value, 250), Is.True);
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.System<MobStateSystem>().IsDead(last), Is.True);
+            Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.PostRound));
+            Assert.That(Match.Result, Is.EqualTo(Local.Team == SpaceBlockTeam.Blue ? SpaceBlockResult.Blue : SpaceBlockResult.Red));
+        });
+    }
+
+    [Test]
+    public async Task DynamicUnderdogBonus()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var timing = Server.ResolveDependency<IGameTiming>();
+        var others = await Server.AddDummySessions(4);
+        await RunUntilSynced();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunTicksSync(5);
+        SpaceBlockMember respawning = default!;
+        SpaceBlockHubComponent small = default!, large = default!;
+        var leaving = others[0];
+        await Server.WaitAssertion(() =>
+        {
+            var smaller = Match.Red.Members == 2 ? SpaceBlockTeam.Red : SpaceBlockTeam.Blue;
+            leaving = others.First(session => Match.Members[session.UserId].Team != smaller);
+            respawning = Match.Members.Values.First(m => m.Team == smaller);
+            small = SComp<SpaceBlockHubComponent>(Match.Base(smaller).Hub);
+            large = SComp<SpaceBlockHubComponent>(Match.Base(Match.Members[leaving.UserId].Team).Hub);
+            Assert.That(small.SheetInterval, Is.EqualTo(2.4).Within(0.001));
+            Assert.That(large.SheetInterval, Is.EqualTo(3));
+            SEntMan.DeleteEntity(respawning.Body!.Value);
+        });
+        await RunTicksSync(2);
+        await Server.WaitAssertion(() =>
+            Assert.That((respawning.RespawnAt - timing.CurTime)?.TotalSeconds, Is.InRange(9.4d, 9.6d)));
+        await RunSeconds(2.5f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(small.Steel, Is.EqualTo(61));
+            Assert.That(large.Steel, Is.EqualTo(60));
+        });
+        await Server.RemoveDummySession(leaving);
+        await RunTicksSync(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(small.SheetInterval, Is.EqualTo(3));
+            Assert.That((respawning.RespawnAt - timing.CurTime)?.TotalSeconds, Is.InRange(8.4d, 9d));
+        });
+        await Server.AddDummySession(leaving.Name);
+        await RunUntilSynced();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(small.SheetInterval, Is.EqualTo(2.4).Within(0.001));
+            Assert.That((respawning.RespawnAt - timing.CurTime)?.TotalSeconds, Is.InRange(6d, 7.1d));
+        });
+        await RunSeconds(7.2f);
+        await Server.WaitAssertion(() => Assert.That(respawning.Body, Is.Not.Null));
+    }
+
+    [Test]
+    public async Task SuddenDeathReconnectGrace()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var opponent = await Server.AddDummySession();
+        await RunUntilSynced();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunTicksSync(5);
+        await Server.WaitPost(() =>
+        {
+            SEntMan.DeleteEntity(Match.Blue.Hub);
+            SEntMan.DeleteEntity(Match.Red.Hub);
+        });
+        await Server.RemoveDummySession(opponent);
+        await RunSeconds(29);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
+            Assert.That(Enemy.ReconnectUntil, Is.Not.Null);
+        });
+        await RunSeconds(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.PostRound));
+            Assert.That(Match.Result, Is.EqualTo(Local.Team == SpaceBlockTeam.Blue ? SpaceBlockResult.Blue : SpaceBlockResult.Red));
+        });
+    }
+
     [Test]
     public async Task JoiningAndReconnecting()
     {
@@ -512,6 +744,7 @@ public sealed class SpaceBlockTest : GameTest
         {
             Assert.That(Match.Members, Has.Count.EqualTo(2));
             Assert.That(returning.AttachedEntity, Is.EqualTo(body));
+            Assert.That(Enemy.ReconnectUntil, Is.Null);
             var view = SComp<SpaceBlockPlayerComponent>(observer.AttachedEntity!.Value);
             Assert.That(view.Watching, Is.True);
             Assert.That(view.Team, Is.Null);
@@ -520,8 +753,9 @@ public sealed class SpaceBlockTest : GameTest
         await Pair.RunTicksSync(5);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
+            Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.PostRound));
             Assert.That(Enemy.Body, Is.EqualTo(body));
+            Assert.That(Match.Result, Is.EqualTo(Local.Team == SpaceBlockTeam.Blue ? SpaceBlockResult.Blue : SpaceBlockResult.Red));
         });
     }
 
@@ -625,7 +859,8 @@ public sealed class SpaceBlockTest : GameTest
                     await Server.WaitAssertion(() =>
                     {
                         Assert.That(ticker.DisallowLateJoin, Is.True);
-                        Assert.That(Match.Deadline, Is.Not.Null);
+                        var remaining = Match.Deadline - Server.ResolveDependency<IGameTiming>().CurTime;
+                        Assert.That(remaining?.TotalSeconds, Is.InRange(119d, 120d));
                         // Both changes are visible to the same rules tick. Sudden death wins the tie.
                         Match.Deadline = TimeSpan.Zero;
                         SEntMan.DeleteEntity(Match.Red.Hub);

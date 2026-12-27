@@ -5,14 +5,6 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Moshpit.Server.SpaceBlock;
 using Content.Server.GameTicking;
-using Content.Server.Movement.Systems;
-using Content.Shared.Atmos.Components;
-using Content.Shared.Atmos.Piping.Binary.Components;
-using Content.Shared.Atmos.Piping.Unary.Components;
-using Content.Shared.Hands.EntitySystems;
-using Content.Shared.Interaction;
-using Content.Shared.Inventory;
-using Content.Shared.Movement.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -55,8 +47,6 @@ public sealed class SpaceBlockWreckTest : GameTest
             foreach (var kind in Enum.GetValues<WreckKind>())
             {
                 var profile = Match.Wrecks[kind];
-                Assert.That(profile.Cargo.Count(c => c.Item == "MoshpitWreckAirCanister"),
-                    Is.EqualTo(kind is WreckKind.Drydock or WreckKind.Freighter ? 1 : 0));
                 var items = profile.Cargo.Select(c => c.Item).Concat(profile.Extras).Concat(profile.Fixtures);
                 Assert.That(items.Any(item => SProtoMan.Index(item).Components.ContainsKey("Jetpack")), Is.False);
                 var layouts = new HashSet<string>();
@@ -87,73 +77,6 @@ public sealed class SpaceBlockWreckTest : GameTest
                 }
                 Assert.That(layouts.Count, Is.GreaterThan(80));
             }
-        });
-    }
-
-    [Test]
-    public async Task JetpackEnduranceAndWreckRefill()
-    {
-        await Start();
-        var transform = Server.System<SharedTransformSystem>();
-        var interaction = Server.System<SharedInteractionSystem>();
-        var inventory = Server.System<InventorySystem>();
-        var jetpacks = Server.System<JetpackSystem>();
-        var key = GasCanisterUiKey.Key;
-        EntityUid pack = default, canister = default;
-        float full = 0;
-        await Server.WaitAssertion(() =>
-        {
-            var outer = Match.Field.Loaded.Values.Select(w => w.Grid).ToHashSet();
-            var cans = SEntMan.AllEntities<GasCanisterComponent>()
-                .Where(e => !outer.Contains(SComp<TransformComponent>(e.Owner).ParentUid)).ToArray();
-            Assert.That(cans, Has.Length.EqualTo(2));
-            canister = cans[0].Owner;
-            transform.SetWorldPosition(Player, new Vector2(2800, 2800));
-            pack = SSpawnAtPosition("MoshpitSpaceBlockJetpack", SComp<TransformComponent>(Player).Coordinates);
-            Assert.That(inventory.TryEquip(Player, pack, "back"), Is.True);
-            full = SComp<GasTankComponent>(pack).Air.TotalMoles;
-            jetpacks.SetEnabled((pack, null), true);
-        });
-        await RunSeconds(80);
-        await Server.WaitAssertion(() => Assert.That(SEntMan.HasComponent<ActiveJetpackComponent>(pack), Is.True));
-        await RunSeconds(20);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SEntMan.HasComponent<ActiveJetpackComponent>(pack), Is.False);
-            Assert.That(SComp<GasTankComponent>(pack).Air.TotalMoles, Is.LessThan(0.01f));
-            var position = SComp<TransformComponent>(canister).Coordinates;
-            var spine = new Vector2(SpaceBlockWreckPlan.Center.X + 0.5f, position.Y);
-            transform.SetCoordinates(Player, new EntityCoordinates(position.EntityId, spine));
-            Assert.That(inventory.TryUnequip(Player, "back"), Is.True);
-            Assert.That(Server.System<SharedHandsSystem>().TryPickup(Player, pack), Is.True);
-            Assert.That(interaction.InteractUsing(Player, pack, canister, position), Is.True);
-            Assert.That(SComp<GasCanisterComponent>(canister).GasTankSlot.Item, Is.EqualTo(pack));
-            interaction.InteractHand(Player, canister);
-        });
-        await RunUntilSynced();
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(Client.System<SharedUserInterfaceSystem>().TryGetOpenUi(ToClientUid(canister), key, out var menu), Is.True);
-            menu!.SendMessage(new GasCanisterChangeReleaseValveMessage(true));
-        });
-        await RunSeconds(2);
-        await Client.WaitAssertion(() =>
-        {
-            var ui = Client.System<SharedUserInterfaceSystem>();
-            Assert.That(ui.TryGetUiState<GasCanisterBoundUserInterfaceState>(ToClientUid(canister), key, out var state), Is.True);
-            Assert.That(state!.TankPressure, Is.EqualTo(1000).Within(1));
-            Assert.That(ui.TryGetOpenUi(ToClientUid(canister), key, out var menu), Is.True);
-            menu!.SendMessage(new GasCanisterChangeReleaseValveMessage(false));
-            menu.SendMessage(new GasCanisterHoldingTankEjectMessage());
-        });
-        await RunUntilSynced();
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SComp<GasCanisterComponent>(canister).GasTankSlot.Item, Is.Null);
-            Assert.That(SComp<GasTankComponent>(pack).Air.TotalMoles, Is.EqualTo(full).Within(0.01f));
-            transform.SetWorldPosition(Player, new Vector2(2800, 2800));
-            jetpacks.SetEnabled((pack, null), true);
-            Assert.That(SEntMan.HasComponent<JetpackUserComponent>(Player), Is.True);
         });
     }
 
@@ -221,7 +144,7 @@ public sealed class SpaceBlockWreckTest : GameTest
                 Assert.That(field.Visited, Is.Empty);
                 var map = transform.GetMapCoordinates(Player).MapId;
                 var grids = SEntMan.AllEntities<MapGridComponent>().Count(e => transform.GetMapCoordinates(e.Owner).MapId == map);
-                Assert.That(grids, Is.EqualTo(7 + field.Loaded.Count));
+                Assert.That(grids, Is.EqualTo(11 + field.Loaded.Count));
             });
         }
     }

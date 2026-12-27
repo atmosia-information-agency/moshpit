@@ -14,7 +14,7 @@
   parent: UniformPrinter
   id: MoshpitSpaceBlockOutfitter
   name: field outfitter
-  description: Load cloth to sew backpacks, boots, gloves and uniforms. A backpack uses your jetpack slot.
+  description: Load cloth to sew backpacks, boots, gloves and uniforms.
   components:
   - type: ApcPowerReceiver
     needsPower: false
@@ -25,7 +25,7 @@
   parent: SecurityTechFab
   id: MoshpitSpaceBlockArmory
   name: weapons lathe
-  description: Prints weapons, ammunition and grenades. Salvage precious metals for advanced weapons.
+  description: Prints loaded Mk 58 pistols, magazines, grenades and advanced weapons.
   components:
   - type: ApcPowerReceiver
     needsPower: false
@@ -36,12 +36,11 @@
   parent: Protolathe
   id: MoshpitSpaceBlockProtolathe
   name: protolathe
-  description: Prints advanced equipment. Load four plasteel sheets and two gold ingots for a filled jetpack.
+  description: Prints advanced equipment from salvaged materials.
   components:
   - type: ApcPowerReceiver
     needsPower: false
   - type: SpaceBlockLathe
-    extraPacks: [SpaceBlockMobility]
 
 - type: entity
   parent: CircuitImprinter
@@ -87,29 +86,6 @@
   id: SpaceBlockTools
   recipes:
   - WeaponGrapplingGun
-
-- type: latheRecipePack
-  id: SpaceBlockMobility
-  recipes:
-  - SpaceBlockJetpack
-
-- type: latheRecipe
-  id: SpaceBlockJetpack
-  result: MoshpitSpaceBlockJetpack
-  categories: [Clothing]
-  completetime: 5
-  materials: { Plasteel: 400, Gold: 200 }
-
-- type: entity
-  parent: JetpackBlueFilled
-  id: MoshpitSpaceBlockJetpack
-  name: salvage jetpack
-  description: Holds about 90 seconds of powered flight. Switch it off to coast. Refill at a drydock or freighter air canister.
-  components:
-  - type: Jetpack
-    # A full 5 L tank at 1,000 kPa holds 2.05 mol. Consume about 1/300 per active tick of the regulator.
-    moleUsage: 0.007
-    gasUsageInterval: 0.3
 
 - type: latheRecipePack
   id: SpaceBlockClothing
@@ -179,6 +155,7 @@
 - type: latheRecipe
   parent: BaseWeaponRecipeSidearm
   id: SpaceBlockMk58
+  name: spaceblock-loaded-pistol
   result: WeaponPistolMk58
-  ignoreArbitrage: true # Retain the former 15-sheet price in this arena without cargo.
+  ignoreArbitrage: true # Match the hub price in this arena without cargo.
   materials: { Steel: 1500 }

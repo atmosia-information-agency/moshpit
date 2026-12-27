@@ -149,8 +149,8 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
 
         // Resolve both sides from one snapshot. A second loss on the deadline tick takes priority over expiry.
         var changed = UpdateHubs(match);
-        Supply(match.Red);
-        Supply(match.Blue);
+        Supply(match, match.Red, match.Blue);
+        Supply(match, match.Blue, match.Red);
         var redAlive = false;
         var blueAlive = false;
         foreach (var (id, member) in match.Members)
@@ -162,7 +162,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
             {
                 if (match.Base(member.Team).Lost)
                     member.RespawnAt = null;
-                else if (member.RespawnAt <= Timing.CurTime)
+                else if (member.ReconnectUntil == null && member.RespawnAt <= Timing.CurTime)
                     SpawnMember(match, id, member);
             }
 
@@ -171,6 +171,10 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
 
             if (changed)
                 UpdateStatus(match, living);
+            // A downed player can still be rescued by a teammate. In vacuum they can stay
+            // critical indefinitely, so only a surviving fighter can keep a hubless team in play.
+            if (!match.JoiningClosed || member.ReconnectUntil <= Timing.CurTime || !_mobs.IsAlive(living))
+                continue;
             if (member.Team == SpaceBlockTeam.Red)
                 redAlive = true;
             else

@@ -11,6 +11,7 @@ using Content.Shared.Nutrition.Components;
 using Content.Shared.Preferences;
 using Content.Shared.Station.Systems;
 using Content.Shared.Temperature.Components;
+using Robust.Shared.Enums;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
@@ -23,15 +24,41 @@ namespace Content.Moshpit.Server.SpaceBlock;
 
 public sealed partial class SpaceBlockRuleSystem
 {
+    [Dependency] private ISharedPlayerManager _players = default!;
     [Dependency] private MindSystem _mind = default!;
     [Dependency] private StationSpawningSystem _spawning = default!;
 
     private void InitializePlayers()
     {
+        _players.PlayerStatusChanged += OnPlayerStatusChanged;
         SubscribeLocalEvent<RulePlayerSpawningEvent>(OnStartSpawning);
         SubscribeLocalEvent<PlayerBeforeSpawnEvent>(OnLateJoin);
         SubscribeLocalEvent<RefreshLateJoinAllowedEvent>(OnRefreshLateJoin);
         SubscribeLocalEvent<PlayerAttachedEvent>(OnObserver);
+    }
+
+    public override void Shutdown()
+    {
+        _players.PlayerStatusChanged -= OnPlayerStatusChanged;
+        base.Shutdown();
+    }
+
+    private void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)
+    {
+        if (ActiveMatch() is not { } match || !match.Members.TryGetValue(args.Session.UserId, out var member))
+            return;
+
+        var home = match.Base(member.Team);
+        if (args.NewStatus is SessionStatus.Disconnected or SessionStatus.Zombie && member.ReconnectUntil == null)
+        {
+            member.ReconnectUntil = Timing.CurTime + match.ReconnectGrace;
+            home.Members--;
+        }
+        else if (args.NewStatus == SessionStatus.InGame && member.ReconnectUntil != null)
+        {
+            member.ReconnectUntil = null;
+            home.Members++;
+        }
     }
 
     private SpaceBlockRuleComponent? ActiveMatch()
@@ -129,8 +156,9 @@ public sealed partial class SpaceBlockRuleSystem
     private void OnDeath(SpaceBlockRuleComponent match, NetUserId id, SpaceBlockMember member)
     {
         member.Body = null;
-        if (!match.Base(member.Team).Lost)
-            member.RespawnAt = Timing.CurTime + match.RespawnDelay;
+        var home = match.Base(member.Team);
+        if (!home.Lost)
+            member.RespawnAt = Timing.CurTime + match.RespawnDelay / Comp<SpaceBlockHubComponent>(home.Hub).Rate;
         match.Cameras.TryAdd(id, EntityUid.Invalid);
     }
 
@@ -166,7 +194,7 @@ public sealed partial class SpaceBlockRuleSystem
             var view = Comp<SpaceBlockPlayerComponent>(camera);
             var parent = Transform(camera).ParentUid;
             var changed = view.RedLost != match.Red.Lost || view.BlueLost != match.Blue.Lost;
-            if (changed)
+            if (changed || view.RespawnAt != member?.RespawnAt)
                 UpdateStatus(match, camera, member?.RespawnAt);
 
             // A spectator can be waiting at the hub during a wipe. Only move when a target is available.

@@ -2,7 +2,7 @@
 
 Two teams start on small platforms in open space. Each knows where its own hub is. Find the enemy, build a
 base and bring home salvage to equip a raiding party. **Destroy the enemy hub to stop their respawns, then
-eliminate the survivors or protect your own hub for five minutes.**
+eliminate the survivors or protect your own hub for two minutes.**
 
 SpaceBlock is the default [Moshpit](../../README.md) playtest. The current build covers a full match with
 scouting, salvage, construction and manufacturing. The [local playtest](#local-playtest) describes what you
@@ -26,29 +26,43 @@ spawn protection, damage to your hub and any active countdown. The lobby will ge
    Each pulse checks a single line up to **90 m** long, skipping your grid and its bridges. Only you see the
    first surface and distance. A miss rules out just that line. Black, grey, red or blue shuttle floors suggest
    a base. Both bases start within scanning distance of each other in a duel.
-3. Buy rods at the hub and [bridge](#building-a-bridge) to a drydock. Bring back **four plasteel sheets and
-   two gold ingots** to print a jetpack at the protolathe. You can live and speak in vacuum without food or
-   water. If stranded, use `/suicide` while your hub stands to respawn and leave your gear behind. Once your
-   hub falls, death eliminates you.
-4. Check the floor for free gear. Take gold from a nearby drydock to print a grappling gun or grenades.
-   Use pistols against players and wield a sledgehammer to break a hub. After the first hub falls, defend
-   yours or hunt down the survivors. If you lost yours, destroy theirs before the timer expires.
+3. Buy rods at the hub and [bridge](#building-a-bridge) to a wreck. Each base has four wrecks within 58 m.
+   You can live and speak in vacuum without food or water. If stranded, use `/suicide` while your hub stands
+   to respawn and leave your gear behind. Once your hub falls, death eliminates you.
+4. Check the floor for free gear or buy a **loaded Mk 58 pistol for 15 steel** at the hub. Print spare
+   magazines at the weapons lathe. Take gold from a nearby drydock to print a grappling gun or grenades.
+   Wield a sledgehammer to break a hub. After the first hub falls, defend yours or hunt down the survivors.
+   If you lost yours, destroy theirs before the timer expires.
 
 ### Starting conditions
 
 The [round rule](../../Resources/Prototypes/_Moshpit/spaceblock.yml) counts ready players once. Late joins
-leave both teams' settings unchanged. Each [platform](../../Resources/Maps/_Moshpit/spaceblock.yml) is 17 × 17.
-Distances below are measured at round start. Each pistol comes with a spare magazine. Direct attacks on your own hub are blocked.
+do not change the layout or starting equipment. Each [platform](../../Resources/Maps/_Moshpit/spaceblock.yml) is 17 × 17.
+Distances below are measured at round start. Each starting pistol comes with a spare magazine.
+Direct attacks on your own hub are blocked.
 
-| Ready players | Hub separation | Nearby wrecks, lateral offset | Hub health | Sledgehammers per team | Pistols per team |
+| Ready players | Hub separation | Drydock and clinic offset | Hub health | Sledgehammers per team | Pistols per team |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1–2 | 56–84 m | 28 m | 1,200 | 2 | 1 |
 | 3–4 | 85–140 m | 37 m | 1,800 | 4 | 2 |
 | 5+ | 120–220 m | 48 m | 2,400 | 7 | 4 |
 
+### Uneven teams
+
+The smaller team earns steel and respawns faster. The game counts connected team members, including anyone
+waiting for a respawn. Spectators do not count. The rate increases by half the relative difference in team size,
+up to 50%. Both timers keep their progress as players join, disconnect or return.
+
+| Match | Smaller team respawn | Smaller team steel interval |
+| --- | ---: | ---: |
+| Equal teams | 12 s | 3 s |
+| 4v3 | 10.3 s | 2.57 s |
+| 3v2 | 9.6 s | 2.4 s |
+| At least 2 to 1 | 8 s | 2 s |
+
 ### Using team steel
 
-Each hub starts with **60 steel**, gains one sheet every three seconds and holds up to **120**. The team
+Each hub starts with **60 steel**, normally gains one sheet every three seconds and holds up to **120**. The team
 fabricator spends from this shared supply. Click your hub empty-handed to order. Stacks top up matching
 items in your hands and worn storage first. Leftovers go to a free hand, then a backpack, then your feet.
 Single pieces of equipment go into a free hand or land at your feet.
@@ -62,6 +76,7 @@ Once the hub is gone, the team loses production and its remaining stock. Physica
 | 10 cloth or wood planks | 5 |
 | 10 LV cable coils | 3 |
 | Filled utility belt | 8 |
+| Loaded Mk 58 pistol | 15 |
 | 5 gauze rolls | 3 |
 | 5 bruise packs | 4 |
 
@@ -82,20 +97,11 @@ You can run out of a material even while a recipe stays visible.
 
 - The north row runs from the tool lathe and protolathe on the left through the outfitter and medical techfab
   to the circuit imprinter and weapons lathe on the right. The exosuit fabricator and tile cutter are south.
-- The outfitter makes a backpack or satchel from four cloth and a duffel from six. A jetpack occupies the same slot.
+- The outfitter makes a backpack or satchel from four cloth and a duffel from six.
 - The weapons lathe makes sledgehammers for eight steel sheets, Mk 58 pistols for fifteen, magazines, throwable
-  shrapnel grenades and launcher rounds. The tool lathe makes a grappling gun for five steel, four glass and one gold.
+  shrapnel grenades and launcher rounds. Search for `pistol` to find the gun and its magazines.
+  The tool lathe makes a grappling gun for five steel, four glass and one gold.
 - The circuit imprinter makes computer and machine boards. Player-built equipment needs its usual parts and power.
-
-### Flying and refueling
-
-Only the starting protolathes print salvage jetpacks. Each pack comes full. Equip it on your back, step off
-into space and use **Toggle jetpack**. A full tank lasts about **90 seconds** while enabled, even if you are
-not steering. Switch it off to coast and leave enough gas to brake.
-
-Every drydock and freighter carries a jetpack refueling canister. Take the pack in hand and click the canister
-to insert it. Click again with an empty hand and open the valve. The regulator starts at **1,000 kPa**.
-When the tank reaches that pressure, close the valve before ejecting the pack to avoid venting the supply.
 
 ### Building a bridge
 
@@ -118,15 +124,15 @@ hub losses and any active countdown.
 | Situation | Result |
 | --- | --- |
 | Both hubs intact | Both teams can respawn indefinitely. A temporary team wipe does not end the round. |
-| First hub destroyed | Stop that team's respawns immediately. Start a single five-minute countdown. |
-| Team without a hub loses its last living player | The team with the surviving hub wins immediately, including if the wipe preceded the hub loss. |
-| Five minutes elapse with one hub still intact | The team with that hub wins, even if enemy survivors are hiding. |
+| First hub destroyed | Stop that team's respawns immediately. Start a single two-minute countdown. |
+| Team without a hub loses its last fighter | The team with the surviving hub wins immediately, including if the wipe preceded the hub loss. |
+| Two minutes elapse with one hub still intact | The team with that hub wins, even if enemy survivors are hiding. |
 | Second hub destroyed during the countdown | Cancel the countdown. Both teams enter sudden death without respawns. |
 | Both hubs destroyed together | Enter sudden death directly. |
-| Sudden death | The last team with living players wins. Simultaneous elimination is a draw. |
+| Sudden death | The last team with a player able to fight wins. Simultaneous elimination is a draw. |
 
 Hub destruction is permanent. A team that loses its hub can still force sudden death by finishing a counterattack.
-For example, if Red loses its hub at 18:00 and destroys Blue's at 22:50, the former 23:00 deadline no longer
+For example, if Red loses its hub at 18:00 and destroys Blue's at 19:50, the former 20:00 deadline no longer
 awards Blue a win. The server checks both hubs and both teams before awarding a result. A second hub lost on
 the expiry tick forces sudden death. An empty team loses as soon as its hub falls.
 
@@ -138,9 +144,10 @@ signatures late in the match. Preserve the initial search.
 
 - Balance teams at round start and assign late joiners to the smaller roster. Break ties randomly. The first
   hub loss closes both teams to new players. Reconnecting players keep their team and current body or camera.
-- Death or body destruction ends a life. Critical, unconscious and disconnected players with living bodies
-  still count. A corpse that could be revived does not count.
-- While the hub lives, respawn players after 12 seconds at one of eight points near it. Losing a hub cancels
+- Death or body destruction ends a life. A critical player can still be rescued, but cannot keep a team
+  in the match alone after its hub falls. An otherwise healthy player who disconnects counts for another
+  30 seconds. Once that grace period expires, an unattended body cannot hold the round open.
+- While the hub lives, respawn players after [up to 12 seconds](#uneven-teams) at one of eight points near it. Losing a hub cancels
   pending respawns. Protection lasts three seconds and ends early on a melee attack attempt, gunfire or a throw.
 - Respawn with basic clothing, team identification and minimal tools. Leave equipment on the body for recovery
   or theft. Teams manufacture replacement weapons. Cheap defensive weapons are available from the outset.
@@ -188,7 +195,6 @@ Apply the same rules on initial spawn, late join and respawn.
 | Lattice | Cheap permanent routes to wrecks and outposts. Easy to cut and easy for enemies to follow. |
 | Plating | More expensive expansion that supports machinery, buildings and defenses. |
 | Grappling gun | Fast, reusable and discreet near anchor points. Limited reach in open space. |
-| Jetpack | Controlled movement anywhere. Fuel and a visible exhaust signature make powered travel costly. |
 
 Make routine construction one click. Holding the button should repeat placement where it makes sense, especially
 when laying long paths. Draw materials from inventory automatically. Aim for a tool with selectable construction
@@ -215,13 +221,6 @@ machinery or loot on the grid.
 
 A scout might find a wreck, a bridge back to a base or a deliberately misleading trail. Candidates for research
 include extra range, a narrow fan of rays and a stationary scanning array. Start without omnidirectional radar.
-
-### Jetpack signatures
-
-A nearby player using thrust produces a directional glow at the edge of the observer's screen. Brightness gives
-an approximate sense of distance. Show no team label, exact position or remote player sprite. Let the glow fade
-after thrust stops. A pilot can accelerate, coast unseen and risk detection again when braking. Prefer charging
-fuel for thrust on the same basis. Test whether short bursts make travel too cheap.
 
 ### Team radio
 
@@ -300,7 +299,7 @@ making every purchase wait a full minute when research is coming in quickly.
 | Branch | Possible paths |
 | --- | --- |
 | Engineering | Reinforced walls and blast doors, rapid and ranged construction, faster lathes |
-| Mobility | Improved grappling guns, fuel efficiency, high-thrust jetpacks |
+| Mobility | Improved grappling guns and shuttle equipment |
 | Ballistics | Automatic or precision weapons, advanced and armor-piercing ammunition |
 | Energy | Power storage, energy weapons, portable shields and high-power equipment |
 | Electronics | Portable communications, detection, automated defenses and jamming |
@@ -316,17 +315,18 @@ Keep scouting beyond the starting platforms. The field extends as players travel
 incoming wrecks before you see them. Each site has a finite inventory. Once you take the loot or fly the
 ship away, returning to its original coordinates won't give you another copy.
 
-Both teams start with a drydock and a clinic on opposite flanks. The first armory starts equidistant from
-both hubs, off the direct route. Even these five sites have generated hulls, damage, fittings and supplies.
+Both teams start with a drydock and a clinic on opposite flanks. A guarded freighter and solar relay sit
+on two more bearings away from the opposing hub. The first armory starts equidistant from both hubs, off
+the direct route. All nine sites have generated hulls, damage, fittings and supplies.
 Farther out, you can encounter any of these wrecks in any direction.
 
 | Site | Recognition and salvage | Guards |
 | --- | --- | ---: |
-| Split Keel drydock | Forked dock rails, air canister, gold, plasteel, plasma, diamonds and engineering tools | 0 |
+| Split Keel drydock | Forked dock rails, gold, plasteel, plasma, diamonds and engineering tools | 0 |
 | Lifeline trauma bay | White wards around a green cross, silver, gold, medical supplies and durathread | 0 |
 | Breach Nine armory | Dark hull with red markings, uranium, armor, shotgun, shells and empty grenade launcher | 2 |
 | Daybreak solar relay | Blue spine with solar wings, gold, silver, power cells and cable | 1 |
-| Long Haul freighter | Segmented cargo bays, air canister, steel, wood, plasteel and plasma | 1 |
+| Long Haul freighter | Segmented cargo bays, steel, wood, plasteel and plasma | 1 |
 
 Watch for space carp on approach. They can chase you across open gaps and swim back to their home grid.
 Use cover to break sight. You can strip, occupy or refit any wreck. Salvage brought home aboard a captured
@@ -348,23 +348,22 @@ get stranded. Record how often teams move their hubs and whether this prolongs t
 The longer-term target is **5v5** and **25–40 minutes**. There is no scheduled transition between stages. In a typical
 match, look for initial building and research in minutes 0–3, wreck expeditions and scouting around 3–8,
 first contacts and specialization around 8–15, raids and fortification around 15–25, then sieges and a final
-counterattack. The five-minute rule begins only on hub destruction.
+counterattack. The two-minute rule begins only on hub destruction.
 
 | Parameter | Trial or proposed follow-up |
 | --- | --- |
 | Starting platform per team | 17 × 17 tiles |
 | Hub-to-hub separation | [By ready player count](#starting-conditions) |
-| Nearby wrecks per team | 2 plus a contested armory |
+| Nearby wrecks per team | 4 plus a contested armory |
 | Directional scanner | 90 m, 0.6 second cooldown |
 | Grappling gun | Standard SS14 behaviour |
-| Jetpack glow | 50 tiles, fades over 2 seconds |
 | Hub proximity warning | 12 tiles |
-| Respawn delay | 12 seconds |
+| Respawn delay | 8–12 seconds |
 
 Measure the time to find the enemy separately from the time to travel to known coordinates. Test throwing,
-grappling, jetpack fuel, the cost of laying a bridge and the difficulty of getting back with loot before fixing
-map dimensions. Watch for free scouting through spectator views, unanswerable opening rushes, bases that never
-need to send out expeditions, and jetpacks making construction irrelevant.
+grappling, the cost of laying a bridge and the difficulty of getting back with loot before fixing
+map dimensions. Watch for free scouting through spectator views, unanswerable opening rushes and bases that never
+need to send out expeditions.
 
 ### Population scaling
 
@@ -384,7 +383,7 @@ same multipliers for both teams. These are examples before minimum and maximum l
   variants at high populations.
 - Players share infrastructure but need individual gear. Test sublinear material scaling, with a supply floor
   for small teams. If the population changes during play, adjust both teams' rates gradually. Never move bases.
-- Start with a fixed respawn delay and fixed or weakly scaled research income. Test a moderate increase in hub
+- Test fixed or weakly scaled research income. Test a moderate increase in hub
   durability at larger populations against the assault times above. Choose lower and upper limits from playtests.
 
 ## Implementation plan
@@ -395,7 +394,7 @@ in Moshpit's server, shared and client assemblies. Follow the [upstream change p
 | Phase | Playable milestone |
 | --- | --- |
 | 3 | Assign teams, place platforms, survive vacuum, respawn and resolve hub losses. Scale initial supplies and hub durability by player count. |
-| 4 | In progress. Team steel, hub fabrication, standard handcrafting, drag construction, jetpacks and directional scans are playable. Physical lathes and shuttle construction are available. Team intercoms remain. |
+| 4 | In progress. Team steel, hub fabrication, standard handcrafting, drag construction and directional scans are playable. Physical lathes and shuttle construction are available. Team intercoms remain. |
 | 5 | Introduce team research, leadership, the tree UI and advanced equipment. |
 | 6 | Explore a procedural field of salvage sites guarded by space carp. Research disks remain. |
 | 7 | Refine detection, defenses, population scaling, balance and performance under realistic load. |
@@ -417,10 +416,8 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
   to zero kelvin. Check survival across species and preserve heat damage and world atmosphere simulation.
 - **Scouting.** [Lattice](../../Resources/Prototypes/Tiles/plating.yml) has `isSpace: true`. Test it explicitly
   alongside empty space, multiple grids and scanning from open space. Calculate hits on the server. Send only
-  the scan result or glow direction and intensity needed for display.
-- **Travel and speech.** [JetpackSystem](../../Content.Server/Movement/Systems/JetpackSystem.cs) currently consumes
-  gas periodically while enabled. Distinguish thrust from coasting when testing the signature. Reuse
-  [intercom channels](../../Content.Shared/Radio/Components/IntercomComponent.cs) and the existing
+  the scan result needed for display.
+- **Speech.** Reuse [intercom channels](../../Content.Shared/Radio/Components/IntercomComponent.cs) and the existing
   [radio system](../../Content.Server/Radio/EntitySystems/RadioSystem.cs). Test speech and reception in vacuum,
   cross-team isolation and alerts at an unoccupied outpost.
 - **Research.** Prefer an independently implemented Moshpit tree UI and team progression using WizDen's
@@ -435,7 +432,7 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
   uses the [wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml). The
   [round rule](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockRuleSystem.Wrecks.cs) checks living crew positions
   every quarter second. It loads sites within 136 m, nearest first, at most one per tick. Untouched sites
-  beyond 176 m unload and regenerate from the same seed. The five starting sites stay loaded. Approaching
+  beyond 176 m unload and regenerate from the same seed. The nine starting sites stay loaded. Approaching
   an outer site within 22 m activates its guards and keeps it for the round. Changed grids also stay loaded.
   Long expeditions can therefore grow the number of persistent grids. Measure that growth alongside tick
   times, grid replication and the cost of active guards.
@@ -447,5 +444,5 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
    lathes and research equipment behave?
 3. What happens when someone drifts beyond the generated region? Can players recover them? Should pressure
    differences still move players where atmosphere exists?
-4. Which advanced ingredients should require salvage? How should steel income, storage, prices, fuel costs
+4. Which advanced ingredients should require salvage? How should steel income, storage, prices
    and research paths change after playtesting?

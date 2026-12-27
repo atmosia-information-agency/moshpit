@@ -36,7 +36,7 @@ public sealed class SpaceBlockHubBoundUserInterface(EntityUid owner, Enum uiKey)
             return;
 
         _stock.Text = Loc.GetString("spaceblock-stock", ("steel", stock.Steel), ("capacity", stock.Capacity),
-            ("seconds", stock.SecondsPerSheet));
+            ("seconds", stock.SecondsPerSheet.ToString("0.##")));
         if (_buttons.Count == 0)
         {
             var items = new BoxContainer { SeparationOverride = 8 };
@@ -51,6 +51,7 @@ public sealed class SpaceBlockHubBoundUserInterface(EntityUid owner, Enum uiKey)
                 var index = i;
                 var product = stock.Products[index];
                 var proto = prototypes.Index(product.Item);
+                var name = product.Name is { } label ? Loc.GetString(label) : proto.Name;
                 var button = new Button { MinWidth = 250, ToolTip = proto.Description };
                 var row = new BoxContainer { HorizontalExpand = true, SeparationOverride = 6 };
                 var icon = new EntityPrototypeView { SetSize = new(32), Stretch = SpriteView.StretchMode.Fill };
@@ -58,7 +59,7 @@ public sealed class SpaceBlockHubBoundUserInterface(EntityUid owner, Enum uiKey)
                 row.AddChild(icon);
                 row.AddChild(new Label
                 {
-                    Text = product.Count == 1 ? proto.Name : $"{product.Count} × {proto.Name}",
+                    Text = product.Count == 1 ? name : $"{product.Count} × {name}",
                     HorizontalExpand = true,
                 });
                 row.AddChild(new Label { Text = product.Cost.ToString(), FontColorOverride = Color.LightSkyBlue });

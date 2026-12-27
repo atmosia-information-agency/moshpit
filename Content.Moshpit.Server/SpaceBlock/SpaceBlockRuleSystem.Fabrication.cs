@@ -65,17 +65,41 @@ public sealed partial class SpaceBlockRuleSystem
         }
     }
 
-    private void Supply(SpaceBlockBase home)
+    private void Supply(SpaceBlockRuleComponent match, SpaceBlockBase home, SpaceBlockBase enemy)
     {
-        if (home.Lost || !TryComp<SpaceBlockHubComponent>(home.Hub, out var hub) || Timing.CurTime < hub.NextSheet)
+        if (home.Lost || !TryComp<SpaceBlockHubComponent>(home.Hub, out var hub))
             return;
 
-        hub.NextSheet = Timing.CurTime + TimeSpan.FromSeconds(hub.SecondsPerSheet);
-        if (hub.Steel >= hub.Capacity)
-            return;
+        // Compensate for half the relative roster gap, up to 50% faster in a 2v1.
+        var rate = home.Members > 0 && home.Members < enemy.Members
+            ? Math.Min(1.5, 1 + (enemy.Members - home.Members) / (2d * home.Members))
+            : 1;
+        var changed = rate != hub.Rate;
+        var now = Timing.CurTime;
+        if (changed)
+        {
+            // Preserve the fraction of each timer already completed across roster changes.
+            var scale = hub.Rate / rate;
+            hub.Rate = rate;
+            hub.NextSheet = now + (hub.NextSheet - now) * scale;
+            foreach (var member in match.Members.Values)
+            {
+                if (member.Team == hub.Team && member.RespawnAt is { } due && due > now)
+                    member.RespawnAt = now + (due - now) * scale;
+            }
+        }
 
-        hub.Steel++;
-        if (_ui.IsUiOpen(home.Hub, SpaceBlockHubUiKey.Key))
+        if (now >= hub.NextSheet)
+        {
+            hub.NextSheet = now + TimeSpan.FromSeconds(hub.SheetInterval);
+            if (hub.Steel < hub.Capacity)
+            {
+                hub.Steel++;
+                changed = true;
+            }
+        }
+
+        if (changed && _ui.IsUiOpen(home.Hub, SpaceBlockHubUiKey.Key))
             SendStock((home.Hub, hub));
     }
 
@@ -99,7 +123,7 @@ public sealed partial class SpaceBlockRuleSystem
     {
         var stock = hub.Comp;
         _ui.SetUiState(hub.Owner, SpaceBlockHubUiKey.Key,
-            new SpaceBlockStock(stock.Steel, stock.Capacity, stock.SecondsPerSheet, stock.Products));
+            new SpaceBlockStock(stock.Steel, stock.Capacity, stock.SheetInterval, stock.Products));
     }
 
     private void OnOrder(Entity<SpaceBlockHubComponent> hub, ref SpaceBlockOrder args)
