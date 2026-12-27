@@ -15,6 +15,11 @@ namespace Content.Moshpit.Server.SpaceBlock;
 public sealed partial class SpaceBlockHubComponent : Component
 {
     [DataField(required: true)] public SpaceBlockTeam Team;
+    [DataField(required: true)] public SpaceBlockProduct[] Products = [];
+    [DataField] public int Steel = 60;
+    [DataField] public int Capacity = 120;
+    [DataField] public int SecondsPerSheet = 3;
+    public TimeSpan NextSheet;
 }
 
 [RegisterComponent]
@@ -43,6 +48,7 @@ public sealed class SpaceBlockBase
     public EntityUid Grid;
     public EntityUid Hub;
     public bool Lost;
+    public int Integrity = 100;
     public int Members;
     public readonly List<Vector2> SpawnPoints = new();
     public Vector2 HubPosition;

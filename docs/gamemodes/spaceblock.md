@@ -4,8 +4,8 @@ Two teams start on small platforms in open space. Each knows where its own hub i
 base and bring home salvage to equip a raiding party. **Destroy the enemy hub to stop their respawns, then
 eliminate the survivors or protect your own hub for five minutes.**
 
-SpaceBlock is the default [Moshpit](../../README.md) playtest. Phase 3 covers the match from the lobby through
-victory and restart. The [local playtest](#local-playtest) describes what you can play now. Later sections
+SpaceBlock is the default [Moshpit](../../README.md) playtest. The current build covers a full match with
+scouting, bridge construction and a steel economy. The [local playtest](#local-playtest) describes what you can play now. Later sections
 also cover planned features. **Playtest values** are starting points for balance and **candidates** are options to try.
 
 - [Match flow and victory](#match-flow-and-victory) · [Map and travel](#the-map) · [Scouting and communications](#scouting-and-communications)
@@ -14,12 +14,13 @@ also cover planned features. **Playtest values** are starting points for balance
 
 ## Local playtest
 
-[Start a server and client](../../README.md#run-a-local-match). Ready up with two or more players for a fight.
+[Start a server and client](../../README.md#run-a-local-match). Aim for **3v3 or 4v4**. Ready up in the lobby.
 One player can explore the arena alone. Teams are assigned automatically. The HUD shows your team, objective,
-spawn protection and any active countdown. The lobby will get a mode vote when there are several full modes.
+spawn protection, damage to your hub and any active countdown. The lobby will get a mode vote when there are several full modes.
 
 1. Find your team's glowing hub in the middle of the platform. You start with a team uniform, hardhat,
-   shoes, a crowbar and a directional scanner. Each team has the same limited supply of gear on the floor.
+   shoes, a crowbar and a directional scanner. Click your hub with an empty hand to spend team steel.
+   Use the free starting gear on the floor first. Players have no hunger or thirst requirements.
 2. Equip a blue jetpack on your back and use **Toggle jetpack** to maneuver off the platform. Both teams
    use blue jetpacks. Save gas by switching it off while coasting. You can survive and speak in vacuum.
    If stranded, use `/suicide` to give up your current life and leave the gear behind. Check that your hub
@@ -35,8 +36,36 @@ spawn protection and any active countdown. The lobby will get a mode vote when t
 The [arena](../../Resources/Maps/_Moshpit/spaceblock.yml) has two fixed grids. The [prototypes](../../Resources/Prototypes/_Moshpit/spaceblock.yml)
 set the timers, equipment, separation and hub durability. At 2,400 damage a hub breaks. With the starting
 weapons that takes about 55 wielded sledgehammer hits, 300 crowbar hits or 600 standard pistol rounds.
-Direct attacks on your own hub are blocked. The gear on the floor is temporary while we develop manufacturing,
-construction tools and communications. Research and salvage expeditions come later.
+Direct attacks on your own hub are blocked. Power networks, team intercoms, research and salvage expeditions
+come later.
+
+### Using team steel
+
+Each hub starts with **60 steel**, gains one sheet every three seconds and holds up to **120**. The team
+fabricator spends from this shared supply. Click a product to receive it in a free hand or at your feet.
+Once the hub is gone, the team loses production and its remaining stock. Physical supplies stay in play.
+
+| Product | Steel cost |
+| --- | ---: |
+| 40 metal rods | 10 |
+| 20 steel floor tiles | 5 |
+| 10 steel, glass or plastic sheets | 10 |
+| 10 cloth | 5 |
+| 10 LV cable coils | 3 |
+| Filled utility belt or sledgehammer | 8 |
+| Filled jetpack | 12 |
+| Mk 58 pistol | 15 |
+| Pistol magazine | 5 |
+| 5 gauze rolls | 3 |
+| 5 bruise packs | 4 |
+
+Use **G** for standard SS14 construction. The fabricator provides common ingredients, so recipes retain their
+original requirements. For example, take glass, search for *window*, choose the ordinary window and place its
+construction ghost. Right-click to stop placing ghosts, then click the outline with glass in hand. A window
+uses two sheets. A grille uses two rods. Recipes needing unavailable materials or machines remain in the menu.
+
+The fabricator offers a bulk discount on rods. Spend 30 steel on three orders to carry 120 rods. There is no
+way to deposit products back into the hub for credit.
 
 ### Building a bridge
 
@@ -253,7 +282,11 @@ discounts and exceptional blueprint rewards are later candidates.
 
 ## Playtest values
 
-Start with **5v5** and aim for **25–40 minutes**. There is no scheduled transition between stages. In a typical
+Use **3v3 or 4v4** for the first building and scouting test. Record time to first contact, rods spent per
+bridge, time to re-equip after a wipe and whether teams run out of steel. Check how often scouts return or
+get stranded. Keep the 40-tile scan range and 120–220 tile separation for this trial.
+
+The longer-term target is **5v5** and **25–40 minutes**. There is no scheduled transition between stages. In a typical
 match, look for initial building and research in minutes 0–3, wreck expeditions and scouting around 3–8,
 first contacts and specialization around 8–15, raids and fortification around 15–25, then sieges and a final
 counterattack. The five-minute rule begins only on hub destruction.
@@ -303,7 +336,7 @@ in Moshpit's server, shared and client assemblies. Follow the [upstream change p
 | Phase | Playable milestone |
 | --- | --- |
 | 3 | Assign teams, place platforms, survive vacuum, respawn and resolve hub losses. Supply a small selection of premapped gear so a match can finish. |
-| 4 | Add hub power and materials, lathes, handcrafting, rapid construction, movement tools, basic scouting and intercoms. |
+| 4 | In progress. Team steel, hub fabrication, standard handcrafting, drag construction, jetpacks and directional scans are playable. Power networks, more movement tools and intercoms remain. |
 | 5 | Introduce team research, leadership, the tree UI and advanced equipment. |
 | 6 | Generate wrecks with NPCs, salvage and physical research disks. |
 | 7 | Refine detection, defenses, population scaling, balance and performance under realistic load. |

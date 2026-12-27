@@ -37,6 +37,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
     {
         base.Initialize();
         InitializePlayers();
+        InitializeFabrication();
         SubscribeLocalEvent<LoadingMapsEvent>(OnLoadingMaps);
         SubscribeLocalEvent<SpaceBlockHubComponent, BeforeDamageChangedEvent>(OnHubHit);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, BeforeDamageChangedEvent>(OnPlayerHit);
@@ -70,6 +71,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
             if (home.Hub.IsValid())
                 throw new InvalidOperationException($"Duplicate {hub.Team} SpaceBlock hub");
             home.Hub = uid;
+            hub.NextSheet = Timing.CurTime + TimeSpan.FromSeconds(hub.SecondsPerSheet);
             home.Grid = grid;
             home.HubPosition = xform.LocalPosition;
             // ShuttleSystem enables every grid at startup, even when the map specified static physics.
@@ -143,6 +145,8 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
 
         // Resolve both sides from one snapshot. A second loss on the deadline tick takes priority over expiry.
         var changed = UpdateHubs(match);
+        Supply(match.Red);
+        Supply(match.Blue);
         var redAlive = false;
         var blueAlive = false;
         foreach (var (id, member) in match.Members)

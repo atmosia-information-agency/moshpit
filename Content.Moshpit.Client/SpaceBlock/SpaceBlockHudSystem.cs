@@ -74,6 +74,10 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
         else if (status.ProtectionUntil > _timing.CurTime)
             team = Loc.GetString("spaceblock-protected", ("team", team));
 
+        var homeLost = status.Team == SpaceBlockTeam.Red ? status.RedLost : status.BlueLost;
+        if (!status.Watching && !homeLost && status.HomeIntegrity < 100)
+            team = Loc.GetString("spaceblock-integrity", ("team", team), ("percent", status.HomeIntegrity));
+
         var text = $"{team}\n{objective}";
         if (_label.Text == text)
             return;

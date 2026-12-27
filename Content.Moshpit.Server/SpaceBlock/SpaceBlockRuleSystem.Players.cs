@@ -7,11 +7,13 @@ using Content.Server.GameTicking;
 using Content.Server.Mind;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
+using Content.Shared.Nutrition.Components;
 using Content.Shared.Preferences;
 using Content.Shared.Station.Systems;
 using Content.Shared.Temperature.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
@@ -47,7 +49,7 @@ public sealed partial class SpaceBlockRuleSystem
         foreach (var session in args.PlayerPool)
         {
             Join(match, session, args.Profiles[session.UserId]);
-            GameTicker.PlayerJoinGame(session);
+            GameTicker.PlayerJoinGame(session, silent: true);
         }
         args.PlayerPool.Clear();
     }
@@ -85,6 +87,7 @@ public sealed partial class SpaceBlockRuleSystem
         match.Members.Add(player.UserId, member);
         match.Base(member.Team).Members++;
         SpawnMember(match, player.UserId, member);
+        _chat.DispatchServerMessage(player, Loc.GetString("spaceblock-welcome"));
     }
 
     private void SpawnMember(SpaceBlockRuleComponent match, NetUserId id, SpaceBlockMember member)
@@ -94,6 +97,7 @@ public sealed partial class SpaceBlockRuleSystem
         var mob = _spawning.SpawnPlayerMob(new EntityCoordinates(home.Grid, position), null, member.Profile, null);
         RemComp<RespiratorComponent>(mob);
         RemComp<BarotraumaComponent>(mob);
+        RemComp<SatiationComponent>(mob);
         if (TryComp<TemperatureDamageComponent>(mob, out var temperature))
             temperature.ColdDamageThreshold = 0;
 
@@ -187,6 +191,8 @@ public sealed partial class SpaceBlockRuleSystem
     private void UpdateStatus(SpaceBlockRuleComponent match, EntityUid uid, TimeSpan? respawnAt = null)
     {
         var status = Comp<SpaceBlockPlayerComponent>(uid);
+        if (status.Team is { } team)
+            status.HomeIntegrity = match.Base(team).Integrity;
         status.RedLost = match.Red.Lost;
         status.BlueLost = match.Blue.Lost;
         status.Deadline = match.Deadline;

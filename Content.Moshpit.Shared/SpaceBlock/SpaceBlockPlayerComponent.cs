@@ -18,6 +18,7 @@ public enum SpaceBlockTeam : byte
 public sealed partial class SpaceBlockPlayerComponent : Component
 {
     [AutoNetworkedField] public SpaceBlockTeam? Team;
+    [AutoNetworkedField] public int HomeIntegrity = 100;
     [AutoNetworkedField] public bool RedLost;
     [AutoNetworkedField] public bool BlueLost;
     [AutoNetworkedField] public TimeSpan? Deadline;
