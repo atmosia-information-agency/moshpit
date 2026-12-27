@@ -1,8 +1,12 @@
 #nullable enable
+using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.IntegrationTests.Tests.Interaction;
 using Content.Moshpit.Server.SpaceBlock;
+using Content.Shared.Interaction;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -48,5 +52,37 @@ public sealed class SpaceBlockScannerTest : GameTest
         {
             map.DeleteMap(id);
         }
+    }
+}
+
+public sealed class SpaceBlockScannerSoundTest : InteractionTest
+{
+    protected override string PlayerPrototype => "MobHuman";
+
+    [TestCase(9f, 1.45f)]
+    [TestCase(45f, 1.25f)]
+    [TestCase(90f, 1f)]
+    [TestCase(91f, 0.7f)]
+    public async Task ScanPitch(float distance, float pitch)
+    {
+        var held = await PlaceInHands("MoshpitSpaceBlockScanner", enableToggleable: false);
+        await Server.WaitAssertion(() =>
+        {
+            var start = Transform.GetWorldPosition(SPlayer);
+            var grid = MapSystem.CreateGridEntity(MapId);
+            Transform.SetWorldPosition(grid, start + new Vector2(distance, -0.5f));
+            MapSystem.SetTile(grid, Vector2i.Zero, new Tile(TileMan["Lattice"].TileId));
+            var scanner = SEntMan.GetEntity(held);
+            var pulse = new AfterInteractEvent(SPlayer, scanner, null,
+                new EntityCoordinates(MapData.MapUid, start + Vector2.UnitX), false);
+            SEntMan.EventBus.RaiseLocalEvent(scanner, pulse);
+            Assert.That(pulse.Handled, Is.True);
+        });
+        await RunUntilSynced();
+        await Client.WaitAssertion(() =>
+        {
+            var beep = CEntMan.AllEntities<AudioComponent>().Single(e => e.Comp.FileName == "/Audio/Machines/quickbeep.ogg");
+            Assert.That(beep.Comp.Params.Pitch, Is.EqualTo(pitch).Within(0.001f));
+        });
     }
 }

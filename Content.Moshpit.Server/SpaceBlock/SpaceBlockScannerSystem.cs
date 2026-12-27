@@ -68,11 +68,23 @@ public sealed partial class SpaceBlockScannerSystem : EntitySystem
 
         scanner.NextScan = _timing.CurTime + scanner.Cooldown;
         var hit = Scan(_transform.GetMapCoordinates(user), Transform(user).GridUid, aim, scanner.Range);
-        var message = hit is { } result
-            ? Loc.GetString("spaceblock-scan-hit", ("tile", Loc.GetString(result.Tile.Name)), ("distance", result.Distance.ToString("0.0")))
-            : Loc.GetString("spaceblock-scan-miss", ("range", scanner.Range));
-        _popup.PopupEntity(message, user, user);
-        _audio.PlayEntity(hit != null ? scanner.HitSound : scanner.MissSound, user, user);
+        if (hit is { } result)
+        {
+            _popup.PopupEntity(Loc.GetString("spaceblock-scan-hit", ("tile", Loc.GetString(result.Tile.Name)),
+                ("distance", result.Distance.ToString("0.0"))), user, user);
+            if (scanner.HitSound is { } sound)
+            {
+                // Keep the farthest hit above the miss tone. Only adjust this pulse's playback parameters.
+                var fraction = scanner.Range > 0 ? result.Distance / scanner.Range : 0f;
+                var pitch = sound.Params.Pitch * (1.5f - 0.5f * fraction);
+                _audio.PlayEntity(sound, user, user, sound.Params.WithPitchScale(pitch));
+            }
+        }
+        else
+        {
+            _popup.PopupEntity(Loc.GetString("spaceblock-scan-miss", ("range", scanner.Range)), user, user);
+            _audio.PlayEntity(scanner.MissSound, user, user);
+        }
         return true;
     }
 

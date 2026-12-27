@@ -14,7 +14,7 @@ balance between simultaneous sounds still need a listening test.
 | Tool use | Instant construction steps finished on the server before the builder could predict them. A computer build produced two screwdriver sounds on the server and zero on the builder's client. | Send instant sounds to the builder and nearby players. Timed finishes retain prediction. Both forks also signal welding at the start. Long welds here use a quieter start and the normal finish on success. |
 | Bridge building | Dragging rods and tiles already played `genhit.ogg` once per placement on the client. Thrown items landing on lattice lost their impact sound. | Keep the placement sound. Check for an empty tile when handling a landing. |
 | Fabrication | Only the outfitter, circuit imprinter and cutter supplied production sounds. The forks also use occasional idle sounds that can take 5–15 minutes to trigger. | Retain those three cues. The other five starter lathes play a short motor sound. Successful material insertion into a starter machine or silo also plays a cue. |
-| Hub and scanner | Both forks' `StoreComponent.BuySuccessSound` points to the same `kaching.ogg` already shipped here. | Hub and lathe windows use the standard menu click on open. A successful order plays once for its buyer. Scanner hits and misses give the operator distinct pitches. |
+| Hub and scanner | Both forks' `StoreComponent.BuySuccessSound` points to the same `kaching.ogg` already shipped here. | Hub and lathe windows use the standard menu click on open. A successful order plays once for its buyer. The scanner pitch rises smoothly from 1× at 90 metres to 1.5× at zero distance. A miss remains at 0.7×. Only the operator hears the pulse. |
 
 ## Ambience and vacuum
 
