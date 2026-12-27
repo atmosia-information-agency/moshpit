@@ -15,6 +15,8 @@ public enum WreckKind : byte
     Armory,
     Solar,
     Freighter,
+    SignalBox,
+    Checkpoint,
 }
 
 [DataDefinition]
@@ -26,7 +28,7 @@ public sealed partial class WreckProfile
     [DataField(required: true)] public EntProtoId[] Fixtures = [];
     [DataField(required: true)] public WreckCargo[] Cargo = [];
     [DataField(required: true)] public EntProtoId[] Extras = [];
-    [DataField] public int Guards;
+    [DataField] public int Guards = 1;
 }
 
 [DataDefinition]
@@ -68,14 +70,17 @@ public sealed class SpaceBlockWreckPlan
                 WreckKind.Armory => Math.Min(beam, length - row + 2),
                 WreckKind.Solar => row is 2 or 3 ? beam : 2,
                 WreckKind.Freighter => y == length ? 1 : row % 3 == 2 ? 2 : beam,
+                WreckKind.SignalBox => row >= 2 ? beam : 2,
+                WreckKind.Checkpoint => row >= length - 2 ? beam : 1,
                 _ => throw new ArgumentOutOfRangeException(nameof(kind)),
             };
             var rails = kind == WreckKind.Drydock && y > 0;
             var minimum = rails ? beam - 1 : 1;
             int Edge(int side) => Math.Max(minimum, width - (side == tornSide && Math.Abs(y - breach) <= 1
                 ? random.Next(1, 3) : random.Next(5) == 0 ? 1 : 0));
-            var left = -Edge(-1);
-            var right = Edge(1);
+            // The signal box has offset wings on opposite sides of its central passage.
+            var left = kind == WreckKind.SignalBox && y >= 2 ? -1 : -Edge(-1);
+            var right = kind == WreckKind.SignalBox && y <= -2 ? 1 : Edge(1);
             for (var x = left; x <= right; x++)
             {
                 if (rails && Math.Abs(x) < beam - 2)

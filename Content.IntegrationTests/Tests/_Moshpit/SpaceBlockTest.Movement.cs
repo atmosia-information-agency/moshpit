@@ -1,0 +1,280 @@
+#nullable enable
+using System.Linq;
+using System.Numerics;
+using Content.Client.Actions;
+using Content.Moshpit.Shared.SpaceBlock;
+using Content.Server.GameTicking;
+using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Ghost.Components;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
+using Robust.Client.Input;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Input;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
+using Robust.Shared.Physics.Systems;
+
+namespace Content.IntegrationTests.Tests.Moshpit;
+
+public sealed partial class SpaceBlockTest
+{
+    private async Task MovementKey(BoundKeyFunction key, BoundKeyState state)
+    {
+        await Client.WaitPost(() =>
+        {
+            var id = Client.ResolveDependency<IInputManager>().NetworkBindMap.KeyFunctionID(key);
+            var message = new ClientFullInputCmdMessage(CGameTiming.CurTick, CGameTiming.TickFraction, id)
+            {
+                State = state,
+                Coordinates = CComp<TransformComponent>(Client.AttachedEntity!.Value).Coordinates,
+            };
+            Client.System<Robust.Client.GameObjects.InputSystem>().HandleInputCommand(Client.Session, key, message);
+        });
+    }
+
+    [Test]
+    public async Task EdgeGuard()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var transform = Server.System<SharedTransformSystem>();
+        var maps = Server.System<SharedMapSystem>();
+        EntityUid body = default, grid = default;
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            Match.RespawnDelay = TimeSpan.FromSeconds(1);
+            body = Local.Body!.Value;
+            grid = Match.Base(Local.Team).Grid;
+            transform.SetCoordinates(body, new EntityCoordinates(grid, 15.5f, 8.5f));
+        });
+        await RunUntilSynced();
+        await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Down);
+        await RunSeconds(1);
+        await Server.WaitAssertion(() =>
+        {
+            var pose = SComp<TransformComponent>(body);
+            Assert.That(pose.GridUid, Is.EqualTo(grid));
+            Assert.That(pose.LocalPosition.X, Is.InRange(16.5f, 17f));
+            // Holding the same key should resume walking when a bridge is built.
+            var lattice = Server.ResolveDependency<ITileDefinitionManager>()["Lattice"];
+            maps.SetTile((grid, SComp<MapGridComponent>(grid)), new Vector2i(17, 8), new Tile(lattice.TileId));
+        });
+        await RunSeconds(1);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<TransformComponent>(body).LocalPosition.X, Is.InRange(17.5f, 18f));
+            Assert.That(SComp<SpaceBlockPlayerComponent>(body).OpenOrigin, Is.Null);
+        });
+        await Client.WaitAssertion(() =>
+        {
+            var player = Client.AttachedEntity!.Value;
+            Assert.That(CComp<SpaceBlockPlayerComponent>(player).EdgeGuard, Is.True);
+            Assert.That(CComp<TransformComponent>(player).LocalPosition.X, Is.InRange(17.5f, 18f));
+            var actions = Client.System<ActionsSystem>();
+            var guard = actions.GetClientActions().Single(e =>
+                CComp<MetaDataComponent>(e.Owner).EntityPrototype?.ID == "ActionSpaceBlockEdgeGuard");
+            actions.TriggerAction(guard);
+        });
+        await RunTicksSync(18);
+        await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Up);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Local.EdgeGuard, Is.False);
+            Assert.That(SComp<TransformComponent>(body).GridUid, Is.Null);
+            Assert.That(SComp<SpaceBlockPlayerComponent>(body).OpenOrigin, Is.Not.Null);
+        });
+        await Pair.WaitClientCommand("suicide");
+        await RunSeconds(1.5f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Local.Body, Is.Not.Null.And.Not.EqualTo(body));
+            Assert.That(SComp<SpaceBlockPlayerComponent>(Local.Body!.Value).EdgeGuard, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task EdgeGuardSlidesAlongDeck()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var transform = Server.System<SharedTransformSystem>();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            var home = Match.Base(Local.Team);
+            transform.SetCoordinates(Local.Body!.Value, new EntityCoordinates(home.Grid, 16.5f, 8.5f));
+        });
+        await RunUntilSynced();
+        await MovementKey(EngineKeyFunctions.Walk, BoundKeyState.Down);
+        await MovementKey(EngineKeyFunctions.MoveUp, BoundKeyState.Down);
+        await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Down);
+        await RunSeconds(1);
+        await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Up);
+        await MovementKey(EngineKeyFunctions.MoveUp, BoundKeyState.Up);
+        await MovementKey(EngineKeyFunctions.Walk, BoundKeyState.Up);
+        await RunTicksSync(10);
+        await Server.WaitAssertion(() =>
+        {
+            var pose = SComp<TransformComponent>(Local.Body!.Value);
+            Assert.That(pose.GridUid, Is.EqualTo(Match.Base(Local.Team).Grid));
+            Assert.That(pose.LocalPosition.Y, Is.GreaterThan(9.5f));
+        });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task EdgeGuardAllowsKnockback(bool moving)
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunUntilSynced();
+        if (moving)
+        {
+            await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Down);
+            await RunTicksSync(5);
+        }
+        await Server.WaitPost(() =>
+        {
+            var body = Local.Body!.Value;
+            var grid = Match.Base(Local.Team).Grid;
+            Server.System<SharedTransformSystem>().SetCoordinates(body, new EntityCoordinates(grid, 16.95f, 8.5f));
+            Server.System<SharedPhysicsSystem>().SetLinearVelocity(body, new Vector2(10, 0));
+        });
+        await RunTicksSync(5);
+        if (moving)
+            await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Up);
+        await Server.WaitAssertion(() => Assert.That(SComp<TransformComponent>(Local.Body!.Value).GridUid, Is.Null));
+    }
+
+    [Test]
+    public async Task OpenSpaceExposure()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var transform = Server.System<SharedTransformSystem>();
+        var damage = Server.System<DamageableSystem>();
+        EntityUid body = default, map = default, grid = default;
+        Vector2 start = default, heading = default;
+        void Move(float distance) => transform.SetCoordinates(body, new EntityCoordinates(map, start + heading * distance));
+        float Injuries() => damage.GetPositiveDamage((body, SComp<DamageableComponent>(body))).GetTotal().Float();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            body = Local.Body!.Value;
+            grid = Match.Base(Local.Team).Grid;
+            map = SComp<TransformComponent>(body).MapUid!.Value;
+            var home = Match.Base(Local.Team);
+            var other = home == Match.Red ? Match.Blue : Match.Red;
+            var direction = transform.GetWorldPosition(other.Hub) - transform.GetWorldPosition(home.Hub);
+            heading = Math.Abs(direction.X) > Math.Abs(direction.Y)
+                ? Vector2.UnitX * Math.Sign(direction.X) : Vector2.UnitY * Math.Sign(direction.Y);
+            start = Vector2.Round(transform.GetWorldPosition(home.Hub)) + heading * 13;
+            Move(0);
+        });
+        await RunTicksSync(3);
+        await Server.WaitPost(() => Move(6));
+        await RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Injuries(), Is.Zero);
+            Assert.That(SComp<SpaceBlockPlayerComponent>(body).OpenMeters, Is.EqualTo(6));
+            // Return to the deck and start a fresh crossing.
+            transform.SetCoordinates(body, new EntityCoordinates(grid, 16.5f, 8.5f));
+        });
+        await RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<SpaceBlockPlayerComponent>(body).OpenMeters, Is.Zero);
+            Move(0);
+        });
+        await RunTicksSync(3);
+        await Server.WaitPost(() => Move(9));
+        await RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Injuries(), Is.EqualTo(6.25f).Within(0.05));
+            Move(2);
+        });
+        await RunSeconds(1);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<SpaceBlockPlayerComponent>(body).OpenMeters, Is.EqualTo(2));
+            Assert.That(Injuries(), Is.EqualTo(6.25f).Within(0.05));
+            Move(9); // Reaching the previous maximum again costs nothing.
+        });
+        await RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Injuries(), Is.EqualTo(6.25f).Within(0.05));
+            Move(12);
+        });
+        await RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Injuries(), Is.EqualTo(25f).Within(0.05));
+            Move(18);
+        });
+        await RunTicksSync(4);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.System<MobStateSystem>().IsDead(body), Is.True);
+            Assert.That(Local.Body, Is.Null);
+            Assert.That(Local.RespawnAt, Is.Not.Null);
+            var camera = Pair.Player!.AttachedEntity!.Value;
+            Assert.That(SComp<TransformComponent>(camera).ParentUid, Is.EqualTo(grid));
+            Assert.That(SEntMan.HasComponent<GhostComponent>(camera), Is.False);
+        });
+    }
+
+    [TestCase(MobState.Critical)]
+    [TestCase(MobState.Dead)]
+    public async Task DriftingBodyLosesCamera(MobState state)
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var transform = Server.System<SharedTransformSystem>();
+        var mobs = Server.System<MobStateSystem>();
+        EntityUid body = default;
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            body = Local.Body!.Value;
+        });
+        await RunTicksSync(5);
+        await Server.WaitPost(() =>
+        {
+            var home = Match.Base(Local.Team);
+            transform.SetWorldPosition(body, transform.GetWorldPosition(home.Hub) + new Vector2(12, 0));
+            mobs.ChangeMobState(body, state);
+        });
+        await RunTicksSync(4);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(mobs.IsDead(body), Is.True);
+            Assert.That(Local.RespawnAt, Is.Not.Null);
+            var camera = Pair.Player!.AttachedEntity!.Value;
+            Assert.That(SComp<TransformComponent>(camera).ParentUid, Is.EqualTo(Match.Base(Local.Team).Grid));
+            transform.SetWorldPosition(body, transform.GetWorldPosition(body) + new Vector2(20, 0));
+        });
+        await RunUntilSynced();
+        await Client.WaitAssertion(() =>
+        {
+            var status = CComp<SpaceBlockPlayerComponent>(Client.AttachedEntity!.Value);
+            Assert.That(status.Watching, Is.True);
+            Assert.That(status.RespawnAt, Is.Not.Null);
+        });
+    }
+}

@@ -80,6 +80,8 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
             team = Loc.GetString("spaceblock-integrity", ("team", team), ("percent", status.HomeIntegrity));
 
         var text = $"{team}\n{objective}";
+        if (status.OpenMeters > 0)
+            text += "\n" + Loc.GetString("spaceblock-open-space", ("distance", status.OpenMeters));
         if (_label.Text == text)
             return;
 

@@ -29,6 +29,7 @@ using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory;
 using Content.Shared.Light.Components;
 using Content.Shared.Maps;
+using Content.Shared.Materials.OreSilo;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
@@ -55,7 +56,7 @@ using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests.Moshpit;
 
-public sealed class SpaceBlockTest : GameTest
+public sealed partial class SpaceBlockTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { InLobby = true, Dirty = true, Map = "" };
 
@@ -112,12 +113,6 @@ public sealed class SpaceBlockTest : GameTest
             }
             Assert.That(nearby, Is.EqualTo(4));
         }
-        if (max <= 90)
-        {
-            var scanner = Server.System<SpaceBlockScannerSystem>();
-            Assert.That(scanner.Scan(red, Match.Red.Grid, direction, 90)?.Tile.ID, Does.StartWith("SpaceBlock"));
-            Assert.That(scanner.Scan(blue, Match.Blue.Grid, -direction, 90)?.Tile.ID, Does.StartWith("SpaceBlock"));
-        }
     }
 
     [TestCase(2)]
@@ -141,9 +136,9 @@ public sealed class SpaceBlockTest : GameTest
             Assert.That(Match.Red.Members, Is.EqualTo(size));
             Assert.That(Match.Blue.Members, Is.EqualTo(size));
             if (size == 2)
-                CheckArena(85, 140, 1800, 4, 2);
+                CheckArena(180, 220, 1800, 4, 2);
             else
-                CheckArena(120, 220, 2400, 7, 4);
+                CheckArena(230, 265, 2400, 7, 4);
             var positions = Match.Members.Values.Select(m => SComp<TransformComponent>(m.Body!.Value).Coordinates);
             Assert.That(positions.Distinct().Count(), Is.EqualTo(2 * size));
             foreach (var member in Match.Members.Values)
@@ -208,7 +203,7 @@ public sealed class SpaceBlockTest : GameTest
             ticker.SetGamePreset("MoshpitSpaceBlock");
             ticker.ToggleReadyAll(true);
             ticker.StartRound();
-            CheckArena(56, 84, 1200, 2, 1);
+            CheckArena(145, 175, 1200, 2, 1);
             body = Local.Body!.Value;
             var home = Match.Base(Local.Team);
             hub = home.Hub;
@@ -370,7 +365,7 @@ public sealed class SpaceBlockTest : GameTest
         var transform = Server.System<SharedTransformSystem>();
         var interaction = Server.System<SharedInteractionSystem>();
         var guns = Server.System<SharedGunSystem>();
-        EntityUid hub = default, body = default, machine = default;
+        EntityUid hub = default, body = default, machine = default, silo = default;
         await Server.WaitPost(() =>
         {
             ticker.SetGamePreset("MoshpitSpaceBlock");
@@ -409,7 +404,22 @@ public sealed class SpaceBlockTest : GameTest
             transform.SetCoordinates(body, position);
             var steel = SSpawnAtPosition("SheetSteel", position);
             Server.System<SharedStackSystem>().SetCount((steel, null), 15);
-            Assert.That(Server.System<MaterialStorageSystem>().TryInsertMaterialEntity(body, steel, machine), Is.True);
+            var materials = Server.System<MaterialStorageSystem>();
+            silo = SEntMan.AllEntities<OreSiloComponent>().Single(e => SComp<TransformComponent>(e.Owner).GridUid == grid).Owner;
+            Assert.That(SComp<TransformComponent>(silo).Anchored, Is.True);
+            Assert.That(materials.GetStoredMaterials(silo), Is.Empty);
+            Assert.That(materials.TryInsertMaterialEntity(body, steel, silo), Is.True);
+            var cloth = SSpawnAtPosition("MaterialCloth", position);
+            Assert.That(materials.TryInsertMaterialEntity(body, cloth, silo), Is.True);
+            foreach (var lathe in SEntMan.AllEntities<SpaceBlockLatheComponent>())
+            {
+                var ours = SComp<TransformComponent>(lathe.Owner).GridUid == grid;
+                // Each lathe only sees materials used by its recipes.
+                var material = Prototype(lathe.Owner) == "MoshpitSpaceBlockOutfitter" ? "Cloth" : "Steel";
+                var stored = materials.GetMaterialAmount(silo, material);
+                Assert.That(stored, Is.Positive);
+                Assert.That(materials.GetMaterialAmount(lathe.Owner, material), Is.EqualTo(ours ? stored : 0), Prototype(lathe.Owner));
+            }
             interaction.InteractHand(body, machine);
         });
         await RunUntilSynced();
@@ -431,6 +441,7 @@ public sealed class SpaceBlockTest : GameTest
             var printed = SEntMan.AllEntities<GunComponent>().Single(e => Prototype(e.Owner) == "WeaponPistolMk58" &&
                 SComp<TransformComponent>(e.Owner).Coordinates.InRange(SEntMan, position, 1));
             Assert.That(guns.GetAmmoCount(printed.Owner), Is.EqualTo(10));
+            Assert.That(Server.System<MaterialStorageSystem>().GetMaterialAmount(silo, "Steel"), Is.Zero);
         });
     }
 
@@ -476,7 +487,8 @@ public sealed class SpaceBlockTest : GameTest
                 Assert.That(machines.TryGetAvailableRecipes(machine, out var recipes), Is.True);
                 Assert.That(recipes, Does.Contain(new ProtoId<LatheRecipePrototype>(recipe)), recipe);
                 var design = SProtoMan.Index<LatheRecipePrototype>(recipe);
-                Assert.That(machines.TryAddToQueue(machine, design, 1), Is.False);
+                if (supplies.Length > 0)
+                    Assert.That(machines.TryAddToQueue(machine, design, 1), Is.False);
                 foreach (var material in supplies)
                 {
                     var item = material == "IngotGold1" ? salvage.Dequeue()
@@ -489,7 +501,8 @@ public sealed class SpaceBlockTest : GameTest
             Print("Outfitter", "SpaceBlockBackpack", "MaterialCloth");
             Print("ToolLathe", "WeaponGrapplingGun", "SheetSteel", "SheetGlass", "IngotGold1");
             Print("Armory", "GrenadeFrag", "SheetSteel", "SheetPlastic", "IngotGold1");
-            Print("CircuitImprinter", "AutolatheMachineCircuitboard", "SheetSteel", "SheetGlass");
+            // The imprinter draws the leftover glass and steel deposited at the other machines.
+            Print("CircuitImprinter", "AutolatheMachineCircuitboard");
             var armory = lathes.Single(e => Prototype(e.Owner) == "MoshpitSpaceBlockArmory").Owner;
             ProtoId<LatheRecipePrototype> grenade = "SpaceBlockShrapnelGrenade";
             Assert.That(machines.TryAddToQueue(armory, SProtoMan.Index(grenade), 1), Is.True);
@@ -897,7 +910,7 @@ public sealed class SpaceBlockTest : GameTest
                 Assert.That(Match.Result, Is.Null);
                 var distance = Vector2.Distance(SComp<TransformComponent>(Match.Red.Grid).LocalPosition,
                     SComp<TransformComponent>(Match.Blue.Grid).LocalPosition);
-                Assert.That(distance, Is.InRange(56f, 84f));
+                Assert.That(distance, Is.InRange(145f, 175f));
                 foreach (var member in Match.Members.Values)
                 {
                     var body = member.Body!.Value;

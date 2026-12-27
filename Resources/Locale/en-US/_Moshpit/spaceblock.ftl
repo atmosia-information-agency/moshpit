@@ -4,6 +4,7 @@ spaceblock-red = Red team
 spaceblock-blue = Blue team
 spaceblock-observer = Spectating
 spaceblock-objective = Destroy the enemy hub
+spaceblock-open-space = Open space · { $distance } m · Damage past 6 m, lethal at 18 m
 spaceblock-protected = { $team } (protected)
 spaceblock-respawn = { $team } (respawn in { $time })
 spaceblock-out = { $team } (eliminated)
@@ -37,16 +38,20 @@ spaceblock-guide =
     Press Q to drop this guide. Take the scanner from your second pocket. Outside combat mode, hold left click and move the cursor. Each pulse checks a single line up to 90 m away. It skips your grid. Four wrecks start within 58 m of your hub. Sweep slowly so the beam catches them.
 
     {"["}bold]Cross the gap[/bold]
+    Edge guard stops you at the edge. Toggle the green shield off to jump. The orange arrow means you can walk off. Your choice lasts through respawns.
+    Jump up to 6 m safely. Beyond 6 m from takeoff, cold damage rises and kills at 18 m. Turning back adds no damage. Going critical in open space is fatal. Land on lattice or flooring to reset the distance.
     Buy rods at your hub. Point ahead and hold left click while walking to bridge to a wreck. Drag floor tiles once for plating, then again to finish the floor. Stranded? Use /suicide to respawn while your hub stands.
 
     {"["}bold]Resupply[/bold]
-    Click your glowing hub empty-handed to buy a loaded Mk 58 pistol for 15 shared steel. Search for "pistol" at the northeast weapons lathe to print guns and spare magazines. Smaller teams earn steel and respawn faster. Press G for construction.
+    Feed materials to the silo in the middle of the north row to supply all eight machines. Click your glowing hub empty-handed to buy a loaded Mk 58 pistol for 15 shared steel. Search for "pistol" at the northeast weapons lathe to print guns and spare magazines. Smaller teams earn steel and respawn faster. Press G for construction.
 
     {"["}bold]Salvage[/bold]
-    Nearby drydocks have gold for grappling guns and grenades, and plasteel for thrusters. Clinics have medicine and silver. Space carp guard armories, solar relays and freighters. Keep scouting for more wrecks. Loot runs out. You can fly a wreck home with a powered console and thrusters.
+    Nearby drydocks have gold for grappling guns and grenades, and plasteel for thrusters. Clinics have medicine and silver. About three in four wrecks have space carp. Farther out, look for signal boxes with tools and checkpoints with helmets. Loot runs out. You can fly a wreck home with a powered console and thrusters.
 
 spaceblock-drydock = Split Keel drydock
 spaceblock-clinic = Lifeline trauma bay
 spaceblock-armory = Breach Nine armory
 spaceblock-solar = Daybreak solar relay
 spaceblock-freighter = Long Haul freighter
+spaceblock-signal-box = Switchback signal box
+spaceblock-checkpoint = Deadbolt checkpoint

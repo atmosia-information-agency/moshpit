@@ -63,7 +63,8 @@ public sealed partial class SpaceBlockRuleSystem
                 // Shots and collisions can change a site before anyone boards. Keep those sites
                 // and all visited sites in the world, without ever refilling their original sector.
                 // Activate guards in both cases so distant damage can't bypass them on return.
-                SpawnGuards(wreck.Grid, match.Wrecks[wreck.Site.Kind]);
+                if (wreck.Site.Guarded)
+                    SpawnGuards(wreck.Grid, match.Wrecks[wreck.Site.Kind]);
                 field.Visited.Add(sector);
                 field.Loaded.Remove(sector);
             }
@@ -110,7 +111,8 @@ public sealed partial class SpaceBlockRuleSystem
     private void PlaceWreck(SpaceBlockRuleComponent match, WreckKind kind, Vector2 center, int seed)
     {
         var grid = PlaceWreck(match, kind, center, seed, out _);
-        SpawnGuards(grid, match.Wrecks[kind]);
+        if (match.Field.StarterGuarded(kind))
+            SpawnGuards(grid, match.Wrecks[kind]);
     }
 
     private Entity<MapGridComponent> PlaceWreck(SpaceBlockRuleComponent match, WreckKind kind, Vector2 center, int seed,

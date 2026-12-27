@@ -80,6 +80,7 @@ public sealed class SpaceBlockMember(SpaceBlockTeam team, HumanoidCharacterProfi
     public readonly SpaceBlockTeam Team = team;
     public readonly HumanoidCharacterProfile Profile = profile;
     public EntityUid? Body;
+    public bool EdgeGuard = true;
     public TimeSpan? RespawnAt;
     public TimeSpan? ReconnectUntil;
 }

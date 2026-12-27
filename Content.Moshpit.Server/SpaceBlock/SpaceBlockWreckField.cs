@@ -10,7 +10,9 @@ namespace Content.Moshpit.Server.SpaceBlock;
 /// <summary>Owned by the round rule. An explored sector stays spent even if its ship leaves or is destroyed.</summary>
 public sealed class SpaceBlockWreckField
 {
-    public const int SectorSize = 72;
+    private const float GuardChance = 0.75f;
+    public const int SectorSize = 66;
+    private const int Inset = 18;
     public const int LoadRadius = 136;
     public const int UnloadRadius = 176;
     public const int VisitRadius = 22;
@@ -26,7 +28,7 @@ public sealed class SpaceBlockWreckField
     public readonly HashSet<Vector2i> Considered = new();
     public readonly PriorityQueue<WreckSite, float> Pending = new();
 
-    public readonly record struct WreckSite(Vector2i Sector, Vector2 Position, WreckKind Kind, int Seed);
+    public readonly record struct WreckSite(Vector2i Sector, Vector2 Position, WreckKind Kind, int Seed, bool Guarded);
 
     public readonly record struct UnvisitedWreck(EntityUid Grid, WreckSite Site, Vector2 Origin, Angle Rotation,
         GameTick LastChange, WreckObject[] Objects);
@@ -35,13 +37,18 @@ public sealed class SpaceBlockWreckField
 
     private static readonly WreckKind[] Kinds = Enum.GetValues<WreckKind>();
 
+    // Matching starter wrecks share the same roll even though their layouts differ.
+    public bool StarterGuarded(WreckKind kind) => new Random(HashCode.Combine(Seed, kind)).NextSingle() < GuardChance;
+
     public WreckSite SiteFor(Vector2i sector)
     {
         // Independent random streams keep hulls, orientation and cargo stable across unloads and
         // different exploration orders. The inset separates adjacent hulls by at least 36 metres.
         var random = new Random(HashCode.Combine(Seed, sector.X, sector.Y));
-        var position = (Vector2) sector * SectorSize + new Vector2(random.Next(18, 54), random.Next(18, 54));
-        return new WreckSite(sector, position, Kinds[random.Next(Kinds.Length)], random.Next());
+        var position = (Vector2) sector * SectorSize +
+            new Vector2(random.Next(Inset, SectorSize - Inset), random.Next(Inset, SectorSize - Inset));
+        return new WreckSite(sector, position, Kinds[random.Next(Kinds.Length)], random.Next(),
+            random.NextSingle() < GuardChance);
     }
 
     public void Survey()

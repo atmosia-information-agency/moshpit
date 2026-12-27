@@ -6,6 +6,7 @@ using Content.Server.Body.Components;
 using Content.Server.GameTicking;
 using Content.Server.Ghost;
 using Content.Server.Mind;
+using Content.Shared.Actions;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Nutrition.Components;
@@ -19,6 +20,7 @@ using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
 namespace Content.Moshpit.Server.SpaceBlock;
@@ -26,9 +28,12 @@ namespace Content.Moshpit.Server.SpaceBlock;
 public sealed partial class SpaceBlockRuleSystem
 {
     [Dependency] private ISharedPlayerManager _players = default!;
+    [Dependency] private SharedActionsSystem _playerActions = default!;
     [Dependency] private GhostSystem _ghosts = default!;
     [Dependency] private MindSystem _mind = default!;
     [Dependency] private StationSpawningSystem _spawning = default!;
+
+    private static readonly EntProtoId EdgeGuardAction = "ActionSpaceBlockEdgeGuard";
 
     private void InitializePlayers()
     {
@@ -37,6 +42,7 @@ public sealed partial class SpaceBlockRuleSystem
         SubscribeLocalEvent<PlayerBeforeSpawnEvent>(OnLateJoin);
         SubscribeLocalEvent<RefreshLateJoinAllowedEvent>(OnRefreshLateJoin);
         SubscribeLocalEvent<PlayerAttachedEvent>(OnObserver);
+        SubscribeLocalEvent<SpaceBlockPlayerComponent, ToggleSpaceBlockEdgeGuardEvent>(OnToggleEdgeGuard);
     }
 
     public override void Shutdown()
@@ -143,6 +149,9 @@ public sealed partial class SpaceBlockRuleSystem
         member.RespawnAt = null;
         var status = EnsureComp<SpaceBlockPlayerComponent>(mob);
         status.Team = member.Team;
+        status.EdgeGuard = member.EdgeGuard;
+        var guard = _playerActions.AddAction(mob, EdgeGuardAction);
+        _playerActions.SetToggled(guard, member.EdgeGuard);
         status.ProtectionUntil = Timing.CurTime + match.SpawnProtection;
         UpdateStatus(match, mob);
 
@@ -153,6 +162,19 @@ public sealed partial class SpaceBlockRuleSystem
         _mind.TransferTo(mind.Owner, mob);
         if (match.Cameras.Remove(id, out var camera) && !Gone(camera))
             QueueDel(camera);
+    }
+
+    private void OnToggleEdgeGuard(Entity<SpaceBlockPlayerComponent> player, ref ToggleSpaceBlockEdgeGuardEvent args)
+    {
+        if (args.Handled || !TryComp<ActorComponent>(player, out var actor) || ActiveMatch() is not { } match ||
+            !match.Members.TryGetValue(actor.PlayerSession.UserId, out var member) || member.Body != player.Owner)
+            return;
+
+        member.EdgeGuard = !member.EdgeGuard;
+        player.Comp.EdgeGuard = member.EdgeGuard;
+        Dirty(player);
+        args.Toggle = true;
+        args.Handled = true;
     }
 
     private void OnDeath(SpaceBlockRuleComponent match, NetUserId id, SpaceBlockMember member)

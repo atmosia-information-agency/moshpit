@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using Robust.Shared.Analyzers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
@@ -25,4 +26,10 @@ public sealed partial class SpaceBlockPlayerComponent : Component
     [AutoNetworkedField] public TimeSpan? RespawnAt;
     [AutoNetworkedField] public TimeSpan ProtectionUntil;
     [AutoNetworkedField] public bool Watching;
+    [AutoNetworkedField] public bool EdgeGuard;
+    [AutoNetworkedField] public int OpenMeters;
+
+    // Per life, server only. Replicate the distance in whole metres for the HUD.
+    public Vector2? OpenOrigin;
+    public float FurthestDisplacement;
 }

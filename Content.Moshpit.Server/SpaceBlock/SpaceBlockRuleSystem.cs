@@ -158,8 +158,13 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         var blueAlive = 0;
         foreach (var (id, member) in match.Members)
         {
-            if (member.Body is { } body && (Gone(body) || _mobs.IsDead(body)))
-                OnDeath(match, id, member);
+            if (member.Body is { } body)
+            {
+                if (!Gone(body) && !_mobs.IsDead(body))
+                    UpdateOpenSpace(body);
+                if (Gone(body) || _mobs.IsDead(body))
+                    OnDeath(match, id, member);
+            }
 
             if (member.Body == null)
             {

@@ -25,10 +25,12 @@ spawn protection, damage to your hub and any active countdown. The lobby will ge
 2. Take the scanner from the second pocket. Outside combat mode, **hold left click and sweep slowly**.
    Each pulse checks a single line up to **90 m** long, skipping your grid and its bridges. Only you see the
    first surface and distance. A miss rules out just that line. Black, grey, red or blue shuttle floors suggest
-   a base. Both bases start within scanning distance of each other in a duel.
+   a base. Expect about two scanner ranges between hubs in a duel and three in 3v3. Scan again as you advance.
 3. Buy rods at the hub and [bridge](#building-a-bridge) to a wreck. Each base has four wrecks within 58 m.
-   You can live and speak in vacuum without food or water. If stranded, use `/suicide` while your hub stands
-   to respawn and leave your gear behind. Once your hub falls, death eliminates you.
+   **Edge guard** starts on. Toggle the green shield action off to jump. The game remembers your choice
+   until the end of the round. Jump up to **6 m** safely. Beyond that, cold damage climbs rapidly and **18 m is lethal**. Landing on
+   lattice or a floor resets the distance. If stranded, use `/suicide` while your hub stands to respawn and
+   leave your gear behind. Once your hub falls, death eliminates you.
 4. Check the floor for free gear or buy a **loaded Mk 58 pistol for 15 steel** at the hub. Print spare
    magazines at the weapons lathe. Take gold from a nearby drydock to print a grappling gun or grenades.
    Wield a sledgehammer to break a hub. After the first hub falls, defend yours or hunt down the survivors.
@@ -43,9 +45,9 @@ Direct attacks on your own hub are blocked.
 
 | Ready players | Hub separation | Drydock and clinic offset | Hub health | Sledgehammers per team | Pistols per team |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1–2 | 56–84 m | 28 m | 1,200 | 2 | 1 |
-| 3–4 | 85–140 m | 37 m | 1,800 | 4 | 2 |
-| 5+ | 120–220 m | 48 m | 2,400 | 7 | 4 |
+| 1–2 | 145–175 m | 28 m | 1,200 | 2 | 1 |
+| 3–4 | 180–220 m | 37 m | 1,800 | 4 | 2 |
+| 5+ | 230–265 m | 48 m | 2,400 | 7 | 4 |
 
 ### Uneven teams
 
@@ -90,10 +92,13 @@ way to deposit products back into the hub for credit.
 
 ### Printing equipment
 
-Click a machine with a material stack to load it, then use an empty hand to browse the catalogue. The eight
-[starting machines](../../Resources/Prototypes/_Moshpit/spaceblock_lathes.yml) work without external power.
-Each has its full stock catalogue, including research and emag packs. Advanced ingredients come from wrecks.
-You can run out of a material even while a recipe stays visible.
+Each platform starts with an empty **material silo** in the middle of the north row. Load it with a stack
+or feed a linked lathe directly. All eight [starting machines](../../Resources/Prototypes/_Moshpit/spaceblock_lathes.yml)
+share the deposited materials. Each machine sees the materials its recipes use. The hub's steel for purchases
+stays separate. The silo and starting machines work without external power.
+
+Click a machine with an empty hand to browse its full stock catalogue, including research and emag packs.
+Advanced ingredients come from wrecks. You can run out of a material even while a recipe stays visible.
 
 - The north row runs from the tool lathe and protolathe on the left through the outfitter and medical techfab
   to the circuit imprinter and weapons lathe on the right. The exosuit fabricator and tile cutter are south.
@@ -145,7 +150,7 @@ signatures late in the match. Preserve the initial search.
 
 - Balance teams at round start and assign late joiners to the smaller roster. Break ties randomly. The first
   hub loss closes both teams to new players. Reconnecting players keep their team and current body or camera.
-- Death or body destruction ends a life. A critical player can still be rescued, but cannot keep a team
+- Death or body destruction ends a life. A critical player on a tile can still be rescued, but cannot keep a team
   in the match alone after its hub falls. An otherwise healthy player who disconnects counts for another
   30 seconds. These same rules determine who counts at timeout. For a tie, add up the appraisal gun values
   of those survivors, including worn gear and carried items, to the nearest cent per person.
@@ -187,13 +192,24 @@ death and reconnect. Chunk-level secrecy would also require filtering fixtures, 
 
 ### Vacuum, construction and travel
 
-Players can live and talk in vacuum without breathing gear, pressure protection or passive cold damage from
-space. Preserve fire, electrical damage, explosions, momentum and the consequences of getting stranded.
-Apply the same rules on initial spawn, late join and respawn.
+Players can live and talk in vacuum without breathing gear, food or pressure protection. Exposed decks and
+lattice are safe. In open space the HUD shows straight-line displacement from where you left the surface.
+Only moving farther from that point than you have already been adds damage. Waiting, turning back or circling
+within that radius costs nothing extra. Landing resets the distance but leaves injuries in place.
+
+[Edge guard](../../Content.Moshpit.Shared/SpaceBlock/SpaceBlockEdgeGuardSystem.cs) stops manual walking and
+sprinting at an edge, including the end of a lattice bridge. Hold movement while building to advance as the
+next tile appears. The action shows a green shield while enabled and an orange jump arrow while disabled.
+You can still be pushed or thrown off the deck.
+
+[Cold damage](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockRuleSystem.OpenSpace.cs) rises quadratically
+past 6 m, reaching 25 damage at 12 m. At 18 m, or whenever you go critical in open space, you die and lose
+the view from your drifting body. Spawn protection cannot shield you from this damage. A player waiting to
+respawn sees their hub. An eliminated player can spectate freely.
 
 | Method | Use and trade-off |
 | --- | --- |
-| Throwing yourself into space | Free, quiet travel. A bad launch can leave you without a way to turn or stop. |
+| Throwing yourself into space | Cross short gaps. A bad launch can leave you drifting beyond the safe radius. |
 | Lattice | Cheap permanent routes to wrecks and outposts. Easy to cut and easy for enemies to follow. |
 | Plating | More expensive expansion that supports machinery, buildings and defenses. |
 | Grappling gun | Fast, reusable and discreet near anchor points. Limited reach in open space. |
@@ -317,18 +333,23 @@ Keep scouting beyond the starting platforms. The field extends as players travel
 incoming wrecks before you see them. Each site has a finite inventory. Once you take the loot or fly the
 ship away, returning to its original coordinates won't give you another copy.
 
-Both teams start with a drydock and a clinic on opposite flanks. A guarded freighter and solar relay sit
-on two more bearings away from the opposing hub. The first armory starts equidistant from both hubs, off
-the direct route. All nine sites have generated hulls, damage, fittings and supplies.
-Farther out, you can encounter any of these wrecks in any direction.
+Both teams start with a drydock and a clinic on opposite flanks. A freighter and solar relay sit on two more
+bearings away from the opposing hub. The first armory starts equidistant from both hubs, off the direct route.
+All nine sites have generated hulls, damage, fittings and supplies. Farther out, you can encounter all seven
+wreck types, including signal boxes and checkpoints.
 
-| Site | Recognition and salvage | Guards |
+Every site has a **75% chance** of space carp, including clinics and armories. Matching starter wrecks have
+the same guard roll for both teams. An outer site's roll persists when the sector unloads and reloads.
+
+| Site | Recognition and salvage | Carp when guarded |
 | --- | --- | ---: |
-| Split Keel drydock | Forked dock rails, gold, plasteel, plasma, diamonds and engineering tools | 0 |
-| Lifeline trauma bay | White wards around a green cross, silver, gold, medical supplies and durathread | 0 |
+| Split Keel drydock | Forked dock rails, gold, plasteel, plasma, diamonds and engineering tools | 1 |
+| Lifeline trauma bay | White wards around a green cross, silver, gold, medical supplies and durathread | 1 |
 | Breach Nine armory | Dark hull with red markings, uranium, armor, shotgun, shells and empty grenade launcher | 2 |
 | Daybreak solar relay | Blue spine with solar wings, gold, silver, power cells and cable | 1 |
 | Long Haul freighter | Segmented cargo bays, steel, wood, plasteel and plasma | 1 |
+| Switchback signal box | Offset wings, purple stripe, wirecutters, flashlight, cable and red and blue crayons for trail marking | 1 |
+| Deadbolt checkpoint | Orange hourglass with a narrow crossing, helmet, gauze, glass, flare and screwdriver | 1 |
 
 Watch for space carp on approach. They can chase you across open gaps and swim back to their home grid.
 Use cover to break sight. You can strip, occupy or refit any wreck. Salvage brought home aboard a captured
@@ -430,7 +451,7 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
   references. Review individual licenses, attribution, dependencies and maintenance costs before any direct
   port. Their licensing varies across contributions, and Moshpit aims to retain MIT licensing for original code.
 - **World generation.** [Sector selection](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckField.cs)
-  uses a round seed and 72 m sectors. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs)
+  uses a round seed and 66 m sectors. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs)
   uses the [wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml). The
   [round rule](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockRuleSystem.Wrecks.cs) checks living crew positions
   every quarter second. It loads sites within 136 m, nearest first, at most one per tick. Untouched sites

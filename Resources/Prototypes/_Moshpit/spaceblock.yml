@@ -14,9 +14,9 @@
   components:
   - type: SpaceBlockRule
     arena: MoshpitSpaceBlockArena
-    duel: { minSeparation: 56, maxSeparation: 84, wreckDistance: 28, hubHealth: 1200, sledgehammers: 2, pistols: 1 }
-    small: { minSeparation: 85, maxSeparation: 140, wreckDistance: 37, hubHealth: 1800, sledgehammers: 4, pistols: 2 }
-    standard: { minSeparation: 120, maxSeparation: 220, wreckDistance: 48, hubHealth: 2400, sledgehammers: 7, pistols: 4 }
+    duel: { minSeparation: 145, maxSeparation: 175, wreckDistance: 28, hubHealth: 1200, sledgehammers: 2, pistols: 1 }
+    small: { minSeparation: 180, maxSeparation: 220, wreckDistance: 37, hubHealth: 1800, sledgehammers: 4, pistols: 2 }
+    standard: { minSeparation: 230, maxSeparation: 265, wreckDistance: 48, hubHealth: 2400, sledgehammers: 7, pistols: 4 }
     respawnDelay: 12
     spawnProtection: 3
     lastStand: 120
@@ -66,7 +66,6 @@
         name: spaceblock-solar
         deck: FloorSteel
         stripe: FloorBlueCircuit
-        guards: 1
         fixtures: [ComputerBroken, ScrapCamera, ScrapGeneratorFrame, ScrapGeneratorFuelTank]
         cargo:
         - { item: IngotGold1, min: 3, max: 7 }
@@ -79,7 +78,6 @@
         name: spaceblock-freighter
         deck: FloorMetalDiamond
         stripe: FloorDark
-        guards: 1
         fixtures: [CrateGenericSteel, CratePlastic, Rack, ScrapIntercom, ScrapCloset]
         cargo:
         - { item: SheetSteel10 }
@@ -87,6 +85,43 @@
         - { item: SheetPlasma1, min: 4, max: 10 }
         - { item: MaterialWoodPlank10 }
         extras: [SheetPlastic10, SheetGlass10, ToolboxMechanical, ClothingBackpackDuffel, FlashlightLantern, SheetSteel10]
+      SignalBox:
+        name: spaceblock-signal-box
+        deck: FloorTechMaint2
+        stripe: FloorShuttlePurple
+        fixtures: [ScrapIntercom, ComputerBroken, ScrapCamera]
+        cargo:
+        - { item: Wirecutter }
+        - { item: FlashlightSeclite }
+        - { item: CableApcStack1, min: 4, max: 4 }
+        extras: [CrayonRed, CrayonBlue]
+      Checkpoint:
+        name: spaceblock-checkpoint
+        deck: FloorSteelMono
+        stripe: FloorShuttleOrange
+        fixtures: [ScrapFirelock1, Table, ScrapTarget]
+        cargo:
+        - { item: ClothingHeadHelmetBasic }
+        - { item: Gauze }
+        - { item: SheetGlass1, min: 3, max: 3 }
+        extras: [Flare, Screwdriver]
+
+- type: entity
+  parent: BaseAction
+  id: ActionSpaceBlockEdgeGuard
+  name: Toggle edge guard
+  description: Stop walking or sprinting at the edge of a deck or lattice. Switch off to jump. Does not stop knockback.
+  components:
+  - type: Sprite
+    sprite: _Moshpit/edge_guard.rsi
+    layers:
+    - state: off
+      map: ["enum.ActionVisuals.Icon"]
+    - state: on
+      map: ["enum.ActionVisuals.IconToggled"]
+      visible: false
+  - type: InstantAction
+    event: !type:ToggleSpaceBlockEdgeGuardEvent
 
 - type: gameMapPool
   id: MoshpitSpaceBlockPool

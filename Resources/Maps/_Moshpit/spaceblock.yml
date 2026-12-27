@@ -5,7 +5,7 @@ meta:
   forkId: moshpit
   forkVersion: ""
   time: 12/27/2026 00:00:00
-  entityCount: 41
+  entityCount: 43
 maps:
 - 1
 grids:
@@ -230,6 +230,22 @@ entities:
     - type: Transform
       pos: 8.5,10.5
       parent: 3
+- proto: MoshpitSpaceBlockSilo
+  entities:
+  - uid: 70
+    components:
+    - type: Transform
+      pos: 8.5,11.5
+      parent: 2
+    - type: OreSilo
+      clients: [6, 8, 10, 12, 14, 16, 18, 20]
+  - uid: 71
+    components:
+    - type: Transform
+      pos: 8.5,11.5
+      parent: 3
+    - type: OreSilo
+      clients: [7, 9, 11, 13, 15, 17, 19, 21]
 - proto: MoshpitSpaceBlockToolLathe
   entities:
   - uid: 6
@@ -237,11 +253,15 @@ entities:
     - type: Transform
       pos: 4.5,11.5
       parent: 2
+    - type: OreSiloClient
+      silo: 70
   - uid: 7
     components:
     - type: Transform
       pos: 4.5,11.5
       parent: 3
+    - type: OreSiloClient
+      silo: 71
 - proto: MoshpitSpaceBlockProtolathe
   entities:
   - uid: 8
@@ -249,11 +269,15 @@ entities:
     - type: Transform
       pos: 5.5,11.5
       parent: 2
+    - type: OreSiloClient
+      silo: 70
   - uid: 9
     components:
     - type: Transform
       pos: 5.5,11.5
       parent: 3
+    - type: OreSiloClient
+      silo: 71
 - proto: MoshpitSpaceBlockOutfitter
   entities:
   - uid: 10
@@ -261,11 +285,15 @@ entities:
     - type: Transform
       pos: 7.5,11.5
       parent: 2
+    - type: OreSiloClient
+      silo: 70
   - uid: 11
     components:
     - type: Transform
       pos: 7.5,11.5
       parent: 3
+    - type: OreSiloClient
+      silo: 71
 - proto: MoshpitSpaceBlockMedical
   entities:
   - uid: 12
@@ -273,11 +301,15 @@ entities:
     - type: Transform
       pos: 9.5,11.5
       parent: 2
+    - type: OreSiloClient
+      silo: 70
   - uid: 13
     components:
     - type: Transform
       pos: 9.5,11.5
       parent: 3
+    - type: OreSiloClient
+      silo: 71
 - proto: MoshpitSpaceBlockCircuitImprinter
   entities:
   - uid: 14
@@ -285,11 +317,15 @@ entities:
     - type: Transform
       pos: 11.5,11.5
       parent: 2
+    - type: OreSiloClient
+      silo: 70
   - uid: 15
     components:
     - type: Transform
       pos: 11.5,11.5
       parent: 3
+    - type: OreSiloClient
+      silo: 71
 - proto: MoshpitSpaceBlockArmory
   entities:
   - uid: 16
@@ -297,11 +333,15 @@ entities:
     - type: Transform
       pos: 12.5,11.5
       parent: 2
+    - type: OreSiloClient
+      silo: 70
   - uid: 17
     components:
     - type: Transform
       pos: 12.5,11.5
       parent: 3
+    - type: OreSiloClient
+      silo: 71
 - proto: MoshpitSpaceBlockExosuit
   entities:
   - uid: 18
@@ -309,11 +349,15 @@ entities:
     - type: Transform
       pos: 4.5,5.5
       parent: 2
+    - type: OreSiloClient
+      silo: 70
   - uid: 19
     components:
     - type: Transform
       pos: 4.5,5.5
       parent: 3
+    - type: OreSiloClient
+      silo: 71
 - proto: MoshpitSpaceBlockCutter
   entities:
   - uid: 20
@@ -321,9 +365,13 @@ entities:
     - type: Transform
       pos: 12.5,5.5
       parent: 2
+    - type: OreSiloClient
+      silo: 70
   - uid: 21
     components:
     - type: Transform
       pos: 12.5,5.5
       parent: 3
+    - type: OreSiloClient
+      silo: 71
 ...

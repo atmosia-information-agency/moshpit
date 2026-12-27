@@ -23,7 +23,7 @@ public sealed class SpaceBlockWreckTest : GameTest
     private void AssertGuardCount(UnvisitedWreck site)
     {
         var guards = SEntMan.AllEntities<WreckGuardComponent>().Count(e => e.Comp.Home.EntityId == site.Grid);
-        Assert.That(guards, Is.EqualTo(Match.Wrecks[site.Site.Kind].Guards));
+        Assert.That(guards, Is.EqualTo(site.Site.Guarded ? Match.Wrecks[site.Site.Kind].Guards : 0));
     }
 
     private async Task Start()
@@ -39,14 +39,41 @@ public sealed class SpaceBlockWreckTest : GameTest
     }
 
     [Test]
+    public async Task GuardDistribution()
+    {
+        await Start();
+        await Server.WaitAssertion(() =>
+        {
+            var field = Match.Field;
+            var expected = Match.Wrecks.Where(p => field.StarterGuarded(p.Key)).Sum(p => p.Key switch
+            {
+                WreckKind.Armory => p.Value.Guards,
+                WreckKind.SignalBox or WreckKind.Checkpoint => 0,
+                _ => 2 * p.Value.Guards,
+            });
+            Assert.That(SEntMan.AllEntities<WreckGuardComponent>().Count(), Is.EqualTo(expected));
+            var sites = Enumerable.Range(0, 10000).Select(x => field.SiteFor(new Vector2i(x, 0))).ToArray();
+            foreach (var kind in Enum.GetValues<WreckKind>())
+            {
+                var group = sites.Where(site => site.Kind == kind).ToArray();
+                Assert.That(group.Length, Is.GreaterThan(1000));
+                Assert.That(group.Count(site => site.Guarded) / (double) group.Length, Is.InRange(0.65, 0.85));
+            }
+        });
+    }
+
+    [Test]
     public async Task ConnectedLayouts()
     {
         await Start();
         await Server.WaitAssertion(() =>
         {
+            var tiles = Server.ResolveDependency<ITileDefinitionManager>();
             foreach (var kind in Enum.GetValues<WreckKind>())
             {
                 var profile = Match.Wrecks[kind];
+                Assert.That(tiles[profile.Deck].ID, Is.EqualTo(profile.Deck.Id));
+                Assert.That(tiles[profile.Stripe].ID, Is.EqualTo(profile.Stripe.Id));
                 var items = profile.Cargo.Select(c => c.Item).Concat(profile.Extras).Concat(profile.Fixtures);
                 Assert.That(items.Any(item => SProtoMan.Index(item).Components.ContainsKey("Jetpack")), Is.False);
                 var layouts = new HashSet<string>();
@@ -90,7 +117,7 @@ public sealed class SpaceBlockWreckTest : GameTest
         await Server.WaitAssertion(() =>
         {
             original = transform.GetWorldPosition(Player);
-            first = Match.Field.Loaded.Values.OrderByDescending(w => Match.Wrecks[w.Site.Kind].Guards).ToArray();
+            first = Match.Field.Loaded.Values.OrderByDescending(w => w.Site.Guarded ? Match.Wrecks[w.Site.Kind].Guards : 0).ToArray();
             Assert.That(first.Length, Is.GreaterThanOrEqualTo(2));
             // Remove an item at range, without triggering a visit in person.
             SEntMan.DeleteEntity(first[0].Objects[0].Uid);
@@ -133,9 +160,11 @@ public sealed class SpaceBlockWreckTest : GameTest
     {
         await Start();
         var transform = Server.System<SharedTransformSystem>();
+        // Long journeys require a ship. Stay on deck while moving between distant regions.
         for (var i = 1; i <= 12; i++)
         {
-            await Server.WaitPost(() => transform.SetWorldPosition(Player, new Vector2(i * 500, -1200)));
+            await Server.WaitPost(() => transform.SetWorldPosition(SComp<TransformComponent>(Player).GridUid!.Value,
+                new Vector2(i * 500, -1200)));
             await Pair.RunTicksSync(36);
             await Server.WaitAssertion(() =>
             {

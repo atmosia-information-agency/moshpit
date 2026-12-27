@@ -1,3 +1,11 @@
+- type: entity
+  parent: MachineMaterialSilo
+  id: MoshpitSpaceBlockSilo
+  description: Load materials here to supply all eight starting machines on this platform.
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+
 # Keep each machine's normal catalogue and add only recipes missing from its packs.
 - type: entity
   parent: Autolathe
