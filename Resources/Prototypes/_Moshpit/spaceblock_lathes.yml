@@ -36,11 +36,12 @@
   parent: Protolathe
   id: MoshpitSpaceBlockProtolathe
   name: protolathe
-  description: Prints advanced equipment from salvaged materials.
+  description: Prints advanced equipment. Load four plasteel sheets and two gold ingots for a filled jetpack.
   components:
   - type: ApcPowerReceiver
     needsPower: false
   - type: SpaceBlockLathe
+    extraPacks: [SpaceBlockMobility]
 
 - type: entity
   parent: CircuitImprinter
@@ -86,6 +87,29 @@
   id: SpaceBlockTools
   recipes:
   - WeaponGrapplingGun
+
+- type: latheRecipePack
+  id: SpaceBlockMobility
+  recipes:
+  - SpaceBlockJetpack
+
+- type: latheRecipe
+  id: SpaceBlockJetpack
+  result: MoshpitSpaceBlockJetpack
+  categories: [Clothing]
+  completetime: 5
+  materials: { Plasteel: 400, Gold: 200 }
+
+- type: entity
+  parent: JetpackBlueFilled
+  id: MoshpitSpaceBlockJetpack
+  name: salvage jetpack
+  description: Holds about 90 seconds of powered flight. Switch it off to coast. Refill at a drydock or freighter air canister.
+  components:
+  - type: Jetpack
+    # A full 5 L tank at 1,000 kPa holds 2.05 mol. Consume about 1/300 per active tick of the regulator.
+    moleUsage: 0.007
+    gasUsageInterval: 0.3
 
 - type: latheRecipePack
   id: SpaceBlockClothing

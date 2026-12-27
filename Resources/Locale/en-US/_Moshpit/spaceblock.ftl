@@ -30,7 +30,10 @@ spaceblock-guide =
     Press Q to drop this guide. Take the scanner from your second pocket. Outside combat mode, hold left click and slowly sweep the cursor. Each pulse checks a single line up to 90 m away. It skips your grid. Look for black trim or colored deck tiles to distinguish bases from wrecks.
 
     {"["}bold]Cross the gap[/bold]
-    Equip a blue jetpack and toggle it on. Coast to save gas. Stranded? Use /suicide to respawn while your hub stands. Or take rods, point ahead and hold left click while walking to build a bridge. Drag floor tiles once for plating, then again to finish the floor.
+    Buy rods at your hub. Point ahead and hold left click while walking to bridge to a wreck. Drag floor tiles once for plating, then again to finish the floor. Stranded? Use /suicide to respawn while your hub stands.
+
+    {"["}bold]Get a jetpack[/bold]
+    Bring 4 plasteel and 2 gold from a drydock to the protolathe. The pack lasts about 90 seconds while on. Switch it off to coast. Insert it into a drydock or freighter air canister, open the valve to fill, then close it and eject the pack.
 
     {"["}bold]Resupply[/bold]
     Click your glowing hub empty-handed to spend shared steel. Load the northern machines with materials. Tools on the left, bags and medicine in the middle, boards and weapons on the right. Backpacks and jetpacks share a slot. Press G for construction.

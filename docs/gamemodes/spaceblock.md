@@ -26,9 +26,10 @@ spawn protection, damage to your hub and any active countdown. The lobby will ge
    Each pulse checks a single line up to **90 m** long, skipping your grid and its bridges. Only you see the
    first surface and distance. A miss rules out just that line. Black, grey, red or blue shuttle floors suggest
    a base. Both bases start within scanning distance of each other in a duel.
-3. Equip a blue jetpack and use **Toggle jetpack**. Coast to save gas. You can live and speak in vacuum
-   without food or water. If stranded, use `/suicide` while your hub stands to respawn and leave your gear
-   behind. Once your hub falls, death eliminates you.
+3. Buy rods at the hub and [bridge](#building-a-bridge) to a drydock. Bring back **four plasteel sheets and
+   two gold ingots** to print a jetpack at the protolathe. You can live and speak in vacuum without food or
+   water. If stranded, use `/suicide` while your hub stands to respawn and leave your gear behind. Once your
+   hub falls, death eliminates you.
 4. Check the floor for free gear. Take gold from a nearby drydock to print a grappling gun or grenades.
    Use pistols against players and wield a sledgehammer to break a hub. After the first hub falls, defend
    yours or hunt down the survivors. If you lost yours, destroy theirs before the timer expires.
@@ -37,10 +38,9 @@ spawn protection, damage to your hub and any active countdown. The lobby will ge
 
 The [round rule](../../Resources/Prototypes/_Moshpit/spaceblock.yml) counts ready players once. Late joins
 leave both teams' settings unchanged. Each [platform](../../Resources/Maps/_Moshpit/spaceblock.yml) is 17 × 17.
-Distances below are measured at round start. Each kit is a jetpack and a sledgehammer. Each pistol comes
-with a spare magazine. Direct attacks on your own hub are blocked.
+Distances below are measured at round start. Each pistol comes with a spare magazine. Direct attacks on your own hub are blocked.
 
-| Ready players | Hub separation | Nearby wrecks, lateral offset | Hub health | Kits per team | Pistols per team |
+| Ready players | Hub separation | Nearby wrecks, lateral offset | Hub health | Sledgehammers per team | Pistols per team |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1–2 | 56–84 m | 28 m | 1,200 | 2 | 1 |
 | 3–4 | 85–140 m | 37 m | 1,800 | 4 | 2 |
@@ -62,7 +62,6 @@ Once the hub is gone, the team loses production and its remaining stock. Physica
 | 10 cloth or wood planks | 5 |
 | 10 LV cable coils | 3 |
 | Filled utility belt | 8 |
-| Filled jetpack | 12 |
 | 5 gauze rolls | 3 |
 | 5 bruise packs | 4 |
 
@@ -87,6 +86,16 @@ You can run out of a material even while a recipe stays visible.
 - The weapons lathe makes sledgehammers for eight steel sheets, Mk 58 pistols for fifteen, magazines, throwable
   shrapnel grenades and launcher rounds. The tool lathe makes a grappling gun for five steel, four glass and one gold.
 - The circuit imprinter makes computer and machine boards. Player-built equipment needs its usual parts and power.
+
+### Flying and refueling
+
+Only the starting protolathes print salvage jetpacks. Each pack comes full. Equip it on your back, step off
+into space and use **Toggle jetpack**. A full tank lasts about **90 seconds** while enabled, even if you are
+not steering. Switch it off to coast and leave enough gas to brake.
+
+Every drydock and freighter carries a jetpack refueling canister. Take the pack in hand and click the canister
+to insert it. Click again with an empty hand and open the valve. The regulator starts at **1,000 kPa**.
+When the tank reaches that pressure, close the valve before ejecting the pack to avoid venting the supply.
 
 ### Building a bridge
 
@@ -313,11 +322,11 @@ Farther out, you can encounter any of these wrecks in any direction.
 
 | Site | Recognition and salvage | Guards |
 | --- | --- | ---: |
-| Split Keel drydock | Forked dock rails, gold, plasteel, plasma, diamonds and engineering tools | 0 |
+| Split Keel drydock | Forked dock rails, air canister, gold, plasteel, plasma, diamonds and engineering tools | 0 |
 | Lifeline trauma bay | White wards around a green cross, silver, gold, medical supplies and durathread | 0 |
 | Breach Nine armory | Dark hull with red markings, uranium, armor, shotgun, shells and empty grenade launcher | 2 |
 | Daybreak solar relay | Blue spine with solar wings, gold, silver, power cells and cable | 1 |
-| Long Haul freighter | Segmented cargo bays, jetpack, steel, wood, plasteel and plasma | 1 |
+| Long Haul freighter | Segmented cargo bays, air canister, steel, wood, plasteel and plasma | 1 |
 
 Watch for space carp on approach. They can chase you across open gaps and swim back to their home grid.
 Use cover to break sight. You can strip, occupy or refit any wreck. Salvage brought home aboard a captured

@@ -53,7 +53,7 @@ public sealed partial class SpaceBlockLayout
     [DataField(required: true)] public float MaxSeparation;
     [DataField(required: true)] public float WreckDistance;
     [DataField(required: true)] public int HubHealth;
-    [DataField(required: true)] public int Kits;
+    [DataField(required: true)] public int Sledgehammers;
     [DataField(required: true)] public int Pistols;
 }
 

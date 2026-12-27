@@ -51,10 +51,9 @@ public sealed partial class SpaceBlockRuleSystem
         void Drop(EntProtoId id, int x, int y) =>
             SpawnAtPosition(id, new EntityCoordinates(home.Grid, home.HubPosition + new Vector2(x, y)));
 
-        for (var i = 0; i < layout.Kits; i++)
+        for (var i = 0; i < layout.Sledgehammers; i++)
         {
-            var y = i - layout.Kits / 2;
-            Drop("JetpackBlueFilled", -5, y);
+            var y = i - layout.Sledgehammers / 2;
             Drop("Sledgehammer", 5, y);
         }
         for (var i = 0; i < layout.Pistols; i++)

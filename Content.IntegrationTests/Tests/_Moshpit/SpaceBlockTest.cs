@@ -26,6 +26,7 @@ using Content.Shared.Light.Components;
 using Content.Shared.Maps;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition.Components;
 using Content.Shared.Power.EntitySystems;
@@ -63,7 +64,7 @@ public sealed class SpaceBlockTest : GameTest
 
     private string? Prototype(EntityUid uid) => SComp<MetaDataComponent>(uid).EntityPrototype?.ID;
 
-    private void CheckArena(float min, float max, int health, int kits, int pistols)
+    private void CheckArena(float min, float max, int health, int sledgehammers, int pistols)
     {
         var transform = Server.System<SharedTransformSystem>();
         var red = transform.GetMapCoordinates(Match.Red.Hub);
@@ -73,14 +74,14 @@ public sealed class SpaceBlockTest : GameTest
         var grids = SEntMan.AllEntities<MapGridComponent>()
             .Where(e => transform.GetMapCoordinates(e.Owner).MapId == red.MapId).ToArray();
         Assert.That(grids, Has.Length.EqualTo(7 + Match.Field.Loaded.Count));
+        Assert.That(SEntMan.AllEntities<JetpackComponent>(), Is.Empty);
         foreach (var home in new[] { Match.Red, Match.Blue })
         {
             Assert.That(Server.System<DestructibleSystem>().TryGetDestroyedAt(home.Hub, out var threshold), Is.True);
             Assert.That(threshold!.Value.Int(), Is.EqualTo(health));
             var items = SEntMan.AllEntities<TransformComponent>().Where(e => e.Comp.ParentUid == home.Grid)
                 .Select(e => Prototype(e.Owner)).ToArray();
-            Assert.That(items.Count(id => id == "JetpackBlueFilled"), Is.EqualTo(kits));
-            Assert.That(items.Count(id => id == "Sledgehammer"), Is.EqualTo(kits));
+            Assert.That(items.Count(id => id == "Sledgehammer"), Is.EqualTo(sledgehammers));
             Assert.That(items.Count(id => id == "WeaponPistolMk58"), Is.EqualTo(pistols));
         }
         if (max <= 90)
@@ -175,6 +176,7 @@ public sealed class SpaceBlockTest : GameTest
             {
                 Assert.That(product.Cost, Is.InRange(1, stock.Capacity));
                 Assert.That(product.Count, Is.Positive);
+                Assert.That(SProtoMan.Index(product.Item).Components.ContainsKey("Jetpack"), Is.False);
                 if (product.Count > 1)
                     Assert.That(stacks.GetMaxCount(product.Item), Is.GreaterThanOrEqualTo(product.Count), product.Item.ToString());
             }
@@ -351,7 +353,7 @@ public sealed class SpaceBlockTest : GameTest
             Assert.That(launcher.Comp.Count, Is.Zero);
             var player = Local.Body!.Value;
             var salvage = new Queue<EntityUid>(gold.Where(e => e.Comp.Count >= 3).Select(e => e.Owner));
-            void Print(string id, string recipe, params string[] supplies)
+            LatheRecipePrototype Print(string id, string recipe, params string[] supplies)
             {
                 var machine = lathes.Single(e => Prototype(e.Owner) == "MoshpitSpaceBlock" + id).Owner;
                 Assert.That(machines.TryGetAvailableRecipes(machine, out var recipes), Is.True);
@@ -366,9 +368,13 @@ public sealed class SpaceBlockTest : GameTest
                 }
                 Assert.That(machines.TryAddToQueue(machine, design, 1), Is.True, recipe);
                 Assert.That(machines.TryStartProducing(machine), Is.True, recipe);
+                return design;
             }
             Print("Outfitter", "SpaceBlockBackpack", "MaterialCloth");
             Print("ToolLathe", "WeaponGrapplingGun", "SheetSteel", "SheetGlass", "IngotGold1");
+            var jetpack = Print("Protolathe", "SpaceBlockJetpack", "SheetPlasteel", "IngotGold1");
+            Assert.That(jetpack.Materials["Plasteel"], Is.EqualTo(400));
+            Assert.That(jetpack.Materials["Gold"], Is.EqualTo(200));
             Print("Armory", "GrenadeFrag", "SheetSteel", "SheetPlastic", "IngotGold1");
             Print("CircuitImprinter", "AutolatheMachineCircuitboard", "SheetSteel", "SheetGlass");
             var armory = lathes.Single(e => Prototype(e.Owner) == "MoshpitSpaceBlockArmory").Owner;
@@ -384,7 +390,7 @@ public sealed class SpaceBlockTest : GameTest
         {
             var output = SEntMan.AllEntities<TransformComponent>().Where(e => e.Comp.ParentUid == grid)
                 .Select(e => Prototype(e.Owner)).ToArray();
-            foreach (var item in new[] { "ClothingBackpack", "WeaponGrapplingGun", "GrenadeFrag", "GrenadeShrapnel", "AutolatheMachineCircuitboard" })
+            foreach (var item in new[] { "ClothingBackpack", "WeaponGrapplingGun", "MoshpitSpaceBlockJetpack", "GrenadeFrag", "GrenadeShrapnel", "AutolatheMachineCircuitboard" })
                 Assert.That(output, Does.Contain(item));
         });
     }
