@@ -125,6 +125,12 @@ The initial WizDen Content base is `18dc4e6fcb98a0a516689f82f49cdce027152806`. I
 the comparison because `BuildChecker` can reset the engine during a solution build. Restore the Moshpit pin
 with `git submodule update --init --recursive -- RobustToolbox`. A stock server needs its matching stock client.
 
+## Lobby
+
+`Content.Client/Lobby/LobbyState.cs` and `Content.Client/Lobby/UI/LobbyGui.xaml` omit the automatic daily
+playtime reminder under the ready button. Players can still check their playtime on demand. Leave the
+tracking manager, character statistics and round clock intact when merging lobby changes.
+
 ## Automatic construction
 
 All modes share the G catalogue, Quickbuild and the recent builds wheel. See the [menu notes](Content.Client/Construction/UI/MOSHPIT.md)
