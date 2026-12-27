@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using Content.IntegrationTests.Pair;
 using Content.Shared.CCVar;
+using Content.Tests;
 using Robust.UnitTesting;
 
 namespace Content.IntegrationTests;
@@ -103,11 +104,12 @@ public sealed class ContentPoolManager : PoolManager<TestPair>
 
         var shared = extraAssemblies
                 .Append(typeof(Shared.Entry.EntryPoint).Assembly)
+                .Append(MoshpitAssemblies.Shared)
                 .Append(typeof(PoolManager).Assembly)
                 .ToArray();
 
-        Startup([typeof(Client.Entry.EntryPoint).Assembly],
-            [typeof(Server.Entry.EntryPoint).Assembly],
+        Startup([typeof(Client.Entry.EntryPoint).Assembly, MoshpitAssemblies.Client],
+            [typeof(Server.Entry.EntryPoint).Assembly, MoshpitAssemblies.Server],
             shared);
     }
 }

@@ -25,7 +25,7 @@ public static class ClientPackaging
                 ArgumentList =
                 {
                     "build",
-                    Path.Combine("Content.Client", "Content.Client.csproj"),
+                    Path.Combine("Content.Moshpit.Client", "Content.Moshpit.Client.csproj"),
                     "-c", configuration,
                     "--nologo",
                     "/v:m",
@@ -83,7 +83,7 @@ public static class ClientPackaging
             inputPass,
             contentDir,
             "Content.Client",
-            new[] { "Content.Client", "Content.Shared", "Content.Shared.Database" },
+            ["Content.Client", "Content.Shared", "Content.Shared.Database", "Content.Moshpit.Client", "Content.Moshpit.Shared"],
             cancel: cancel);
 
         await RobustClientPackaging.WriteClientResources(

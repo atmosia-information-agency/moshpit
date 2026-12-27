@@ -47,6 +47,14 @@ Keep fork gameplay in downstream client, shared, and server code. Put contracts 
 fork code in a small common layer when the first such contract is needed. Keep mode-specific decisions out of
 upstream systems.
 
+`SpaceStation14.slnx` groups `Content.Moshpit.Client`, `Content.Moshpit.Shared`, and `Content.Moshpit.Server`
+under Moshpit so the IDE and solution builds see all three assemblies. Each references the corresponding WizDen
+project. Client and server also reference Moshpit Shared. The dependency direction lets us add rules without
+editing upstream gameplay. Development builds reuse the upstream `Program.cs` entry points and output directories
+so Robust discovers both sets of assemblies. Full release builds produce libraries for the engine to load.
+See the [packaging](Content.Packaging/MOSHPIT.md), [unit test](Content.Tests/MOSHPIT.md), and
+[integration test](Content.IntegrationTests/MOSHPIT.md) notes for hosts that list assemblies explicitly.
+
 Use existing events, component composition, and prototype inheritance where they fit. When a system lacks an
 extension point, prefer a small general-purpose hook with the behavior implemented downstream. A partial class
 can help when compiled into the same assembly. If adapting a subsystem would be harder to maintain than owning

@@ -13,6 +13,11 @@
   <Folder Name="/Build/">
     <File Path="Tools/generate_hashes.ps1" />
   </Folder>
+  <Folder Name="/Moshpit/">
+    <Project Path="Content.Moshpit.Client/Content.Moshpit.Client.csproj" />
+    <Project Path="Content.Moshpit.Server/Content.Moshpit.Server.csproj" />
+    <Project Path="Content.Moshpit.Shared/Content.Moshpit.Shared.csproj" />
+  </Folder>
   <Folder Name="/MSBuild/">
     <File Path="MSBuild/Content.props" />
   </Folder>

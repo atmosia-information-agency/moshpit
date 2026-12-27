@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../MSBuild/Content.props" />
+  <PropertyGroup>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <WarningsAsErrors>RA0032;nullable;CS8785</WarningsAsErrors>
+    <OutputPath>../bin/Content.Client/</OutputPath>
+    <OutputType Condition="'$(FullRelease)' != 'True'">Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Content.Client/Content.Client.csproj" />
+    <ProjectReference Include="../Content.Moshpit.Shared/Content.Moshpit.Shared.csproj" />
+    <Using Include="System" />
+    <Compile Include="../Content.Client/Program.cs" Link="Program.cs" Condition="'$(FullRelease)' != 'True'" />
+  </ItemGroup>
+  <Import Project="../RobustToolbox/Imports/Shared.props" />
+  <Import Project="../RobustToolbox/Imports/Client.props" />
+  <Import Project="../RobustToolbox/MSBuild/Robust.Properties.targets" />
+  <Import Project="../RobustToolbox/MSBuild/Robust.EntitySystemSubscriptionsGenerator.targets" />
+</Project>

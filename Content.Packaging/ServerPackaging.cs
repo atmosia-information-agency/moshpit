@@ -104,7 +104,7 @@ public static class ServerPackaging
                 ArgumentList =
                 {
                     "build",
-                    Path.Combine("Content.Server", "Content.Server.csproj"),
+                    Path.Combine("Content.Moshpit.Server", "Content.Moshpit.Server.csproj"),
                     "-c", configuration,
                     "--nologo",
                     "/v:m",
@@ -189,7 +189,7 @@ public static class ServerPackaging
         // Additional assemblies that need to be copied such as EFCore.
         var sourcePath = Path.Combine(contentDir, "bin", "Content.Server");
 
-        var deps = DepsHandler.Load(Path.Combine(sourcePath, "Content.Server.deps.json"));
+        var deps = DepsHandler.Load(Path.Combine(sourcePath, "Content.Moshpit.Server.deps.json"));
 
         var contentAssemblies = GetContentAssemblyNamesToCopy(deps);
 
@@ -226,7 +226,7 @@ public static class ServerPackaging
     // This returns both content assemblies (e.g. Content.Server.dll) and dependencies (e.g. Npgsql)
     private static IEnumerable<string> GetContentAssemblyNamesToCopy(DepsHandler deps)
     {
-        var depsContent = deps.RecursiveGetLibrariesFrom("Content.Server").SelectMany(GetLibraryNames);
+        var depsContent = deps.RecursiveGetLibrariesFrom("Content.Moshpit.Server").SelectMany(GetLibraryNames);
         var depsRobust = deps.RecursiveGetLibrariesFrom("Robust.Server").SelectMany(GetLibraryNames);
 
         var depsContentExclusive = depsContent.Except(depsRobust).ToHashSet();

@@ -1,5 +1,6 @@
 using Content.Client.IoC;
 using Content.Client.Parallax.Managers;
+using Content.Tests;
 using Robust.Client;
 using Robust.Shared.Configuration;
 using Robust.Shared.ContentPack;
@@ -27,7 +28,9 @@ public sealed class SandboxTest
             ContentAssemblies = new[]
             {
                 typeof(Shared.Entry.EntryPoint).Assembly,
-                typeof(Client.Entry.EntryPoint).Assembly
+                MoshpitAssemblies.Shared,
+                typeof(Client.Entry.EntryPoint).Assembly,
+                MoshpitAssemblies.Client
             },
             Options = new GameControllerOptions { LoadConfigAndUserData = false }
         };
@@ -48,7 +51,7 @@ public sealed class SandboxTest
 
         using var client = new RobustIntegrationTest.ClientIntegrationInstance(options);
         await client.WaitIdleAsync();
-        await client.CheckSandboxed(typeof(Client.Entry.EntryPoint).Assembly);
-        await client.CheckSandboxed(typeof(Shared.IoC.SharedContentIoC).Assembly);
+        foreach (var assembly in options.ContentAssemblies)
+            await client.CheckSandboxed(assembly);
     }
 }

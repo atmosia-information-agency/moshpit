@@ -31,16 +31,19 @@ namespace Content.Tests
         {
             var l = new List<Assembly>
             {
-                typeof(Content.Shared.Entry.EntryPoint).Assembly
+                typeof(Content.Shared.Entry.EntryPoint).Assembly,
+                MoshpitAssemblies.Shared
             };
 
             if (Project == UnitTestProject.Server)
             {
                 l.Add(typeof(EntryPoint).Assembly);
+                l.Add(MoshpitAssemblies.Server);
             }
             else if (Project == UnitTestProject.Client)
             {
                 l.Add(typeof(Content.Client.Entry.EntryPoint).Assembly);
+                l.Add(MoshpitAssemblies.Client);
             }
 
             l.Add(typeof(ContentUnitTest).Assembly);
