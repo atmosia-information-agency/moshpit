@@ -30,6 +30,8 @@ spaceblock-integrity = { $team }  ·  Hub { $percent }%
 spaceblock-welcome = Press X then Z to read the guide in your other hand. Your second pocket holds a scanner. Hold left click and sweep to find wrecks and the other base.
 spaceblock-guide =
     {"["}bold]SPACEBLOCK  /  Field guide[/bold]
+    {"["}bold]Drag-click[/bold] outside combat mode. Hold the left mouse button and drag to build bridges with rods, lay floor tiles, or sweep with your scanner.
+
     Break the enemy hub with a wielded sledgehammer to stop respawns. Finish the survivors or hold your hub for two minutes. Critical players cannot keep a team in play alone.
 
     If both hubs fall, eliminate the other team or have more survivors after five minutes. Ties go to the higher total value of survivors and their gear, then a coin toss. Once eliminated, you can spectate freely.
