@@ -49,7 +49,14 @@ public abstract partial class SharedToolSystem : EntitySystem
     private void OnDoAfter(EntityUid uid, ToolComponent tool, ToolDoAfterEvent args)
     {
         if (!args.Cancelled)
-            PlayToolSound(uid, tool, args.User);
+        {
+            // Instant actions complete before the do-after can replicate. For server-driven
+            // construction the builder has no local event to predict, so include them once.
+            if (args.Args.Delay > TimeSpan.Zero)
+                PlayToolSound(uid, tool, args.User);
+            else if (_net.IsServer)
+                _audioSystem.PlayPvs(tool.UseSound, uid);
+        }
 
         var ev = args.WrappedEvent;
         ev.DoAfter = args.DoAfter;

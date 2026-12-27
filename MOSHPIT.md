@@ -131,6 +131,17 @@ with `git submodule update --init --recursive -- RobustToolbox`. A stock server 
 playtime reminder under the ready button. Players can still check their playtime on demand. Leave the
 tracking manager, character statistics and round clock intact when merging lobby changes.
 
+## Sound playback
+
+`Content.Client/Audio/ContentAudioSystem.LobbyMusic.cs` retains the playlist even if the player joins with
+music disabled. On playback add only the slider gain to the base volume so the initial level matches a
+live slider update. The restart cue and `Content.Shared/Movement/Systems/SharedMoverController.cs` footsteps
+also apply their base volume once. Recheck the distinction between `AddVolume` and `WithVolume` on merge.
+
+`Content.Shared/Tools/Systems/SharedToolSystem.cs` plays zero-delay tool completions on the server for
+all nearby listeners. The builder would otherwise miss the sound because instant actions never enter the
+replicated do-after list. Timed actions still predict locally and exclude the builder from the server copy.
+
 ## Automatic construction
 
 All modes share the G catalogue, Quickbuild and the recent builds wheel. See the [menu notes](Content.Client/Construction/UI/MOSHPIT.md)

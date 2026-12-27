@@ -108,7 +108,7 @@ public sealed partial class ContentAudioSystem
         {
             _audio.SetVolume(
                 _lobbySoundtrackInfo.MusicStreamEntityUid,
-                _lobbySoundtrackParams.Volume + SharedAudioSystem.GainToVolume(_configManager.GetCVar(CCVars.LobbyMusicVolume))
+                _lobbySoundtrackParams.Volume + SharedAudioSystem.GainToVolume(volume)
             );
         }
     }
@@ -138,38 +138,18 @@ public sealed partial class ContentAudioSystem
         }
 
         EndLobbyMusic();
-        StartLobbyMusic(playlistChangedEvent.Playlist);
+        // A player joining with music disabled can enable it later without rejoining.
+        _lobbyPlaylist = playlist;
+        StartLobbyMusic();
     }
 
-    /// <summary>
-    /// Re-starts playing lobby music from playlist, last sent from server. if there is currently none - does nothing.
-    /// </summary>
     private void StartLobbyMusic()
     {
-        if (_lobbyPlaylist == null || _lobbyPlaylist.Length == 0)
-        {
-            return;
-        }
-
-        StartLobbyMusic(_lobbyPlaylist);
-    }
-
-    /// <summary>
-    /// Starts playing lobby music from playlist. If playlist is empty, or lobby music setting is turned off - does nothing.
-    /// </summary>
-    /// <param name="playlist">Array of soundtrack filenames for lobby playlist.</param>
-    private void StartLobbyMusic(string[] playlist)
-    {
-        if (_lobbySoundtrackInfo != null || !_configManager.GetCVar(CCVars.LobbyMusicEnabled))
+        if (_lobbySoundtrackInfo != null || _lobbyPlaylist is not { Length: > 0 } ||
+            !_configManager.GetCVar(CCVars.LobbyMusicEnabled))
             return;
 
-        _lobbyPlaylist = playlist;
-        if (_lobbyPlaylist.Length == 0)
-        {
-            return;
-        }
-
-        PlaySoundtrack(playlist[0]);
+        PlaySoundtrack(_lobbyPlaylist[0]);
     }
 
     private void PlaySoundtrack(string soundtrackFilename)
@@ -183,7 +163,7 @@ public sealed partial class ContentAudioSystem
             soundtrackFilename,
             Filter.Local(),
             false,
-            _lobbySoundtrackParams.AddVolume(_lobbySoundtrackParams.Volume + SharedAudioSystem.GainToVolume(_configManager.GetCVar(CCVars.LobbyMusicVolume)))
+            _lobbySoundtrackParams.AddVolume(SharedAudioSystem.GainToVolume(_configManager.GetCVar(CCVars.LobbyMusicVolume)))
         );
         if (playResult == null)
         {
@@ -228,7 +208,7 @@ public sealed partial class ContentAudioSystem
             file,
             Filter.Local(),
             false,
-            _roundEndSoundEffectParams.AddVolume(_roundEndSoundEffectParams.Volume + SharedAudioSystem.GainToVolume(_configManager.GetCVar(CCVars.LobbyMusicVolume)))
+            _roundEndSoundEffectParams.AddVolume(SharedAudioSystem.GainToVolume(_configManager.GetCVar(CCVars.LobbyMusicVolume)))
         )?.Entity;
     }
 

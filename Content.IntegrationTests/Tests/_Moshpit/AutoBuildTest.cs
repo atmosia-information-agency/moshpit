@@ -19,6 +19,7 @@ using Content.Shared.Tools.Systems;
 using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Verbs;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -303,6 +304,13 @@ public sealed class AutoBuildTest : InteractionTest
         await PressKey(ContentKeyFunctions.OpenCraftingMenu);
         await ClickControl<ConstructionMenu>("CompactButton");
         var wheel = GetWindow<RecentBuildsWindow>();
+        var sounds = new List<string>();
+        void OnInitialized(Entity<MetaDataComponent> entity)
+        {
+            if (CEntMan.TryGetComponent<AudioComponent>(entity.Owner, out var sound))
+                sounds.Add(sound.FileName);
+        }
+        await Client.WaitPost(() => CEntMan.EntityInitialized += OnInitialized);
         await Place("Computer");
         await RunSeconds(5);
         await Server.WaitAssertion(() =>
@@ -326,6 +334,9 @@ public sealed class AutoBuildTest : InteractionTest
         await ClickControl<RecentBuildsWindow>("ExpandButton");
         await PressKey(ContentKeyFunctions.OpenCraftingMenu);
         await RunSeconds(4);
+        await Client.WaitPost(() => CEntMan.EntityInitialized -= OnInitialized);
+        Assert.That(sounds.Count(path => path == "/Audio/Items/ratchet.ogg"), Is.EqualTo(1));
+        Assert.That(sounds.Count(path => path is "/Audio/Items/screwdriver.ogg" or "/Audio/Items/screwdriver2.ogg"), Is.EqualTo(cancel ? 0 : 2));
         await Server.WaitAssertion(() =>
         {
             Assert.That(Stored(board), Is.EqualTo(cancel));
