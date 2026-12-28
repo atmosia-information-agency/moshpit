@@ -33,9 +33,27 @@ public sealed partial class BuildInventorySystem : EntitySystem
 
     private bool Live(EntityUid uid) => !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid);
 
-    private bool IsItem(EntityUid user, EntityUid item) =>
-        Live(item) && HasComp<ItemComponent>(item) && !HasComp<VirtualItemComponent>(item) &&
-        !HasComp<StorageComponent>(item) && !HasComp<ActorComponent>(item) && _actions.CanInteract(user, item);
+    private bool IsItem(EntityUid user, EntityUid item)
+    {
+        if (!Live(item) || !HasComp<ItemComponent>(item) || HasComp<VirtualItemComponent>(item) ||
+            HasComp<ActorComponent>(item) || !_actions.CanInteract(user, item))
+            return false;
+
+        // Recipes can consume the container itself (e.g. a medkit). Recheck emptiness at commit
+        // so anything put inside during the build is never deleted with the ingredient.
+        return !TryComp<StorageComponent>(item, out var storage) ||
+               storage.Container is { Count: 0 } && CanAccessStorage(item, storage);
+    }
+
+    private bool CanAccessStorage(EntityUid bag, StorageComponent storage)
+    {
+        if (!storage.ShowVerb || !_ui.HasUi(bag, StorageComponent.StorageUiKey.Key) || _locks.IsLocked(bag))
+            return false;
+
+        var attempt = new StorageInteractAttemptEvent(Silent: true);
+        RaiseLocalEvent(bag, ref attempt);
+        return !attempt.Cancelled;
+    }
 
     // Only descend through ordinary, user-accessible storage, never arbitrary entity containers.
     private IEnumerable<Entity<StorageComponent>> CarriedStorage(EntityUid user)
@@ -51,14 +69,7 @@ public sealed partial class BuildInventorySystem : EntitySystem
         {
             var bag = bags[i];
             if (!Live(bag) || HasComp<ActorComponent>(bag) || !TryComp<StorageComponent>(bag, out var storage) ||
-                !storage.ShowVerb || storage.Container == null ||
-                !_ui.HasUi(bag, StorageComponent.StorageUiKey.Key) || _locks.IsLocked(bag) ||
-                !_actions.CanInteract(user, bag))
-                continue;
-
-            var attempt = new StorageInteractAttemptEvent(Silent: true);
-            RaiseLocalEvent(bag, ref attempt);
-            if (attempt.Cancelled)
+                storage.Container == null || !_actions.CanInteract(user, bag) || !CanAccessStorage(bag, storage))
                 continue;
 
             yield return (bag, storage);

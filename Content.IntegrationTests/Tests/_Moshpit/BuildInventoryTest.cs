@@ -69,6 +69,27 @@ public sealed class BuildInventoryTest : InteractionTest
     }
 
     [Test, RunOnSide(Side.Server)]
+    public void StorageIngredientsMustBeLooseEmptyAndAccessible()
+    {
+        var build = Server.System<BuildInventorySystem>();
+        var bag = Create("ClothingBackpack");
+        Assert.That(Server.System<InventorySystem>().TryEquip(SPlayer, bag, "back"));
+        Assert.That(build.Items(SPlayer), Is.Empty);
+
+        var kit = Create("MedkitCombat");
+        var storage = Server.System<SharedStorageSystem>();
+        Assert.That(storage.Insert(bag, kit, out _));
+        Assert.That(build.Items(SPlayer), Is.EqualTo(new[] { kit }));
+        SEntMan.AddComponent<LockComponent>(kit);
+        Assert.That(build.Items(SPlayer), Is.Empty);
+        SEntMan.RemoveComponent<LockComponent>(kit);
+
+        var gauze = Create("Gauze1");
+        Assert.That(storage.Insert(kit, gauze, out _));
+        Assert.That(build.Items(SPlayer), Is.EqualTo(new[] { gauze }));
+    }
+
+    [Test, RunOnSide(Side.Server)]
     public void ConsolidateCarriedStacksOnly()
     {
         var build = Server.System<BuildInventorySystem>();

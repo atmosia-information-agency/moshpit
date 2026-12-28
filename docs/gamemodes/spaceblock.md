@@ -113,6 +113,9 @@ The queue appears for timed work, waits, part choices and multiple jobs. Use **C
 Turn Quickbuild off to plan ghosts and work by hand.
 
 Materials come from your hands, pockets and accessible carried storage. Keep one hand free for tools.
+If the recipe uses a container, empty it first. For example, Quickbuild can use an empty combat medkit
+in your hand or backpack to make a medibot. Keep it empty until assembly finishes.
+
 You still need the right tools, fuel, boards and parts. Select a part when prompted. Even a single circuit
 board needs confirmation. Closing the picker leaves the board in your inventory. Once the first stage is
 built, the recipe appears in the recent builds wheel even if you run out of supplies later. After resupplying,

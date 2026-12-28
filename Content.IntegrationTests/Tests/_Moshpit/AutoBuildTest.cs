@@ -25,6 +25,7 @@ using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Verbs;
 using Robust.Shared.Audio.Components;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -69,6 +70,58 @@ public sealed class AutoBuildTest : InteractionTest
             CConSys.QuickBuild = true;
             CConSys.SpawnGhost(CProtoMan.Index<ConstructionPrototype>(id), CEntMan.GetCoordinates(TargetCoords), Direction.South);
             Assert.That(CEntMan.AllEntities<ConstructionGhostComponent>().Any(), Is.True);
+        });
+    }
+
+    [TestCase(true, false)]
+    [TestCase(false, false)]
+    [TestCase(true, true)]
+    public async Task MedibotWithCombatKit(bool held, bool fillDuringBuild)
+    {
+        EntityUid kit = default;
+        EntityUid medicine = default;
+        EntityUid[] parts = [];
+        await Server.WaitAssertion(() =>
+        {
+            kit = held ? Create("MedkitCombatFilled") : Store("MedkitCombat");
+            if (held)
+            {
+                Server.System<SharedContainerSystem>().EmptyContainer(SComp<StorageComponent>(kit).Container);
+                Assert.That(HandSys.TryPickup(SPlayer, kit));
+            }
+            parts = [kit, Store("HandheldHealthAnalyzer"), Store("ProximitySensor"), Store("LeftArmBorg")];
+        });
+        await Client.WaitPost(() =>
+        {
+            CConSys.QuickBuild = true;
+            CConSys.TryStartItemConstruction("medibot");
+        });
+        await RunSeconds(1);
+        await Client.WaitAssertion(() => Assert.That(UiMan.WindowRoot.Children.Any(c => c.Name == "QuickBuildStatus")));
+
+        if (fillDuringBuild)
+        {
+            await Server.WaitAssertion(() =>
+            {
+                medicine = Create("Gauze1");
+                Assert.That(Server.System<SharedStorageSystem>().Insert(kit, medicine, out _));
+            });
+        }
+
+        await RunSeconds(6);
+        await Client.WaitAssertion(() => Assert.That(UiMan.WindowRoot.Children.Any(c => c.Name == "QuickBuildStatus"), Is.False));
+        await Server.WaitAssertion(() =>
+        {
+            if (fillDuringBuild)
+            {
+                Assert.That(Built("MobMedibot"), Is.Empty);
+                Assert.That(parts.All(id => SEntMan.EntityExists(id)));
+                Assert.That(SComp<StorageComponent>(kit).StoredItems.ContainsKey(medicine));
+                return;
+            }
+
+            Assert.That(Built("MobMedibot"), Has.Length.EqualTo(1));
+            Assert.That(parts.Any(id => SEntMan.EntityExists(id)), Is.False);
         });
     }
 
