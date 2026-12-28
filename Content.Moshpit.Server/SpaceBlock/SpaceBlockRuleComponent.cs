@@ -26,7 +26,6 @@ public sealed partial class SpaceBlockRuleComponent : Component
     public readonly SpaceBlockBase Red = new();
     public readonly SpaceBlockBase Blue = new();
     public readonly Dictionary<NetUserId, SpaceBlockMember> Members = new();
-    public readonly Dictionary<NetUserId, EntityUid> Cameras = new();
     public TimeSpan? Deadline;
     public SpaceBlockResult? Result;
     public string? TimeoutSummary;

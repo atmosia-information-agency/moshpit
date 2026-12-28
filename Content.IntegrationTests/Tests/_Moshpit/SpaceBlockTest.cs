@@ -68,6 +68,7 @@ public sealed partial class SpaceBlockTest : GameTest
     public override PoolSettings PoolSettings => new() { InLobby = true, Dirty = true, Map = "" };
 
     private SpaceBlockWrecksComponent Sites => SEntMan.AllEntities<SpaceBlockWrecksComponent>().Single().Comp;
+    private SpaceBlockSpectatorsComponent Spectators => SEntMan.AllEntities<SpaceBlockSpectatorsComponent>().Single().Comp;
     private SpaceBlockRuleComponent Match => SEntMan.AllEntities<SpaceBlockRuleComponent>().Single().Comp;
     private SpaceBlockMember Local => Match.Members[Pair.Player!.UserId];
     private SpaceBlockMember Enemy => Match.Members.Values.Single(m => m.Team != Local.Team);
@@ -835,7 +836,7 @@ public sealed partial class SpaceBlockTest : GameTest
         {
             Assert.That(Server.System<MobStateSystem>().IsDead(first), Is.True);
             var waiting = Match.Members.Single(p => p.Value.RespawnAt != null);
-            Assert.That(SEntMan.HasComponent<GhostComponent>(Match.Cameras[waiting.Key]), Is.False);
+            Assert.That(SEntMan.HasComponent<GhostComponent>(Spectators.Cameras[waiting.Key]), Is.False);
             var team = Match.Members.Values.Single(m => m.Body == last).Team;
             Assert.That(Hit(Match.Base(team).Hub, Local.Body!.Value, 1800), Is.True);
             if (bothHubsLost)
@@ -846,8 +847,8 @@ public sealed partial class SpaceBlockTest : GameTest
         {
             Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
             Assert.That(Match.Members.Values.All(m => m.RespawnAt == null), Is.True);
-            eliminated = others.Single(session => session.UserId == Match.Cameras.Keys.Single());
-            var ghost = Match.Cameras.Values.Single();
+            eliminated = others.Single(session => session.UserId == Spectators.Cameras.Keys.Single());
+            var ghost = Spectators.Cameras.Values.Single();
             Assert.That(SEntMan.HasComponent<GhostComponent>(ghost), Is.True);
             Assert.That(SComp<SpaceBlockStatusComponent>(ghost).Deadline, Is.EqualTo(Match.Deadline));
         });
@@ -858,7 +859,7 @@ public sealed partial class SpaceBlockTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(Server.System<GhostSystem>().CanGhostWarp(returning, out var ghost), Is.True);
-            Assert.That(Match.Cameras[returning.UserId], Is.EqualTo(ghost));
+            Assert.That(Spectators.Cameras[returning.UserId], Is.EqualTo(ghost));
             Assert.That(SComp<SpaceBlockPlayerComponent>(ghost).Watching, Is.True);
             Assert.That(Hit(last, Local.Body!.Value, 250), Is.True);
         });

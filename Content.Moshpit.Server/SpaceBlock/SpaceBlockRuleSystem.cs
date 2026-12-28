@@ -27,6 +27,7 @@ namespace Content.Moshpit.Server.SpaceBlock;
 
 public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRuleComponent>
 {
+    [Dependency] private SpaceBlockStatusSystem _status = default!;
     [Dependency] private SpaceBlockExposureSystem _exposure = default!;
     [Dependency] private DestructibleSystem _destructible = default!;
     [Dependency] private DamageableSystem _damage = default!;
@@ -122,7 +123,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         foreach (var member in match.Members.Values)
         {
             if (member.Team == hub.Comp.Team && member.Body is { } body && !Gone(body))
-                UpdateStatus(match, body);
+                _status.Refresh(match, body);
         }
     }
 
@@ -153,7 +154,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
                 if (!Gone(body) && !_mobs.IsDead(body))
                     _exposure.Apply(body);
                 if (Gone(body) || _mobs.IsDead(body))
-                    OnDeath(match, id, member);
+                    OnDeath((uid, match), id, member);
             }
 
             if (member.Body == null)
@@ -168,7 +169,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
                 continue;
 
             if (changed)
-                UpdateStatus(match, living);
+                _status.Refresh(match, living);
             if (!match.JoiningClosed || !IsSurvivor(member, living))
                 continue;
             if (member.Team == SpaceBlockTeam.Red)
@@ -177,7 +178,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
                 blueAlive++;
         }
 
-        UpdateCameras(match);
+        _spectators.Refresh((uid, match));
         if (!match.JoiningClosed)
             return;
 

@@ -2,7 +2,9 @@
 using System.Linq;
 using Content.Client.Guidebook.Controls;
 using Content.Moshpit.Client.SpaceBlock;
+using Content.Moshpit.Server.Spectating;
 using Content.Moshpit.Shared.SpaceBlock;
+using Content.Server.Ghost;
 using Content.Server.GameTicking;
 using Content.Shared.Ghost.Components;
 using Robust.Client.UserInterface;
@@ -14,6 +16,48 @@ namespace Content.IntegrationTests.Tests.Moshpit;
 
 public sealed partial class SpaceBlockTest
 {
+    [Test]
+    public async Task ObserverRecoversAfterTargetDeletion()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var player = Pair.Player!;
+        var other = await Server.AddDummySession();
+        await Pair.RunUntilSynced();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReady(other, true);
+            ticker.StartRound();
+        });
+        await Pair.RunTicksSync(10);
+        await Server.WaitPost(() => ticker.JoinAsObserver(player));
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            var camera = player.AttachedEntity!.Value;
+            var target = Match.Members[other.UserId].Body!.Value;
+            Assert.That(SComp<TransformComponent>(camera).ParentUid, Is.EqualTo(target));
+            Assert.That(SComp<SpaceBlockStatusComponent>(camera).Music, Is.EqualTo(Schedule.Current));
+            SEntMan.DeleteEntity(target);
+        });
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            var camera = player.AttachedEntity!.Value;
+            Assert.That(SEntMan.HasComponent<SpectatorCameraComponent>(camera), Is.True);
+            Assert.That(SComp<TransformComponent>(camera).ParentUid, Is.EqualTo(Match.Red.Grid));
+            Assert.That(Server.System<GhostSystem>().CanGhostWarp(player, out _), Is.False);
+            Match.Members[other.UserId].RespawnAt = TimeSpan.Zero;
+        });
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            var camera = player.AttachedEntity!.Value;
+            Assert.That(SComp<TransformComponent>(camera).ParentUid, Is.EqualTo(Match.Members[other.UserId].Body));
+            Assert.That(SEntMan.Count<SpectatorCameraComponent>(), Is.EqualTo(1));
+        });
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public async Task SpawnAfterObserverRespawn(bool adminGhost)
@@ -57,7 +101,7 @@ public sealed partial class SpaceBlockTest
         {
             Assert.That(player.AttachedEntity, Is.Not.Null);
             Assert.That(player.AttachedEntity, Is.EqualTo(Local.Body));
-            Assert.That(Match.Cameras.ContainsKey(player.UserId), Is.False);
+            Assert.That(Spectators.Cameras.ContainsKey(player.UserId), Is.False);
             Assert.That(SEntMan.EntityExists(camera), Is.False);
         });
         await Client.WaitAssertion(() =>

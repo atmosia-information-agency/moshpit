@@ -1,15 +1,12 @@
 using System;
-using System.Numerics;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
 using Content.Server.GameTicking;
-using Content.Server.Ghost;
 using Content.Server.Mind;
 using Content.Shared.Actions;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.GameTicking;
-using Content.Shared.Ghost.Components;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition.Components;
@@ -33,7 +30,7 @@ public sealed partial class SpaceBlockRuleSystem
     [Dependency] private SpaceBlockHubSystem _hubs = default!;
     [Dependency] private ISharedPlayerManager _players = default!;
     [Dependency] private SharedActionsSystem _playerActions = default!;
-    [Dependency] private GhostSystem _ghosts = default!;
+    [Dependency] private SpaceBlockSpectatorSystem _spectators = default!;
     [Dependency] private MindSystem _mind = default!;
     [Dependency] private MovementSpeedModifierSystem _movementSpeed = default!;
     [Dependency] private StationSpawningSystem _spawning = default!;
@@ -46,8 +43,6 @@ public sealed partial class SpaceBlockRuleSystem
         SubscribeLocalEvent<RulePlayerSpawningEvent>(OnStartSpawning);
         SubscribeLocalEvent<PlayerBeforeSpawnEvent>(OnLateJoin);
         SubscribeLocalEvent<RefreshLateJoinAllowedEvent>(OnRefreshLateJoin);
-        SubscribeLocalEvent<PlayerAttachedEvent>(OnObserver);
-        SubscribeLocalEvent<PlayerJoinedLobbyEvent>(OnJoinedLobby);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, ToggleSpaceBlockEdgeGuardEvent>(OnToggleEdgeGuard);
     }
 
@@ -136,7 +131,7 @@ public sealed partial class SpaceBlockRuleSystem
             return;
 
         args.Handled = true;
-        if (match.Members.ContainsKey(args.Player.UserId) || match.Cameras.ContainsKey(args.Player.UserId))
+        if (match.Members.ContainsKey(args.Player.UserId) || _spectators.IsWatching(args.Player.UserId))
             return;
 
         // The lobby update can lag the destruction event by a tick.
@@ -185,15 +180,13 @@ public sealed partial class SpaceBlockRuleSystem
         var guard = _playerActions.AddAction(mob, EdgeGuardAction);
         _playerActions.SetToggled(guard, member.EdgeGuard);
         _factions.AddFaction(mob, TeamFaction(member.Team));
-        UpdateStatus(match, mob);
+        _status.Refresh(match, mob);
 
         // Keep one mind per player across lives. The old body and its inventory stay in the world.
         var mind = _mind.GetOrCreateMind(id);
         mind.Comp.CharacterName = member.Profile.Name;
         mind.Comp.PreventGhosting = true;
         _mind.TransferTo(mind.Owner, mob);
-        if (match.Cameras.Remove(id, out var camera) && !Gone(camera))
-            QueueDel(camera);
     }
 
     private void OnToggleEdgeGuard(Entity<SpaceBlockPlayerComponent> player, ref ToggleSpaceBlockEdgeGuardEvent args)
@@ -209,119 +202,12 @@ public sealed partial class SpaceBlockRuleSystem
         args.Handled = true;
     }
 
-    private void OnDeath(SpaceBlockRuleComponent match, NetUserId id, SpaceBlockMember member)
+    private void OnDeath(Entity<SpaceBlockRuleComponent> match, NetUserId id, SpaceBlockMember member)
     {
         member.Body = null;
-        var home = match.Base(member.Team);
+        var home = match.Comp.Base(member.Team);
         if (!home.Lost)
-            member.RespawnAt = Timing.CurTime + match.RespawnDelay / Comp<SpaceBlockHubComponent>(home.Hub).Rate;
-        match.Cameras.TryAdd(id, EntityUid.Invalid);
-    }
-
-    private void OnJoinedLobby(PlayerJoinedLobbyEvent args)
-    {
-        // Admin respawn wipes the observer's mind. A stale camera would consume the next
-        // late join without attaching the session to anything. Keep team respawns intact.
-        var id = args.PlayerSession.UserId;
-        if (ActiveMatch() is { } match && !match.Members.ContainsKey(id) &&
-            match.Cameras.Remove(id, out var camera) && !Gone(camera))
-            QueueDel(camera);
-    }
-
-    private void OnObserver(PlayerAttachedEvent args)
-    {
-        // Route engine-created observers through the same spectator rules as deaths.
-        if (GameTicker.RunLevel == GameRunLevel.InRound && HasComp<GhostComponent>(args.Entity) && ActiveMatch() is { } match)
-            match.Cameras.TryAdd(args.Player.UserId, EntityUid.Invalid);
-    }
-
-    private void UpdateCameras(SpaceBlockRuleComponent match)
-    {
-        foreach (var (id, current) in match.Cameras)
-        {
-            match.Members.TryGetValue(id, out var member);
-            var free = member != null && match.Base(member.Team).Lost;
-            if (Gone(current) || free && !HasComp<GhostComponent>(current))
-            {
-                if (CreateCamera(match, id, member, free) is not { } camera)
-                    continue;
-                if (!Gone(current))
-                    QueueDel(current);
-
-                match.Cameras[id] = camera;
-                var status = EnsureComp<SpaceBlockPlayerComponent>(camera);
-                status.Team = member?.Team;
-                status.Watching = true;
-                UpdateStatus(match, camera, member?.RespawnAt);
-                continue;
-            }
-
-            var view = Comp<SpaceBlockStatusComponent>(current);
-            var changed = view.RedLost != match.Red.Lost || view.BlueLost != match.Blue.Lost;
-            if (changed || view.RespawnAt != member?.RespawnAt)
-                UpdateStatus(match, current, member?.RespawnAt);
-            if (free)
-                continue;
-
-            var parent = Transform(current).ParentUid;
-            // A spectator can be waiting at the hub during a wipe. Only move when a target is available.
-            var waiting = member == null && parent == match.Red.Grid;
-            var targetDied = HasComp<SpaceBlockPlayerComponent>(parent) && _mobs.IsDead(parent);
-            if (!changed && !waiting && !targetDied)
-                continue;
-
-            var destination = CameraPosition(match, member);
-            if (parent != destination.EntityId)
-                _transform.SetCoordinates(current, destination);
-        }
-    }
-
-    private EntityUid? CreateCamera(SpaceBlockRuleComponent match, NetUserId id, SpaceBlockMember? member, bool free)
-    {
-        if (!_mind.TryGetMind(id, out var mindId, out var mind))
-            return null;
-
-        if (free)
-        {
-            // Detached ghosts are deleted. On reconnect the ticker may already have supplied a new one.
-            if (member?.ReconnectUntil != null)
-                return null;
-            if (mind.OwnedEntity is { } ghost && !Gone(ghost) && HasComp<GhostComponent>(ghost))
-                return ghost;
-
-            return _ghosts.SpawnGhost((mindId.Value, mind), CameraPosition(match, member));
-        }
-
-        var camera = SpawnAttachedTo("MoshpitSpaceBlockCamera", CameraPosition(match, member));
-        mind.PreventGhosting = true;
-        _mind.TransferTo(mindId.Value, camera);
-        return camera;
-    }
-
-    private EntityCoordinates CameraPosition(SpaceBlockRuleComponent match, SpaceBlockMember? member)
-    {
-        var home = match.Base(member?.Team ?? SpaceBlockTeam.Red);
-        if (member == null)
-        {
-            foreach (var other in match.Members.Values)
-            {
-                if (other.Body is { } body)
-                    return new EntityCoordinates(body, Vector2.Zero);
-            }
-        }
-
-        return new EntityCoordinates(home.Grid, home.HubPosition);
-    }
-
-    private void UpdateStatus(SpaceBlockRuleComponent match, EntityUid uid, TimeSpan? respawnAt = null)
-    {
-        var status = EnsureComp<SpaceBlockStatusComponent>(uid);
-        if (Comp<SpaceBlockPlayerComponent>(uid).Team is { } team)
-            status.HomeIntegrity = match.Base(team).Integrity;
-        status.RedLost = match.Red.Lost;
-        status.BlueLost = match.Blue.Lost;
-        status.Deadline = match.Deadline;
-        status.RespawnAt = respawnAt;
-        Dirty(uid, status);
+            member.RespawnAt = Timing.CurTime + match.Comp.RespawnDelay / Comp<SpaceBlockHubComponent>(home.Hub).Rate;
+        _spectators.Begin(match.Owner, id);
     }
 }

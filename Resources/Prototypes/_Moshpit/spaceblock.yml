@@ -20,6 +20,7 @@
     respawnDelay: 12
     lastStand: 120
     suddenDeath: 300
+  - type: SpaceBlockSpectators
   - type: SpaceBlockMusic
   - type: SpaceBlockWrecks
     loot:
@@ -193,17 +194,6 @@
     head: ClothingHeadHatHardhatBlue
     pocket1: Crowbar
     pocket2: MoshpitSpaceBlockScanner
-
-# Fixed viewpoint for pending respawns and unaffiliated spectators.
-- type: entity
-  id: MoshpitSpaceBlockCamera
-  name: SpaceBlock spectator
-  categories: [ HideSpawnMenu ]
-  save: false
-  components:
-  - type: Eye
-  - type: MindContainer
-    ghostOnShutdown: false
 
 # At full size, 300 crowbar hits, 55 wielded sledgehammer hits or 600 standard pistol rounds.
 - type: damageModifierSet
