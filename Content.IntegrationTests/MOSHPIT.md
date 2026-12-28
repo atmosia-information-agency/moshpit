@@ -7,6 +7,11 @@ keeps the integration hosts and YAML linter aware of downstream components when 
 `Tests/Utility/SandboxTest.cs` loads and checks every client and shared assembly in its list so restrictions
 apply to the same Moshpit code the stock client receives. Keep `Content.Tests/MoshpitAssemblies.cs` in sync.
 
+`Pair/TestPair.Recycle.cs` clears the next round's preset before restarting a reused server. The ticker
+normally retains that selection between rounds. Without the reset, a station test following a SpaceBlock
+test can start the arena instead of its requested station. Clear it while the ticker is active because
+the dummy ticker ignores preset changes.
+
 `Tests/_Moshpit/ButtonRaceTest.cs` runs a win, a timeout and another win on one connected pair. It checks reach,
 replication, result windows and round cleanup. The test moves the runner next to the button for a winning press
 and shortens the deadline for the timeout. Walking the actual course remains a playtest.

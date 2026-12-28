@@ -6,6 +6,7 @@ using Content.Client.Lobby;
 using Content.Server.GameTicking;
 using Content.Shared.CCVar;
 using Content.Shared.GameTicking;
+using Content.Shared.GameTicking.Prototypes;
 using Content.Shared.Mind;
 using Content.Shared.Mind.Components;
 using Content.Shared.Preferences;
@@ -149,6 +150,13 @@ public sealed partial class TestPair
         var gameTicker = Server.System<ServerGameTicker>();
         await testOut.WriteLineAsync($"Recycling: {Watch.Elapsed.TotalMilliseconds} ms: Resetting round.");
 
+        void RestartForNextTest()
+        {
+            // RestartRound clears CurrentPreset but keeps the next round's Preset. A fresh test pair has none.
+            gameTicker.SetGamePreset((GamePresetPrototype?)null);
+            gameTicker.RestartRound();
+        }
+
         if (settings.DummyTicker)
         {
             await Server.WaitPost(() =>
@@ -160,7 +168,7 @@ public sealed partial class TestPair
                     // cleanup doesn't start another map that would immediately be dumped and waste time.
                     Server.CfgMan.SetCVar(CCVars.GameDummyTicker, false);
                     Server.CfgMan.SetCVar(CCVars.GameLobbyEnabled, true);
-                    gameTicker.RestartRound();
+                    RestartForNextTest();
                 }
                 else
                 {
@@ -173,7 +181,7 @@ public sealed partial class TestPair
         else
         {
             await ApplySettings(next);
-            await Server.WaitPost(gameTicker.RestartRound);
+            await Server.WaitPost(RestartForNextTest);
         }
 
         await RunTicksSync(1);
