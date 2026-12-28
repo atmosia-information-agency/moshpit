@@ -32,6 +32,7 @@ entities:
     - type: GridTree
     - type: Broadphase
     - type: OccluderTree
+    - type: InherentGridGravity
     - type: RadarRangeLimit
       range: 35
     - type: MapLight
@@ -67,9 +68,6 @@ entities:
       fixtures: {}
     - type: BecomesStation
       id: SpaceBlock
-    - type: Gravity
-      inherent: True
-      enabled: True
     - type: OccluderTree
     - type: GridPathfinding
     - type: SpreaderGrid
@@ -105,9 +103,6 @@ entities:
       fixtures: {}
     - type: BecomesStation
       id: SpaceBlock
-    - type: Gravity
-      inherent: True
-      enabled: True
     - type: OccluderTree
     - type: GridPathfinding
     - type: SpreaderGrid

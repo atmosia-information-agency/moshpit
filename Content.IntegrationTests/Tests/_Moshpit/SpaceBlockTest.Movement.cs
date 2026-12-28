@@ -9,6 +9,7 @@ using Content.Server.GameTicking;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Ghost.Components;
+using Content.Shared.Gravity;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
@@ -37,6 +38,59 @@ public sealed partial class SpaceBlockTest
                 Coordinates = CComp<TransformComponent>(Client.AttachedEntity!.Value).Coordinates,
             };
             Client.System<Robust.Client.GameObjects.InputSystem>().HandleInputCommand(Client.Session, key, message);
+        });
+    }
+
+    [Test]
+    public async Task SplitBridgeKeepsGravity()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var maps = Server.System<SharedMapSystem>();
+        var transform = Server.System<SharedTransformSystem>();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunUntilSynced();
+        await Server.WaitAssertion(() =>
+        {
+            var home = Match.Base(Local.Team).Grid;
+            // Both the starting grids and procedurally generated wrecks use the same map setting.
+            foreach (var deck in maps.GetAllGrids(SComp<TransformComponent>(home).MapID))
+            {
+                var gravity = SComp<GravityComponent>(deck.Owner);
+                Assert.That(gravity.Inherent && gravity.Enabled, Is.True);
+            }
+            var grid = (home, SComp<MapGridComponent>(home));
+            var body = Local.Body!.Value;
+            var lattice = Server.ResolveDependency<ITileDefinitionManager>()["Lattice"];
+            for (var x = 17; x <= 20; x++)
+                maps.SetTile(grid, new Vector2i(x, 8), new Tile(lattice.TileId));
+            transform.SetCoordinates(body, new EntityCoordinates(home, 19.5f, 8.5f));
+            maps.SetTile(grid, new Vector2i(17, 8), Tile.Empty);
+            var fragment = SComp<TransformComponent>(body).GridUid;
+            Assert.That(fragment, Is.Not.Null.And.Not.EqualTo(home));
+            Assert.That(SComp<GravityComponent>(home).Enabled, Is.True);
+            Assert.That(SComp<GravityComponent>(fragment!.Value).Enabled, Is.True);
+            Assert.That(Server.System<SharedGravitySystem>().IsWeightless(body), Is.False);
+        });
+        await RunUntilSynced();
+        await Client.WaitAssertion(() =>
+        {
+            var player = Client.AttachedEntity!.Value;
+            var fragment = CComp<TransformComponent>(player).GridUid!.Value;
+            Assert.That(CComp<GravityComponent>(fragment).Enabled, Is.True);
+            Assert.That(Client.System<SharedGravitySystem>().IsWeightless(player), Is.False);
+        });
+        await Server.WaitAssertion(() =>
+        {
+            var body = Local.Body!.Value;
+            var gap = new EntityCoordinates(Match.Base(Local.Team).Grid, 17.5f, 8.5f);
+            transform.SetMapCoordinates(body, transform.ToMapCoordinates(gap));
+            Assert.That(SComp<TransformComponent>(body).GridUid, Is.Null);
+            Assert.That(Server.System<SharedGravitySystem>().IsWeightless(body), Is.True);
         });
     }
 

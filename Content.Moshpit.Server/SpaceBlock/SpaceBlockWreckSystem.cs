@@ -8,7 +8,6 @@ using Content.Shared.Damage.Systems;
 using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.GameTicking.Rules;
-using Content.Shared.Gravity;
 using Content.Shared.Light.Components;
 using Content.Shared.Lock;
 using Content.Shared.Stacks;
@@ -188,9 +187,6 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
         // Shuttle startup implicitly roofs every tile. These hulls are open to starlight.
         RemComp<ImplicitRoofComponent>(grid);
         EnsureComp<RoofComponent>(grid);
-        var gravity = EnsureComp<GravityComponent>(grid);
-        gravity.Inherent = gravity.Enabled = true;
-        Dirty(grid, gravity);
         var tiles = new List<(Vector2i, Tile)>(plan.Tiles.Count);
         foreach (var (cell, tile) in plan.Tiles)
             tiles.Add((cell, new Tile(_tiles[tile].TileId)));

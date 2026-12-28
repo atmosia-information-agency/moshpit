@@ -148,6 +148,13 @@ checks both directions of a 2v2 match through chat and the radio events delivere
 
 ## SpaceBlock movement in vacuum
 
+`Resources/Maps/_Moshpit/spaceblock.yml` marks the arena map with `InherentGridGravity`.
+`InherentGridGravitySystem` enables inherent gravity at grid startup, after `SharedGravitySystem` adds
+`GravityComponent` and before a grid split transfers its occupants. This covers bases, wrecks, newly
+built grids and detached pieces. Setting `Gravity` on the map itself would also affect open space and
+prevent weightless jumps. `SplitBridgeKeepsGravity` cuts a lattice bridge under a player and checks
+both the fragment and the gap.
+
 `SpaceBlockRuleSystem.SpawnMember` removes `TemperatureSpeedComponent` on each life. Players cool down
 on exposed decks, and setting the cold injury threshold to zero alone still lets cold slow them by 30%.
 Keep temperature simulation, heat damage, equipment modifiers and distance-based exposure damage active.

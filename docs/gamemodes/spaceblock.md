@@ -239,8 +239,10 @@ death and reconnect. Chunk-level secrecy would also require filtering fixtures, 
 ### Vacuum, construction and travel
 
 Players can live and talk in vacuum without breathing gear, food or pressure protection. Exposed decks and
-lattice are safe. Low body temperature leaves your speed unchanged. Heavy gear can still slow you down.
-In open space the HUD shows straight-line displacement from where you left the surface.
+lattice are safe. Every grid has gravity, even a bridge section cut loose from a base. Low body temperature
+leaves your speed unchanged. Heavy gear can still slow you down.
+
+In open space you drift weightlessly. The HUD shows straight-line displacement from where you left the surface.
 Only moving farther from that point than you have already been adds damage. Waiting, turning back or circling
 within that radius costs nothing extra. Landing resets the distance but leaves injuries in place.
 
