@@ -1266,7 +1266,11 @@ namespace Content.Shared.Interaction
             var verbs = _verbSystem.GetLocalVerbs(target, user, typeof(AlternativeVerb));
 
             if (verbs.Count == 0)
-                return false;
+            {
+                var fallback = new AltInteractFallbackEvent(user);
+                RaiseLocalEvent(target, ref fallback);
+                return fallback.Handled;
+            }
 
             _verbSystem.ExecuteVerb(verbs.First(), user, target);
             return true;
@@ -1502,6 +1506,13 @@ namespace Content.Shared.Interaction
         {
             return _actionBlockerSystem.CanComplexInteract(user);
         }
+    }
+
+    /// <summary>Raised on the target only when it has no alternative verbs. Handlers must check access.</summary>
+    [ByRefEvent]
+    public record struct AltInteractFallbackEvent(EntityUid User)
+    {
+        public bool Handled;
     }
 
     /// <summary>

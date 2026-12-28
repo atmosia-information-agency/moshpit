@@ -105,9 +105,12 @@ Turn Quickbuild off to plan ghosts and work by hand.
 
 Materials come from your hands, pockets and accessible carried storage. Keep one hand free for tools.
 You still need the right tools, fuel, boards and parts. Select a part when prompted. Even a single circuit
-board needs confirmation. Closing the picker leaves the board in your inventory. Right-click unfinished work
-and choose **Resume construction** after resupplying, or **Auto-deconstruct** to take it apart. Some steps
-such as heating or specialized assemblies still require manual interaction. Examine the project for details.
+board needs confirmation. Closing the picker leaves the board in your inventory. Once the first stage is
+built, the recipe appears in the recent builds wheel even if you run out of supplies later. After resupplying,
+right-click the unfinished project and choose **Resume construction**. **Alt-click** also resumes an
+interrupted Quickbuild project if it has no other Alt-click action. Choose **Auto-deconstruct** to take it
+apart. Some steps such as heating or specialized assemblies require manual interaction. Examine the project
+for details.
 
 Quickbuild lights a fueled welder when needed and turns it off again after the step, including interruptions.
 A welder you lit yourself stays on. Automatic dismantling leaves recovered sheets at the worksite so the

@@ -187,13 +187,15 @@ public sealed partial class AutoBuildSystem
             !_construction.SetPathfindingTarget(uid, job.Goal, comp) || !Consume(job, work, (uid, comp)))
         {
             QueueDel(uid);
-            Stop(job, Loc.GetString("quick-build-manual"));
+            StopForManualWork(job);
             return;
         }
         job.Target = uid;
         if (job.Ghost is { } ghost)
         {
             RaiseNetworkEvent(new AckStructureConstructionMessage(ghost, GetNetEntity(uid)), job.Session.Channel);
+            // The structure now exists even if a later step needs more tools or materials.
+            RaiseNetworkEvent(new RecipeBuiltEvent(recipe.ID), job.Session.Channel);
             job.Ghost = null;
         }
         foreach (var step in work.Edge.Steps)

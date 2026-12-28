@@ -116,7 +116,7 @@ public sealed partial class AutoBuildSystem
                 graph.Edge(recipe.StartNode, path[0].Name) is not { } first || first.Steps.Count == 0 ||
                 first.Conditions.Count != 0 || path[0].Entity.GetId(null, job.User, new(EntityManager)) == null)
             {
-                Stop(job, Loc.GetString("quick-build-manual"));
+                StopForManualWork(job);
                 return;
             }
             Prepare(job, new Work(first, 0), first.Steps);
@@ -137,7 +137,7 @@ public sealed partial class AutoBuildSystem
             NextEdge(target, comp, job.Goal) is not { } edge ||
             comp.StepIndex >= edge.Steps.Count)
         {
-            Stop(job, Loc.GetString("quick-build-manual"));
+            StopForManualWork(job);
             return;
         }
 
@@ -161,7 +161,7 @@ public sealed partial class AutoBuildSystem
             else if (condition is MachineFrameComplete && TryComp<MachineFrameComponent>(target, out var frame))
                 PrepareMachinePart(job, work, frame);
             else
-                Stop(job, Loc.GetString("quick-build-manual"));
+                StopForManualWork(job);
             return;
         }
         Prepare(job, work, [edge.Steps[work.Index]]);
@@ -187,7 +187,7 @@ public sealed partial class AutoBuildSystem
                     return;
                 default:
                     // Temperature, part assembly, etc. must still be driven by their own systems.
-                    Stop(job, Loc.GetString("quick-build-manual"));
+                    StopForManualWork(job);
                     return;
             }
         }
@@ -226,7 +226,7 @@ public sealed partial class AutoBuildSystem
             }
         }
         if (work.Inputs.Count == 0)
-            Stop(job, Loc.GetString("quick-build-manual"));
+            StopForManualWork(job);
         else
             ResolveInputs(job, work);
     }

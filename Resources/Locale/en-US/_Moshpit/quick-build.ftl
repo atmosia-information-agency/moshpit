@@ -1,9 +1,10 @@
 quick-build-resume = Resume construction
+quick-build-resume-hint = { $reason } Choose “{ quick-build-resume }” from the project’s context menu.
 quick-build-dismantle = Auto-deconstruct
 quick-build-board = machine circuit board
 quick-build-location = Move closer or clear the building site, then try again.
 quick-build-manual = This step needs manual work. Examine the project for instructions.
-quick-build-hands = Free a hand for the tool, then resume construction.
+quick-build-hands = Free a hand for the tool.
 quick-build-interrupted = Construction interrupted.
 quick-build-missing = You need { $item } in your inventory.
 quick-build-tool-failed = Check that your { $tool } is ready to use.

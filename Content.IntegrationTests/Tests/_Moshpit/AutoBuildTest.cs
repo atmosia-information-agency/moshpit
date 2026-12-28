@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Client.Construction;
+using Content.Client.Popups;
+using Content.Shared.Interaction;
+using Content.Shared.Power.Components;
 using Content.Client.UserInterface.Controls;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Client.Construction.UI;
@@ -107,6 +110,43 @@ public sealed class AutoBuildTest : InteractionTest
     }
 
     [Test]
+    public async Task InterruptedMachineFrame()
+    {
+        await Server.WaitAssertion(() => Store("SheetSteel10"));
+        await Place("MachineFrame");
+        await RunSeconds(3);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CConSys.RecentBuilds[0].PrototypeId, Is.EqualTo("MachineFrame"));
+            Assert.That(Client.System<PopupSystem>().WorldLabels.Any(p =>
+                p.Text.Contains("Resume construction") && p.Text.Contains("context menu")), Is.True);
+        });
+        await Server.WaitAssertion(() =>
+        {
+            var frame = Built("UnfinishedMachineFrame").Single();
+            Store("Wrench");
+            Store("CableApcStack10");
+            Assert.That(Server.System<SharedInteractionSystem>().AltInteract(SPlayer, frame), Is.True);
+        });
+        await RunSeconds(3);
+        await Server.WaitAssertion(() => Assert.That(Built("MachineFrame"), Has.Length.EqualTo(1)));
+    }
+
+    [Test]
+    public async Task NoResumeBeforePlacement()
+    {
+        await Client.WaitPost(() => CConSys.RecordBuild("MetalRod"));
+        await Place("Wall");
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CConSys.RecentBuilds[0].PrototypeId, Is.EqualTo("MetalRod"));
+            var popup = Client.System<PopupSystem>().WorldLabels.Single(p => p.Text.Contains("in your inventory"));
+            Assert.That(popup.Text, Does.Not.Contain("Resume construction"));
+        });
+    }
+
+    [Test]
     public async Task ResumePartialBuild()
     {
         await Server.WaitAssertion(() =>
@@ -117,11 +157,17 @@ public sealed class AutoBuildTest : InteractionTest
         });
         await Place("Wall");
         await RunSeconds(2);
+        await Client.WaitAssertion(() => Assert.That(Client.System<PopupSystem>().WorldLabels.Any(p =>
+            p.Text.Contains("in your inventory") && p.Text.Contains("Resume construction") && p.Text.Contains("context menu")), Is.True));
         EntityUid refill = default;
         await Server.WaitAssertion(() =>
         {
             var girder = Built("Girder").Single();
             refill = Store("SheetSteel10");
+            // Even a low-priority native Alt-click takes precedence. The menu still resumes the project.
+            SEntMan.AddComponent<PowerSwitchComponent>(girder);
+            Assert.That(Server.System<SharedInteractionSystem>().AltInteract(SPlayer, girder), Is.True);
+            Assert.That(SEntMan.HasComponent<Content.Moshpit.Server.Construction.InterruptedBuildComponent>(girder), Is.True);
             UseVerb(girder, "Resume construction");
         });
         await RunSeconds(3);

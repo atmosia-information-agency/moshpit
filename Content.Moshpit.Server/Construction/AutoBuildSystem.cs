@@ -29,6 +29,13 @@ using Robust.Shared.Timing;
 
 namespace Content.Moshpit.Server.Construction;
 
+/// <summary>Only a project left unfinished by Quickbuild gets the Alt-click shortcut.</summary>
+[RegisterComponent]
+public sealed partial class InterruptedBuildComponent : Component
+{
+    public string Goal = string.Empty;
+}
+
 /// <summary>One serial queue per builder. Only a ghost's recipe and placement come from the client.</summary>
 public sealed partial class AutoBuildSystem : EntitySystem
 {
@@ -77,6 +84,7 @@ public sealed partial class AutoBuildSystem : EntitySystem
         SubscribeNetworkEvent<BuildCancelEvent>(OnCancel);
         SubscribeNetworkEvent<WithdrawGhost>(OnWithdraw);
         SubscribeLocalEvent<GetVerbsEvent<Verb>>(GetVerbs);
+        SubscribeLocalEvent<InterruptedBuildComponent, AltInteractFallbackEvent>(OnAltResume);
         SubscribeLocalEvent<ConstructionChangeEntityEvent>(OnReplacement);
         SubscribeLocalEvent<BuildStepEvent>(OnStep);
         SubscribeLocalEvent<ConstructionComponent, BuildStepEvent>((_, _, ev) => OnStep(ev));
@@ -124,16 +132,31 @@ public sealed partial class AutoBuildSystem : EntitySystem
         }
     }
 
+    private bool CanResume(EntityUid uid, ConstructionComponent comp, string goal) =>
+        comp.TargetNode == goal && comp.DeconstructionNode != goal && comp.Node != goal &&
+        _construction.GetCurrentGraph(uid, comp)?.Path(comp.Node, goal) is { Length: > 0 };
+
+    private void OnAltResume(Entity<InterruptedBuildComponent> project, ref AltInteractFallbackEvent args)
+    {
+        var user = args.User;
+        if (args.Handled || _jobs.ContainsKey(user) || !HasComp<HandsComponent>(user) ||
+            !_players.TryGetSessionByEntity(user, out var session) || !_actions.CanInteract(user, project) ||
+            !_interaction.InRangeAndAccessible(user, project.Owner) || !TryComp<ConstructionComponent>(project, out var comp) ||
+            !CanResume(project, comp, project.Comp.Goal))
+            return;
+
+        Start(new Job(user, session, project.Comp.Goal, Name(project)) { Target = project });
+        args.Handled = true;
+    }
+
     private void GetVerbs(GetVerbsEvent<Verb> args)
     {
         var uid = args.Target;
         if (!TryComp<ConstructionComponent>(uid, out var comp) || !args.CanAccess || !args.CanInteract || args.Hands == null || !_players.TryGetSessionByEntity(args.User, out var session))
             return;
 
-        void Offer(string? goal, LocId text)
+        void Offer(string goal, LocId text)
         {
-            if (goal == null || goal == comp.Node || _construction.GetCurrentGraph(uid, comp)?.Path(comp.Node, goal) is not { Length: > 0 })
-                return;
             args.Verbs.Add(new Verb
             {
                 Text = Loc.GetString(text),
@@ -146,9 +169,11 @@ public sealed partial class AutoBuildSystem : EntitySystem
             });
         }
 
-        if (comp.TargetNode != comp.DeconstructionNode)
-            Offer(comp.TargetNode, "quick-build-resume");
-        Offer(comp.DeconstructionNode, "quick-build-dismantle");
+        if (comp.TargetNode is { } goal && CanResume(uid, comp, goal))
+            Offer(goal, "quick-build-resume");
+        if (comp.DeconstructionNode is { } end && end != comp.Node &&
+            _construction.GetCurrentGraph(uid, comp)?.Path(comp.Node, end) is { Length: > 0 })
+            Offer(end, "quick-build-dismantle");
     }
 
     private void OnReplacement(ConstructionChangeEntityEvent ev)
@@ -164,6 +189,8 @@ public sealed partial class AutoBuildSystem : EntitySystem
     private void Start(Job job)
     {
         _jobs.Add(job.User, job);
+        if (job.Target is { } target)
+            RemComp<InterruptedBuildComponent>(target);
         job.Token = ++_token;
     }
 
@@ -199,7 +226,9 @@ public sealed partial class AutoBuildSystem : EntitySystem
             Status(job);
     }
 
-    private void Stop(Job job, string? error = null, bool success = false)
+    private void StopForManualWork(Job job) => Stop(job, Loc.GetString("quick-build-manual"), manual: true);
+
+    private void Stop(Job job, string? error = null, bool success = false, bool manual = false)
     {
         if (!_jobs.Remove(job.User))
             return;
@@ -209,11 +238,19 @@ public sealed partial class AutoBuildSystem : EntitySystem
                 _delays.Cancel(step.Delay);
             ReleaseTool(job, step);
         }
+        if (!success && !manual && job.Target is { } target && !TerminatingOrDeleted(target) &&
+            !EntityManager.IsQueuedForDeletion(target) && TryComp<ConstructionComponent>(target, out var comp) &&
+            CanResume(target, comp, job.Goal))
+        {
+            EnsureComp<InterruptedBuildComponent>(target).Goal = job.Goal;
+            if (error != null)
+                error = Loc.GetString("quick-build-resume-hint", ("reason", error));
+        }
         if (job.Session.Status != SessionStatus.InGame)
             return;
         if (error != null && Exists(job.User))
             _popup.PopupEntity(error, job.User, job.User);
-        if (success && job.Recipe != null)
+        if (success && job.Recipe?.Type == ConstructionType.Item)
             RaiseNetworkEvent(new RecipeBuiltEvent(job.Recipe.ID), job.Session.Channel);
         if (success && job.Queue.TryDequeue(out var next))
         {
@@ -247,7 +284,7 @@ public sealed partial class AutoBuildSystem : EntitySystem
             else if (job.NextCheck > _time.CurTime)
                 continue;
             else if (--job.Budget < 0)
-                Stop(job, Loc.GetString("quick-build-manual"));
+                StopForManualWork(job);
             else
                 Plan(job);
         }

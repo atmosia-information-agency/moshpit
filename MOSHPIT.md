@@ -195,8 +195,16 @@ for each new placement or craft when Quickbuild is enabled and withdraws pending
 messages in `Content.Shared/Construction/QuickBuildEvents.cs` carry the recipe and placement to the server
 and identify the builder's accepted recipes for local history. Load the wheel from client user data after
 warming the recipe cache in `ConstructionSystem.Initialize` so missing recipes can be skipped on join.
-The legacy `ConstructionSystem.Initial.cs`
-path still handles manual construction and sends recipe acknowledgements to the builder alone.
+The legacy `ConstructionSystem.Initial.cs` path still handles manual construction and sends recipe
+acknowledgements to the builder alone. Quickbuild records a structure when the first physical stage
+replaces the ghost, so a partially built frame stays in the recent builds wheel after supplies run out.
+Items enter the wheel on completion.
+
+`Content.Shared/Interaction/SharedInteractionSystem.cs` raises `AltInteractFallbackEvent` only after
+collecting all alternative verbs and finding none. `AutoBuildSystem` marks interrupted projects that
+still have a path to the original construction goal. It checks access, hands, interaction and the goal
+again before restarting on Alt-click. Keep the existing context menu action available even when
+another verb owns Alt-click. Interruption popups name that action when a project can be resumed.
 
 `Content.Moshpit.Server/Construction/AutoBuildSystem` owns the queue, part selection and material checks.
 Only send status for waits, part choices and queued work. A single instant craft never opens the panel.
