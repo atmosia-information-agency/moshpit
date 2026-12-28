@@ -243,9 +243,12 @@ still have a path to the original construction goal. It checks access, hands, in
 again before restarting on Alt-click. Keep the existing context menu action available even when
 another verb owns Alt-click. Interruption popups name that action when a project can be resumed.
 
-`Content.Moshpit.Server/Construction/AutoBuildSystem` owns the queue, part selection and material checks.
+`Content.Moshpit.Server/Construction/AutoBuildComponent` holds the active step, pending jobs and part choice
+on the builder. `AutoBuildSystem` releases borrowed tools and cancels outstanding actions on shutdown.
+Erasing a ghost withdraws matching placements and leaves other work queued. A failed attempt to start
+dismantling preserves the previous construction goal until the replacement step can commit.
 Only send status for waits, part choices and queued work. A single instant craft never opens the panel.
-It reads existing construction graphs and rechecks the current step, inventory and placement before committing.
+`AutoBuildSystem` reads existing construction graphs and rechecks the current step, inventory and placement before committing.
 The ordinary graph actions and node changes remain in the upstream system. `ConstructionSystem.Interactions.cs`
 exposes `CompleteStep` so a successful automated action and a manual interaction advance through the same
 transitions. During automatic dismantling, `PerformActions` gives `GivePrototype` no recipient so the

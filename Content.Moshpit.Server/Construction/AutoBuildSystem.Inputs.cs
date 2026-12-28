@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using Content.Moshpit.Shared.Construction;
 using Content.Server.Administration.Logs;
@@ -17,6 +16,7 @@ using Robust.Shared.IoC;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using static Content.Moshpit.Server.Construction.AutoBuildComponent;
 
 namespace Content.Moshpit.Server.Construction;
 
@@ -24,16 +24,6 @@ public sealed partial class AutoBuildSystem
 {
     [Dependency] private StackSystem _stacks = default!;
     [Dependency] private IAdminLogManager _log = default!;
-
-    private sealed class Input(string name, Func<EntityUid, bool> matches, string store = "")
-    {
-        public readonly string Name = name;
-        public readonly Func<EntityUid, bool> Matches = matches;
-        public readonly string Store = store;
-        public ProtoId<StackPrototype>? Material;
-        public int Count;
-        public EntityUid? Item;
-    }
 
     private Input StackInput(ProtoId<StackPrototype> type, int count, string store)
     {
@@ -78,7 +68,7 @@ public sealed partial class AutoBuildSystem
             }
             work.Options = options;
             work.Expires = _time.CurTime + TimeSpan.FromSeconds(60);
-            job.Token = ++_token;
+            job.Token = Guid.NewGuid();
             Status(job);
             RaiseNetworkEvent(new BuildChoiceEvent(job.Token, options.Select(item => GetNetEntity(item)).ToArray(),
                 options.Select(item => Name(item)).ToArray(),
@@ -102,7 +92,7 @@ public sealed partial class AutoBuildSystem
 
     private void OnSelection(BuildSelectionEvent ev, EntitySessionEventArgs args)
     {
-        if (args.SenderSession.AttachedEntity is not { } user || !_jobs.TryGetValue(user, out var job) ||
+        if (args.SenderSession.AttachedEntity is not { } user || Current(user) is not { } job ||
             job.Token != ev.Token || job.Step is not { Options: { } options } work)
             return;
         if (ev.Item == null)
@@ -144,7 +134,7 @@ public sealed partial class AutoBuildSystem
             return;
         }
         if (!TryComp<ConstructionComponent>(target, out var comp) || comp.StepIndex != work.Index ||
-            comp.TargetNode != job.Goal || NextEdge(target, comp, job.Goal) != work.Edge)
+            comp.TargetNode != work.TargetNode || NextEdge(target, comp, job.Goal) != work.Edge)
         {
             Stop(job, Loc.GetString("quick-build-interrupted"));
             return;
@@ -160,11 +150,15 @@ public sealed partial class AutoBuildSystem
                 job.Step = null;
             return;
         }
-        if (!_construction.CheckConditions(target, work.Edge.Conditions) || !Consume(job, work, (target, comp)))
+        // Planning a dismantle must not erase the existing resume goal if we lack a tool or cancel.
+        if (!_construction.CheckConditions(target, work.Edge.Conditions) ||
+            comp.TargetNode != job.Goal && !_construction.SetPathfindingTarget(target, job.Goal, comp) ||
+            !Consume(job, work, (target, comp)))
         {
             Stop(job, Loc.GetString("quick-build-interrupted"));
             return;
         }
+        RemComp<InterruptedBuildComponent>(target);
         ReleaseTool(job, work);
         _construction.CompleteStep((target, comp), job.User, work.Edge, dropSalvage: job.Goal == comp.DeconstructionNode);
         job.Step = null;
@@ -248,6 +242,6 @@ public sealed partial class AutoBuildSystem
     {
         if (job.Recipe?.Type == ConstructionType.Item && !TerminatingOrDeleted(result) && !EntityManager.IsQueuedForDeletion(result))
             _stacks.TryMergeToHands(result, job.User);
-        Stop(job, success: true);
+        Stop(job, result: JobResult.Completed);
     }
 }

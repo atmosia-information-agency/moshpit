@@ -10,9 +10,7 @@ using Content.Shared.Construction.Components;
 using Content.Shared.Construction.EntitySystems;
 using Content.Shared.Construction.Prototypes;
 using Content.Shared.Construction.Steps;
-using Content.Shared.DoAfter;
 using Content.Shared.Item.ItemToggle;
-using Content.Shared.Stacks;
 using Content.Shared.Tag;
 using Content.Shared.Tools;
 using Content.Shared.Tools.Components;
@@ -23,6 +21,7 @@ using Robust.Shared.IoC;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using static Content.Moshpit.Server.Construction.AutoBuildComponent;
 
 namespace Content.Moshpit.Server.Construction;
 
@@ -34,26 +33,6 @@ public sealed partial class AutoBuildSystem
     [Dependency] private MachineFrameSystem _frames = default!;
     [Dependency] private SharedWiresSystem _wires = default!;
     [Dependency] private TagSystem _tags = default!;
-
-    // Snapshot one transition, never a path's worth of future inventory or mutable graph state.
-    private sealed class Work(ConstructionGraphEdge edge, int index)
-    {
-        public readonly ConstructionGraphEdge Edge = edge;
-        public readonly int Index = index;
-        public readonly List<Input> Inputs = new();
-        public EntityUid[]? Options;
-        public TimeSpan Expires;
-        public DoAfterId? Delay;
-        public bool? Anchoring;
-        public WirePanel? Panel;
-        public EntityUid? Board;
-        public EntityUid? Tool;
-        public BuildLoan? Loan;
-        public bool Ignited;
-        public bool MachinePart;
-        public bool Completed;
-        public bool Committing;
-    }
 
     private bool CanPlace(Job job)
     {
@@ -133,7 +112,7 @@ public sealed partial class AutoBuildSystem
             Finish(job, target);
             return;
         }
-        if (comp.TargetNode != job.Goal && !_construction.SetPathfindingTarget(target, job.Goal, comp) ||
+        if (comp.TargetNode != job.Goal && comp.DeconstructionNode != job.Goal ||
             NextEdge(target, comp, job.Goal) is not { } edge ||
             comp.StepIndex >= edge.Steps.Count)
         {
@@ -141,7 +120,7 @@ public sealed partial class AutoBuildSystem
             return;
         }
 
-        var work = new Work(edge, comp.StepIndex);
+        var work = new Work(edge, comp.StepIndex) { TargetNode = comp.TargetNode };
         foreach (var condition in edge.Conditions)
         {
             if (condition.Condition(target, EntityManager))
@@ -307,7 +286,7 @@ public sealed partial class AutoBuildSystem
 
     private void OnStep(BuildStepEvent ev)
     {
-        if (_jobs.TryGetValue(ev.User, out var job) && job.Step is { } step &&
+        if (Current(ev.User)?.Step is { } step &&
             (step.Delay == null || ev.DoAfter.Index == step.Delay.Value.Index))
             step.Completed = !ev.Cancelled;
     }

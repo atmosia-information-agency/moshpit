@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Content.Client.Stylesheets;
 using Content.Client.UserInterface.Controls;
@@ -23,7 +24,7 @@ public sealed partial class BuildChoiceSystem : EntitySystem
     [Dependency] private MobStateSystem _mobs = default!;
 
     private const int PageSize = 8;
-    private (int Token, PanelContainer Panel, Label Label)? _status;
+    private (Guid Token, PanelContainer Panel, Label Label)? _status;
     private SimpleRadialMenu? _menu;
     private bool _prompted;
 
@@ -124,7 +125,7 @@ public sealed partial class BuildChoiceSystem : EntitySystem
         ShowPage(message.Token, parts, 0);
     }
 
-    private void ShowPage(int token, List<Part> parts, int start)
+    private void ShowPage(Guid token, List<Part> parts, int start)
     {
         var menu = new SimpleRadialMenu();
         // The default outer button intercepts clicks anywhere on screen, including the status cancel button.

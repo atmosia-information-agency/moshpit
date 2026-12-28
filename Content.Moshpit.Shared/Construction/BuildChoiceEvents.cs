@@ -5,9 +5,9 @@ using Robust.Shared.Serialization;
 namespace Content.Moshpit.Shared.Construction;
 
 [Serializable, NetSerializable]
-public sealed class BuildChoiceEvent(int token, NetEntity[] items, string[] names, string[] prototypes) : EntityEventArgs
+public sealed class BuildChoiceEvent(Guid token, NetEntity[] items, string[] names, string[] prototypes) : EntityEventArgs
 {
-    public readonly int Token = token;
+    public readonly Guid Token = token;
     public readonly NetEntity[] Items = items;
 
     // Parallel display data for parts inside containers the client cannot see.
@@ -16,22 +16,22 @@ public sealed class BuildChoiceEvent(int token, NetEntity[] items, string[] name
 }
 
 [Serializable, NetSerializable]
-public sealed class BuildSelectionEvent(int token, NetEntity? item) : EntityEventArgs
+public sealed class BuildSelectionEvent(Guid token, NetEntity? item) : EntityEventArgs
 {
-    public readonly int Token = token;
+    public readonly Guid Token = token;
     public readonly NetEntity? Item = item;
 }
 
 [Serializable, NetSerializable]
-public sealed class BuildStatusEvent(int token, string label, int count) : EntityEventArgs
+public sealed class BuildStatusEvent(Guid token, string label, int count) : EntityEventArgs
 {
-    public readonly int Token = token;
+    public readonly Guid Token = token;
     public readonly string Label = label;
     public readonly int Count = count;
 }
 
 [Serializable, NetSerializable]
-public sealed class BuildCancelEvent(int token) : EntityEventArgs
+public sealed class BuildCancelEvent(Guid token) : EntityEventArgs
 {
-    public readonly int Token = token;
+    public readonly Guid Token = token;
 }

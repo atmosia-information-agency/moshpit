@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Client.Construction;
+using Content.Moshpit.Server.Construction;
 using Content.Client.Popups;
 using Content.Shared.Interaction;
 using Content.Shared.Power.Components;
@@ -212,6 +213,9 @@ public sealed class AutoBuildTest : InteractionTest
         await RunSeconds(2);
         await Client.WaitAssertion(() => Assert.That(Client.System<PopupSystem>().WorldLabels.Any(p =>
             p.Text.Contains("in your inventory") && p.Text.Contains("Resume construction") && p.Text.Contains("context menu")), Is.True));
+        // Failing to start a different job must leave the original construction goal intact.
+        await Server.WaitAssertion(() => UseVerb(Built("Girder").Single(), "Auto-deconstruct"));
+        await RunTicks(5);
         EntityUid refill = default;
         await Server.WaitAssertion(() =>
         {
@@ -220,7 +224,7 @@ public sealed class AutoBuildTest : InteractionTest
             // Even a low-priority native Alt-click takes precedence. The menu still resumes the project.
             SEntMan.AddComponent<PowerSwitchComponent>(girder);
             Assert.That(Server.System<SharedInteractionSystem>().AltInteract(SPlayer, girder), Is.True);
-            Assert.That(SEntMan.HasComponent<Content.Moshpit.Server.Construction.InterruptedBuildComponent>(girder), Is.True);
+            Assert.That(SEntMan.HasComponent<InterruptedBuildComponent>(girder), Is.True);
             UseVerb(girder, "Resume construction");
         });
         await RunSeconds(3);
@@ -244,6 +248,36 @@ public sealed class AutoBuildTest : InteractionTest
         {
             Assert.That(Built("Window"), Is.Empty);
             Assert.That(Stack.GetCount(glass), Is.EqualTo(10));
+        });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ErasingActiveGhostKeepsOtherWork(bool clearAll)
+    {
+        EntityUid steel = default;
+        await Server.WaitAssertion(() =>
+        {
+            Store("SheetGlass10");
+            steel = Store("SheetSteel10");
+        });
+        await Place("Window");
+        await Client.WaitAssertion(() =>
+        {
+            var first = CEntMan.AllEntities<ConstructionGhostComponent>().Single().Comp.GhostId;
+            CConSys.SpawnGhost(CProtoMan.Index(new Robust.Shared.Prototypes.ProtoId<ConstructionPrototype>("Wall")), CEntMan.GetCoordinates(TargetCoords), Direction.South);
+            CConSys.TryStartItemConstruction("MetalRod");
+            if (clearAll)
+                CConSys.ClearAllGhosts();
+            else
+                CConSys.ClearGhost(first);
+        });
+        await RunSeconds(6);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Built("Window"), Is.Empty);
+            Assert.That(Built("WallSolid"), Has.Length.EqualTo(clearAll ? 0 : 1));
+            Assert.That(Stack.GetCount(steel), Is.EqualTo(clearAll ? 9 : 5));
         });
     }
 
@@ -388,8 +422,9 @@ public sealed class AutoBuildTest : InteractionTest
             .Count(e => e.Comp.FileName == "/Audio/Items/wrench_drop.ogg"), Is.EqualTo(1)));
     }
 
-    [Test]
-    public async Task InterruptedWeldingReturnsUnlitTool()
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task InterruptedWeldingReturnsUnlitTool(bool removeQueue)
     {
         EntityUid welder = default, wall = default;
         var toggle = Server.System<ItemToggleSystem>();
@@ -405,11 +440,16 @@ public sealed class AutoBuildTest : InteractionTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(toggle.IsActivated(welder));
-            SEntMan.DeleteEntity(wall);
+            Assert.That(SEntMan.HasComponent<AutoBuildComponent>(SPlayer));
+            if (removeQueue)
+                SEntMan.RemoveComponent<AutoBuildComponent>(SPlayer);
+            else
+                SEntMan.DeleteEntity(wall);
         });
         await RunTicks(5);
         await Server.WaitAssertion(() =>
         {
+            Assert.That(SEntMan.HasComponent<AutoBuildComponent>(SPlayer), Is.False);
             Assert.That(toggle.IsActivated(welder), Is.False);
             Assert.That(Stored(welder));
         });
