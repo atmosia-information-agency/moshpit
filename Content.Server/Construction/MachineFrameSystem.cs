@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Server.Construction.Components;
 using Content.Server.Stack;
 using Content.Shared.Construction.Components;
@@ -77,31 +78,19 @@ public sealed partial class MachineFrameSystem : EntitySystem
         // As in RegenerateProgress, one item can satisfy several component and tag requirements.
         // Insert once. ContainerSystem checks the destination before removing from the source.
         var inserted = false;
-        foreach (var (name, info) in component.ComponentRequirements)
+        foreach (var part in MissingParts(component))
         {
-            if (component.ComponentProgress[name] >= info.Amount || !HasComp(item, Factory.GetRegistration(name).Type))
+            if (!MatchesPart(part, item))
                 continue;
 
             if (!inserted && !_container.Insert(item, component.PartContainer))
                 return false;
 
             inserted = true;
-            component.ComponentProgress[name]++;
-        }
-
-        if (!TryComp<TagComponent>(item, out var tags))
-            return inserted;
-
-        foreach (var (name, info) in component.TagRequirements)
-        {
-            if (component.TagProgress[name] >= info.Amount || !_tag.HasTag(tags, name))
-                continue;
-
-            if (!inserted && !_container.Insert(item, component.PartContainer))
-                return false;
-
-            inserted = true;
-            component.TagProgress[name]++;
+            if (part.Component is { } name)
+                component.ComponentProgress[name]++;
+            else if (part.Tag is { } tag)
+                component.TagProgress[tag]++;
         }
         return inserted;
     }
@@ -158,30 +147,44 @@ public sealed partial class MachineFrameSystem : EntitySystem
         return true;
     }
 
-    public bool IsComplete(MachineFrameComponent component)
+    public bool IsComplete(MachineFrameComponent component) => component.HasBoard && !MissingParts(component).Any();
+
+    public readonly record struct MissingPart(int Amount, ProtoId<StackPrototype>? Material = null,
+        GenericPartInfo Info = default, string? Component = null, ProtoId<TagPrototype>? Tag = null);
+
+    /// <summary>Outstanding requirements of the installed board, in construction order.</summary>
+    public IEnumerable<MissingPart> MissingParts(MachineFrameComponent frame)
     {
-        if (!component.HasBoard)
-            return false;
+        if (!frame.HasBoard)
+            yield break;
 
-        foreach (var (type, amount) in component.MaterialRequirements)
+        foreach (var (type, count) in frame.MaterialRequirements)
         {
-            if (component.MaterialProgress[type] < amount)
-                return false;
+            var remaining = count - frame.MaterialProgress[type];
+            if (remaining > 0)
+                yield return new MissingPart(remaining, Material: type);
         }
-
-        foreach (var (compName, info) in component.ComponentRequirements)
+        foreach (var (name, info) in frame.ComponentRequirements)
         {
-            if (component.ComponentProgress[compName] < info.Amount)
-                return false;
+            var remaining = info.Amount - frame.ComponentProgress[name];
+            if (remaining > 0)
+                yield return new MissingPart(remaining, Info: info, Component: name);
         }
-
-        foreach (var (tagName, info) in component.TagRequirements)
+        foreach (var (tag, info) in frame.TagRequirements)
         {
-            if (component.TagProgress[tagName] < info.Amount)
-                return false;
+            var remaining = info.Amount - frame.TagProgress[tag];
+            if (remaining > 0)
+                yield return new MissingPart(remaining, Info: info, Tag: tag);
         }
+    }
 
-        return true;
+    public bool MatchesPart(MissingPart part, EntityUid item)
+    {
+        if (TryComp<StackComponent>(item, out var stack))
+            return part.Material == stack.StackTypeId;
+
+        return part.Component is { } name && HasComp(item, Factory.GetRegistration(name).Type) ||
+               part.Tag is { } tag && _tag.HasTag(item, tag);
     }
 
     public void ResetProgressAndRequirements(MachineFrameComponent component, MachineBoardComponent machineBoard)
@@ -214,7 +217,6 @@ public sealed partial class MachineFrameSystem : EntitySystem
     {
         if (!component.HasBoard)
         {
-            component.TagRequirements.Clear();
             component.MaterialRequirements.Clear();
             component.ComponentRequirements.Clear();
             component.TagRequirements.Clear();

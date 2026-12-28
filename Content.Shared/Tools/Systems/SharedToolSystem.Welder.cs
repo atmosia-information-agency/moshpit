@@ -73,6 +73,16 @@ public abstract partial class SharedToolSystem
         return (fuelSolution.GetTotalPrototypeQuantity(welder.FuelReagent), fuelSolution.MaxVolume);
     }
 
+    /// <summary>Check fuel before equipping a welder, including the cost of lighting it if necessary.</summary>
+    public bool HasFuelForWeld(Entity<WelderComponent> welder, float requiredFuel, out bool needsIgnition)
+    {
+        needsIgnition = !ItemToggle.IsActivated(welder.Owner);
+        var fuel = GetWelderFuelAndCapacity(welder.Owner, welder.Comp).fuel;
+        if (needsIgnition)
+            fuel -= welder.Comp.FuelLitCost;
+        return fuel > 0 && fuel >= requiredFuel;
+    }
+
     private void OnWelderInit(Entity<WelderComponent> ent, ref MapInitEvent args)
     {
         ent.Comp.NextUpdate = _timing.CurTime + ent.Comp.WelderUpdateTimer;

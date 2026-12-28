@@ -271,6 +271,12 @@ materials land at the worksite and the next tool still has a free hand. Other ac
 Return success only after insertion so a rejected transfer cannot advance automation. Let the container system
 validate the destination before removing an item from its source. Split only the required part of a larger
 stack and merge it back if the frame refuses it.
+`MachineFrameSystem.MissingParts` gives `Conditions/MachineFrameComplete.cs`, insertion and Quickbuild
+one source for remaining quantities and part matching. Examine now shows the remaining number of tagged
+and component parts after a partial fill. `ConstructionSystem.Graph.cs` previews the next edge without
+retargeting a project, including the board removal loop before dismantling a frame. Use the same query
+when committing after a delay. `SharedToolSystem.Welder.cs` accounts for ignition fuel before borrowing
+a welder. Actual use still goes through the tool system's normal checks.
 `AnchorableSystem.TryToggleAnchor` returns the started action ID so cancellation also stops wrench work.
 `Content.Shared/Wires/SharedWiresSystem.cs` shares the maintenance panel interaction and its cancellable
 action with the queue. Keep ordinary tool, access, anchoring and machine checks in those systems when merging.

@@ -1,4 +1,5 @@
 using Content.Server.Construction.Components;
+using Content.Server.Construction.Conditions;
 using Content.Shared.Construction;
 using Content.Shared.Construction.Prototypes;
 using Content.Shared.Construction.Steps;
@@ -87,6 +88,26 @@ namespace Content.Server.Construction
                 return null;
 
             return GetCurrentNode(uid, construction) is not { } node ? null : GetEdgeFromNode(node, edgeIndex);
+        }
+
+        /// <summary>Preview the next transition without replacing the current construction goal or progress.</summary>
+        public ConstructionGraphEdge? GetNextEdge(Entity<ConstructionComponent> target, string goal)
+        {
+            var (uid, comp) = target;
+            if (GetCurrentGraph(uid, comp) is not { } graph || graph.Path(comp.Node, goal) is not { Length: > 0 } path)
+                return null;
+
+            var edge = graph.Edge(comp.Node, path[0].Name);
+            // Removing a machine board returns to the same node, so a shortest path skips this prerequisite.
+            if (goal == comp.DeconstructionNode && HasComp<MachineFrameComponent>(uid) &&
+                edge?.Conditions.Any(c => c is ContainerEmpty { Container: MachineFrameComponent.BoardContainerName } &&
+                                          !c.Condition(uid, EntityManager)) == true &&
+                graph.Edge(comp.Node, comp.Node) is { } release &&
+                release.Conditions.Any(c => c is ContainerNotEmpty { Container: MachineFrameComponent.BoardContainerName }))
+                edge = release;
+
+            var started = GetCurrentEdge(uid, comp);
+            return started == null || started == edge ? edge : null;
         }
 
         /// <summary>

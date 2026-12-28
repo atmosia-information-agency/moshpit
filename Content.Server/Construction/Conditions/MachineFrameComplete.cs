@@ -46,52 +46,19 @@ namespace Content.Server.Construction.Conditions
                 return true;
             }
 
-            if (entityManager.EntitySysManager.GetEntitySystem<MachineFrameSystem>().IsComplete(machineFrame))
-                return false;
-
-            args.PushMarkup(Loc.GetString("construction-condition-machine-frame-requirement-label"));
-
-            foreach (var (material, required) in machineFrame.MaterialRequirements)
+            var missing = false;
+            foreach (var part in entityManager.System<MachineFrameSystem>().MissingParts(machineFrame))
             {
-                var amount = required - machineFrame.MaterialProgress[material];
-
-                if(amount == 0)
-                    continue;
-                var stack = protoManager.Index(material);
-                var stackEnt = protoManager.Index(stack.Spawn);
-
+                if (!missing)
+                    args.PushMarkup(Loc.GetString("construction-condition-machine-frame-requirement-label"));
+                missing = true;
+                var name = part.Material is { } material
+                    ? protoManager.Index(protoManager.Index(material).Spawn).Name
+                    : constructionSys.GetExamineName(part.Info);
                 args.PushMarkup(Loc.GetString("construction-condition-machine-frame-required-element-entry",
-                                           ("amount", amount),
-                                           ("elementName", stackEnt.Name)));
+                    ("amount", part.Amount), ("elementName", name)));
             }
-
-            foreach (var (compName, info) in machineFrame.ComponentRequirements)
-            {
-                var amount = info.Amount - machineFrame.ComponentProgress[compName];
-
-                if(amount == 0)
-                    continue;
-
-                var examineName = constructionSys.GetExamineName(info);
-                args.PushMarkup(Loc.GetString("construction-condition-machine-frame-required-element-entry",
-                                                ("amount", info.Amount),
-                                                ("elementName", examineName)));
-            }
-
-            foreach (var (tagName, info) in machineFrame.TagRequirements)
-            {
-                var amount = info.Amount - machineFrame.TagProgress[tagName];
-
-                if(amount == 0)
-                    continue;
-
-                var examineName = constructionSys.GetExamineName(info);
-                args.PushMarkup(Loc.GetString("construction-condition-machine-frame-required-element-entry",
-                                    ("amount", info.Amount),
-                                    ("elementName", examineName)));
-            }
-
-            return true;
+            return missing;
         }
 
         public IEnumerable<ConstructionGuideEntry> GenerateGuideEntry()

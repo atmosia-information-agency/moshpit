@@ -11,7 +11,6 @@ using Content.Shared.Construction.EntitySystems;
 using Content.Shared.Construction.Prototypes;
 using Content.Shared.Construction.Steps;
 using Content.Shared.Item.ItemToggle;
-using Content.Shared.Tag;
 using Content.Shared.Tools;
 using Content.Shared.Tools.Components;
 using Content.Shared.Tools.Systems;
@@ -32,7 +31,6 @@ public sealed partial class AutoBuildSystem
     [Dependency] private AnchorableSystem _anchors = default!;
     [Dependency] private MachineFrameSystem _frames = default!;
     [Dependency] private SharedWiresSystem _wires = default!;
-    [Dependency] private TagSystem _tags = default!;
 
     private bool CanPlace(Job job)
     {
@@ -48,24 +46,6 @@ public sealed partial class AutoBuildSystem
 
     private bool InReach(Job job, EntityUid target) =>
         !_containers.IsEntityInContainer(target) && _interaction.InRangeUnobstructed(job.User, target);
-
-    private ConstructionGraphEdge? NextEdge(EntityUid target, ConstructionComponent comp, string goal)
-    {
-        if (_construction.GetCurrentGraph(target, comp) is not { } graph ||
-            !graph.TryPath(comp.Node, goal, out var path) || path.Length == 0)
-            return null;
-        var edge = graph.Edge(comp.Node, path[0].Name);
-        // Removing the board is a self-loop, so shortest-path search never visits it.
-        if (goal == comp.DeconstructionNode && HasComp<MachineFrameComponent>(target) &&
-            edge?.Conditions.Any(c => c is ContainerEmpty { Container: MachineFrameComponent.BoardContainerName } &&
-                                      !c.Condition(target, EntityManager)) == true &&
-            graph.Edge(comp.Node, comp.Node) is { } release &&
-            release.Conditions.Any(c => c is ContainerNotEmpty { Container: MachineFrameComponent.BoardContainerName }))
-            edge = release;
-
-        var started = _construction.GetCurrentEdge(target, comp);
-        return started == null || started == edge ? edge : null;
-    }
 
     private void Plan(Job job)
     {
@@ -113,7 +93,7 @@ public sealed partial class AutoBuildSystem
             return;
         }
         if (comp.TargetNode != job.Goal && comp.DeconstructionNode != job.Goal ||
-            NextEdge(target, comp, job.Goal) is not { } edge ||
+            _construction.GetNextEdge((target, comp), job.Goal) is not { } edge ||
             comp.StepIndex >= edge.Steps.Count)
         {
             StopForManualWork(job);
@@ -182,26 +162,12 @@ public sealed partial class AutoBuildSystem
         else
         {
             work.Board = frame.BoardContainer.ContainedEntities[0];
-            foreach (var (type, count) in frame.MaterialRequirements)
+            foreach (var part in _frames.MissingParts(frame))
             {
-                if (frame.MaterialProgress[type] < count)
-                {
-                    work.Inputs.Add(StackInput(type, count - frame.MaterialProgress[type], string.Empty));
-                    break;
-                }
-            }
-            foreach (var (type, info) in frame.ComponentRequirements)
-            {
-                if (work.Inputs.Count == 0 && frame.ComponentProgress[type] < info.Amount)
-                {
-                    var component = Factory.GetRegistration(type).Type;
-                    work.Inputs.Add(new Input(_construction.GetExamineName(info), item => HasComp(item, component)));
-                }
-            }
-            foreach (var (tag, info) in frame.TagRequirements)
-            {
-                if (work.Inputs.Count == 0 && frame.TagProgress[tag] < info.Amount)
-                    work.Inputs.Add(new Input(_construction.GetExamineName(info), item => _tags.HasTag(item, tag)));
+                work.Inputs.Add(part.Material is { } type
+                    ? StackInput(type, part.Amount, string.Empty)
+                    : new Input(_construction.GetExamineName(part.Info), item => _frames.MatchesPart(part, item)));
+                break;
             }
         }
         if (work.Inputs.Count == 0)
@@ -220,11 +186,8 @@ public sealed partial class AutoBuildSystem
             var ignite = false;
             if (TryComp<WelderComponent>(item, out var welder))
             {
-                ignite = !_toggle.IsActivated(item);
-                var fuel = _tools.GetWelderFuelAndCapacity(item, welder).fuel;
-                if (ignite)
-                    fuel -= welder.FuelLitCost;
-                if (fuel <= 0 || step.Edge.Steps[step.Index] is ToolConstructionGraphStep weld && fuel < weld.Fuel)
+                var fuel = step.Edge.Steps[step.Index] is ToolConstructionGraphStep weld ? weld.Fuel : 0f;
+                if (!_tools.HasFuelForWeld((item, welder), fuel, out ignite))
                 {
                     lowFuel = true;
                     continue;

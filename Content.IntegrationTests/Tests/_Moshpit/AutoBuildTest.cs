@@ -585,6 +585,9 @@ public sealed class AutoBuildTest : InteractionTest
             SEntMan.RemoveComponent<FoldableComponent>(parts);
             Assert.That(machines.TryInsertPart((uid, frame), parts), Is.True);
             Assert.That(frame.MaterialProgress.Values.Single(), Is.EqualTo(1));
+            var outstanding = machines.MissingParts(frame).First();
+            Assert.That(outstanding.Amount, Is.EqualTo(3));
+            Assert.That(machines.MatchesPart(outstanding, beaker), Is.False);
             // The frame needs three more. A rejected transfer must leave a larger stack intact.
             var extra = Store(Manipulator1);
             Stack.SetCount((extra, null), 10);
@@ -597,6 +600,9 @@ public sealed class AutoBuildTest : InteractionTest
             Assert.That(Stored(extra), Is.True);
             Assert.That(Stack.GetCount(extra), Is.EqualTo(7));
             Assert.That(frame.MaterialProgress.Values.Single(), Is.EqualTo(4));
+            var tagged = machines.MissingParts(frame).Single();
+            Assert.That(machines.MatchesPart(tagged, beaker), Is.True);
+            Assert.That(machines.MatchesPart(tagged, extra), Is.False);
             SEntMan.AddComponent<FoldableComponent>(beaker);
             Assert.That(machines.TryInsertPart((uid, frame), beaker), Is.False);
             Assert.That(Stored(beaker), Is.True);

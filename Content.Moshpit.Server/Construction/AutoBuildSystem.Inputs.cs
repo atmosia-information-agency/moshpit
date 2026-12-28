@@ -134,7 +134,7 @@ public sealed partial class AutoBuildSystem
             return;
         }
         if (!TryComp<ConstructionComponent>(target, out var comp) || comp.StepIndex != work.Index ||
-            comp.TargetNode != work.TargetNode || NextEdge(target, comp, job.Goal) != work.Edge)
+            comp.TargetNode != work.TargetNode || _construction.GetNextEdge((target, comp), job.Goal) != work.Edge)
         {
             Stop(job, Loc.GetString("quick-build-interrupted"));
             return;
