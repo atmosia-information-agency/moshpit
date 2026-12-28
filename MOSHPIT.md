@@ -232,8 +232,10 @@ clock on late arrival and stops on the scoreboard. A driver's initial playing fl
 be zero. `Content.Client/Audio/ContentAudioSystem.cs` uses the requested volume in `Params` for fades.
 Moving the slider cancels the pending fade-in so mute takes effect immediately.
 
-`SpaceBlockRuleSystem.Music.cs` chooses one song per match at a time. Sample opposing players only
-when choosing the next song. Keep distances, identities and the roll on the server. A single shared
+`SpaceBlockMusicSystem` owns scheduling on a separate `SpaceBlockMusicComponent` on the rule entity.
+Read the hub state and deadline after the rule resolves both losses. Synchronize attached listeners on a
+song change and send the current selection on status creation or reattachment, including returning ghosts.
+Sample opposing players only when choosing the next song. Keep distances, identities and the roll on the server. A single shared
 random choice limits what listeners can infer about an approach. A threshold crossing must never
 cause a track change. Each hub loss schedules a finale using the recording length and the new
 absolute deadline. The second loss supersedes the first song even if it is already playing.

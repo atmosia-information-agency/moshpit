@@ -258,7 +258,7 @@ public sealed partial class SpaceBlockRuleSystem
 
             var view = Comp<SpaceBlockStatusComponent>(current);
             var changed = view.RedLost != match.Red.Lost || view.BlueLost != match.Blue.Lost;
-            if (changed || view.RespawnAt != member?.RespawnAt || view.Music != match.Music)
+            if (changed || view.RespawnAt != member?.RespawnAt)
                 UpdateStatus(match, current, member?.RespawnAt);
             if (free)
                 continue;
@@ -321,7 +321,6 @@ public sealed partial class SpaceBlockRuleSystem
         status.RedLost = match.Red.Lost;
         status.BlueLost = match.Blue.Lost;
         status.Deadline = match.Deadline;
-        status.Music = match.Music;
         status.RespawnAt = respawnAt;
         Dirty(uid, status);
     }

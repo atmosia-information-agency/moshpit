@@ -15,6 +15,8 @@ namespace Content.IntegrationTests.Tests.Moshpit;
 
 public sealed partial class SpaceBlockTest
 {
+    private SpaceBlockMusicComponent Schedule => SEntMan.AllEntities<SpaceBlockMusicComponent>().Single().Comp;
+
     private static readonly string[] MusicFiles = Enum.GetValues<SpaceBlockSong>()
         .Select(song => new SpaceBlockMusic(song, default).Recording.Path).ToArray();
 
@@ -44,10 +46,10 @@ public sealed partial class SpaceBlockTest
         SpaceBlockMusic first = default;
         await Server.WaitAssertion(() =>
         {
-            first = Match.Music;
+            first = Schedule.Current;
             Assert.That(first.Song, Is.AnyOf(SpaceBlockSong.EndlessSpace, SpaceBlockSong.VoyageNeverending));
             var length = Server.System<SharedAudioSystem>().GetAudioLength(new ResolvedPathSpecifier(first.Recording.Path));
-            Assert.That((Match.NextSong - first.Start - length).TotalSeconds, Is.InRange(10d, 20d));
+            Assert.That((Schedule.NextSong - first.Start - length).TotalSeconds, Is.InRange(10d, 20d));
             Assert.That(SComp<SpaceBlockStatusComponent>(Enemy.Body!.Value).Music, Is.EqualTo(first));
         });
         await Client.WaitAssertion(() =>
@@ -74,7 +76,7 @@ public sealed partial class SpaceBlockTest
             Assert.That(CComp<SpaceBlockPlayerComponent>(Client.AttachedEntity!.Value).Watching, Is.True);
             Assert.That(PlayingSongs().Single().AudioStart.TotalSeconds, Is.EqualTo(first.Start.TotalSeconds).Within(0.05));
         });
-        await Server.WaitPost(() => Match.NextSong = TimeSpan.Zero);
+        await Server.WaitPost(() => Schedule.NextSong = TimeSpan.Zero);
         await RunSeconds(1);
         await Client.WaitAssertion(() =>
         {
@@ -92,24 +94,24 @@ public sealed partial class SpaceBlockTest
         SpaceBlockMusic first = default;
         await Server.WaitAssertion(() =>
         {
-            var rules = Server.System<SpaceBlockRuleSystem>();
+            var music = Server.System<SpaceBlockMusicSystem>();
             var transform = Server.System<SharedTransformSystem>();
             var origin = transform.GetWorldPosition(Local.Body!.Value);
             var enemy = Enemy.Body!.Value;
-            first = Match.Music;
+            first = Schedule.Current;
             transform.SetWorldPosition(enemy, origin + Vector2.UnitX * 121);
-            Assert.That(rules.QuietSongChance(Match), Is.EqualTo(0.35f));
+            Assert.That(music.QuietSongChance(Schedule, Match), Is.EqualTo(0.35f));
             transform.SetWorldPosition(enemy, origin + Vector2.UnitX * 119);
-            Assert.That(rules.QuietSongChance(Match), Is.EqualTo(0.1f));
+            Assert.That(music.QuietSongChance(Schedule, Match), Is.EqualTo(0.1f));
             Enemy.ReconnectUntil = TimeSpan.MaxValue;
-            Assert.That(rules.QuietSongChance(Match), Is.EqualTo(0.35f));
+            Assert.That(music.QuietSongChance(Schedule, Match), Is.EqualTo(0.35f));
             Enemy.ReconnectUntil = null;
-            Match.Music = first with { Song = SpaceBlockSong.Drifting };
-            Assert.That(rules.QuietSongChance(Match), Is.Zero);
-            Match.Music = first;
+            Schedule.Current = first with { Song = SpaceBlockSong.Drifting };
+            Assert.That(music.QuietSongChance(Schedule, Match), Is.Zero);
+            Schedule.Current = first;
         });
         await RunSeconds(1);
-        await Server.WaitAssertion(() => Assert.That(Match.Music, Is.EqualTo(first)));
+        await Server.WaitAssertion(() => Assert.That(Schedule.Current, Is.EqualTo(first)));
     }
 
     [Test]
@@ -121,9 +123,9 @@ public sealed partial class SpaceBlockTest
         await RunSeconds(1);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(Match.Finale!.Value.Song, Is.EqualTo(SpaceBlockSong.SoundStation14));
-            Assert.That((Match.Deadline!.Value - Match.Finale.Value.Start).TotalSeconds, Is.EqualTo(103.36).Within(0.1));
-            Assert.That(Match.Music.Finale, Is.False);
+            Assert.That(Schedule.Finale!.Value.Song, Is.EqualTo(SpaceBlockSong.SoundStation14));
+            Assert.That((Match.Deadline!.Value - Schedule.Finale.Value.Start).TotalSeconds, Is.EqualTo(103.36).Within(0.1));
+            Assert.That(Schedule.Current.Finale, Is.False);
         });
         await RunSeconds(17);
         await Client.WaitAssertion(() => CheckFinale("/Audio/StationEvents/sound_station_14.ogg", 103.36));
@@ -131,9 +133,9 @@ public sealed partial class SpaceBlockTest
         await RunSeconds(1);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(Match.Finale!.Value.Song, Is.EqualTo(SpaceBlockSong.BlatantlyNuclear));
-            Assert.That((Match.Deadline!.Value - Match.Finale.Value.Start).TotalSeconds, Is.EqualTo(196.29).Within(0.1));
-            Assert.That(Match.Music.Finale, Is.False);
+            Assert.That(Schedule.Finale!.Value.Song, Is.EqualTo(SpaceBlockSong.BlatantlyNuclear));
+            Assert.That((Match.Deadline!.Value - Schedule.Finale.Value.Start).TotalSeconds, Is.EqualTo(196.29).Within(0.1));
+            Assert.That(Schedule.Current.Finale, Is.False);
         });
         await Client.WaitAssertion(() => Assert.That(PlayingSongs().Single().FileName,
             Is.AnyOf("/Audio/Lobby/endless_space.ogg", "/Audio/Ambience/voyage_neverending.ogg")));

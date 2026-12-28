@@ -28,9 +28,6 @@ public sealed partial class SpaceBlockRuleComponent : Component
     public readonly Dictionary<NetUserId, SpaceBlockMember> Members = new();
     public readonly Dictionary<NetUserId, EntityUid> Cameras = new();
     public TimeSpan? Deadline;
-    public SpaceBlockMusic Music;
-    public TimeSpan NextSong;
-    public SpaceBlockMusic? Finale;
     public SpaceBlockResult? Result;
     public string? TimeoutSummary;
 

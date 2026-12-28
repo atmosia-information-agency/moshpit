@@ -20,6 +20,7 @@
     respawnDelay: 12
     lastStand: 120
     suddenDeath: 300
+  - type: SpaceBlockMusic
   - type: SpaceBlockWrecks
     loot:
       jackpots: [WeaponPulsePistol, WeaponXrayCannon, WeaponTeslaGun, EnergySwordDouble,
