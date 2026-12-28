@@ -1,7 +1,5 @@
 using System;
-using System.Linq;
 using Content.Client.Gameplay;
-using Content.Client.RoundEnd;
 using Content.Client.UserInterface.Systems.Guidebook;
 using Content.Moshpit.Shared.SpaceBlock;
 using Robust.Client.Player;
@@ -43,8 +41,6 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
 
     private void OnAttached(Entity<SpaceBlockPlayerComponent> player, ref LocalPlayerAttachedEvent args)
     {
-        foreach (var summary in _ui.WindowRoot.Children.OfType<RoundEndSummaryWindow>().ToArray())
-            summary.Close();
         _nextUpdate = TimeSpan.Zero;
     }
 

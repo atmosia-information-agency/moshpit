@@ -1,3 +1,4 @@
+using Content.Client.Gameplay;
 using Content.Client.GameTicking;
 using Content.Shared.GameTicking;
 using Content.Shared.Input;
@@ -11,11 +12,14 @@ namespace Content.Client.RoundEnd;
 
 [UsedImplicitly]
 public sealed partial class RoundEndSummaryUIController : UIController,
-    IOnSystemLoaded<ClientGameTicker>
+    IOnSystemLoaded<ClientGameTicker>, IOnStateEntered<GameplayState>
 {
     [Dependency] private IInputManager _input = default!;
 
     private RoundEndSummaryWindow? _window;
+
+    // Keep the summary available in the lobby and via the hotkey throughout the next round.
+    public void OnStateEntered(GameplayState state) => _window?.Close();
 
     private void ToggleScoreboardWindow(ICommonSession? session = null)
     {
@@ -39,6 +43,7 @@ public sealed partial class RoundEndSummaryUIController : UIController,
         if (_window?.RoundId == message.RoundId)
             return;
 
+        _window?.Close();
         _window = new RoundEndSummaryWindow(message.GamemodeTitle, message.RoundEndText,
             message.RoundDuration, message.RoundId, message.AllPlayersEndInfo);
     }

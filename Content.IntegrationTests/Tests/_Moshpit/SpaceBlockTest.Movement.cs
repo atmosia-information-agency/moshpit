@@ -10,12 +10,14 @@ using Content.Shared.Ghost.Components;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Systems;
 using Robust.Client.Input;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
 
 namespace Content.IntegrationTests.Tests.Moshpit;
@@ -128,6 +130,37 @@ public sealed partial class SpaceBlockTest
             Assert.That(pose.GridUid, Is.EqualTo(Match.Base(Local.Team).Grid));
             Assert.That(pose.LocalPosition.Y, Is.GreaterThan(9.5f));
         });
+    }
+
+    [Test]
+    public async Task EdgeGuardPreservesSidewaysImpulseAtCorner()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunUntilSynced();
+        await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Down);
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            var body = Local.Body!.Value;
+            var grid = Match.Base(Local.Team).Grid;
+            // Both straight steps have support. Only the diagonal would fall off the deck.
+            var tile = Server.ResolveDependency<ITileDefinitionManager>()["Lattice"];
+            Server.System<SharedMapSystem>().SetTile((grid, SComp<MapGridComponent>(grid)), new Vector2i(17, 8), new Tile(tile.TileId));
+            Server.System<SharedTransformSystem>().SetCoordinates(body, new EntityCoordinates(grid, 16.95f, 8.98f));
+            Server.System<SharedMoverController>().UpdateBeforeSolve(false, 1f / 60);
+            Server.System<SharedPhysicsSystem>().SetLinearVelocity(body, new Vector2(4, 1));
+            Server.System<SpaceBlockEdgeGuardSystem>().UpdateBeforeSolve(false, 1f / 60);
+            var velocity = SComp<PhysicsComponent>(body).LinearVelocity;
+            Assert.That(velocity.Y, Is.EqualTo(1).Within(0.001f));
+            Assert.That(velocity.X, Is.Zero.Within(0.001f));
+        });
+        await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Up);
     }
 
     [TestCase(true)]

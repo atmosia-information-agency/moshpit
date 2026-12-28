@@ -60,14 +60,16 @@ public sealed partial class SpaceBlockEdgeGuardSystem : VirtualController
             // Slide along a ledge when just one component of diagonal input would leave it.
             var blockedX = !Supported(grid, deck, position + new Vector2(probe.X, 0));
             var blockedY = !Supported(grid, deck, position + new Vector2(0, probe.Y));
-            var blockX = blockedX && step.X * intention.X > 0;
-            var blockY = blockedY && step.Y * intention.Y > 0;
+            var manualX = step.X * intention.X > 0.0001f;
+            var manualY = step.Y * intention.Y > 0.0001f;
             if (!blockedX && !blockedY)
             {
-                // The diagonal tile alone is missing at an inside corner.
-                blockX = MathF.Abs(step.X) < MathF.Abs(step.Y);
-                blockY = !blockX;
+                // At a missing diagonal, prefer sliding along the faster axis. Never cancel a sideways push.
+                blockedX = manualX && (!manualY || MathF.Abs(step.X) < MathF.Abs(step.Y));
+                blockedY = !blockedX;
             }
+            var blockX = blockedX && manualX;
+            var blockY = blockedY && manualY;
             if (!blockX && !blockY)
                 continue;
             if (blockX)

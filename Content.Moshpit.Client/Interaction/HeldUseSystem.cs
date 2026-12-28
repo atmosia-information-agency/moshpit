@@ -4,8 +4,10 @@ using System.Numerics;
 using Content.Moshpit.Shared.Interaction;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Shared.CombatMode;
+using Content.Shared.Hands;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
+using Content.Shared.Item;
 using Content.Shared.Tiles;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -45,6 +47,7 @@ public sealed partial class HeldUseSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<ItemComponent, HandDeselectedEvent>(OnDeselected);
         CommandBinds.Builder
             .BindBefore(EngineKeyFunctions.Use, new PointerInputCmdHandler(OnUse, ignoreUp: false, outsidePrediction: true),
                 new[] { typeof(SharedInteractionSystem) })
@@ -55,6 +58,13 @@ public sealed partial class HeldUseSystem : EntitySystem
     {
         CommandBinds.Unregister<HeldUseSystem>();
         base.Shutdown();
+    }
+
+    private void OnDeselected(EntityUid uid, ItemComponent item, HandDeselectedEvent args)
+    {
+        // A hand swap can start and finish between two scanner pulses or tile placements.
+        if (_held == uid)
+            _held = null;
     }
 
     private bool OnUse(in PointerInputCmdHandler.PointerInputCmdArgs args)

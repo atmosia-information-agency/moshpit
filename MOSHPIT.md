@@ -88,6 +88,13 @@ can help when compiled into the same assembly. If adapting a subsystem would be 
 a simpler replacement, give the mode its own system or prototype. Review upstream examples for correctness,
 performance, and lifecycle assumptions before reusing them.
 
+## Round results
+
+`Content.Client/RoundEnd/RoundEndSummaryUIController.cs` closes the previous summary when entering gameplay
+or replacing it with a new result. Short lobbies can leave it covering the next match. Keep the summary
+available in the lobby and through the hotkey. Button Race and SpaceBlock no longer search the window tree
+on each player attachment, so respawning or changing cameras leaves a manually opened scoreboard alone.
+
 ## SpaceBlock visibility
 
 `Resources/ConfigPresets/Moshpit.toml` disables `accessibility.vacuum_overlay` on the server. Most Moshpit
