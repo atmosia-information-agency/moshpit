@@ -43,7 +43,7 @@
   parent: [MoshpitSpaceBlockStarterMachine, SecurityTechFab]
   id: MoshpitSpaceBlockArmory
   name: weapons lathe
-  description: Prints loaded Mk 58 pistols, magazines, grenades and advanced weapons.
+  description: Prints Mk 58 pistols, magazines, grenades and advanced weapons.
   components:
   - type: Lathe
     producingSound: *FabricationSound
@@ -189,7 +189,7 @@
 - type: latheRecipe
   parent: BaseWeaponRecipeSidearm
   id: SpaceBlockMk58
-  name: spaceblock-loaded-pistol
+  searchAlias: spaceblock-mk58-search
   result: WeaponPistolMk58
   ignoreArbitrage: true # Match the hub price in this arena without cargo.
   materials: { Steel: 1500 }

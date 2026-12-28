@@ -96,7 +96,7 @@ public sealed partial class LatheMenu : FancyWindow
     /// </summary>
     public void PopulateRecipes()
     {
-        var searchBarText = SearchBar.Text.Trim().ToLowerInvariant();
+        var searchBarText = SearchBar.Text.Trim();
         var recipesToShow = new List<(LatheRecipePrototype Proto, string Name)>(Recipes.Count);
         foreach (var recipe in Recipes)
         {
@@ -115,16 +115,10 @@ public sealed partial class LatheMenu : FancyWindow
                     continue;
             }
 
-            if (searchBarText.Length <= 0)
-            {
-                recipesToShow.Add((proto, _lathe.GetRecipeName(recipe)));
-            }
-            else
-            {
-                var recipeName = _lathe.GetRecipeName(recipe);
-                if (recipeName.ToLowerInvariant().Contains(searchBarText))
-                    recipesToShow.Add((proto, recipeName));
-            }
+            var recipeName = _lathe.GetRecipeName(proto);
+            if (recipeName.Contains(searchBarText, StringComparison.OrdinalIgnoreCase) ||
+                proto.SearchAlias is { } alias && Loc.GetString(alias).Contains(searchBarText, StringComparison.OrdinalIgnoreCase))
+                recipesToShow.Add((proto, recipeName));
         }
 
         if (!int.TryParse(AmountLineEdit.Text, out var quantity) || quantity <= 0)

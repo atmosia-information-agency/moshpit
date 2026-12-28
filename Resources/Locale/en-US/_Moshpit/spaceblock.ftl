@@ -24,6 +24,7 @@ spaceblock-scan-hit = Detected { $tile } at { $distance } m.
 spaceblock-scan-miss = No surface in this direction within { $range } m.
 spaceblock-hub-title = Team fabricator
 spaceblock-loaded-pistol = Loaded Mk 58 pistol
+spaceblock-mk58-search = Mk58 pistol
 spaceblock-stock = Shared steel   { $steel } / { $capacity }     +1 every { $seconds } s
 spaceblock-collect = Stacks refill in your hands or bag. Check your feet for overflow.
 spaceblock-integrity = { $team }  ·  Hub { $percent }%

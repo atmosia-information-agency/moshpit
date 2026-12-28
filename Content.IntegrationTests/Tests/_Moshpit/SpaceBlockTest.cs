@@ -568,10 +568,21 @@ public sealed partial class SpaceBlockTest : GameTest
         {
             var ui = Client.ResolveDependency<IUserInterfaceManager>();
             var window = ui.WindowRoot.Children.OfType<LatheMenu>().Single(w => w.Entity == ToClientUid(machine));
-            window.FindControl<LineEdit>("SearchBar").SetText("pistol", invokeEvent: true);
-            var results = window.FindControl<BoxContainer>("RecipeList").Children.OfType<RecipeControl>().ToArray();
-            Assert.That(results.Any(r => r.RecipeId == "MagazinePistol"), Is.True);
-            var pistol = results.Single(r => r.RecipeId == "SpaceBlockMk58");
+            var search = window.FindControl<LineEdit>("SearchBar");
+            var list = window.FindControl<BoxContainer>("RecipeList");
+            var standardName = CProtoMan.Index(new EntProtoId("WeaponPistolMk58")).Name;
+            RecipeControl FindPistol(string text)
+            {
+                search.SetText(text, invokeEvent: true);
+                var result = list.Children.OfType<RecipeControl>().Single(r => r.RecipeId == "SpaceBlockMk58");
+                Assert.That(result.FindControl<Label>("RecipeName").Text, Is.EqualTo(standardName));
+                return result;
+            }
+
+            FindPistol(standardName);
+            FindPistol("mk58");
+            var pistol = FindPistol("pistol");
+            Assert.That(list.Children.OfType<RecipeControl>().Any(r => r.RecipeId == "MagazinePistol"), Is.True);
             Assert.That(pistol.FindControl<Button>("Button").Disabled, Is.False);
             pistol.OnButtonPressed!.Invoke(pistol.RecipeId);
         });

@@ -109,6 +109,13 @@ Avoid requiring repeated clicks for routine actions across Moshpit modes. For co
 hold a control or select a quantity. Keep a single click precise and stop on release or item changes.
 For layered construction, one drag applies at most one layer to each tile it crosses.
 
+## Lathe search
+
+`Content.Shared/Research/Prototypes/LatheRecipePrototype.cs` provides an optional localized `searchAlias`.
+`Content.Client/Lathe/UI/LatheMenu.xaml.cs` matches it alongside the recipe name. The SpaceBlock weapons
+lathe uses the standard Mk 58 name in its list and queue while still accepting `pistol` and `mk58`.
+Only the team fabricator uses the “Loaded Mk 58 pistol” label.
+
 ## Floor placement
 
 `Content.Shared/Tiles/FloorTileSystem.cs` exposes `CanPlaceOn` so Moshpit's drag controls can check the same

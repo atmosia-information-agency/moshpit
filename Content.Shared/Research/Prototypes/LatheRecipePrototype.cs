@@ -31,6 +31,12 @@ namespace Content.Shared.Research.Prototypes
         public LocId? Name;
 
         /// <summary>
+        ///     Additional localized text matched by the lathe search without changing the displayed name.
+        /// </summary>
+        [DataField]
+        public LocId? SearchAlias;
+
+        /// <summary>
         ///     Short description displayed in the lathe GUI.
         /// </summary>
         [DataField]
