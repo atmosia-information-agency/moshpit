@@ -1126,6 +1126,10 @@ namespace Content.Server.Database.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("species");
 
+                    b.Property<int>("TeamPreference")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("team_preference");
+
                     b.Property<string>("Voice")
                         .HasColumnType("TEXT")
                         .HasColumnName("voice");

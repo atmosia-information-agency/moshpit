@@ -1,5 +1,8 @@
 spaceblock-title = SpaceBlock
 spaceblock-description = Follow your pinpointer and destroy the enemy hub. Eliminate the survivors or hold your own hub for two minutes.
+spaceblock-preferred-team = Preferred team
+spaceblock-preferred-team-tooltip = SpaceBlock tries to place this character on your preferred team while keeping team sizes balanced.
+spaceblock-no-preference = No preference
 spaceblock-red = Red team
 spaceblock-blue = Blue team
 spaceblock-observer = Spectating

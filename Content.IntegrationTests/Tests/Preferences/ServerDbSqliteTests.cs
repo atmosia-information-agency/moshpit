@@ -125,6 +125,27 @@ namespace Content.IntegrationTests.Tests.Preferences
         }
 
         [Test]
+        public async Task TeamPreferenceIsSavedPerCharacter()
+        {
+            var db = GetDb(Server);
+            var preferences = (ServerPreferencesManager)Server.ResolveDependency<IServerPreferencesManager>();
+            var user = NewUserId();
+            var original = CharlieCharlieson();
+            await db.InitPrefsAsync(user, original);
+            await db.SaveCharacterSlotAsync(user, original.WithTeamPreference(TeamPreference.Red), 1);
+            await db.SaveCharacterSlotAsync(user, original.WithTeamPreference(TeamPreference.Blue), 2);
+
+            var saved = await db.GetPlayerPreferencesAsync(user);
+            await Server.WaitAssertion(() =>
+            {
+                var characters = preferences.ConvertPreferences(saved!).Characters;
+                Assert.That(characters[0].TeamPreference, Is.EqualTo(TeamPreference.None));
+                Assert.That(characters[1].TeamPreference, Is.EqualTo(TeamPreference.Red));
+                Assert.That(characters[2].TeamPreference, Is.EqualTo(TeamPreference.Blue));
+            });
+        }
+
+        [Test]
         public async Task TestDeleteCharacter()
         {
             var pair = Pair;

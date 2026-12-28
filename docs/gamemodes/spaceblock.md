@@ -16,8 +16,9 @@ can play now. Later sections also cover planned features. **Playtest values** ar
 ## Local playtest
 
 [Start a local match](../../README.md#run-a-local-match) or [host for launcher users](../playtesting.md).
-Ready up in the lobby. Two players can start a **1v1**.
-One player can explore the arena alone. Teams are assigned automatically. The HUD shows your team, objective,
+In the lobby, open **Customize**, select a character and set **Preferred team** under the name. Choose
+**Red team**, **Blue team** or **No preference**, then click **Save** and ready up. Two players can start
+a **1v1**. One player can explore the arena alone. The HUD shows your team, objective,
 damage to your hub and any active countdown. The lobby will get a mode vote when there are several full modes.
 
 1. The illustrated guide opens on your first SpaceBlock spawn on this installation. To reopen it, choose
@@ -198,8 +199,10 @@ locations.
 
 ### Players, death and spectating
 
-- Balance teams at round start and assign late joiners to the smaller roster. Break ties randomly. The first
-  hub loss closes both teams to new players. Reconnecting players keep their team and current body or camera.
+- At round start, honor as many team preferences as possible while keeping team sizes within one player.
+  Draw lots when too many players want the same color. Late joiners fill the smaller roster. When teams are
+  equal, use the character's preference or pick randomly if they have none. The first hub loss closes both
+  teams to new players. Reconnecting players keep their team and current body or camera.
 - Death or body destruction ends a life. A critical player can still be rescued, but cannot keep a team
   in the match alone after its hub falls. An otherwise healthy player who disconnects counts for another
   30 seconds. These same rules determine who counts at timeout. For a tie, add up the appraisal gun values

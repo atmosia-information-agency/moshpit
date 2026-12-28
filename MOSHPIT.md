@@ -130,6 +130,23 @@ roster entry, cancelling any team respawn and updating the balance bonus. With t
 reconnects keep the mind and team. `SpaceBlockTest.Observers.cs` exercises the console commands and
 checks that the gameplay viewport uses the new body's eye.
 
+## SpaceBlock team preferences
+
+The [character editor](Content.Client/Lobby/UI/MOSHPIT.md) saves a separate choice for each character.
+`Content.Shared/Preferences/HumanoidCharacterProfile.cs` includes `TeamPreference` in serialization,
+copying, randomization, validation and change detection. Keep its numeric values stable.
+`Content.Server.Database/Model.cs` and the SQLite and PostgreSQL `TeamPreference` migrations add
+`profile.team_preference` with zero for existing profiles. `ServerDbBase.ConvertProfiles` writes it and
+`ServerPreferencesManager.ConvertProfiles` reads it. `ServerDbSqliteTests.TeamPreferenceIsSavedPerCharacter`
+checks three slots on the same account.
+
+`SpaceBlockRuleSystem.OnStartSpawning` shuffles the lobby and uses a stable sort to place Red requests
+first, undecided players in the middle and Blue requests last. Splitting this list evenly honors as many
+requests as possible. With an odd number of players the middle player's choice decides which team gets
+the extra seat. Late joins fill the smaller team. On a tie, use the selected character's preference
+even if the server randomizes appearances. Players without a preference break ties randomly. The roster
+keeps the assigned team through respawns and reconnects.
+
 ## SpaceBlock visibility
 
 `SpaceBlockRuleSystem.SpawnMember` links the first pocket's pinpointer to the opposing hub and turns it

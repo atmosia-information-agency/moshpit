@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Content.Moshpit.Shared.Movement;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Atmos.Components;
@@ -112,10 +113,25 @@ public sealed partial class SpaceBlockRuleSystem
         if (ActiveMatch() is not { } match)
             return;
 
+        // Stable ordering preserves the shuffle among players competing for the same seats.
+        // Split through the undecided group when possible. The odd player can choose either side.
         RobustRandom.Shuffle(args.PlayerPool);
-        foreach (var session in args.PlayerPool)
+        var ordered = args.PlayerPool
+            .Select(session => (Session: session, Profile: args.Profiles[session.UserId]))
+            .OrderBy(player => player.Profile.TeamPreference switch
+            {
+                TeamPreference.Red => -1,
+                TeamPreference.Blue => 1,
+                _ => 0,
+            }).ToArray();
+        var redCount = ordered.Length / 2;
+        if (ordered.Length % 2 != 0 && PreferredTeam(ordered[redCount].Profile) == SpaceBlockTeam.Red)
+            redCount++;
+
+        for (var i = 0; i < ordered.Length; i++)
         {
-            Join(match, session, args.Profiles[session.UserId]);
+            var (session, profile) = ordered[i];
+            Join(match, session, profile, i < redCount ? SpaceBlockTeam.Red : SpaceBlockTeam.Blue);
             GameTicker.PlayerJoinGame(session, silent: true);
         }
         args.PlayerPool.Clear();
@@ -165,14 +181,26 @@ public sealed partial class SpaceBlockRuleSystem
             return;
         }
 
-        Join(match, args.Player, args.Profile);
+        // The ticker can randomize the late joiner's appearance before raising this event.
+        var team = (match.Red.Members - match.Blue.Members) switch
+        {
+            < 0 => SpaceBlockTeam.Red,
+            > 0 => SpaceBlockTeam.Blue,
+            _ => PreferredTeam(_ticker.GetPlayerProfile(args.Player)),
+        };
+        Join(match, args.Player, args.Profile, team);
     }
 
-    private void Join(SpaceBlockRuleComponent match, ICommonSession player, HumanoidCharacterProfile profile)
+    private SpaceBlockTeam PreferredTeam(HumanoidCharacterProfile profile) => profile.TeamPreference switch
     {
-        var red = match.Red.Members < match.Blue.Members ||
-                  match.Red.Members == match.Blue.Members && RobustRandom.Prob(0.5f);
-        var member = new SpaceBlockMember(red ? SpaceBlockTeam.Red : SpaceBlockTeam.Blue, profile);
+        TeamPreference.Red => SpaceBlockTeam.Red,
+        TeamPreference.Blue => SpaceBlockTeam.Blue,
+        _ => RobustRandom.Prob(0.5f) ? SpaceBlockTeam.Red : SpaceBlockTeam.Blue,
+    };
+
+    private void Join(SpaceBlockRuleComponent match, ICommonSession player, HumanoidCharacterProfile profile, SpaceBlockTeam team)
+    {
+        var member = new SpaceBlockMember(team, profile);
         match.Members.Add(player.UserId, member);
         ChangeRoster(match, member.Team, 1);
         SpawnMember(match, player.UserId, member);

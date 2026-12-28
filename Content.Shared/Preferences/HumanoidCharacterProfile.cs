@@ -108,6 +108,9 @@ namespace Content.Shared.Preferences
         [DataField]
         public SpawnPriorityPreference SpawnPriority { get; private set; } = SpawnPriorityPreference.None;
 
+        [DataField]
+        public TeamPreference TeamPreference { get; private set; }
+
         /// <summary>
         /// <see cref="_jobPriorities"/>
         /// </summary>
@@ -144,7 +147,8 @@ namespace Content.Shared.Preferences
             PreferenceUnavailableMode preferenceUnavailable,
             HashSet<ProtoId<AntagPrototype>> antagPreferences,
             HashSet<ProtoId<TraitPrototype>> traitPreferences,
-            Dictionary<string, RoleLoadout> loadouts)
+            Dictionary<string, RoleLoadout> loadouts,
+            TeamPreference teamPreference = TeamPreference.None)
         {
             Name = name;
             FlavorText = flavortext;
@@ -155,6 +159,7 @@ namespace Content.Shared.Preferences
             Gender = gender;
             Appearance = appearance;
             SpawnPriority = spawnPriority;
+            TeamPreference = teamPreference;
             _jobPriorities = jobPriorities;
             PreferenceUnavailable = preferenceUnavailable;
             _antagPreferences = antagPreferences;
@@ -191,7 +196,8 @@ namespace Content.Shared.Preferences
                 other.PreferenceUnavailable,
                 new HashSet<ProtoId<AntagPrototype>>(other.AntagPreferences),
                 new HashSet<ProtoId<TraitPrototype>>(other.TraitPreferences),
-                new Dictionary<string, RoleLoadout>(other.Loadouts))
+                new Dictionary<string, RoleLoadout>(other.Loadouts),
+                other.TeamPreference)
         {
         }
 
@@ -348,7 +354,7 @@ namespace Content.Shared.Preferences
         {
             var prototypeManager = IoCManager.Resolve<IPrototypeManager>();
 
-            var profile = new HumanoidCharacterProfile();
+            var profile = new HumanoidCharacterProfile { TeamPreference = baseProfile.TeamPreference };
             if ((randomizeCfg & RandomizeCfg.Species) != 0)
             {
                 profile.Species = RandomSpecies();
@@ -433,6 +439,11 @@ namespace Content.Shared.Preferences
         public HumanoidCharacterProfile WithSpawnPriorityPreference(SpawnPriorityPreference spawnPriority)
         {
             return new(this) { SpawnPriority = spawnPriority };
+        }
+
+        public HumanoidCharacterProfile WithTeamPreference(TeamPreference preference)
+        {
+            return new(this) { TeamPreference = preference };
         }
 
         public HumanoidCharacterProfile WithJobPriorities(IEnumerable<KeyValuePair<ProtoId<JobPrototype>, JobPriority>> jobPriorities)
@@ -621,6 +632,7 @@ namespace Content.Shared.Preferences
             if (Species != other.Species) return false;
             if (PreferenceUnavailable != other.PreferenceUnavailable) return false;
             if (SpawnPriority != other.SpawnPriority) return false;
+            if (TeamPreference != other.TeamPreference) return false;
             if (!_jobPriorities.SequenceEqual(other._jobPriorities)) return false;
             if (!_antagPreferences.SequenceEqual(other._antagPreferences)) return false;
             if (!_traitPreferences.SequenceEqual(other._traitPreferences)) return false;
@@ -765,6 +777,8 @@ namespace Content.Shared.Preferences
             Gender = gender;
             Appearance = appearance;
             SpawnPriority = spawnPriority;
+            if (!Enum.IsDefined(TeamPreference))
+                TeamPreference = TeamPreference.None;
 
             _jobPriorities.Clear();
 
@@ -886,6 +900,7 @@ namespace Content.Shared.Preferences
             hashCode.Add((int)Gender);
             hashCode.Add(Appearance);
             hashCode.Add((int)SpawnPriority);
+            hashCode.Add((int)TeamPreference);
             hashCode.Add((int)PreferenceUnavailable);
             return hashCode.ToHashCode();
         }

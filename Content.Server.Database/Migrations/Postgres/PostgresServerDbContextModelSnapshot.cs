@@ -1191,6 +1191,10 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("text")
                         .HasColumnName("species");
 
+                    b.Property<int>("TeamPreference")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_preference");
+
                     b.Property<string>("Voice")
                         .HasColumnType("text")
                         .HasColumnName("voice");

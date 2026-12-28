@@ -223,6 +223,16 @@ namespace Content.Client.Lobby.UI
 
             #endregion
 
+            TeamPreferenceButton.AddItem(Loc.GetString("spaceblock-no-preference"), (int)TeamPreference.None);
+            TeamPreferenceButton.AddItem(Loc.GetString("spaceblock-red"), (int)TeamPreference.Red);
+            TeamPreferenceButton.AddItem(Loc.GetString("spaceblock-blue"), (int)TeamPreference.Blue);
+            TeamPreferenceButton.OnItemSelected += args =>
+            {
+                TeamPreferenceButton.SelectId(args.Id);
+                Profile = Profile?.WithTeamPreference((TeamPreference)args.Id);
+                SetDirty();
+            };
+
             #region SpawnPriority
 
             foreach (var value in Enum.GetValues<SpawnPriorityPreference>())
@@ -395,6 +405,7 @@ namespace Content.Client.Lobby.UI
 
             if (Profile != null)
             {
+                TeamPreferenceButton.SelectId((int)Profile.TeamPreference);
                 PreferenceUnavailableButton.SelectId((int)Profile.PreferenceUnavailable);
             }
         }
