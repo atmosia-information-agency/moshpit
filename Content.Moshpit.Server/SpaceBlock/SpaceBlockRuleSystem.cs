@@ -4,6 +4,7 @@ using Content.Server.Cargo.Systems;
 using Content.Server.Chat.Managers;
 using Content.Server.Destructible;
 using Content.Server.GameTicking;
+using Content.Server.Ghost;
 using Content.Server.RoundEnd;
 using Content.Server.Shuttles.Systems;
 using Content.Server.Suicide;
@@ -28,6 +29,7 @@ namespace Content.Moshpit.Server.SpaceBlock;
 public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRuleComponent>
 {
     [Dependency] private SpaceBlockStatusSystem _status = default!;
+    [Dependency] private SuicideSystem _suicide = default!;
     [Dependency] private DestructibleSystem _destructible = default!;
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private IConfigurationManager _config = default!;
@@ -46,6 +48,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         InitializePlayers();
         SubscribeLocalEvent<LoadingMapsEvent>(OnLoadingMaps);
         SubscribeLocalEvent<SpaceBlockHubComponent, DamageDealtEvent>(OnHubDamage, after: [typeof(DamageableSystem)]);
+        SubscribeLocalEvent<GhostAttemptHandleEvent>(OnGhostAttempt);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, SuicideGhostEvent>(OnGiveUp, before: [typeof(SuicideSystem)]);
     }
 
@@ -124,6 +127,17 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
             if (member.Team == hub.Comp.Team && member.Body is { } body && !Gone(body))
                 _status.Refresh(match, body);
         }
+    }
+
+    private void OnGhostAttempt(GhostAttemptHandleEvent args)
+    {
+        if (args.Handled || args.Forced || GameTicker.RunLevel != GameRunLevel.InRound ||
+            args.Mind.OwnedEntity is not { } body || !TryComp<SpaceBlockPlayerComponent>(body, out var player) || player.Watching)
+            return;
+
+        // Succumb and Last Words issue /ghost. Automatic attempts must never abandon or kill the body.
+        args.Handled = true;
+        args.Result = args.ViaCommand && !args.Mind.IsVisitingEntity && _suicide.Suicide(body);
     }
 
     private void OnGiveUp(Entity<SpaceBlockPlayerComponent> player, ref SuicideGhostEvent args)

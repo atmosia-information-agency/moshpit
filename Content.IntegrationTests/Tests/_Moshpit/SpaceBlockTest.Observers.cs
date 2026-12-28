@@ -1,5 +1,6 @@
 #nullable enable
 using System.Linq;
+using Content.Client.Actions;
 using Content.Client.Gameplay;
 using Content.Client.Guidebook.Controls;
 using Content.Client.UserInterface.Systems.Viewport;
@@ -9,10 +10,12 @@ using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.GameTicking;
 using Content.Server.Ghost;
 using Content.Server.Mind;
+using Content.Shared.Actions;
 using Content.Shared.CCVar;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Ghost.Systems;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Station.Components;
 using Robust.Client.Graphics;
 using Robust.Client.State;
@@ -27,6 +30,99 @@ namespace Content.IntegrationTests.Tests.Moshpit;
 
 public sealed partial class SpaceBlockTest
 {
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public async Task GhostAndSuccumbGiveUpLife(bool succumb, bool hubLost)
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var mobs = Server.System<MobStateSystem>();
+        var player = Pair.Player!;
+        await Server.AddDummySessions(3);
+        await RunUntilSynced();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunUntilSynced();
+        var body = player.AttachedEntity!.Value;
+        await Server.WaitAssertion(() =>
+        {
+            if (hubLost)
+                SEntMan.DeleteEntity(Match.Base(Local.Team).Hub);
+            if (!succumb)
+                return;
+
+            Hit(body, body, 120);
+            Assert.That(mobs.IsCritical(body), Is.True);
+            var actions = Server.System<SharedActionsSystem>();
+            var action = actions.GetActions(body).Single(a => Prototype(a.Owner) == "ActionCritSuccumb");
+            actions.ClearCooldown(action.Owner);
+        });
+        await RunTicksSync(10);
+        if (succumb)
+        {
+            await Client.WaitPost(() =>
+            {
+                var actions = Client.System<ActionsSystem>();
+                var action = actions.GetClientActions().Single(a =>
+                    CComp<MetaDataComponent>(a.Owner).EntityPrototype?.ID == "ActionCritSuccumb");
+                actions.TriggerAction(action);
+            });
+        }
+        else
+            await Pair.WaitClientCommand("ghost");
+
+        await RunTicksSync(10);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(mobs.IsDead(body), Is.True);
+            Assert.That(Local.Body, Is.Null);
+            var view = player.AttachedEntity!.Value;
+            Assert.That(SEntMan.HasComponent<SpectatorCameraComponent>(view), Is.EqualTo(!hubLost));
+            Assert.That(SEntMan.HasComponent<GhostComponent>(view), Is.EqualTo(hubLost));
+            Assert.That(Local.RespawnAt.HasValue, Is.EqualTo(!hubLost));
+        });
+    }
+
+    [Test]
+    public async Task AutomaticAndAdminGhostingPreserveLife()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var player = Pair.Player!;
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunUntilSynced();
+        await Server.WaitAssertion(() =>
+        {
+            var body = Local.Body!.Value;
+            var mind = Server.System<MindSystem>().GetMind(player.UserId)!.Value;
+            var ghosts = Server.System<GhostSystem>();
+            Assert.That(ghosts.OnGhostAttempt(mind, true), Is.False);
+            Assert.That(player.AttachedEntity, Is.EqualTo(body));
+
+            var console = Server.ResolveDependency<IServerConsoleHost>();
+            console.ExecuteCommand(player, "aghost");
+            var visit = player.AttachedEntity!.Value;
+            Assert.That(SComp<GhostComponent>(visit).CanGhostInteract, Is.True);
+            console.ExecuteCommand(player, "ghost");
+            Assert.That(player.AttachedEntity, Is.EqualTo(visit));
+            console.ExecuteCommand(player, "aghost");
+            Assert.That(player.AttachedEntity, Is.EqualTo(body));
+
+            Assert.That(ghosts.OnGhostAttempt(mind, false, viaCommand: true, forced: true), Is.True);
+            Assert.That(SEntMan.HasComponent<GhostComponent>(player.AttachedEntity), Is.True);
+            Assert.That(Server.System<MobStateSystem>().IsAlive(body), Is.True);
+        });
+    }
+
     [Test]
     public async Task ObserverCanFlyAndWarpToEitherTeam()
     {

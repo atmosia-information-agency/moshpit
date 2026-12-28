@@ -31,8 +31,9 @@ damage to your hub and any active countdown. The lobby will get a mode vote when
 3. Buy rods at the hub and [bridge](#building-a-bridge) to a wreck. Each base has four wrecks within 58 m.
    **Edge guard** starts on. Walk or sprint across a gap when your path reaches a tile within **12 m**.
    Toggle the green shield off to risk a longer jump. The game remembers your choice until the end of the
-   round. Drifting causes no damage, but a missed jump can leave you stranded. Use `/suicide` while your
-   hub stands to respawn and leave your gear behind. Once your hub falls, death eliminates you.
+   round. Drifting causes no damage, but a missed jump can leave you stranded. Use `/ghost` or `/suicide`
+   to give up your life and leave your gear behind. In critical condition, **Succumb** does the same.
+   You respawn while your hub stands. Once it falls, death eliminates you.
 4. Check the floor for free gear or buy a **loaded Mk 58 pistol for 15 steel** at the hub. Print spare
    magazines at the weapons lathe. Take gold from a nearby drydock to print a grappling gun or grenades.
    Wield a sledgehammer to break a hub. After the first hub falls, defend yours or hunt down the survivors.

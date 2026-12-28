@@ -219,7 +219,6 @@ public sealed partial class SpaceBlockRuleSystem
         // Keep one mind per player across lives. The old body and its inventory stay in the world.
         var mind = _mind.GetOrCreateMind(id);
         mind.Comp.CharacterName = member.Profile.Name;
-        mind.Comp.PreventGhosting = true;
         _mind.TransferTo(mind.Owner, mob);
     }
 

@@ -632,7 +632,7 @@ namespace Content.Server.Ghost
             if (playerEntity != null && !forced && !CanEntityGhost(playerEntity.Value, mindId))
                 return false;
 
-            var handleEv = new GhostAttemptHandleEvent(mind, canReturnGlobal);
+            var handleEv = new GhostAttemptHandleEvent(mind, canReturnGlobal, viaCommand, forced);
             RaiseLocalEvent(handleEv);
 
             // Something else has handled the ghost attempt for us! We return its result.
@@ -714,10 +714,13 @@ namespace Content.Server.Ghost
         }
     }
 
-    public sealed class GhostAttemptHandleEvent(MindComponent mind, bool canReturnGlobal) : HandledEntityEventArgs
+    public sealed class GhostAttemptHandleEvent(MindComponent mind, bool canReturnGlobal, bool viaCommand, bool forced)
+        : HandledEntityEventArgs
     {
         public MindComponent Mind { get; } = mind;
         public bool CanReturnGlobal { get; } = canReturnGlobal;
+        public bool ViaCommand { get; } = viaCommand;
+        public bool Forced { get; } = forced;
         public bool Result { get; set; }
     }
 }

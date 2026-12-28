@@ -26,7 +26,7 @@ Mass scanners and shuttle consoles detect other grids when any part of a tile co
 ## Cross the gap
 Edge guard lets you cross a gap if your path reaches a floor or lattice within 12 m. Otherwise it stops you at the edge. Toggle the green shield off to risk a jump. The orange arrow means the guard is off. Your choice lasts through respawns.
 You can drift any distance without taking damage from the crossing. A missed jump can leave you stranded. Teammates can rescue critically injured players in space.
-Buy rods at your hub. Point ahead and hold left click while walking to bridge to a wreck. Drag floor tiles once for plating, then again to finish the floor. Stranded? Use /suicide to respawn while your hub stands.
+Buy rods at your hub. Point ahead and hold left click while walking to bridge to a wreck. Drag floor tiles once for plating, then again to finish the floor. Stranded? Use /ghost or /suicide to give up your life. In critical condition, you can also use Succumb. You only respawn if your hub still stands.
 
 ## Resupply
 Load the north silo to supply all eight machines. The silo and starting machines are fixed and indestructible. Click your glowing hub empty-handed to buy a sledgehammer for 8 shared steel or a loaded Mk 58 pistol for 15. Search for "pistol" at the northeast weapons lathe to print guns and spare magazines. Smaller teams earn steel and respawn faster. Tap G for construction or hold G for recent builds. Quickbuild uses carried supplies and loose items within reach. Leave a hand free for tools. Right-click a mech harness or unfinished project and choose [bold]Resume construction[/bold].

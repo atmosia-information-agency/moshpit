@@ -110,6 +110,15 @@ checks `OwnedEntity` so a temporary admin visit leaves the underlying view alone
 while the hub stands. After hub loss, reuse a valid ghost or spawn one for a connected player.
 This avoids a second registry of views that could go stale on disconnect or mind wipe.
 
+SpaceBlock treats `/ghost` like `/suicide` for players controlling their own body. Keep `PreventGhosting`
+off the mind so Succumb and Say Last Words can pass their eligibility check and issue `/ghost`.
+`Content.Server/Ghost/GhostSystem.cs` forwards `viaCommand` and `forced` to `GhostAttemptHandleEvent`
+so `SpaceBlockRuleSystem.OnGhostAttempt` can route player commands to `SuicideSystem`, block automatic
+attempts and leave forced admin commands alone. `OnGiveUp` handles `SuicideGhostEvent` before damage
+so the normal death rules decide between a respawn camera and a free ghost. The console help in
+`Resources/Locale/en-US/chat/commands/ghost-command.ftl` warns about this mode's lethal outcome
+alongside the usual catatonia behavior.
+
 Dedicated spectators keep the ticker's ordinary ghost. Place it once near a player or at the red hub
 if everyone is down. Grid or map coordinates let the spectator fly freely and choose whom to follow.
 Refresh their match snapshot on attachment and hub changes. `SpaceBlockStatusSystem` publishes the same
