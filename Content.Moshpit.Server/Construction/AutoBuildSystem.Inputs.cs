@@ -35,6 +35,11 @@ public sealed partial class AutoBuildSystem
     // Circuit boards can turn an otherwise identical frame into entirely different machines.
     private bool RequiresConfirmation(EntityUid item) => HasComp<CircuitboardComponent>(item);
 
+    private PartChoice ChoiceFor(EntityUid item) =>
+        TryComp<MachineBoardComponent>(item, out var board) && MetaData(item).EntityPrototype is { } prototype
+            ? new PartChoice(null, prototype.ID, Name(item), board.Prototype)
+            : new PartChoice(item);
+
     private void ResolveInputs(Job job, Work work)
     {
         foreach (var input in work.Inputs)
@@ -67,13 +72,16 @@ public sealed partial class AutoBuildSystem
                 input.Item = options[0];
                 continue;
             }
-            work.Options = options;
+            // The first copy supplies the icon. Keep the original group so a moved board can
+            // be replaced by another offered copy without accepting a new item from the client.
+            work.Options = options.GroupBy(ChoiceFor).ToDictionary(group => GetNetEntity(group.First()));
+            var displayed = work.Options.Values.Select(group => group.First()).ToArray();
             work.Expires = _time.CurTime + TimeSpan.FromSeconds(60);
             job.Token = Guid.NewGuid();
             Status(job);
-            RaiseNetworkEvent(new BuildChoiceEvent(job.Token, options.Select(item => GetNetEntity(item)).ToArray(),
-                options.Select(item => Name(item)).ToArray(),
-                options.Select(item => MetaData(item).EntityPrototype?.ID ?? string.Empty).ToArray()), job.Session.Channel);
+            RaiseNetworkEvent(new BuildChoiceEvent(job.Token, displayed.Select(item => GetNetEntity(item)).ToArray(),
+                displayed.Select(item => Name(item)).ToArray(),
+                displayed.Select(item => MetaData(item).EntityPrototype?.ID ?? string.Empty).ToArray()), job.Session.Channel);
             return;
         }
         var seconds = work.MachinePart ? 0f : job.Target == null
@@ -102,15 +110,19 @@ public sealed partial class AutoBuildSystem
             return;
         }
         var input = work.Inputs.First(i => i.Item == null);
-        if (!TryGetEntity(ev.Item, out var item) || !options.Contains(item.Value) ||
-            !_inventory.CanSource(user, item.Value) || !input.Matches(item.Value))
+        if (options.TryGetValue(ev.Item.Value, out var group))
         {
-            Stop(job, Loc.GetString("quick-build-interrupted"));
-            return;
+            foreach (var item in group)
+            {
+                if (!_inventory.CanSource(user, item) || !input.Matches(item) || ChoiceFor(item) != group.Key)
+                    continue;
+                work.Options = null;
+                input.Item = item;
+                ResolveInputs(job, work);
+                return;
+            }
         }
-        work.Options = null;
-        input.Item = item;
-        ResolveInputs(job, work);
+        Stop(job, Loc.GetString("quick-build-interrupted"));
     }
 
     private void Commit(Job job, Work work)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Content.Server.Construction.Conditions;
 using Content.Shared.Construction;
 using Content.Shared.Construction.Prototypes;
@@ -39,6 +40,10 @@ public sealed partial class AutoBuildComponent : Component
         public int Budget = 128;
     }
 
+    // A machine board choice may represent several interchangeable copies. Other parts
+    // (for example, beakers with different contents) always identify a particular entity.
+    internal readonly record struct PartChoice(EntityUid? Item, string? Board = null, string? Name = null, EntProtoId? Machine = null);
+
     // Snapshot one transition, never a path's worth of future inventory or mutable graph state.
     internal sealed class Work(ConstructionGraphEdge edge, int index)
     {
@@ -47,7 +52,7 @@ public sealed partial class AutoBuildComponent : Component
         public string? TargetNode;
         public readonly List<Input> Inputs = new();
         public readonly Dictionary<ProtoId<StackPrototype>, BuildStacks> Stacks = new();
-        public EntityUid[]? Options;
+        public Dictionary<NetEntity, IGrouping<PartChoice, EntityUid>>? Options;
         public TimeSpan Expires;
         public DoAfterId? Delay;
         public bool? Anchoring;

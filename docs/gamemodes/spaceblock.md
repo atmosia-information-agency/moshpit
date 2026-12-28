@@ -122,7 +122,8 @@ If the recipe uses a container, empty it first. For example, Quickbuild can use 
 in your hand or backpack to make a medibot. Keep it empty until assembly finishes.
 
 You still need the right tools, fuel, boards and parts. Select a part when prompted. Even a single circuit
-board needs confirmation. Closing the picker leaves the board where it was. Once the first stage is
+board needs confirmation. Identical machine boards share one entry. Rename a board to keep it separate.
+Closing the picker leaves the board where it was. Once the first stage is
 built, the recipe appears in the recent builds wheel even if you run out of supplies later. After resupplying,
 right-click the unfinished project and choose **Resume construction**. **Alt-click** also resumes an
 interrupted Quickbuild project if it has no other Alt-click action. Choose **Auto-deconstruct** to take it

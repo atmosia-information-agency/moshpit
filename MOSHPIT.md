@@ -350,6 +350,10 @@ cancelled build leaves floor stock in place. Return floor tools through the norm
 on the builder. `AutoBuildSystem` releases borrowed tools and cancels outstanding actions on shutdown.
 Erasing a ghost withdraws matching placements and leaves other work queued. A failed attempt to start
 dismantling preserves the previous construction goal until the replacement step can commit.
+The part picker groups machine boards by board prototype, displayed name and resulting machine. Keep
+one confirmation even for a single type. The server rechecks the original copies in inventory order when
+the builder chooses, so a moved board can be replaced by an accessible duplicate. Other parts stay
+individual because their contents or condition can differ.
 Only send status for waits, part choices and queued work. A single instant craft never opens the panel.
 `AutoBuildSystem` reads existing construction graphs and rechecks the current step, inventory and placement before committing.
 The ordinary graph actions and node changes remain in the upstream system. `ConstructionSystem.Interactions.cs`

@@ -790,7 +790,7 @@ public sealed class AutoBuildTest : InteractionTest
     [TestCase(2, 3)]
     public async Task MachineBoardAndStockParts(int first, int second)
     {
-        EntityUid spare = default, chosen = default, wrench = default, screw = default;
+        EntityUid spare = default, chosen = default, duplicate = default, wrench = default, screw = default;
         EntityUid crowbar = default, cutters = default;
         await Server.WaitAssertion(() =>
         {
@@ -801,6 +801,7 @@ public sealed class AutoBuildTest : InteractionTest
             screw = Store("Screwdriver");
             spare = Store("ProtolatheMachineCircuitboard");
             chosen = Store("AutolatheMachineCircuitboard");
+            duplicate = Create("AutolatheMachineCircuitboard");
             Stack.SetCount((Store(Manipulator1), null), first);
             if (second > 0)
                 Stack.SetCount((Store(Manipulator1, stackAutomatically: false), null), second);
@@ -815,6 +816,7 @@ public sealed class AutoBuildTest : InteractionTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(Stored(spare) && !Stored(chosen));
+            Assert.That(SComp<TransformComponent>(duplicate).ParentUid, Is.EqualTo(MapData.Grid.Owner));
             var remaining = SEntMan.AllEntities<StackComponent>()
                 .Where(e => e.Comp.StackTypeId == "Manipulator" && Stored(e.Owner));
             Assert.That(remaining.Sum(e => e.Comp.Count), Is.EqualTo(first + second - 4));
@@ -835,6 +837,43 @@ public sealed class AutoBuildTest : InteractionTest
                 SComp<TransformComponent>(e.Owner).ParentUid == MapData.Grid.Owner);
             Assert.That(recovered.Sum(e => e.Comp.Count), Is.EqualTo(4));
             Assert.That(SComp<TransformComponent>(chosen).ParentUid, Is.EqualTo(MapData.Grid.Owner));
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task IdenticalMachineBoardsShareOneChoice(bool moveFirst)
+    {
+        EntityUid first = default, second = default, named = default;
+        await Server.WaitAssertion(() =>
+        {
+            var frame = SEntMan.SpawnAtPosition("MachineFrame", SEntMan.GetCoordinates(TargetCoords));
+            first = Create("AutolatheMachineCircuitboard");
+            Assert.That(HandSys.TryPickup(SPlayer, first));
+            second = Store("AutolatheMachineCircuitboard");
+            named = Store("AutolatheMachineCircuitboard");
+            Server.System<MetaDataSystem>().SetEntityName(named, "Reserved board");
+            UseVerb(frame, "Resume construction");
+        });
+        await RunTicks(8);
+        var options = Descendants(GetWindow<SimpleRadialMenu>()).OfType<RadialMenuButton>().ToArray();
+        Assert.That(options.Select(o => o.ToolTip), Is.EquivalentTo(new[] { "autolathe machine board", "Reserved board" }));
+        if (moveFirst)
+        {
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(HandSys.TryDrop(SPlayer, first));
+                Assert.That(HandSys.TryPickup(Create("MobHuman"), first));
+            });
+        }
+        await ClickControl(options.Single(o => o.ToolTip == "autolathe machine board"));
+        await RunTicks(8);
+        await Server.WaitAssertion(() =>
+        {
+            var frame = SComp<MachineFrameComponent>(Built("MachineFrame").Single());
+            Assert.That(frame.BoardContainer.ContainedEntities.Single(), Is.EqualTo(moveFirst ? second : first));
+            Assert.That(Stored(second), Is.EqualTo(!moveFirst));
+            Assert.That(Stored(named));
         });
     }
 
