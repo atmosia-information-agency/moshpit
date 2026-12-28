@@ -215,7 +215,7 @@
   abstract: true
   parent: BaseStructure
   id: MoshpitSpaceBlockHub
-  description: Click your hub with an empty hand to spend steel and collect supplies. Destroy the enemy hub to stop their respawns.
+  description: Click with an empty hand to buy supplies. Run LV cable from an adjacent tile for up to 50 kW. Destroy the enemy hub to stop their respawns.
   components:
   - type: ActivatableUI
     key: enum.SpaceBlockHubUiKey.Key
@@ -232,6 +232,14 @@
     reduction: 10
     fadeSeconds: 20
     recoverySeconds: 30
+  - type: NodeContainer
+    nodes:
+      output: !type:CableNode
+        nodeGroupID: Apc
+  - type: PowerSupplier
+    voltage: Apc
+    supplyRate: 50000
+    supplyRampTolerance: 50000
   - type: SpaceBlockHub
     buySuccessSound:
       path: /Audio/Effects/kaching.ogg
@@ -290,6 +298,7 @@
   name: tiles-grey-shuttle-floor
   sprite: /Textures/Tiles/Shuttle/shuttle-gray.png
   indestructible: true
+  isSubfloor: true # No removable cover. Keep wiring accessible to wirecutters.
   footstepSounds:
     collection: FootstepFloor
 

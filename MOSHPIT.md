@@ -115,6 +115,12 @@ For layered construction, one drag applies at most one layer to each tile it cro
 base turf and whitelist rules as a single click. The regular interaction still handles placement, permission,
 obstructions and stack consumption. Keep the two paths on the same rules when merging tile changes.
 
+`Resources/Prototypes/Entities/Objects/Tools/cable_coils.yml` gives `CableStack` the existing
+`CablePlacer.overTile` option so players can wire finished floors without prying them up first. LV, MV
+and HV coils inherit it across modes. Set `overTile: false` on a coil to require exposed subfloor.
+The placer still checks reach, sturdy support and duplicate cables, and the floor still hides the wire.
+SpaceBlock's permanent starting deck has no removable cover, so it counts as exposed subfloor.
+
 ## Engine selection
 
 Moshpit pins `RobustToolbox` to Monolith commit `8679d43701862d379c4ea7fde4670f90a5a9d875` in the parent

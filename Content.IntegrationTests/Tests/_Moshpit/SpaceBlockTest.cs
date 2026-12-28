@@ -334,12 +334,11 @@ public sealed partial class SpaceBlockTest : GameTest
             ticker.ToggleReadyAll(true);
             ticker.StartRound();
             var home = Match.Base(Local.Team);
-            var power = Server.System<SharedPowerReceiverSystem>();
-            // Supply test power to two stock machines and point the nozzle north into space.
-            var thruster = SSpawnAtPosition("Thruster", new EntityCoordinates(home.Grid, 8.5f, 16.5f));
+            // Run LV cable north from the hub to power the helm and the outward-facing thruster.
+            for (var y = 9; y <= 16; y++)
+                SSpawnAtPosition("CableApcExtension", new EntityCoordinates(home.Grid, 8.5f, y + 0.5f));
+            SSpawnAtPosition("Thruster", new EntityCoordinates(home.Grid, 8.5f, 16.5f));
             console = SSpawnAtPosition("ComputerShuttle", new EntityCoordinates(home.Grid, 8.5f, 9.5f));
-            power.SetNeedsPower(thruster, false);
-            power.SetNeedsPower(console, false);
             transform.SetCoordinates(Local.Body!.Value, new EntityCoordinates(home.Grid, 8.5f, 10.5f));
         });
         await Pair.RunTicksSync(15);
@@ -360,6 +359,7 @@ public sealed partial class SpaceBlockTest : GameTest
                 Assert.That(SEntMan.HasComponent<ImplicitRoofComponent>(wreck.Owner), Is.False);
                 Assert.That(SEntMan.HasComponent<RoofComponent>(wreck.Owner), Is.True);
             }
+            Assert.That(Server.System<SharedPowerReceiverSystem>().IsPowered(console), Is.True);
             Assert.That(shuttle.LinearThrust.Sum(), Is.Positive);
             Server.System<SharedInteractionSystem>().InteractHand(player, console);
             Assert.That(SComp<PilotComponent>(player).Console, Is.EqualTo(console));

@@ -87,6 +87,15 @@ Once the hub is gone, the team loses production and its remaining stock. Physica
 The fabricator offers a bulk discount on rods. Spend 30 steel on three orders to carry 120 rods. There is no
 way to deposit products back into the hub for credit.
 
+### Wiring the base
+
+Each hub supplies up to **50 kW of LV power** without fuel. Print LV cable at the tool lathe. Start on a tile
+immediately north, south, east or west of the hub and run a continuous line to your machines. No APC is needed.
+Destroying the hub cuts its power output.
+
+You can lay LV, MV and HV cable through finished floors. Wiring stays exposed on the permanent starting deck.
+On removable floors, use a T-ray scanner to trace the wiring and lift the tiles to cut it.
+
 ### Quickbuild
 
 **Tap G** to open the full catalogue or close either construction view. **Hold G** to bring the recent builds wheel to your cursor.

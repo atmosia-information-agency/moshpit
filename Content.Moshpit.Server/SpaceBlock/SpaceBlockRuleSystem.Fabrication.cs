@@ -2,6 +2,7 @@ using System;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Construction.Components;
 using Content.Server.Destructible;
+using Content.Server.Power.Components;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Construction.Components;
 using Content.Shared.Damage.Components;
@@ -72,6 +73,8 @@ public sealed partial class SpaceBlockRuleSystem
         RemCompDeferred<ConstructionComponent>(machine);
         RemCompDeferred<AnchorableComponent>(machine);
         RemCompDeferred<WiresPanelComponent>(machine);
+        // Self-powered starter machines otherwise draw their inherited idle and working loads from nearby LV cables.
+        RemCompDeferred<ExtensionCableReceiverComponent>(machine);
     }
 
     // Let the upstream lathe check materials and run the queue. Unlock the same packs for
