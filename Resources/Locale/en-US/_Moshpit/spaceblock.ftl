@@ -44,6 +44,8 @@ spaceblock-guide =
 
     Print a replacement at the tool lathe for two steel and one glass. Add one gold and one silver from a clinic or solar wreck to print the advanced scanner. Each pulse shows arcs all around you. Their width shows how much of the horizon each grid fills. Brighter arcs are closer. Aim at an arc for the surface and distance.
 
+    Mass scanners and shuttle consoles only detect other grids whose centers are within 35 m.
+
     {"["}bold]Cross the gap[/bold]
     Edge guard stops you at the edge. Toggle the green shield off to jump. The orange arrow means you can walk off. Your choice lasts through respawns.
     Jump up to 6 m safely. Beyond 6 m from takeoff, cold damage rises and kills at 18 m. Turning back adds no damage. Going critical in open space is fatal. Land on lattice or flooring to reset the distance.

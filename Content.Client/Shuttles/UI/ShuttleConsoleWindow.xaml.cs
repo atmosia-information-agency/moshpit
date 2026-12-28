@@ -139,11 +139,11 @@ public sealed partial class ShuttleConsoleWindow : FancyWindow,
         var coordinates = _entManager.GetCoordinates(cState.NavState.Coordinates);
         NavContainer.SetShuttle(coordinates?.EntityId);
         NavContainer.SetConsole(owner);
-        MapContainer.SetShuttle(coordinates?.EntityId);
+        MapContainer.SetShuttle(coordinates);
         MapContainer.SetConsole(owner);
 
         NavContainer.UpdateState(cState.NavState);
         MapContainer.UpdateState(cState.MapState);
-        DockContainer.UpdateState(coordinates?.EntityId, cState.DockState);
+        DockContainer.UpdateState(coordinates, cState.DockState);
     }
 }

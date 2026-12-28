@@ -32,6 +32,8 @@ entities:
     - type: GridTree
     - type: Broadphase
     - type: OccluderTree
+    - type: RadarRangeLimit
+      range: 35
     - type: MapLight
       ambientLightColor: '#C8D9EEFF'
   - uid: 2

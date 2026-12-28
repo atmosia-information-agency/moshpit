@@ -255,6 +255,9 @@ an entire starting base. Salvage gold for the console board and plasteel for thr
 with the platform. To anchor just the two bases, run `cvar spaceblock.fixed_bases true` in the server console
 before the next round. Set it back to `false` for mobile bases. Arrivals and evacuation remain disabled.
 
+Mass scanners and shuttle consoles show your own grid and other grids whose centers are within 35 m
+of the sensor. The same limit applies to map pings and docking. Use a directional scanner for longer ranges.
+
 ## Scouting and communications
 
 ### Directional scanner

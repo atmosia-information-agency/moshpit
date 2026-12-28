@@ -20,7 +20,7 @@ public sealed partial class ShuttleDockControl : BaseShuttleControl
     [Dependency] private IGameTiming _timing = default!;
     private readonly DockingSystem _dockSystem;
     private readonly SharedMapSystem _maps;
-    private readonly SharedShuttleSystem _shuttles;
+    private readonly ShuttleSystem _shuttles;
     private readonly SharedTransformSystem _xformSystem;
 
     public NetEntity? HighlightedDock;
@@ -28,7 +28,8 @@ public sealed partial class ShuttleDockControl : BaseShuttleControl
     public NetEntity? ViewedDock => _viewedState?.Entity;
     private DockingPortState? _viewedState;
 
-    public EntityUid? GridEntity;
+    public EntityCoordinates? RadarOrigin;
+    private EntityUid? GridEntity => RadarOrigin?.EntityId;
 
     private EntityCoordinates? _coordinates;
     private Angle? _angle;
@@ -63,7 +64,7 @@ public sealed partial class ShuttleDockControl : BaseShuttleControl
         RobustXamlLoader.Load(this);
         _dockSystem = EntManager.System<DockingSystem>();
         _maps = EntManager.System<SharedMapSystem>();
-        _shuttles = EntManager.System<SharedShuttleSystem>();
+        _shuttles = EntManager.System<ShuttleSystem>();
         _xformSystem = EntManager.System<SharedTransformSystem>();
         MinSize = new Vector2(SizeFull, SizeFull);
     }
@@ -135,11 +136,13 @@ public sealed partial class ShuttleDockControl : BaseShuttleControl
         var canDockChange = _timing.CurTime > _nextDockChange;
         var lineOffset = (float)_timing.RealTime.TotalSeconds * 30f;
 
+        var radarRange = _shuttles.GetRadarRange(RadarOrigin);
         foreach (var grid in _grids)
         {
             EntManager.TryGetComponent(grid.Owner, out IFFComponent? iffComp);
 
-            if (grid.Owner != GridEntity && !_shuttles.CanDraw(grid.Owner, iffComp: iffComp))
+            if (grid.Owner != GridEntity &&
+                (!_shuttles.CanDetectGrid(radarRange, grid.Owner) || !_shuttles.CanDraw(grid.Owner, iffComp: iffComp)))
                 continue;
 
             var curGridToWorld = _xformSystem.GetWorldMatrix(grid.Owner);

@@ -35,7 +35,8 @@ public sealed partial class MapScreen : BoxContainer
     private readonly SharedTransformSystem _xformSystem;
 
     private EntityUid? _console;
-    private EntityUid? _shuttleEntity;
+    private EntityCoordinates? _radarOrigin;
+    private EntityUid? _shuttleEntity => _radarOrigin?.EntityId;
 
     private FTLState _state;
     private StartEndTime _ftlTime;
@@ -59,10 +60,7 @@ public sealed partial class MapScreen : BoxContainer
     private readonly Dictionary<MapId, List<IMapObject>> _mapObjects = new();
     private readonly List<(MapId mapId, IMapObject mapobj)> _pendingMapObjects = new();
 
-    /// <summary>
-    /// Store the names of map object controls for re-sorting later.
-    /// </summary>
-    private Dictionary<Control, string> _mapObjectControls = new();
+    private readonly Dictionary<Control, (MapId Map, IMapObject Object)> _mapObjectControls = new();
 
     private List<Control> _sortChildren = new();
 
@@ -184,10 +182,10 @@ public sealed partial class MapScreen : BoxContainer
         _console = console;
     }
 
-    public void SetShuttle(EntityUid? shuttle)
+    public void SetShuttle(EntityCoordinates? origin)
     {
-        _shuttleEntity = shuttle;
-        MapRadar.SetShuttle(shuttle);
+        _radarOrigin = origin;
+        MapRadar.SetShuttle(_shuttleEntity);
     }
 
     private void OnVisChange(Control obj)
@@ -252,6 +250,7 @@ public sealed partial class MapScreen : BoxContainer
         if (_shuttleEntity == null)
             return;
 
+        var range = _shuttles.GetRadarRange(_radarOrigin);
         var mapComps = _entManager.AllEntityQueryEnumerator<MapComponent, TransformComponent, MetaDataComponent>();
         MapId ourMap = MapId.Nullspace;
 
@@ -312,6 +311,9 @@ public sealed partial class MapScreen : BoxContainer
             _mapHeadings.Add(mapComp.MapId, gridContents);
             foreach (var grid in _maps.GetAllGrids(mapComp.MapId))
             {
+                if (!_shuttles.CanDetectGrid(range, grid.Owner))
+                    continue;
+
                 _entManager.TryGetComponent(grid.Owner, out IFFComponent? iffComp);
 
                 var gridObj = new GridMapObject()
@@ -421,7 +423,8 @@ public sealed partial class MapScreen : BoxContainer
 
     private void OnMapObjectPress(IMapObject mapObject)
     {
-        if (IsPingBlocked())
+        if (IsPingBlocked() || mapObject is GridMapObject grid &&
+            !_shuttles.CanDetectGrid(_shuttles.GetRadarRange(_radarOrigin), grid.Entity))
             return;
 
         var coordinates = _shuttles.GetMapCoordinates(mapObject);
@@ -464,7 +467,7 @@ public sealed partial class MapScreen : BoxContainer
             }
         };
 
-        _mapObjectControls.Add(gridContainer, mapObj.Name);
+        _mapObjectControls.Add(gridContainer, (mapId, mapObj));
         gridContents.AddChild(gridContainer);
 
         gridButton.OnPressed += args =>
@@ -490,8 +493,8 @@ public sealed partial class MapScreen : BoxContainer
 
             _sortChildren.Sort((x, y) =>
             {
-                var xText = _mapObjectControls[x];
-                var yText = _mapObjectControls[y];
+                var xText = _mapObjectControls[x].Object.Name;
+                var yText = _mapObjectControls[y].Object.Name;
 
                 return string.Compare(xText, yText, StringComparison.CurrentCultureIgnoreCase);
             });
@@ -509,11 +512,27 @@ public sealed partial class MapScreen : BoxContainer
 
         var curTime = _timing.CurTime;
 
+        // Ping results follow moving grids. Drop lost contacts from both the map and its sidebar.
+        var range = _shuttles.GetRadarRange(_radarOrigin);
+        if (range != null)
+        {
+            foreach (var (control, entry) in _mapObjectControls)
+            {
+                if (entry.Object is not GridMapObject grid || _shuttles.CanDetectGrid(range, grid.Entity))
+                    continue;
+
+                _mapObjects[entry.Map].Remove(entry.Object);
+                _mapObjectControls.Remove(control);
+                control.Orphan();
+            }
+        }
+
         if (_nextMapDequeue < curTime && _pendingMapObjects.Count > 0)
         {
             var mapObj = _pendingMapObjects[^1];
             _pendingMapObjects.RemoveAt(_pendingMapObjects.Count - 1);
-            AddMapObject(mapObj.mapId, mapObj.mapobj);
+            if (mapObj.mapobj is not GridMapObject grid || _shuttles.CanDetectGrid(range, grid.Entity))
+                AddMapObject(mapObj.mapId, mapObj.mapobj);
             BumpMapDequeue();
         }
 

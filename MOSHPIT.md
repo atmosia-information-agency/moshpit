@@ -87,6 +87,14 @@ performance, and lifecycle assumptions before reusing them.
 decks are open to space, so the vacuum shader washes out team colors throughout play. The preset leaves
 personal overlay intensity settings and the simulation of vacuum unchanged.
 
+`Resources/Maps/_Moshpit/spaceblock.yml` sets `RadarRangeLimit` on the map so distant bases and wrecks
+still require scouting. The optional networked component in `Content.Shared/Shuttles/Components` lets
+`Content.Client/Shuttles/Systems/ShuttleSystem.Console.cs` measure 35 m from the sensor to each other
+grid's physics center. `Content.Client/Shuttles/UI` uses the same origin for mass scanners and the
+navigation, docking and map tabs. Filter before drawing IFF edge labels and remove lost contacts from
+ping results as grids move. Keep the local grid visible and leave flight controls intact. This limits
+the displays only. The engine still replicates grid terrain to clients.
+
 ## Player chat
 
 The Moshpit preset disables `chat.chat_sanitizer_enabled` so players can type casual messages as written.

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Client.Resources;
 using Content.Client.Shuttles.UI;
 using Content.Shared.Shuttles.Components;
@@ -13,6 +14,33 @@ namespace Content.Client.Shuttles.Systems;
 public sealed partial class ShuttleSystem
 {
     [Dependency] private IResourceCache _resource = default!;
+
+    public readonly record struct RadarRange(MapCoordinates Center, EntityUid? OwnGrid, float Radius);
+
+    public RadarRange? GetRadarRange(EntityCoordinates? origin)
+    {
+        if (origin is not { } coords || !TryComp(coords.EntityId, out TransformComponent? source) ||
+            !TryComp<RadarRangeLimitComponent>(source.MapUid, out var limit))
+            return null;
+
+        return new RadarRange(XformSystem.ToMapCoordinates(coords), source.GridUid, limit.Range);
+    }
+
+    /// <summary>
+    /// Measure from the sensor to the same physics center used by the IFF distance label.
+    /// </summary>
+    public bool CanDetectGrid(RadarRange? range, EntityUid grid)
+    {
+        if (range is not { } scan || grid == scan.OwnGrid)
+            return true;
+
+        if (!TryComp(grid, out TransformComponent? target) || target.MapID != scan.Center.MapId ||
+            !TryComp<PhysicsComponent>(grid, out var body))
+            return false;
+
+        var position = Maps.GetGridPosition((grid, body, target));
+        return Vector2.DistanceSquared(scan.Center.Position, position) <= scan.Radius * scan.Radius;
+    }
 
     /// <summary>
     /// Gets the parallax to use for the specified map or uses the fallback if not available.
