@@ -45,6 +45,7 @@ using Content.Shared.Shuttles.Components;
 using Content.Shared.Stacks;
 using Content.Shared.Storage;
 using Content.Shared.Temperature.Components;
+using Content.Shared.Temperature.Systems;
 using Content.Shared.Tools.Components;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
@@ -122,6 +123,35 @@ public sealed partial class SpaceBlockTest : GameTest
             }
             Assert.That(nearby, Is.EqualTo(4));
         }
+    }
+
+    [Test]
+    public async Task ColdDeckPreservesMovementSpeed()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            var body = Local.Body!.Value;
+            var temp = SComp<TemperatureComponent>(body);
+            Server.System<SharedTemperatureSystem>().ChangeHeat((body, temp),
+                (238f - temp.Temperature) * temp.HeatCapacity, ignoreHeatResistance: true);
+        });
+        // Allow the normal one-second delay for a temperature slowdown to take effect.
+        await RunSeconds(2);
+        await Server.WaitAssertion(() =>
+        {
+            var body = Local.Body!.Value;
+            Assert.That(SComp<TemperatureComponent>(body).Temperature, Is.LessThan(260));
+            var speed = SComp<MovementSpeedModifierComponent>(body);
+            Assert.That(speed.WalkSpeedModifier, Is.EqualTo(1f));
+            Assert.That(speed.CurrentSprintSpeed, Is.EqualTo(6f));
+            var bag = SSpawnAtPosition("ClothingBackpackDuffel", SComp<TransformComponent>(body).Coordinates);
+            Assert.That(Server.System<InventorySystem>().TryEquip(body, bag, "back", force: true), Is.True);
+            Assert.That(speed.SprintSpeedModifier, Is.EqualTo(0.9f));
+        });
     }
 
     [TestCase(2)]

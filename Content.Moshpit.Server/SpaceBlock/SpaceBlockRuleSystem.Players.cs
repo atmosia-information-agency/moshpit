@@ -159,6 +159,7 @@ public sealed partial class SpaceBlockRuleSystem
         RemComp<RespiratorComponent>(mob);
         RemComp<BarotraumaComponent>(mob);
         RemComp<SatiationComponent>(mob);
+        RemComp<TemperatureSpeedComponent>(mob);
         var speed = Comp<MovementSpeedModifierComponent>(mob);
         _movementSpeed.ChangeBaseSpeed(mob, speed.BaseWalkSpeed, 6f, speed.Acceleration, speed);
         // Match a welding mask's protection on every life, including manual tool use.

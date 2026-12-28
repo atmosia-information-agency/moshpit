@@ -138,6 +138,13 @@ Avoid requiring repeated clicks for routine actions across Moshpit modes. For co
 hold a control or select a quantity. Keep a single click precise and stop on release or item changes.
 For layered construction, one drag applies at most one layer to each tile it crosses.
 
+## SpaceBlock movement in vacuum
+
+`SpaceBlockRuleSystem.SpawnMember` removes `TemperatureSpeedComponent` on each life. Players cool down
+on exposed decks, and setting the cold injury threshold to zero alone still lets cold slow them by 30%.
+Keep temperature simulation, heat damage, equipment modifiers and distance-based exposure damage active.
+`ColdDeckPreservesMovementSpeed` checks a chilled player with and without a duffel bag.
+
 ## Edge guard
 
 Add `EdgeGuardComponent` to a moving body to give it the guard and its toggle action. The component
