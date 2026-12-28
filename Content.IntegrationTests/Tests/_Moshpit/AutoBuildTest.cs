@@ -785,11 +785,14 @@ public sealed class AutoBuildTest : InteractionTest
         });
     }
 
-    [TestCase(4, 0)]
-    [TestCase(10, 0)]
-    [TestCase(2, 3)]
-    public async Task MachineBoardAndStockParts(int first, int second)
+    [TestCase("Autolathe", 4, 0)]
+    [TestCase("Autolathe", 10, 0)]
+    [TestCase("Autolathe", 2, 3)]
+    [TestCase("Recycler", 4, 0)]
+    public async Task MachineBoardAndStockParts(string machine, int first, int second)
     {
+        var board = machine + "MachineCircuitboard";
+        string? boardName = null;
         EntityUid spare = default, chosen = default, duplicate = default, wrench = default, screw = default;
         EntityUid crowbar = default, cutters = default;
         await Server.WaitAssertion(() =>
@@ -800,8 +803,9 @@ public sealed class AutoBuildTest : InteractionTest
             wrench = Store("Wrench");
             screw = Store("Screwdriver");
             spare = Store("ProtolatheMachineCircuitboard");
-            chosen = Store("AutolatheMachineCircuitboard");
-            duplicate = Create("AutolatheMachineCircuitboard");
+            chosen = Store(board);
+            boardName = SComp<MetaDataComponent>(chosen).EntityName;
+            duplicate = Create(board);
             Stack.SetCount((Store(Manipulator1), null), first);
             if (second > 0)
                 Stack.SetCount((Store(Manipulator1, stackAutomatically: false), null), second);
@@ -811,7 +815,7 @@ public sealed class AutoBuildTest : InteractionTest
         var picker = GetWindow<SimpleRadialMenu>();
         var options = Descendants(picker).OfType<RadialMenuButton>().ToArray();
         Assert.That(options, Has.Length.EqualTo(2));
-        await ClickControl(options.Single(o => o.ToolTip == "autolathe machine board"));
+        await ClickControl(options.Single(o => o.ToolTip == boardName));
         await RunSeconds(3);
         await Server.WaitAssertion(() =>
         {
@@ -823,12 +827,12 @@ public sealed class AutoBuildTest : InteractionTest
             Assert.That(Stored(screw) && Stored(wrench));
             crowbar = Store("Crowbar");
             cutters = Store("Wirecutter");
-            UseVerb(Built("Autolathe").Single(), "Auto-deconstruct");
+            UseVerb(Built(machine).Single(), "Auto-deconstruct");
         });
         await RunSeconds(12);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(Built("Autolathe"), Is.Empty);
+            Assert.That(Built(machine), Is.Empty);
             Assert.That(Built("MachineFrame"), Is.Empty);
             Assert.That(Built("UnfinishedMachineFrame"), Is.Empty);
             Assert.That(Stored(crowbar) && Stored(cutters) && Stored(screw));

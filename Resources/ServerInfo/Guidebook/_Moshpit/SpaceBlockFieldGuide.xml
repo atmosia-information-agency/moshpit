@@ -36,6 +36,8 @@ Load the north silo to supply all eight machines. The silo and starting machines
 
 Your hub supplies 50 kW. Print LV cable at the tool lathe. Start beside the hub and run cable to your machines without diagonal gaps. You can lay cable through finished floors. Use a T-ray scanner to find hidden wires.
 
+To recycle scrap, print a [bold]recycler machine board[/bold] at the circuit imprinter. Fit it into a wired machine frame with four modular machine parts and one glass sheet. Finish with a screwdriver. Supply LV power and use a multitool to link a two-way lever to the recycler.
+
 ## Salvage
 Nearby drydocks have gold for grappling guns and grenades, and plasteel for thrusters. Clinics have medicine and silver. About three in four wrecks have space carp. Farther out, look for signal boxes with tools and checkpoints with helmets. Each wreck has a 25% chance of rare gear or a 3% chance of a jackpot. Half carry a full gas canister. Check the label before opening the valve!
 

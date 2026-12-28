@@ -264,6 +264,15 @@ Guidebook's `IDocumentTag` extension point. `SpaceBlockHudSystem` opens the Spac
 playable spawn and records it in the local client configuration so spectators and returning players can
 open it on demand.
 
+## Recycler construction
+
+`Resources/Prototypes/Recipes/Lathes/Packs/cargo.yml` adds `RecyclerMachineCircuitboard` to
+`CargoBoardsStatic` so every circuit imprinter can print it without research. The board and recipe in
+`Resources/Prototypes/_Moshpit/recycler.yml` use the ore processor's material and stock part costs.
+`Resources/Prototypes/Entities/Structures/Machines/recycler.yml` gives `Recycler` the `ConstructibleMachine`
+parent and points `Machine.board` back to the new board. This lets the standard frame graph build and
+recover the machine's parts. Keep the industrial reagent grinder's own board override when merging.
+
 ## Lathe search
 
 `Content.Shared/Research/Prototypes/LatheRecipePrototype.cs` provides an optional localized `searchAlias`.

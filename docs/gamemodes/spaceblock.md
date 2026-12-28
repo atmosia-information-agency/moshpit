@@ -159,6 +159,9 @@ Advanced ingredients come from wrecks. You can run out of a material even while 
 - The tool lathe and player-built autolathes print a directional scanner for two steel and one glass.
   Add one gold and one silver for the [advanced scanner](#directional-scanner). Clinics and solar wrecks carry both.
 - The circuit imprinter makes computer and machine boards. Player-built equipment needs its usual parts and power.
+  Print a **recycler machine board** for one steel sheet and five glass sheets. Install it in a wired machine
+  frame with four modular machine parts and one more glass sheet. Finish with a screwdriver, supply LV power
+  and use a multitool to link a two-way lever to the recycler.
 
 ### Building a bridge
 

@@ -1,0 +1,18 @@
+- type: entity
+  parent: BaseMachineCircuitboard
+  id: RecyclerMachineCircuitboard
+  name: recycler machine board
+  description: A printed circuit board for a recycler.
+  components:
+  - type: Sprite
+    state: supply
+  - type: MachineBoard
+    prototype: Recycler
+    stackRequirements:
+      Manipulator: 4
+      Glass: 1
+
+- type: latheRecipe
+  parent: [ BaseCircuitboardRecipe, BaseSupplyMachineRecipeCategory ]
+  id: RecyclerMachineCircuitboard
+  result: RecyclerMachineCircuitboard

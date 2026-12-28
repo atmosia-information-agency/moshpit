@@ -1,9 +1,11 @@
 - type: entity
-  parent: [ BaseMachinePowered, StructureHealthMachineStrong ]
+  parent: [ BaseMachinePowered, ConstructibleMachine, StructureHealthMachineStrong ]
   id: Recycler
   name: recycler
   description: A large crushing machine used to recycle small items inefficiently. There are lights on the side.
   components:
+  - type: Machine
+    board: RecyclerMachineCircuitboard
   - type: AmbientSound
     enabled: false
     volume: -8

@@ -11,6 +11,7 @@
   id: CargoBoardsStatic
   recipes:
   - OreProcessorMachineCircuitboard
+  - RecyclerMachineCircuitboard
   - SalvageMagnetMachineCircuitboard
 
 ## Dynamic

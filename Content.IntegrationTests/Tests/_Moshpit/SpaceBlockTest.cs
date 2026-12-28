@@ -814,16 +814,27 @@ public sealed partial class SpaceBlockTest : GameTest
             ProtoId<LatheRecipePrototype> grenade = "SpaceBlockShrapnelGrenade";
             Assert.That(machines.TryAddToQueue(armory, SProtoMan.Index(grenade), 1), Is.True);
             var imprinter = lathes.Single(e => Prototype(e.Owner) == "MoshpitSpaceBlockCircuitImprinter").Owner;
+            ProtoId<LatheRecipePrototype> recycler = "RecyclerMachineCircuitboard";
+            Assert.That(machines.TryAddToQueue(imprinter, SProtoMan.Index(recycler), 1), Is.True);
+            // Player-built imprinters lack the starting platform's research unlocks.
+            var standard = SSpawnAtPosition("CircuitImprinter", new EntityCoordinates(grid, 4.5f, 4.5f));
+            var hyper = SSpawnAtPosition("CircuitImprinterHyperConvection", new EntityCoordinates(grid, 5.5f, 4.5f));
+            foreach (var built in new[] { standard, hyper })
+            {
+                Assert.That(machines.TryGetAvailableRecipes(built, out var recipes), Is.True);
+                Assert.That(recipes, Does.Contain(recycler));
+            }
             Assert.That(machines.TryGetAvailableRecipes(imprinter, out var boards), Is.True);
             foreach (var board in new[] { "ShuttleConsoleCircuitboard", "GyroscopeMachineCircuitboard", "ThrusterMachineCircuitboard" })
                 Assert.That(boards, Does.Contain(new ProtoId<LatheRecipePrototype>(board)));
         });
-        await Pair.RunTicksSync(400);
+        await RunSeconds(9);
         await Server.WaitAssertion(() =>
         {
             var output = SEntMan.AllEntities<TransformComponent>().Where(e => e.Comp.ParentUid == grid)
                 .Select(e => Prototype(e.Owner)).ToArray();
-            foreach (var item in new[] { "ClothingBackpack", "WeaponGrapplingGun", "GrenadeFrag", "GrenadeShrapnel", "AutolatheMachineCircuitboard" })
+            foreach (var item in new[] { "ClothingBackpack", "WeaponGrapplingGun", "GrenadeFrag", "GrenadeShrapnel",
+                         "AutolatheMachineCircuitboard", "RecyclerMachineCircuitboard" })
                 Assert.That(output, Does.Contain(item));
         });
     }
