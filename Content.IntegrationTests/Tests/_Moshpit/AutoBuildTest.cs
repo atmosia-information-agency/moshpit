@@ -13,7 +13,9 @@ using Content.Client.Construction.UI;
 using Content.Shared.Input;
 using Robust.Client.UserInterface;
 using Robust.Shared.Input;
+using Content.Server.Construction;
 using Content.Server.Construction.Components;
+using Content.Shared.Foldable;
 using Content.Shared.Construction.Prototypes;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -39,7 +41,7 @@ public sealed class AutoBuildTest : InteractionTest
     private EntityUid _bag;
     private EntityUid Create(string id) => SEntMan.SpawnAtPosition(id, SEntMan.GetCoordinates(PlayerCoords));
 
-    private EntityUid Store(string id)
+    private EntityUid Store(string id, bool stackAutomatically = true)
     {
         if (_bag == default)
         {
@@ -47,7 +49,7 @@ public sealed class AutoBuildTest : InteractionTest
             Assert.That(Server.System<InventorySystem>().TryEquip(SPlayer, _bag, "back"));
         }
         var item = Create(id);
-        Assert.That(Server.System<SharedStorageSystem>().Insert(_bag, item, out _), Is.True, id);
+        Assert.That(Server.System<SharedStorageSystem>().Insert(_bag, item, out _, stackAutomatically: stackAutomatically), Is.True, id);
         return item;
     }
 
@@ -559,7 +561,56 @@ public sealed class AutoBuildTest : InteractionTest
     }
 
     [Test]
-    public async Task MachineBoardAndStockParts()
+    public async Task RejectedMachinePartsStayInStorage()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var uid = SEntMan.SpawnAtPosition("MachineFrame", SEntMan.GetCoordinates(TargetCoords));
+            var frame = SComp<MachineFrameComponent>(uid);
+            var machines = Server.System<MachineFrameSystem>();
+            var board = Store("ProtolatheMachineCircuitboard");
+            var beaker = Store("Beaker");
+            var parts = Store(Manipulator1);
+            // An unfolded item vetoes insertion into another container.
+            SEntMan.AddComponent<FoldableComponent>(board);
+            Assert.That(machines.TryInsertPart((uid, frame), board), Is.False);
+            Assert.That(Stored(board), Is.True);
+            Assert.That(frame.HasBoard, Is.False);
+            SEntMan.RemoveComponent<FoldableComponent>(board);
+            Assert.That(machines.TryInsertPart((uid, frame), board), Is.True);
+            SEntMan.AddComponent<FoldableComponent>(parts);
+            Assert.That(machines.TryInsertPart((uid, frame), parts), Is.False);
+            Assert.That(Stored(parts), Is.True);
+            Assert.That(frame.MaterialProgress.Values.Single(), Is.Zero);
+            SEntMan.RemoveComponent<FoldableComponent>(parts);
+            Assert.That(machines.TryInsertPart((uid, frame), parts), Is.True);
+            Assert.That(frame.MaterialProgress.Values.Single(), Is.EqualTo(1));
+            // The frame needs three more. A rejected transfer must leave a larger stack intact.
+            var extra = Store(Manipulator1);
+            Stack.SetCount((extra, null), 10);
+            SEntMan.AddComponent<FoldableComponent>(extra);
+            Assert.That(machines.TryInsertPart((uid, frame), extra), Is.False);
+            Assert.That(Stack.GetCount(extra), Is.EqualTo(10));
+            Assert.That(frame.MaterialProgress.Values.Single(), Is.EqualTo(1));
+            SEntMan.RemoveComponent<FoldableComponent>(extra);
+            Assert.That(machines.TryInsertPart((uid, frame), extra), Is.True);
+            Assert.That(Stored(extra), Is.True);
+            Assert.That(Stack.GetCount(extra), Is.EqualTo(7));
+            Assert.That(frame.MaterialProgress.Values.Single(), Is.EqualTo(4));
+            SEntMan.AddComponent<FoldableComponent>(beaker);
+            Assert.That(machines.TryInsertPart((uid, frame), beaker), Is.False);
+            Assert.That(Stored(beaker), Is.True);
+            Assert.That(frame.TagProgress.Values.Single(), Is.Zero);
+            SEntMan.RemoveComponent<FoldableComponent>(beaker);
+            Assert.That(machines.TryInsertPart((uid, frame), beaker), Is.True);
+            Assert.That(frame.TagProgress.Values.Single(), Is.EqualTo(1));
+        });
+    }
+
+    [TestCase(4, 0)]
+    [TestCase(10, 0)]
+    [TestCase(2, 3)]
+    public async Task MachineBoardAndStockParts(int first, int second)
     {
         EntityUid spare = default, chosen = default, wrench = default, screw = default;
         EntityUid crowbar = default, cutters = default;
@@ -572,7 +623,9 @@ public sealed class AutoBuildTest : InteractionTest
             screw = Store("Screwdriver");
             spare = Store("ProtolatheMachineCircuitboard");
             chosen = Store("AutolatheMachineCircuitboard");
-            Stack.SetCount((Store(Manipulator1), null), 4);
+            Stack.SetCount((Store(Manipulator1), null), first);
+            if (second > 0)
+                Stack.SetCount((Store(Manipulator1, stackAutomatically: false), null), second);
         });
         await Place("MachineFrame");
         await RunSeconds(5);
@@ -584,6 +637,9 @@ public sealed class AutoBuildTest : InteractionTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(Stored(spare) && !Stored(chosen));
+            var remaining = SEntMan.AllEntities<StackComponent>()
+                .Where(e => e.Comp.StackTypeId == "Manipulator" && Stored(e.Owner));
+            Assert.That(remaining.Sum(e => e.Comp.Count), Is.EqualTo(first + second - 4));
             Assert.That(Stored(screw) && Stored(wrench));
             crowbar = Store("Crowbar");
             cutters = Store("Wirecutter");
@@ -597,6 +653,9 @@ public sealed class AutoBuildTest : InteractionTest
             Assert.That(Built("UnfinishedMachineFrame"), Is.Empty);
             Assert.That(Stored(crowbar) && Stored(cutters) && Stored(screw));
             Assert.That(SEntMan.EntityExists(chosen));
+            var recovered = SEntMan.AllEntities<StackComponent>().Where(e => e.Comp.StackTypeId == "Manipulator" &&
+                SComp<TransformComponent>(e.Owner).ParentUid == MapData.Grid.Owner);
+            Assert.That(recovered.Sum(e => e.Comp.Count), Is.EqualTo(4));
             Assert.That(SComp<TransformComponent>(chosen).ParentUid, Is.EqualTo(MapData.Grid.Owner));
         });
     }

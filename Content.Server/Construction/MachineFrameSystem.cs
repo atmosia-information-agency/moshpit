@@ -46,112 +46,71 @@ public sealed partial class MachineFrameSystem : EntitySystem
         }
     }
 
-    /// <summary>Apply a preselected part using the same requirements and progress as hand insertion.</summary>
-    public bool TryInsertPart(Entity<MachineFrameComponent> frame, EntityUid user, EntityUid item)
-    {
-        var args = new InteractUsingEvent(user, item, frame.Owner, Transform(frame.Owner).Coordinates);
-        OnInteractUsing(frame.Owner, frame.Comp, args);
-        return args.Handled;
-    }
-
     private void OnInteractUsing(EntityUid uid, MachineFrameComponent component, InteractUsingEvent args)
     {
-        if (args.Handled)
-            return;
-
-        if (!component.HasBoard)
-        {
-            if (TryInsertBoard(uid, args.Used, component))
-                args.Handled = true;
-            return;
-        }
-
-        // If this changes in the future, then RegenerateProgress() also needs to be updated.
-        // Note that one entity is ALLOWED to satisfy more than one kind of component or tag requirements. This is
-        // necessary in order to avoid weird entity-ordering shenanigans in RegenerateProgress().
-        if (TryComp<StackComponent>(args.Used, out var stack))
-        {
-            if (TryInsertStack(uid, args.Used, component, stack))
-                args.Handled = true;
-            return;
-        }
-
-        // Handle component requirements
-        foreach (var (compName, info) in component.ComponentRequirements)
-        {
-            if (component.ComponentProgress[compName] >= info.Amount)
-                continue;
-
-            var registration = Factory.GetRegistration(compName);
-
-            if (!HasComp(args.Used, registration.Type))
-                continue;
-
-            // Insert the entity, if it hasn't already been inserted
-            if (!args.Handled)
-            {
-                if (!_container.TryRemoveFromContainer(args.Used))
-                    return;
-
-                args.Handled = true;
-                if (!_container.Insert(args.Used, component.PartContainer))
-                    return;
-            }
-
-            component.ComponentProgress[compName]++;
-
-            if (IsComplete(component))
-            {
-                _popupSystem.PopupEntity(Loc.GetString("machine-frame-component-on-complete"), uid);
-                return;
-            }
-        }
-
-        // Handle tag requirements
-        if (!TryComp<TagComponent>(args.Used, out var tagComp))
-            return;
-
-        foreach (var (tagName, info) in component.TagRequirements)
-        {
-            if (component.TagProgress[tagName] >= info.Amount)
-                continue;
-
-            if (!_tag.HasTag(tagComp, tagName))
-                continue;
-
-            // Insert the entity, if it hasn't already been inserted
-            if (!args.Handled)
-            {
-                if (!_container.TryRemoveFromContainer(args.Used))
-                    return;
-
-                args.Handled = true;
-                if (!_container.Insert(args.Used, component.PartContainer))
-                    return;
-            }
-
-            component.TagProgress[tagName]++;
-            args.Handled = true;
-
-            if (IsComplete(component))
-            {
-                _popupSystem.PopupEntity(Loc.GetString("machine-frame-component-on-complete"), uid);
-                return;
-            }
-        }
+        if (!args.Handled)
+            args.Handled = TryInsertPart((uid, component), args.Used);
     }
 
-    /// <returns>Whether or not the function had any effect. Does not indicate success.</returns>
+    /// <summary>Insert a board or part and report whether it advanced the frame.</summary>
+    public bool TryInsertPart(Entity<MachineFrameComponent> frame, EntityUid item)
+    {
+        var (uid, component) = frame;
+        if (!component.HasBoard)
+            return TryInsertBoard(uid, item, component);
+
+        if (TryComp<StackComponent>(item, out var stack))
+        {
+            if (!TryInsertStack(uid, item, component, stack))
+                return false;
+        }
+        else if (!TryInsertComponent(component, item))
+            return false;
+
+        if (IsComplete(component))
+            _popupSystem.PopupEntity(Loc.GetString("machine-frame-component-on-complete"), uid);
+        return true;
+    }
+
+    private bool TryInsertComponent(MachineFrameComponent component, EntityUid item)
+    {
+        // As in RegenerateProgress, one item can satisfy several component and tag requirements.
+        // Insert once. ContainerSystem checks the destination before removing from the source.
+        var inserted = false;
+        foreach (var (name, info) in component.ComponentRequirements)
+        {
+            if (component.ComponentProgress[name] >= info.Amount || !HasComp(item, Factory.GetRegistration(name).Type))
+                continue;
+
+            if (!inserted && !_container.Insert(item, component.PartContainer))
+                return false;
+
+            inserted = true;
+            component.ComponentProgress[name]++;
+        }
+
+        if (!TryComp<TagComponent>(item, out var tags))
+            return inserted;
+
+        foreach (var (name, info) in component.TagRequirements)
+        {
+            if (component.TagProgress[name] >= info.Amount || !_tag.HasTag(tags, name))
+                continue;
+
+            if (!inserted && !_container.Insert(item, component.PartContainer))
+                return false;
+
+            inserted = true;
+            component.TagProgress[name]++;
+        }
+        return inserted;
+    }
+
     private bool TryInsertBoard(EntityUid uid, EntityUid used, MachineFrameComponent component)
     {
-        if (!TryComp<MachineBoardComponent>(used, out var machineBoard))
+        if (!TryComp<MachineBoardComponent>(used, out var machineBoard) ||
+            !_container.Insert(used, component.BoardContainer))
             return false;
-
-        if (!_container.TryRemoveFromContainer(used))
-            return false;
-
-        if (!_container.Insert(used, component.BoardContainer))
-            return true;
 
         ResetProgressAndRequirements(component, machineBoard);
 
@@ -162,46 +121,40 @@ public sealed partial class MachineFrameSystem : EntitySystem
         return true;
     }
 
-    /// <returns>Whether or not the function had any effect. Does not indicate success.</returns>
     private bool TryInsertStack(EntityUid uid, EntityUid used, MachineFrameComponent component, StackComponent stack)
     {
         var type = stack.StackTypeId;
-
-        if (!component.MaterialRequirements.ContainsKey(type))
+        if (!component.MaterialRequirements.TryGetValue(type, out var requirement))
             return false;
 
-        var progress = component.MaterialProgress[type];
-        var requirement = component.MaterialRequirements[type];
-        var needed = requirement - progress;
-
+        var needed = requirement - component.MaterialProgress[type];
         if (needed <= 0)
             return false;
 
-        var count = stack.Count;
-        if (count < needed)
+        if (!stack.Unlimited && stack.Count <= needed)
         {
-            if (!_container.TryRemoveFromContainer(used))
+            if (!_container.Insert(used, component.PartContainer))
                 return false;
 
-            if (!_container.Insert(used, component.PartContainer))
-                return true;
-
-            component.MaterialProgress[type] += count;
+            component.MaterialProgress[type] += stack.Count;
             return true;
         }
 
-        var splitStack = _stack.Split((used, stack), needed, Transform(uid).Coordinates);
-
-        if (splitStack == null)
+        // A split creates a fresh entity. Check restrictions on the original before spending it.
+        if (!_container.CanInsert(used, component.PartContainer) ||
+            _stack.Split((used, stack), needed, Transform(uid).Coordinates) is not { } split)
             return false;
 
-        if (!_container.Insert(splitStack.Value, component.PartContainer))
-            return true;
+        if (!_container.Insert(split, component.PartContainer))
+        {
+            if (stack.Unlimited)
+                QueueDel(split);
+            else
+                _stack.TryMergeStacks(split, (used, stack), out _);
+            return false;
+        }
 
         component.MaterialProgress[type] += needed;
-        if (IsComplete(component))
-            _popupSystem.PopupEntity(Loc.GetString("machine-frame-component-on-complete"), uid);
-
         return true;
     }
 
@@ -279,7 +232,7 @@ public sealed partial class MachineFrameSystem : EntitySystem
 
         ResetProgressAndRequirements(component, machineBoard);
 
-        // If the following code is updated, you need to make sure that it matches the logic in OnInteractUsing()
+        // If the following code is updated, you need to make sure that it matches the logic in TryInsertPart()
 
         foreach (var part in component.PartContainer.ContainedEntities)
         {

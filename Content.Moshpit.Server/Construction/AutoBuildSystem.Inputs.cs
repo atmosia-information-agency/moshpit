@@ -144,7 +144,7 @@ public sealed partial class AutoBuildSystem
             var item = work.Inputs[0].Item!.Value;
             if (!TryComp<MachineFrameComponent>(target, out var frame) || !Transform(target).Anchored ||
                 frame.HasBoard != work.Board.HasValue || frame.HasBoard && frame.BoardContainer.ContainedEntities[0] != work.Board ||
-                !_frames.TryInsertPart((target, frame), job.User, item))
+                !_frames.TryInsertPart((target, frame), item))
                 Stop(job, Loc.GetString("quick-build-interrupted"));
             else
                 job.Step = null;

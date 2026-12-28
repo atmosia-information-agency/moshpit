@@ -260,7 +260,10 @@ The ordinary graph actions and node changes remain in the upstream system. `Cons
 exposes `CompleteStep` so a successful automated action and a manual interaction advance through the same
 transitions. During automatic dismantling, `PerformActions` gives `GivePrototype` no recipient so the
 materials land at the worksite and the next tool still has a free hand. Other actions retain the actor.
-`MachineFrameSystem.TryInsertPart` applies the normal board and part requirements to a chosen item.
+`Content.Server/Construction/MachineFrameSystem.cs` shares `TryInsertPart` between manual use and Quickbuild.
+Return success only after insertion so a rejected transfer cannot advance automation. Let the container system
+validate the destination before removing an item from its source. Split only the required part of a larger
+stack and merge it back if the frame refuses it.
 `AnchorableSystem.TryToggleAnchor` returns the started action ID so cancellation also stops wrench work.
 `Content.Shared/Wires/SharedWiresSystem.cs` shares the maintenance panel interaction and its cancellable
 action with the queue. Keep ordinary tool, access, anchoring and machine checks in those systems when merging.
