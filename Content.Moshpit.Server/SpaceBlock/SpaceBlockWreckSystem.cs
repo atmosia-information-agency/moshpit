@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Content.Server.GameTicking;
+using Content.Server.Stack;
 using Content.Shared.Atmos.Piping.Unary.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
@@ -29,7 +30,17 @@ public sealed partial class SpaceBlockWrecksComponent : Component
 {
     [DataField(required: true)] public Dictionary<WreckKind, WreckProfile> Wrecks = new();
     [DataField(required: true)] public WreckLoot Loot = default!;
+    [DataField(required: true)] public HashSet<ProtoId<StackPrototype>> RenewableMaterials = new();
+    [DataField(required: true)] public TimeSpan RestockInterval;
     public readonly SpaceBlockWreckField Field = new();
+}
+
+/// <summary>Original cargo positions and capacities stay on the hull when a crew tows it away.</summary>
+[RegisterComponent]
+public sealed partial class SpaceBlockWreckResourcesComponent : Component
+{
+    public readonly List<(Vector2i Cell, ProtoId<StackPrototype> Material, int Capacity)> Spawns = new();
+    public TimeSpan NextRestock;
 }
 
 public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWrecksComponent>
@@ -37,7 +48,8 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
     [Dependency] private ServerGameTicker _ticker = default!;
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private SharedStackSystem _stacks = default!;
+    [Dependency] private StackSystem _stacks = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private LockSystem _locks = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private MetaDataSystem _metadata = default!;
@@ -88,6 +100,7 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
         if (Timing.CurTime >= field.NextSurvey)
         {
             field.NextSurvey = Timing.CurTime + TimeSpan.FromSeconds(0.25);
+            RestockWrecks(sites);
             field.Viewers.Clear();
             foreach (var member in Comp<SpaceBlockRuleComponent>(uid).Members.Values)
             {
@@ -202,10 +215,66 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
                 _locks.Unlock(uid, null);
             if (count > 1)
                 _stacks.SetCount((uid, null), count);
-            objects[index++] = new WreckObject(uid, cell,
-                TryComp<StackComponent>(uid, out var stack) ? stack.Count : 0);
+            TryComp<StackComponent>(uid, out var stack);
+            objects[index++] = new WreckObject(uid, cell, stack?.Count ?? 0);
+            if (stack != null && sites.RenewableMaterials.Contains(stack.StackTypeId))
+            {
+                var resources = EnsureComp<SpaceBlockWreckResourcesComponent>(grid);
+                resources.Spawns.Add((cell, stack.StackTypeId, stack.Count));
+                resources.NextRestock = Timing.CurTime + sites.RestockInterval;
+            }
         }
         return grid;
+    }
+
+    private void RestockWrecks(SpaceBlockWrecksComponent sites)
+    {
+        var now = Timing.CurTime;
+        var wrecks = EntityQueryEnumerator<SpaceBlockWreckResourcesComponent, MapGridComponent>();
+        while (wrecks.MoveNext(out var uid, out var resources, out var grid))
+        {
+            if (now < resources.NextRestock || Gone(uid))
+                continue;
+
+            // Spend at most one unit per wreck, with no credit for time spent fully stocked.
+            resources.NextRestock = now + sites.RestockInterval;
+            RobustRandom.Shuffle(resources.Spawns);
+            foreach (var (cell, material, capacity) in resources.Spawns)
+            {
+                if (TryRestock((uid, grid), cell, material, capacity))
+                    break;
+            }
+        }
+    }
+
+    private bool TryRestock(Entity<MapGridComponent> grid, Vector2i cell, ProtoId<StackPrototype> material, int capacity)
+    {
+        if (_map.GetTileRef(grid, cell).Tile.IsEmpty)
+            return false;
+
+        // Count all matching loose stacks on this tile, including split or returned cargo.
+        Entity<StackComponent>? partial = null;
+        var nearby = _lookup.GetLocalEntitiesIntersecting(grid, cell, flags: LookupFlags.Uncontained, gridComp: grid.Comp);
+        foreach (var item in nearby)
+        {
+            if (!TryComp<StackComponent>(item, out var stack) || stack.StackTypeId != material || Gone(item))
+                continue;
+            var pose = Transform(item);
+            if (pose.ParentUid != grid.Owner || _map.LocalToTile(grid, grid.Comp, pose.Coordinates) != cell)
+                continue;
+
+            capacity -= stack.Count;
+            if (capacity <= 0)
+                return false;
+            if (stack.Count < _stacks.GetMaxCount(stack))
+                partial = (item, stack);
+        }
+
+        if (partial is { } target)
+            _stacks.SetCount(target.AsNullable(), target.Comp.Count + 1);
+        else
+            _stacks.SpawnAtPosition(1, material, _map.GridTileToLocal(grid, grid.Comp, cell));
+        return true;
     }
 
     private void SpawnGuards(EntityUid grid, WreckProfile profile)

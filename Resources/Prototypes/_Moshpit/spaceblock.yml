@@ -23,6 +23,8 @@
   - type: SpaceBlockSpectators
   - type: SpaceBlockMusic
   - type: SpaceBlockWrecks
+    restockInterval: 300
+    renewableMaterials: [Gold, Silver, Plasteel, Plasma, Uranium, Diamond, Durathread]
     loot:
       jackpots: [WeaponPulsePistol, WeaponXrayCannon, WeaponTeslaGun, EnergySwordDouble,
                  EnergyShield, ClothingEyesGlassesThermal, ClothingBackpackHolding, RCDExperimental]

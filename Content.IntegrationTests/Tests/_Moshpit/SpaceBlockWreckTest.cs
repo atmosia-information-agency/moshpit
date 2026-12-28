@@ -6,13 +6,16 @@ using Content.IntegrationTests.Fixtures;
 using Content.Moshpit.Server.SpaceBlock;
 using Content.Server.GameTicking;
 using Content.Shared.Atmos.Piping.Unary.Components;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Lock;
+using Content.Shared.Stacks;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 using static Content.Moshpit.Server.SpaceBlock.SpaceBlockWreckField;
 
 namespace Content.IntegrationTests.Tests.Moshpit;
@@ -116,6 +119,114 @@ public sealed class SpaceBlockWreckTest : GameTest
             foreach (var can in SEntMan.AllEntities<GasCanisterComponent>())
                 Assert.That(locks.IsLocked(can.Owner), Is.False);
         });
+    }
+
+    private IEnumerable<Entity<StackComponent>> LooseStacks(EntityUid grid) =>
+        SEntMan.AllEntities<StackComponent>().Where(s => SComp<TransformComponent>(s.Owner).ParentUid == grid);
+
+    [Test]
+    public async Task OneMaterialPerWreckPerInterval()
+    {
+        await Start();
+        var timing = Server.ResolveDependency<IGameTiming>();
+        Entity<SpaceBlockWreckResourcesComponent>[] wrecks = [];
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Sites.RestockInterval, Is.EqualTo(TimeSpan.FromMinutes(5)));
+            var outer = Sites.Field.Loaded.Values.Select(w => w.Grid).ToHashSet();
+            wrecks = SEntMan.AllEntities<SpaceBlockWreckResourcesComponent>().Where(w => !outer.Contains(w.Owner)).ToArray();
+            Assert.That(wrecks, Has.Length.EqualTo(9));
+            Assert.That(wrecks.SelectMany(w => w.Comp.Spawns).Select(s => s.Material.Id).Distinct(),
+                Is.EquivalentTo(new[] { "Gold", "Silver", "Plasteel", "Plasma", "Uranium", "Diamond", "Durathread" }));
+            foreach (var wreck in wrecks)
+            {
+                Assert.That((wreck.Comp.NextRestock - timing.CurTime).TotalSeconds, Is.InRange(295d, 300d));
+                foreach (var stack in LooseStacks(wreck.Owner).ToArray())
+                    SEntMan.DeleteEntity(stack.Owner);
+            }
+        });
+        await RunSeconds(0.5f);
+        await Server.WaitAssertion(() =>
+        {
+            foreach (var wreck in wrecks)
+            {
+                Assert.That(LooseStacks(wreck.Owner), Is.Empty);
+                wreck.Comp.NextRestock = timing.CurTime;
+            }
+        });
+        await RunSeconds(0.5f);
+        await Server.WaitAssertion(() =>
+        {
+            foreach (var wreck in wrecks)
+            {
+                var stack = LooseStacks(wreck.Owner).Single();
+                Assert.That(stack.Comp.Count, Is.EqualTo(1));
+                var grid = SComp<MapGridComponent>(wreck.Owner);
+                var cell = Server.System<SharedMapSystem>().LocalToTile(wreck.Owner, grid, SComp<TransformComponent>(stack.Owner).Coordinates);
+                Assert.That(wreck.Comp.Spawns.Any(s => s.Cell == cell && s.Material == stack.Comp.StackTypeId), Is.True);
+                Assert.That((wreck.Comp.NextRestock - timing.CurTime).TotalSeconds, Is.InRange(299d, 300d));
+            }
+        });
+    }
+
+    [Test]
+    public async Task RestockRespectsOriginalTileAndCapacity()
+    {
+        await Start();
+        var stacks = Server.System<SharedStackSystem>();
+        var transform = Server.System<SharedTransformSystem>();
+        var maps = Server.System<SharedMapSystem>();
+        EntityUid grid = default, carried = default;
+        SpaceBlockWreckResourcesComponent stock = default!;
+        var capacity = 0;
+        var cell = Vector2i.Zero;
+        Entity<StackComponent>[] Gold() => LooseStacks(grid).Where(s => s.Comp.StackTypeId.Id == "Gold").ToArray();
+        await Server.WaitAssertion(() =>
+        {
+            var wreck = SEntMan.AllEntities<SpaceBlockWreckResourcesComponent>().First(w =>
+                w.Comp.Spawns.Any(s => s.Material.Id == "Diamond") && Sites.Field.Loaded.Values.All(o => o.Grid != w.Owner));
+            grid = wreck.Owner;
+            stock = wreck.Comp;
+            var gold = Gold().Single();
+            capacity = gold.Comp.Count;
+            cell = stock.Spawns.Single(s => s.Material.Id == "Gold").Cell;
+            // Two loose stacks on the same tile still share the original cap.
+            stacks.Split(gold.Owner, 1, SComp<TransformComponent>(gold.Owner).Coordinates);
+            Assert.That(Gold(), Has.Length.EqualTo(2));
+            stock.NextRestock = TimeSpan.Zero;
+        });
+        await RunSeconds(0.5f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Gold().Sum(s => s.Comp.Count), Is.EqualTo(capacity));
+            SEntMan.DeleteEntity(Gold().Single(s => s.Comp.Count == 1).Owner);
+            stock.NextRestock = TimeSpan.Zero;
+        });
+        await RunSeconds(0.5f);
+        await Server.WaitAssertion(() =>
+        {
+            var gold = Gold().Single();
+            Assert.That(gold.Comp.Count, Is.EqualTo(capacity));
+            carried = gold.Owner;
+            transform.SetCoordinates(carried, SComp<TransformComponent>(Player).Coordinates);
+            Assert.That(Server.System<SharedHandsSystem>().TryPickup(Player, carried), Is.True);
+            transform.SetWorldPosition(grid, new Vector2(-1900, 1300));
+            stock.NextRestock = TimeSpan.Zero;
+        });
+        await RunSeconds(0.5f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(stacks.GetCount(carried), Is.EqualTo(capacity));
+            var refill = Gold().Single();
+            Assert.That(refill.Comp.Count, Is.EqualTo(1));
+            var hull = SComp<MapGridComponent>(grid);
+            Assert.That(maps.LocalToTile(grid, hull, SComp<TransformComponent>(refill.Owner).Coordinates), Is.EqualTo(cell));
+            SEntMan.DeleteEntity(refill.Owner);
+            maps.SetTile((grid, hull), cell, Tile.Empty);
+            stock.NextRestock = TimeSpan.Zero;
+        });
+        await RunSeconds(0.5f);
+        await Server.WaitAssertion(() => Assert.That(Gold(), Is.Empty));
     }
 
     [Test]

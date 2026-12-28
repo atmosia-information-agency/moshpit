@@ -389,8 +389,12 @@ should preserve the rule against upgrading passive income. Research may improve 
 ## Wreck expeditions
 
 Keep scouting beyond the starting platforms. The field extends as players travel. The scanner can pick up
-incoming wrecks before you see them. Each site has a finite inventory. Once you take the loot or fly the
-ship away, returning to its original coordinates won't give you another copy.
+incoming wrecks before you see them. Flying a wreck away leaves its old location empty.
+
+Every **five minutes**, each wreck restores **one unit total** to a randomly chosen depleted material
+pile. Gold, silver, plasteel, plasma, uranium, diamond and durathread can return. Each pile stops at its
+starting amount. The original tile must still be on the wreck, so you can tow a wreck home and collect
+materials there. Full wrecks save no credit for later. Other cargo, equipment and bonus items stay finite.
 
 Both teams start with a drydock and a clinic on opposite flanks. A freighter and solar relay sit on two more
 bearings away from the opposing hub. The first armory starts equidistant from both hubs, off the direct route.

@@ -138,6 +138,18 @@ Avoid requiring repeated clicks for routine actions across Moshpit modes. For co
 hold a control or select a quantity. Keep a single click precise and stop on release or item changes.
 For layered construction, one drag applies at most one layer to each tile it crosses.
 
+## SpaceBlock wreck materials
+
+`SpaceBlockWreckSystem.PlaceWreck` records the local tile, stack type and starting count of each
+`renewableMaterials` drop on the wreck's `SpaceBlockWreckResourcesComponent`. This includes eligible
+extras. Keeping the record on the grid lets a captured ship resupply its crew and lets deleting or
+unloading the wreck discard its timer. The original sector still follows the normal exploration rules.
+
+The existing survey checks each wreck's deadline. Every `restockInterval` (300 seconds), shuffle the
+spawn locations and refill the first depleted pile by one unit. Count matching loose stacks on that
+tile, skip missing tiles and leave carried items alone. A full wreck skips the interval. This keeps
+production at one unit per wreck regardless of cargo variety or how players divide the stacks.
+
 ## SpaceBlock team radio
 
 The arena has no telecomms server. `spaceblock_radio.yml` gives the two starting headsets `TelecomExempt`
