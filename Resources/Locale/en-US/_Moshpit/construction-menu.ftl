@@ -1,6 +1,6 @@
 moshpit-construction-quickbuild-on = Quickbuild on
 moshpit-construction-quickbuild-off = Quickbuild off
-moshpit-construction-quickbuild-hint = Enable to build with carried materials and tools.
+moshpit-construction-quickbuild-hint = Use materials and tools you carry or can reach on the floor.
     Disable to place ghosts and build by hand.
 moshpit-construction-compact = Recent builds wheel
 moshpit-construction-wheel-shortcut = Recent builds wheel · Hold { $key }

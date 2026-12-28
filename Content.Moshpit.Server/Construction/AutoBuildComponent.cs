@@ -46,6 +46,7 @@ public sealed partial class AutoBuildComponent : Component
         public readonly int Index = index;
         public string? TargetNode;
         public readonly List<Input> Inputs = new();
+        public readonly Dictionary<ProtoId<StackPrototype>, BuildStacks> Stacks = new();
         public EntityUid[]? Options;
         public TimeSpan Expires;
         public DoAfterId? Delay;

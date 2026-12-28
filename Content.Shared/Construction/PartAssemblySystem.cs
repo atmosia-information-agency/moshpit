@@ -76,8 +76,10 @@ public sealed partial class PartAssemblySystem : EntitySystem
         if (!IsPartValid(uid, part, assemblyId, component))
             return false;
 
+        if (!_container.Insert(part, component.PartsContainer))
+            return false;
+
         component.CurrentAssembly = assemblyId;
-        _container.Insert(part, component.PartsContainer);
         var ev = new PartAssemblyPartInsertedEvent();
         RaiseLocalEvent(uid, ev);
         return true;

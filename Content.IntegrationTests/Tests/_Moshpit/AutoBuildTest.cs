@@ -16,6 +16,8 @@ using Robust.Shared.Input;
 using Content.Server.Construction;
 using Content.Server.Construction.Components;
 using Content.Shared.Foldable;
+using Content.Shared.Construction;
+using Content.Shared.Construction.Components;
 using Content.Shared.Construction.Prototypes;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -197,7 +199,7 @@ public sealed class AutoBuildTest : InteractionTest
         await Client.WaitAssertion(() =>
         {
             Assert.That(CConSys.RecentBuilds[0].PrototypeId, Is.EqualTo("MetalRod"));
-            var popup = Client.System<PopupSystem>().WorldLabels.Single(p => p.Text.Contains("in your inventory"));
+            var popup = Client.System<PopupSystem>().WorldLabels.Single(p => p.Text.Contains("within reach"));
             Assert.That(popup.Text, Does.Not.Contain("Resume construction"));
         });
     }
@@ -209,12 +211,11 @@ public sealed class AutoBuildTest : InteractionTest
         {
             var supplies = Store("SheetSteel10");
             Stack.SetCount((supplies, null), 2);
-            Create("SheetSteel10"); // Shared ground stock must not be used by automation.
         });
         await Place("Wall");
         await RunSeconds(2);
         await Client.WaitAssertion(() => Assert.That(Client.System<PopupSystem>().WorldLabels.Any(p =>
-            p.Text.Contains("in your inventory") && p.Text.Contains("Resume construction") && p.Text.Contains("context menu")), Is.True));
+            p.Text.Contains("within reach") && p.Text.Contains("Resume construction") && p.Text.Contains("context menu")), Is.True));
         // Failing to start a different job must leave the original construction goal intact.
         await Server.WaitAssertion(() => UseVerb(Built("Girder").Single(), "Auto-deconstruct"));
         await RunTicks(5);
@@ -222,7 +223,7 @@ public sealed class AutoBuildTest : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var girder = Built("Girder").Single();
-            refill = Store("SheetSteel10");
+            refill = Create("SheetSteel10");
             // Even a low-priority native Alt-click takes precedence. The menu still resumes the project.
             SEntMan.AddComponent<PowerSwitchComponent>(girder);
             Assert.That(Server.System<SharedInteractionSystem>().AltInteract(SPlayer, girder), Is.True);
@@ -234,6 +235,173 @@ public sealed class AutoBuildTest : InteractionTest
         {
             Assert.That(Built("WallSolid"), Has.Length.EqualTo(1));
             Assert.That(Stack.GetCount(refill), Is.EqualTo(8));
+        });
+    }
+
+    [TestCase("Ripley")]
+    [TestCase("Hamtr")]
+    [TestCase("Honker")]
+    public async Task BuildMechFromFloor(string model)
+    {
+        EntityUid harness = default, cell = default, tool = default, extra = default;
+        await Server.WaitAssertion(() =>
+        {
+            harness = Create(model + "Harness");
+            // Start one by hand and leave a duplicate next to it. Only missing limbs should go in.
+            if (model == "Ripley")
+                Assert.That(Server.System<PartAssemblySystem>().TryInsertPart(Create("RipleyLArm"), harness));
+            else
+                Create(model + "LArm");
+            Create(model + "RArm");
+            Create(model + "LLeg");
+            Create(model + "RLeg");
+            extra = Create(model == "Ripley" ? "RipleyLArm" : "RipleyLLeg");
+            if (model == "Honker")
+            {
+                Create("HonkerHead");
+                Create("HonkerTargetingElectronics");
+                Create("ClothingMaskClown");
+                Create("ClothingShoesClown");
+                tool = Create("BikeHorn");
+            }
+            else
+            {
+                Create("Wrench");
+                Create("Screwdriver");
+                Create("Wirecutter");
+                Create("CableApcStack10");
+                Create("PartRodMetal10");
+                Create("SheetSteel10");
+                tool = Create("Welder");
+            }
+            Create(model + "CentralElectronics");
+            Create(model + "PeripheralsElectronics");
+            Create("LightBulb");
+            cell = Create("PowerCellSmall");
+            UseVerb(harness, "Resume construction");
+        });
+        // Mech control modules use the ordinary circuit board confirmation.
+        for (var i = 0; i < (model == "Honker" ? 3 : 2); i++)
+        {
+            await RunSeconds(i == 0 ? 4 : 2);
+            var picker = GetWindow<SimpleRadialMenu>();
+            await ClickControl(Descendants(picker).OfType<RadialMenuButton>().Single());
+        }
+        await RunSeconds(9);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(harness), Is.False);
+            var mech = SComp<TransformComponent>(cell).ParentUid;
+            Assert.That(SComp<MetaDataComponent>(mech).EntityPrototype?.ID, Is.EqualTo("Mech" + model));
+            Assert.That(SComp<TransformComponent>(tool).ParentUid, Is.EqualTo(MapData.Grid.Owner));
+            Assert.That(SComp<TransformComponent>(extra).ParentUid, Is.EqualTo(MapData.Grid.Owner));
+            Assert.That(HandSys.EnumerateHeld(SPlayer), Is.Empty);
+            Assert.That(SEntMan.HasComponent<AutoBuildComponent>(SPlayer), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task ResumeManualAssemblyWithoutRecipeGoal()
+    {
+        EntityUid harness = default, cell = default;
+        await Server.WaitAssertion(() =>
+        {
+            harness = Create("VimHarness");
+            Server.System<Content.Server.Construction.ConstructionSystem>().ClearPathfinding(harness);
+            var assembly = Server.System<PartAssemblySystem>();
+            foreach (var id in new[] { "LeftLegBorg", "RightLegBorg", "ClothingHeadHelmetEVA" })
+                Assert.That(assembly.TryInsertPart(Create(id), harness));
+        });
+        await RunTicks(3);
+        await Server.WaitAssertion(() =>
+        {
+            var comp = SComp<ConstructionComponent>(harness);
+            Assert.That(comp.TargetNode, Is.Null);
+            Assert.That(comp.StepIndex, Is.EqualTo(1));
+            Create("VoiceTrigger");
+            cell = Store("PowerCellSmall");
+            Create("LightBulb");
+            Create("Screwdriver");
+            UseVerb(harness, "Resume construction");
+        });
+        await RunSeconds(4);
+        await Server.WaitAssertion(() =>
+        {
+            var mech = SComp<TransformComponent>(cell).ParentUid;
+            Assert.That(SComp<MetaDataComponent>(mech).EntityPrototype?.ID, Is.EqualTo("MechVim"));
+        });
+    }
+
+    [Test]
+    public async Task PartialAssemblyResumesWithoutDuplicateParts()
+    {
+        EntityUid harness = default;
+        await Server.WaitAssertion(() =>
+        {
+            harness = Create("VimHarness");
+            Create("RightLegBorg");
+            Create("ClothingHeadHelmetEVA");
+            UseVerb(harness, "Resume construction");
+        });
+        await RunTicks(6);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<PartAssemblyComponent>(harness).PartsContainer.Count, Is.EqualTo(2));
+            Assert.That(SComp<ConstructionComponent>(harness).StepIndex, Is.Zero);
+            Create("LeftLegBorg");
+            Assert.That(Server.System<SharedInteractionSystem>().AltInteract(SPlayer, harness));
+        });
+        await RunTicks(6);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<PartAssemblyComponent>(harness).PartsContainer.Count, Is.EqualTo(3));
+            Assert.That(SComp<ConstructionComponent>(harness).StepIndex, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task CyborgFromFloor()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var frame = SEntMan.SpawnAtPosition("CyborgEndoskeleton", SEntMan.GetCoordinates(TargetCoords));
+            foreach (var id in new[] { "TorsoBorg", "LightHeadBorg", "LeftArmBorg", "RightArmBorg", "LeftLegBorg",
+                         "RightLegBorg", "CableApcStack10", "Flash", "Flash", "Screwdriver" })
+                Create(id);
+            UseVerb(frame, "Resume construction");
+        });
+        await RunSeconds(2);
+        var flashes = Descendants(GetWindow<SimpleRadialMenu>()).OfType<RadialMenuButton>().ToArray();
+        Assert.That(flashes, Has.Length.EqualTo(2));
+        await ClickControl(flashes[0]);
+        await RunSeconds(2);
+        await Server.WaitAssertion(() => Assert.That(Built("BorgChassisSelectable"), Has.Length.EqualTo(1)));
+    }
+
+    [Test]
+    public async Task MovedFloorStockDoesNotGetConsumed()
+    {
+        EntityUid held = default, floor = default;
+        await Server.WaitAssertion(() =>
+        {
+            held = Create("SheetSteel1");
+            Assert.That(HandSys.TryPickup(SPlayer, held));
+            floor = Create("SheetSteel10");
+        });
+        await Place("Wall");
+        await RunTicks(8);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<AutoBuildComponent>(SPlayer));
+            Assert.That(HandSys.TryPickup(Create("MobHuman"), floor));
+        });
+        await RunSeconds(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Stack.GetCount(floor), Is.EqualTo(10));
+            Assert.That(Stack.GetCount(held), Is.EqualTo(1));
+            Assert.That(Built("Girder"), Is.Empty);
+            Assert.That(SEntMan.HasComponent<AutoBuildComponent>(SPlayer), Is.False);
         });
     }
 
@@ -424,15 +592,16 @@ public sealed class AutoBuildTest : InteractionTest
             .Count(e => e.Comp.FileName == "/Audio/Items/wrench_drop.ogg"), Is.EqualTo(1)));
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task InterruptedWeldingReturnsUnlitTool(bool removeQueue)
+    [TestCase(true, false)]
+    [TestCase(false, false)]
+    [TestCase(true, true)]
+    public async Task InterruptedWeldingReturnsUnlitTool(bool removeQueue, bool floor)
     {
         EntityUid welder = default, wall = default;
         var toggle = Server.System<ItemToggleSystem>();
         await Server.WaitAssertion(() =>
         {
-            welder = Store("Welder");
+            welder = floor ? Create("Welder") : Store("Welder");
             wall = SEntMan.SpawnAtPosition("WallSolid", SEntMan.GetCoordinates(TargetCoords));
             UseVerb(wall, "Auto-deconstruct");
         });
@@ -453,7 +622,10 @@ public sealed class AutoBuildTest : InteractionTest
         {
             Assert.That(SEntMan.HasComponent<AutoBuildComponent>(SPlayer), Is.False);
             Assert.That(toggle.IsActivated(welder), Is.False);
-            Assert.That(Stored(welder));
+            if (floor)
+                Assert.That(SComp<TransformComponent>(welder).ParentUid, Is.EqualTo(MapData.Grid.Owner));
+            else
+                Assert.That(Stored(welder));
         });
     }
 

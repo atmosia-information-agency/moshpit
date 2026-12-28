@@ -37,6 +37,9 @@ namespace Content.Server.Construction
         // but for now I've isolated them in their own little file. This code is largely unchanged.
         // --- YOU HAVE BEEN WARNED! AAAH! ---
 
+        /// <summary>Range for gathering loose construction supplies around the builder.</summary>
+        public const float SupplyRange = 2f;
+
         private readonly Dictionary<ICommonSession, HashSet<int>> _beingBuilt = new();
 
         private void InitializeInitial()
@@ -82,11 +85,11 @@ namespace Content.Server.Construction
 
             var pos = TransformSystem.GetMapCoordinates(user);
 
-            foreach (var near in _lookupSystem.GetEntitiesInRange(pos, 2f, LookupFlags.Contained | LookupFlags.Dynamic | LookupFlags.Sundries | LookupFlags.Approximate))
+            foreach (var near in _lookupSystem.GetEntitiesInRange(pos, SupplyRange, LookupFlags.Contained | LookupFlags.Dynamic | LookupFlags.Sundries | LookupFlags.Approximate))
             {
                 if (near == user)
                     continue;
-                if (_interactionSystem.InRangeUnobstructed(pos, near, 2f) && _container.IsInSameOrParentContainer(user, near))
+                if (_interactionSystem.InRangeUnobstructed(pos, near, SupplyRange) && _container.IsInSameOrParentContainer(user, near))
                     yield return near;
             }
         }

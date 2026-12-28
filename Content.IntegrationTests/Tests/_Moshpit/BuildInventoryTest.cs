@@ -1,4 +1,5 @@
 #nullable enable
+using System.Numerics;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Moshpit.Server.Construction;
@@ -36,7 +37,7 @@ public sealed class BuildInventoryTest : InteractionTest
         var original = stored[wrench];
         Assert.That(HandSys.TryPickup(SPlayer, held));
         Assert.That(build.Items(SPlayer), Is.EqualTo(new[] { held, screwdriver, wrench }));
-        Assert.That(build.CanEquip(SPlayer, Create("Wirecutter")), Is.False);
+        Assert.That(build.CanEquip(SPlayer, Create("Wirecutter")), Is.True);
         Assert.That(build.CanEquip(other, wrench), Is.False);
         Assert.That(build.CanEquip(SPlayer, wrench));
         Assert.That(build.TryEquip(SPlayer, wrench, out var fromBelt));
@@ -90,7 +91,29 @@ public sealed class BuildInventoryTest : InteractionTest
     }
 
     [Test, RunOnSide(Side.Server)]
-    public void ConsolidateCarriedStacksOnly()
+    public void OnlyAccessibleLooseItems()
+    {
+        var build = Server.System<BuildInventorySystem>();
+        var other = Create("MobHuman");
+        var held = Create("Wrench");
+        Assert.That(HandSys.TryPickup(other, held));
+        var bag = Create("ClothingBackpack");
+        var stored = Create("Wirecutter");
+        Assert.That(Server.System<SharedStorageSystem>().Insert(bag, stored, out _));
+        var origin = SEntMan.GetCoordinates(PlayerCoords);
+        var distant = SEntMan.SpawnAtPosition("Wrench", origin.Offset(new Vector2(2.5f, 0)));
+        var loose = SEntMan.SpawnAtPosition("Wrench", origin.Offset(new Vector2(1.8f, 0)));
+        Assert.That(build.Items(SPlayer), Is.EqualTo(new[] { loose }));
+        Assert.That(build.CanSource(SPlayer, held), Is.False);
+        Assert.That(build.CanSource(SPlayer, stored), Is.False);
+        Assert.That(build.CanSource(SPlayer, distant), Is.False);
+        SEntMan.SpawnAtPosition("WallSolid", SEntMan.GetCoordinates(TargetCoords));
+        Assert.That(build.Items(SPlayer), Is.Empty);
+        Assert.That(build.CanSource(SPlayer, loose), Is.False);
+    }
+
+    [Test, RunOnSide(Side.Server)]
+    public void ConsolidateAccessibleStacks()
     {
         var build = Server.System<BuildInventorySystem>();
         var storage = Server.System<SharedStorageSystem>();
@@ -101,12 +124,12 @@ public sealed class BuildInventoryTest : InteractionTest
         Assert.That(HandSys.TryPickup(SPlayer, held));
         Assert.That(storage.Insert(bag, stored, out _));
         Assert.That(storage.Insert(bag, Create("SheetPlasteel"), out _));
-        Create("SheetSteel");
-        Assert.That(build.Consolidate(SPlayer, "Steel", 12, out _), Is.False);
+        Assert.That(build.FindStacks(SPlayer, "Steel", 12), Is.Null);
         Assert.That(Stack.GetCount(held), Is.EqualTo(1));
         Assert.That(Stack.GetCount(stored), Is.EqualTo(10));
-        Assert.That(build.Consolidate(SPlayer, "Steel", 4, out var stack));
-        Assert.That(stack, Is.EqualTo(held));
+        var stacks = build.FindStacks(SPlayer, "Steel", 4)!;
+        Assert.That(build.Consolidate(SPlayer, stacks));
+        Assert.That(stacks.Target, Is.EqualTo(held));
         Assert.That(Stack.GetCount(held), Is.EqualTo(4));
         Assert.That(Stack.GetCount(stored), Is.EqualTo(7));
 
@@ -118,7 +141,13 @@ public sealed class BuildInventoryTest : InteractionTest
         Assert.That(storage.Insert(bag, stored, out _));
         Assert.That(build.Items(SPlayer), Is.EqualTo(new[] { held }));
         Assert.That(build.TryEquip(SPlayer, stored, out _), Is.False);
-        Assert.That(build.Consolidate(SPlayer, "Steel", 5, out _), Is.False);
+        Assert.That(build.FindStacks(SPlayer, "Steel", 5), Is.Null);
+        var floor = Create("SheetSteel10");
+        stacks = build.FindStacks(SPlayer, "Steel", 5)!;
+        Assert.That(Stack.GetCount(floor), Is.EqualTo(10));
+        Assert.That(build.Consolidate(SPlayer, stacks));
+        Assert.That(Stack.GetCount(floor), Is.EqualTo(9));
+        Assert.That(Stack.GetCount(held), Is.EqualTo(5));
         Assert.That(Stack.GetCount(stored), Is.EqualTo(7));
     }
 }

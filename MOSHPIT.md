@@ -324,6 +324,19 @@ still have a path to the original construction goal. It checks access, hands, in
 again before restarting on Alt-click. Keep the existing context menu action available even when
 another verb owns Alt-click. Interruption popups name that action when a project can be resumed.
 
+The Ripley, H.A.M.T.R. and H.O.N.K. harnesses in `mech_construction.yml` declare a `defaultTarget`
+like Vim so the same resume verb works on a fresh harness. When manual work has progressed along an
+edge without a goal, Quickbuild can finish that edge without choosing the next branch. For mechs and
+cyborgs, insert one missing part at a time through `Content.Shared/Construction/PartAssemblySystem.cs`.
+Only set the assembly and signal success after the container accepts the part. Construction processes
+the last insertion event to advance the step, so Quickbuild reads the graph again on its next update.
+
+`BuildInventorySystem` searches carried supplies first, then loose items within the same two metres
+as manual crafting. Both use `ConstructionSystem.Initial.cs`’s `SupplyRange`. Require
+unobstructed access and pickup permission and exclude anchored items, other players' gear and the contents
+of nearby containers. Recheck selected items after waits and merge stacks only when committing so a
+cancelled build leaves floor stock in place. Return floor tools through the normal hand drop path.
+
 `Content.Moshpit.Server/Construction/AutoBuildComponent` holds the active step, pending jobs and part choice
 on the builder. `AutoBuildSystem` releases borrowed tools and cancels outstanding actions on shutdown.
 Erasing a ghost withdraws matching placements and leaves other work queued. A failed attempt to start

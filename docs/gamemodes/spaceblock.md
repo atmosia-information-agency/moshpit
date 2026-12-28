@@ -115,17 +115,22 @@ placement. The server works on one project at a time. Stay in reach and stand st
 The queue appears for timed work, waits, part choices and multiple jobs. Use **Cancel** to stop it.
 Turn Quickbuild off to plan ghosts and work by hand.
 
-Materials come from your hands, pockets and accessible carried storage. Keep one hand free for tools.
+Quickbuild looks in your hands, pockets and accessible carried storage, then on the floor within 2 m.
+Keep one hand free for tools. Quickbuild puts borrowed tools back after each step. Items inside bags
+on the ground stay there.
 If the recipe uses a container, empty it first. For example, Quickbuild can use an empty combat medkit
 in your hand or backpack to make a medibot. Keep it empty until assembly finishes.
 
 You still need the right tools, fuel, boards and parts. Select a part when prompted. Even a single circuit
-board needs confirmation. Closing the picker leaves the board in your inventory. Once the first stage is
+board needs confirmation. Closing the picker leaves the board where it was. Once the first stage is
 built, the recipe appears in the recent builds wheel even if you run out of supplies later. After resupplying,
 right-click the unfinished project and choose **Resume construction**. **Alt-click** also resumes an
 interrupted Quickbuild project if it has no other Alt-click action. Choose **Auto-deconstruct** to take it
-apart. Some steps such as heating or specialized assemblies require manual interaction. Examine the project
-for details.
+apart. Some steps such as heating require manual interaction. Examine the project for details.
+
+To build a mech, set down the harness and lay out the parts within reach. Right-click the harness and
+choose **Resume construction**. This also works on a cyborg endoskeleton. Quickbuild fits missing parts
+in any order and continues from any work you already did by hand.
 
 Quickbuild lights a fueled welder when needed and turns it off again after the step, including interruptions.
 A welder you lit yourself stays on. Automatic dismantling leaves recovered sheets at the worksite so the

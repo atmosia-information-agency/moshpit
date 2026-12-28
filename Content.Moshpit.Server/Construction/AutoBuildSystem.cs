@@ -107,9 +107,14 @@ public sealed partial class AutoBuildSystem : EntitySystem
         }
     }
 
+    // Manual work can already be partway through an edge without a recipe goal. Finish only
+    // that transition, leaving any subsequent branch up to the builder.
+    private string? ResumeGoal(EntityUid uid, ConstructionComponent comp) =>
+        comp.TargetNode ?? (comp.StepIndex > 0 ? _construction.GetCurrentEdge(uid, comp)?.Target : null);
+
     private bool CanResume(EntityUid uid, ConstructionComponent comp, string goal) =>
-        comp.TargetNode == goal && comp.DeconstructionNode != goal && comp.Node != goal &&
-        _construction.GetCurrentGraph(uid, comp)?.Path(comp.Node, goal) is { Length: > 0 };
+        ResumeGoal(uid, comp) == goal && comp.DeconstructionNode != goal && comp.Node != goal &&
+        _construction.GetNextEdge((uid, comp), goal) != null;
 
     private void OnAltResume(Entity<InterruptedBuildComponent> project, ref AltInteractFallbackEvent args)
     {
@@ -138,13 +143,13 @@ public sealed partial class AutoBuildSystem : EntitySystem
                 Act = () =>
                 {
                     if (session.AttachedEntity == args.User && !HasComp<AutoBuildComponent>(args.User) &&
-                        !TerminatingOrDeleted(uid) && (comp.TargetNode == goal || comp.DeconstructionNode == goal))
+                        !TerminatingOrDeleted(uid) && (CanResume(uid, comp, goal) || comp.DeconstructionNode == goal))
                         Start(new Job(args.User, session, goal, Name(uid)) { Target = uid });
                 },
             });
         }
 
-        if (comp.TargetNode is { } goal && CanResume(uid, comp, goal))
+        if (ResumeGoal(uid, comp) is { } goal && CanResume(uid, comp, goal))
             Offer(goal, "quick-build-resume");
         if (comp.DeconstructionNode is { } end && end != comp.Node &&
             _construction.GetCurrentGraph(uid, comp)?.Path(comp.Node, end) is { Length: > 0 })

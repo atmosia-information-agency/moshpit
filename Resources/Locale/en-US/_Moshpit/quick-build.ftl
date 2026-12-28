@@ -6,6 +6,6 @@ quick-build-location = Move closer or clear the building site, then try again.
 quick-build-manual = This step needs manual work. Examine the project for instructions.
 quick-build-hands = Free a hand for the tool.
 quick-build-interrupted = Construction interrupted.
-quick-build-missing = You need { $item } in your inventory.
+quick-build-missing = You need { $item } in your inventory or within reach.
 quick-build-tool-failed = Check that your { $tool } is ready to use.
 quick-build-welder-fuel = Refuel your welder before continuing.

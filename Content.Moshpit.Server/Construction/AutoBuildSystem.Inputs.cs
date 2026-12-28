@@ -37,7 +37,6 @@ public sealed partial class AutoBuildSystem
 
     private void ResolveInputs(Job job, Work work)
     {
-        var carried = _inventory.Items(job.User);
         foreach (var input in work.Inputs)
         {
             if (input.Item != null)
@@ -45,17 +44,19 @@ public sealed partial class AutoBuildSystem
             if (input.Material is { } type)
             {
                 var needed = work.Inputs.Where(i => i.Material == type).Sum(i => i.Count);
-                if (!_inventory.Consolidate(job.User, type, needed, out var stack))
+                if (_inventory.FindStacks(job.User, type, needed, job.Target) is not { } stacks)
                 {
                     Stop(job, Loc.GetString("quick-build-missing", ("item", input.Name)));
                     return;
                 }
+                work.Stacks.Add(type, stacks);
                 foreach (var same in work.Inputs.Where(i => i.Material == type))
-                    same.Item = stack;
+                    same.Item = stacks.Target;
                 continue;
             }
-            var options = carried.Where(item => item != job.Target && work.Inputs.All(i => i.Item != item) &&
-                input.Matches(item)).ToArray();
+            var options = _inventory.Items(job.User, job.Target, input.Matches)
+                .Where(item => work.Inputs.All(i => i.Item != item) && work.Stacks.Values.All(s => !s.Items.Contains(item)))
+                .ToArray();
             if (options.Length == 0)
             {
                 Stop(job, Loc.GetString("quick-build-missing", ("item", input.Name)));
@@ -102,7 +103,7 @@ public sealed partial class AutoBuildSystem
         }
         var input = work.Inputs.First(i => i.Item == null);
         if (!TryGetEntity(ev.Item, out var item) || !options.Contains(item.Value) ||
-            !_inventory.Items(user).Contains(item.Value) || !input.Matches(item.Value))
+            !_inventory.CanSource(user, item.Value) || !input.Matches(item.Value))
         {
             Stop(job, Loc.GetString("quick-build-interrupted"));
             return;
@@ -114,13 +115,12 @@ public sealed partial class AutoBuildSystem
 
     private void Commit(Job job, Work work)
     {
-        // Recheck the real inventory and the exact edge after the delay or picker. Another player
-        // may have completed the work, or the builder may have moved a selected part elsewhere.
-        var carried = _inventory.Items(job.User);
+        // Recheck every source after the delay or picker, before moving any loose stock.
         foreach (var input in work.Inputs)
         {
-            if (input.Item is not { } item || !carried.Contains(item) || !input.Matches(item) ||
-                input.Material != null && _stacks.GetCount(item) < work.Inputs.Where(i => i.Item == item).Sum(i => i.Count))
+            if (input.Material is { } type
+                ? !_inventory.Available(job.User, work.Stacks[type])
+                : input.Item is not { } item || !_inventory.CanSource(job.User, item) || !input.Matches(item))
             {
                 Stop(job, Loc.GetString("quick-build-missing", ("item", input.Name)));
                 return;
@@ -144,7 +144,7 @@ public sealed partial class AutoBuildSystem
             var item = work.Inputs[0].Item!.Value;
             if (!TryComp<MachineFrameComponent>(target, out var frame) || !Transform(target).Anchored ||
                 frame.HasBoard != work.Board.HasValue || frame.HasBoard && frame.BoardContainer.ContainedEntities[0] != work.Board ||
-                !_frames.TryInsertPart((target, frame), item))
+                !Consolidate(job, work) || !_frames.TryInsertPart((target, frame), item))
                 Stop(job, Loc.GetString("quick-build-interrupted"));
             else
                 job.Step = null;
@@ -202,6 +202,8 @@ public sealed partial class AutoBuildSystem
             Finish(job, uid);
     }
 
+    private bool Consolidate(Job job, Work work) => work.Stacks.Values.All(stacks => _inventory.Consolidate(job.User, stacks));
+
     private bool Consume(Job job, Work work, Entity<ConstructionComponent> target)
     {
         foreach (var input in work.Inputs)
@@ -212,6 +214,8 @@ public sealed partial class AutoBuildSystem
             if (!_containers.CanInsert(input.Item!.Value, container))
                 return false;
         }
+        if (!Consolidate(job, work))
+            return false;
         foreach (var input in work.Inputs)
         {
             var item = input.Item!.Value;

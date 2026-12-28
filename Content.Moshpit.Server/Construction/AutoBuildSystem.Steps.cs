@@ -29,6 +29,7 @@ public sealed partial class AutoBuildSystem
     [Dependency] private ItemToggleSystem _toggle = default!;
     [Dependency] private SharedToolSystem _tools = default!;
     [Dependency] private AnchorableSystem _anchors = default!;
+    [Dependency] private PartAssemblySystem _assembly = default!;
     [Dependency] private MachineFrameSystem _frames = default!;
     [Dependency] private SharedWiresSystem _wires = default!;
 
@@ -92,7 +93,7 @@ public sealed partial class AutoBuildSystem
             Finish(job, target);
             return;
         }
-        if (comp.TargetNode != job.Goal && comp.DeconstructionNode != job.Goal ||
+        if (ResumeGoal(target, comp) != job.Goal && comp.DeconstructionNode != job.Goal ||
             _construction.GetNextEdge((target, comp), job.Goal) is not { } edge ||
             comp.StepIndex >= edge.Steps.Count)
         {
@@ -141,16 +142,43 @@ public sealed partial class AutoBuildSystem
                         work.Inputs.Add(new Input(Loc.GetString(part.Name),
                             item => part.EntityValid(item, EntityManager, Factory), part.Store));
                     break;
+                case PartAssemblyConstructionGraphStep assembly when job.Target is { } target:
+                    Assemble(job, target, assembly);
+                    return;
                 case ToolConstructionGraphStep tool when job.Target != null:
                     StartTool(job, work, tool.Tool);
                     return;
                 default:
-                    // Temperature, part assembly, etc. must still be driven by their own systems.
+                    // Temperature changes still need manual work.
                     StopForManualWork(job);
                     return;
             }
         }
         ResolveInputs(job, work);
+    }
+
+    private void Assemble(Job job, EntityUid target, PartAssemblyConstructionGraphStep step)
+    {
+        if (!TryComp<PartAssemblyComponent>(target, out var assembly) ||
+            assembly.CurrentAssembly is { } current && current != step.AssemblyId)
+        {
+            StopForManualWork(job);
+            return;
+        }
+
+        // Limbs can go in any order. The normal insertion event advances the graph on the
+        // last part, so re-read progress next tick instead of also calling CompleteStep.
+        foreach (var item in _inventory.Items(job.User, target))
+        {
+            if (!_assembly.IsPartValid(target, item, step.AssemblyId, assembly))
+                continue;
+            if (!_assembly.TryInsertPart(item, target, assembly))
+                Stop(job, Loc.GetString("quick-build-interrupted"));
+            else
+                job.Step = null;
+            return;
+        }
+        Stop(job, Loc.GetString(step.GuideString));
     }
 
     private void PrepareMachinePart(Job job, Work work, MachineFrameComponent frame)
@@ -179,7 +207,7 @@ public sealed partial class AutoBuildSystem
     private void StartTool(Job job, Work step, ProtoId<ToolQualityPrototype> type)
     {
         var lowFuel = false;
-        foreach (var item in _inventory.Items(job.User))
+        foreach (var item in _inventory.Items(job.User, job.Target, HasComp<ToolComponent>))
         {
             if (!TryComp<ToolComponent>(item, out var tool) || !_tools.HasQuality(item, type, tool))
                 continue;

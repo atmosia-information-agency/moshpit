@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
+using Content.Server.Construction;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
 using Content.Shared.Inventory;
 using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Item;
@@ -11,18 +14,26 @@ using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
+using Robust.Shared.Map;
+using Robust.Shared.Physics;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 
 namespace Content.Moshpit.Server.Construction;
 
-public sealed record BuildLoan(EntityUid User, EntityUid Item, EntityUid Owner, string Slot, ItemStorageLocation? Location);
+public sealed record BuildLoan(EntityUid User, EntityUid Item, EntityUid? Owner, string Slot, ItemStorageLocation? Location,
+    EntityCoordinates? Floor = null);
+
+public sealed record BuildStacks(ProtoId<StackPrototype> Type, int Count, EntityUid Target, IReadOnlyList<EntityUid> Items);
 
 public sealed partial class BuildInventorySystem : EntitySystem
 {
     [Dependency] private ActionBlockerSystem _actions = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private LockSystem _locks = default!;
     [Dependency] private SharedStackSystem _stacks = default!;
@@ -81,11 +92,40 @@ public sealed partial class BuildInventorySystem : EntitySystem
         }
     }
 
-    public List<EntityUid> Items(EntityUid user)
+    // Enumerate the floor lazily so carrying a suitable tool or enough material avoids the spatial query.
+    public IEnumerable<EntityUid> Items(EntityUid user, EntityUid? exclude = null, Func<EntityUid, bool>? matches = null)
+    {
+        if (!Live(user))
+            yield break;
+
+        foreach (var item in CarriedItems(user))
+        {
+            if (item != exclude && (matches == null || matches(item)))
+                yield return item;
+        }
+
+        foreach (var (item, _) in _lookup.GetEntitiesInRange<ItemComponent>(Transform(user).Coordinates,
+                     ConstructionSystem.SupplyRange, LookupFlags.Dynamic | LookupFlags.Sundries | LookupFlags.Approximate))
+        {
+            if (item != exclude && (matches == null || matches(item)) && IsItem(user, item) && IsLoose(user, item))
+                yield return item;
+        }
+    }
+
+    private bool IsLoose(EntityUid user, EntityUid item)
+    {
+        var xform = Transform(item);
+        return item != user && !xform.Anchored && (xform.ParentUid == xform.GridUid || xform.ParentUid == xform.MapUid) &&
+               !_containers.IsEntityInContainer(item) &&
+               (!TryComp<PhysicsComponent>(item, out var physics) || physics.BodyType != BodyType.Static) &&
+               _interaction.IsAccessible(user, item) &&
+               _interaction.InRangeUnobstructed(user, xform.Coordinates, ConstructionSystem.SupplyRange) &&
+               _actions.CanPickup(user, item);
+    }
+
+    private List<EntityUid> CarriedItems(EntityUid user)
     {
         var items = new List<EntityUid>();
-        if (!Live(user))
-            return items;
 
         foreach (var held in _hands.EnumerateHeld(user))
         {
@@ -122,7 +162,13 @@ public sealed partial class BuildInventorySystem : EntitySystem
             return true;
 
         if (!_containers.TryGetContainingContainer(item, out var container))
-            return false;
+        {
+            if (!IsLoose(user, item))
+                return false;
+
+            source = new BuildLoan(user, item, null, string.Empty, null, Transform(item).Coordinates);
+            return true;
+        }
 
         if (container.Owner == user)
         {
@@ -144,6 +190,8 @@ public sealed partial class BuildInventorySystem : EntitySystem
         }
         return false;
     }
+
+    public bool CanSource(EntityUid user, EntityUid item) => TrySource(user, item, out _);
 
     public bool CanEquip(EntityUid user, EntityUid item) =>
         TrySource(user, item, out var source) && (source == null || _hands.CanPickupAnyHand(user, item));
@@ -168,7 +216,16 @@ public sealed partial class BuildInventorySystem : EntitySystem
         if (loan == null || !Live(loan.User) || !IsItem(loan.User, loan.Item) || !_hands.CanDrop(loan.User, loan.Item))
             return;
 
-        var (user, item, owner, slot, location) = loan;
+        var (user, item, owner, slot, location, floor) = loan;
+        if (floor is { } position)
+        {
+            // TryDrop clips the return path against walls and the normal hand drop range.
+            var nearby = position.IsValid(EntityManager) &&
+                         Transform(user).Coordinates.TryDistance(EntityManager, position, out var distance) &&
+                         distance <= ConstructionSystem.SupplyRange;
+            _hands.TryDrop(user, item, nearby ? position : null);
+            return;
+        }
         if (owner == user)
         {
             _inventory.TryEquip(user, item, slot, silent: true);
@@ -189,53 +246,56 @@ public sealed partial class BuildInventorySystem : EntitySystem
         }
     }
 
-    public bool Consolidate(EntityUid user, ProtoId<StackPrototype> type, int count, out EntityUid stack)
+    // Keep stacks in place until the delay and any part choices have finished.
+    public BuildStacks? FindStacks(EntityUid user, ProtoId<StackPrototype> type, int count, EntityUid? exclude = null)
     {
-        stack = default;
         if (count <= 0)
-            return false;
+            return null;
 
-        var candidates = new List<EntityUid>();
+        bool Matches(EntityUid uid) => TryComp<StackComponent>(uid, out var part) && part.StackTypeId == type && part.Count > 0;
+        var items = new List<EntityUid>();
         EntityUid? recipient = null;
         long total = 0;
-        foreach (var item in Items(user))
+        foreach (var item in Items(user, exclude, Matches))
         {
-            if (!TryComp<StackComponent>(item, out var part) || part.StackTypeId != type || part.Count <= 0)
-                continue;
-
-            candidates.Add(item);
-            total += part.Count;
-            if (_stacks.GetMaxCount(part) < count)
-                continue;
-
-            // Prefer a held stack even if a bag contains enough on its own: both hands may be occupied.
-            if (recipient == null || part.Count >= count &&
-                (_hands.IsHolding(user, item) || !_hands.IsHolding(user, recipient)))
+            var stack = Comp<StackComponent>(item);
+            if (recipient == null && _stacks.GetMaxCount(stack) >= count)
                 recipient = item;
-            if (total >= count)
-                break;
+            items.Add(item);
+            total += stack.Count;
+            if (total >= count && recipient is { } target)
+                return new BuildStacks(type, count, target, items);
         }
+        return null;
+    }
 
-        if (total < count || recipient == null)
-            return false;
-
-        var target = recipient.Value;
-        foreach (var donor in candidates)
+    public bool Available(EntityUid user, BuildStacks stacks)
+    {
+        long total = 0;
+        foreach (var item in stacks.Items)
         {
-            var needed = count - _stacks.GetCount(target);
+            if (!CanSource(user, item) || !TryComp<StackComponent>(item, out var part) || part.StackTypeId != stacks.Type)
+                return false;
+            total += part.Count;
+        }
+        return total >= stacks.Count;
+    }
+
+    public bool Consolidate(EntityUid user, BuildStacks stacks)
+    {
+        // Items are ordered held, carried, then loose. Only transfer the exact shortfall.
+        var target = stacks.Target;
+        foreach (var donor in stacks.Items)
+        {
+            var needed = stacks.Count - _stacks.GetCount(target);
             if (needed <= 0)
                 break;
             if (donor == target)
                 continue;
-            if (!TrySource(user, donor, out _) || !TrySource(user, target, out _) ||
+            if (!CanSource(user, donor) || !CanSource(user, target) ||
                 !_stacks.TryMergeStacks(donor, target, out _, needed))
                 return false;
         }
-
-        if (!TrySource(user, target, out _) || _stacks.GetCount(target) < count)
-            return false;
-
-        stack = target;
-        return true;
+        return CanSource(user, target) && _stacks.GetCount(target) >= stacks.Count;
     }
 }

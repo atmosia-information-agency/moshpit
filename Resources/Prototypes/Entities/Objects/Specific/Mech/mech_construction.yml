@@ -92,6 +92,7 @@
   - type: Construction
     graph: Ripley
     node: start
+    defaultTarget: ripley
 
 - type: entity
   parent: BaseRipleyPartItem
@@ -212,6 +213,7 @@
   - type: Construction
     graph: Honker
     node: start
+    defaultTarget: honker
 
 - type: entity
   parent: BaseHonkerPartItem
@@ -339,6 +341,7 @@
   - type: Construction
     graph: Hamtr
     node: start
+    defaultTarget: hamtr
 
 - type: entity
   parent: BaseHamtrPartItem
