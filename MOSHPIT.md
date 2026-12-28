@@ -60,7 +60,14 @@ modes. Button Race stays available for tests only.
 
 Each mode owns its player setup, objectives, win conditions, and results. Extract shared features when multiple
 modes need them. Keep match state on the server and make its lifetime explicit, including disconnects, respawns,
-and round cleanup.
+and round cleanup. Store authoritative gameplay state on the component whose lifetime it follows. Systems can
+keep service dependencies, caches and transient presentation state. Keep the game rule responsible for match
+policy and coordinate entity behavior through the systems that own it.
+
+For example, `SpaceBlockRuleComponent` keeps the roster, objectives and outcome. `SpaceBlockWrecksComponent`
+shares the rule entity's lifetime and keeps sector history and loot settings. A hub owns its stock and timer,
+a builder owns pending construction, and open-space exposure lasts one life. Replicate personal status only to
+the attached player. Team access and movement prediction still need shared player state.
 
 Follow the useful part of [Goobstation's module design](https://github.com/Goob-Station/Goob-Station).
 Keep fork gameplay in downstream client, shared, and server code. Put contracts needed by both upstream and
@@ -213,7 +220,7 @@ the machine beep. The close button already plays the standard click.
 WizDen's space music condition excludes grids, including open-air platforms. In
 `Content.Client/Audio/ContentAudioSystem.AmbientMusic.cs`, `GetScheduledMusicEvent` lets a mode
 supply a song and start time for the listener. `SpaceBlockAudioSystem` reads the shared selection
-from `SpaceBlockPlayerComponent`. The same client player handles ambient volume, seeks to the game
+from the owner-only `SpaceBlockStatusComponent`. The same client player handles ambient volume, seeks to the game
 clock on late arrival and stops on the scoreboard. A driver's initial playing flag and gain can both
 be zero. `Content.Client/Audio/ContentAudioSystem.cs` uses the requested volume in `Params` for fades.
 Moving the slider cancels the pending fade-in so mute takes effect immediately.

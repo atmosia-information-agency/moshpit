@@ -1,10 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Server.GameTicking;
 using Content.Shared.Atmos.Piping.Unary.Components;
 using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Systems;
+using Content.Shared.GameTicking;
+using Content.Shared.GameTicking.Components;
+using Content.Shared.GameTicking.Rules;
 using Content.Shared.Gravity;
 using Content.Shared.Light.Components;
+using Content.Shared.Lock;
 using Content.Shared.Stacks;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
@@ -13,26 +19,78 @@ using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
+using Robust.Shared.Serialization.Manager.Attributes;
 using static Content.Moshpit.Server.SpaceBlock.SpaceBlockWreckField;
 
 namespace Content.Moshpit.Server.SpaceBlock;
 
-public sealed partial class SpaceBlockRuleSystem
+[RegisterComponent]
+public sealed partial class SpaceBlockWrecksComponent : Component
 {
+    [DataField(required: true)] public Dictionary<WreckKind, WreckProfile> Wrecks = new();
+    [DataField(required: true)] public WreckLoot Loot = default!;
+    public readonly SpaceBlockWreckField Field = new();
+}
+
+public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWrecksComponent>
+{
+    [Dependency] private ServerGameTicker _ticker = default!;
+    [Dependency] private DamageableSystem _damage = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedStackSystem _stacks = default!;
+    [Dependency] private LockSystem _locks = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private MetaDataSystem _metadata = default!;
     [Dependency] private ITileDefinitionManager _tiles = default!;
     private static readonly EntProtoId Guard = "MoshpitWreckGuard";
     private static readonly Vector2 WreckCenter = (Vector2) SpaceBlockWreckPlan.Center + new Vector2(0.5f);
 
-    private void UpdateWrecks(SpaceBlockRuleComponent match)
+    public void SetUp(SpaceBlockWrecksComponent sites, SpaceBlockLayout layout, Vector2 center, Vector2 offset)
     {
-        var field = match.Field;
+        var axis = Vector2.Normalize(offset);
+        var side = new Vector2(-axis.Y, axis.X);
+        sites.Field.Seed = RobustRandom.Next();
+        sites.Field.RedStart = center + offset;
+        sites.Field.BlueStart = center - offset;
+        // Reserve room for the four local wrecks even after crews tow them away.
+        sites.Field.StartRadius = Math.Max(58, layout.WreckDistance) + 24;
+        PlaceFlanks(sites, layout, center + offset, axis, side);
+        PlaceFlanks(sites, layout, center - offset, -axis, side);
+
+        // Both teams have the same distance to the armory. Leave the direct line between hubs clear.
+        sites.Field.Armory = center + side * (RobustRandom.Prob(0.5f) ? 1 : -1) * layout.WreckDistance * 0.55f;
+        PlaceWreck(sites, WreckKind.Armory, sites.Field.Armory, RobustRandom.Next());
+    }
+
+    private void PlaceFlanks(SpaceBlockWrecksComponent sites, SpaceBlockLayout layout, Vector2 position, Vector2 axis, Vector2 side)
+    {
+        var flank = side * layout.WreckDistance * (RobustRandom.Prob(0.5f) ? 1 : -1);
+        PlaceWreck(sites, WreckKind.Drydock, position + flank + axis * RobustRandom.NextFloat(-8, 8), RobustRandom.Next());
+        PlaceWreck(sites, WreckKind.Clinic, position - flank + axis * RobustRandom.NextFloat(-8, 8), RobustRandom.Next());
+
+        // The guarded sites face away from the opposing hub, on separate bearings from the
+        // two flanks. Even the farthest center (50 m out, 29 m across) is within 58 m.
+        var across = RobustRandom.Prob(0.5f) ? side : -side;
+        Vector2 Outward(Vector2 lateral) =>
+            position + axis * RobustRandom.NextFloat(44, 50) + lateral * RobustRandom.NextFloat(23, 29);
+        PlaceWreck(sites, WreckKind.Freighter, Outward(across), RobustRandom.Next());
+        PlaceWreck(sites, WreckKind.Solar, Outward(-across), RobustRandom.Next());
+    }
+
+    private bool Gone(EntityUid uid) => TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid);
+
+    protected override void ActiveTick(EntityUid uid, SpaceBlockWrecksComponent sites, GameRuleComponent rule, float frameTime)
+    {
+        if (GameTicker.RunLevel != GameRunLevel.InRound)
+            return;
+
+        var field = sites.Field;
         if (Timing.CurTime >= field.NextSurvey)
         {
             field.NextSurvey = Timing.CurTime + TimeSpan.FromSeconds(0.25);
             field.Viewers.Clear();
-            foreach (var member in match.Members.Values)
+            foreach (var member in Comp<SpaceBlockRuleComponent>(uid).Members.Values)
             {
                 if (member.Body is not { } body || Gone(body))
                     continue;
@@ -65,7 +123,7 @@ public sealed partial class SpaceBlockRuleSystem
                 // and all visited sites in the world, without ever refilling their original sector.
                 // Activate guards in both cases so distant damage can't bypass them on return.
                 if (wreck.Site.Guarded)
-                    SpawnGuards(wreck.Grid, match.Wrecks[wreck.Site.Kind]);
+                    SpawnGuards(wreck.Grid, sites.Wrecks[wreck.Site.Kind]);
                 field.Visited.Add(sector);
                 field.Loaded.Remove(sector);
             }
@@ -79,7 +137,7 @@ public sealed partial class SpaceBlockRuleSystem
             ref nearby, includeMap: false);
         if (nearby.Count != 0)
             return;
-        var grid = PlaceWreck(match, site.Kind, site.Position, site.Seed, out var objects);
+        var grid = PlaceWreck(sites, site.Kind, site.Position, site.Seed, out var objects);
         var xform = Transform(grid);
         field.Loaded.Add(site.Sector, new UnvisitedWreck(grid, site, xform.LocalPosition, xform.LocalRotation,
             grid.Comp.LastTileModifiedTick, objects));
@@ -109,19 +167,19 @@ public sealed partial class SpaceBlockRuleSystem
         return true;
     }
 
-    private void PlaceWreck(SpaceBlockRuleComponent match, WreckKind kind, Vector2 center, int seed)
+    private void PlaceWreck(SpaceBlockWrecksComponent sites, WreckKind kind, Vector2 center, int seed)
     {
         // Pair special finds across the two starts, independently of hull shape and ordinary supplies.
-        var grid = PlaceWreck(match, kind, center, seed, out _, HashCode.Combine(match.Field.Seed, kind, 1));
-        if (match.Field.StarterGuarded(kind))
-            SpawnGuards(grid, match.Wrecks[kind]);
+        var grid = PlaceWreck(sites, kind, center, seed, out _, HashCode.Combine(sites.Field.Seed, kind, 1));
+        if (sites.Field.StarterGuarded(kind))
+            SpawnGuards(grid, sites.Wrecks[kind]);
     }
 
-    private Entity<MapGridComponent> PlaceWreck(SpaceBlockRuleComponent match, WreckKind kind, Vector2 center, int seed,
+    private Entity<MapGridComponent> PlaceWreck(SpaceBlockWrecksComponent sites, WreckKind kind, Vector2 center, int seed,
         out WreckObject[] objects, int? starterLootSeed = null)
     {
-        var profile = match.Wrecks[kind];
-        var loot = match.Loot.Roll(profile, starterLootSeed ?? HashCode.Combine(seed, 1));
+        var profile = sites.Wrecks[kind];
+        var loot = sites.Loot.Roll(profile, starterLootSeed ?? HashCode.Combine(seed, 1));
         var plan = new SpaceBlockWreckPlan(kind, profile, seed, loot);
         var rotation = Angle.FromDegrees(90 * plan.QuarterTurns);
         var grid = _map.CreateGridEntity(_ticker.DefaultMap);

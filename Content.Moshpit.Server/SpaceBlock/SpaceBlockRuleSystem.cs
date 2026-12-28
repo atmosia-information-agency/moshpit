@@ -2,10 +2,12 @@ using System;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Cargo.Systems;
 using Content.Server.Chat.Managers;
+using Content.Server.Destructible;
 using Content.Server.GameTicking;
 using Content.Server.RoundEnd;
 using Content.Server.Shuttles.Systems;
 using Content.Server.Suicide;
+using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Components;
@@ -25,6 +27,9 @@ namespace Content.Moshpit.Server.SpaceBlock;
 
 public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRuleComponent>
 {
+    [Dependency] private SpaceBlockExposureSystem _exposure = default!;
+    [Dependency] private DestructibleSystem _destructible = default!;
+    [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private IConfigurationManager _config = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private PricingSystem _pricing = default!;
@@ -39,9 +44,8 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
     {
         base.Initialize();
         InitializePlayers();
-        InitializeFabrication();
         SubscribeLocalEvent<LoadingMapsEvent>(OnLoadingMaps);
-        SubscribeLocalEvent<SpaceBlockHubComponent, BeforeDamageChangedEvent>(OnHubHit);
+        SubscribeLocalEvent<SpaceBlockHubComponent, DamageDealtEvent>(OnHubDamage, after: [typeof(DamageableSystem)]);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, SuicideGhostEvent>(OnGiveUp, before: [typeof(SuicideSystem)]);
     }
 
@@ -69,6 +73,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
             if (home.Hub.IsValid())
                 throw new InvalidOperationException($"Duplicate {hub.Team} SpaceBlock hub");
             home.Hub = uid;
+            hub.Rule = rule.Owner;
             hub.NextSheet = Timing.CurTime + TimeSpan.FromSeconds(hub.SecondsPerSheet);
             home.Grid = grid;
             home.HubPosition = xform.LocalPosition;
@@ -92,7 +97,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         if (match.Red.SpawnPoints.Count == 0 || match.Blue.SpawnPoints.Count == 0)
             throw new InvalidOperationException("Each SpaceBlock platform needs spawn points.");
 
-        SetUpArena(match, GameTicker.ReadyPlayerCount());
+        SetUpArena(rule.Owner, match, GameTicker.ReadyPlayerCount());
         StartSong(match, RobustRandom.Prob(0.5f) ? SpaceBlockSong.EndlessSpace : SpaceBlockSong.VoyageNeverending,
             Timing.CurTime + TimeSpan.FromSeconds(4));
     }
@@ -104,10 +109,23 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
             _shuttles.Toggle(grid, shuttle);
     }
 
-    private void OnHubHit(Entity<SpaceBlockHubComponent> hub, ref BeforeDamageChangedEvent args)
+    private void OnHubDamage(Entity<SpaceBlockHubComponent> hub, ref DamageDealtEvent args)
     {
-        if (TryComp<SpaceBlockPlayerComponent>(args.Origin, out var player) && player.Team == hub.Comp.Team)
-            args.Cancelled = true;
+        if (Gone(hub) || ActiveMatch() is not { } match || !_destructible.TryGetDestroyedAt(hub.Owner, out var maximum))
+            return;
+
+        var home = match.Base(hub.Comp.Team);
+        var damage = _damage.GetPositiveDamage((hub.Owner, Comp<DamageableComponent>(hub.Owner))).GetTotal();
+        var integrity = (int) Math.Ceiling(100 * (1 - damage.Float() / maximum.Value.Float()));
+        if (home.Hub != hub.Owner || integrity == home.Integrity)
+            return;
+
+        home.Integrity = Math.Clamp(integrity, 0, 100);
+        foreach (var member in match.Members.Values)
+        {
+            if (member.Team == hub.Comp.Team && member.Body is { } body && !Gone(body))
+                UpdateStatus(match, body);
+        }
     }
 
     private void OnGiveUp(Entity<SpaceBlockPlayerComponent> player, ref SuicideGhostEvent args)
@@ -129,8 +147,6 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         // Resolve both sides from one snapshot. A second loss on the deadline tick takes priority over expiry.
         var changed = UpdateHubs(match);
         changed |= UpdateMusic(match);
-        Supply(match, match.Red, match.Blue);
-        Supply(match, match.Blue, match.Red);
         var redAlive = 0;
         var blueAlive = 0;
         foreach (var (id, member) in match.Members)
@@ -138,7 +154,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
             if (member.Body is { } body)
             {
                 if (!Gone(body) && !_mobs.IsDead(body))
-                    UpdateOpenSpace(body);
+                    _exposure.Apply(body);
                 if (Gone(body) || _mobs.IsDead(body))
                     OnDeath(match, id, member);
             }
@@ -165,7 +181,6 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         }
 
         UpdateCameras(match);
-        UpdateWrecks(match);
         if (!match.JoiningClosed)
             return;
 
@@ -179,8 +194,8 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         else
             return;
 
-        DisableSentry(match.Red);
-        DisableSentry(match.Blue);
+        _sentries.Disable(match.Red.Sentry);
+        _sentries.Disable(match.Blue.Sentry);
         _roundEnd.EndRound();
     }
 
@@ -228,9 +243,9 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
             return false;
 
         if (redLost && !match.Red.Lost)
-            DisableSentry(match.Red);
+            _sentries.Disable(match.Red.Sentry);
         if (blueLost && !match.Blue.Lost)
-            DisableSentry(match.Blue);
+            _sentries.Disable(match.Blue.Sentry);
         match.Red.Lost = redLost;
         match.Blue.Lost = blueLost;
         var both = redLost && blueLost;

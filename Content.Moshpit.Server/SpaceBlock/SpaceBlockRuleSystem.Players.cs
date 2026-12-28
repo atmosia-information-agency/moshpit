@@ -30,6 +30,7 @@ namespace Content.Moshpit.Server.SpaceBlock;
 
 public sealed partial class SpaceBlockRuleSystem
 {
+    [Dependency] private SpaceBlockHubSystem _hubs = default!;
     [Dependency] private ISharedPlayerManager _players = default!;
     [Dependency] private SharedActionsSystem _playerActions = default!;
     [Dependency] private GhostSystem _ghosts = default!;
@@ -61,17 +62,46 @@ public sealed partial class SpaceBlockRuleSystem
         if (ActiveMatch() is not { } match || !match.Members.TryGetValue(args.Session.UserId, out var member))
             return;
 
-        var home = match.Base(member.Team);
         if (args.NewStatus is SessionStatus.Disconnected or SessionStatus.Zombie && member.ReconnectUntil == null)
         {
             member.ReconnectUntil = Timing.CurTime + match.ReconnectGrace;
-            home.Members--;
+            ChangeRoster(match, member.Team, -1);
         }
         else if (args.NewStatus == SessionStatus.InGame && member.ReconnectUntil != null)
         {
             member.ReconnectUntil = null;
-            home.Members++;
+            ChangeRoster(match, member.Team, 1);
         }
+    }
+
+    private void ChangeRoster(SpaceBlockRuleComponent match, SpaceBlockTeam team, int delta)
+    {
+        match.Base(team).Members += delta;
+        UpdateBonus(match, match.Red, match.Blue);
+        UpdateBonus(match, match.Blue, match.Red);
+    }
+
+    private void UpdateBonus(SpaceBlockRuleComponent match, SpaceBlockBase home, SpaceBlockBase enemy)
+    {
+        if (home.Lost || !TryComp<SpaceBlockHubComponent>(home.Hub, out var hub))
+            return;
+
+        // Compensate for half the relative roster gap, up to 50% faster in a 2v1.
+        var rate = home.Members > 0 && home.Members < enemy.Members
+            ? Math.Min(1.5, 1 + (enemy.Members - home.Members) / (2d * home.Members))
+            : 1;
+        if (rate == hub.Rate)
+            return;
+
+        // Preserve the fraction completed on pending respawns and the next sheet.
+        var scale = hub.Rate / rate;
+        var now = Timing.CurTime;
+        foreach (var member in match.Members.Values)
+        {
+            if (member.Team == hub.Team && member.RespawnAt is { } due && due > now)
+                member.RespawnAt = now + (due - now) * scale;
+        }
+        _hubs.SetRate((home.Hub, hub), rate);
     }
 
     private SpaceBlockRuleComponent? ActiveMatch()
@@ -125,7 +155,7 @@ public sealed partial class SpaceBlockRuleSystem
                   match.Red.Members == match.Blue.Members && RobustRandom.Prob(0.5f);
         var member = new SpaceBlockMember(red ? SpaceBlockTeam.Red : SpaceBlockTeam.Blue, profile);
         match.Members.Add(player.UserId, member);
-        match.Base(member.Team).Members++;
+        ChangeRoster(match, member.Team, 1);
         SpawnMember(match, player.UserId, member);
         _chat.DispatchServerMessage(player, Loc.GetString("spaceblock-welcome"));
     }
@@ -148,6 +178,7 @@ public sealed partial class SpaceBlockRuleSystem
         _spawning.EquipStartingGear(mob, member.Team == SpaceBlockTeam.Red ? "SpaceBlockRedGear" : "SpaceBlockBlueGear");
         member.Body = mob;
         member.RespawnAt = null;
+        EnsureComp<SpaceBlockExposureComponent>(mob);
         var status = EnsureComp<SpaceBlockPlayerComponent>(mob);
         status.Team = member.Team;
         status.EdgeGuard = member.EdgeGuard;
@@ -225,7 +256,7 @@ public sealed partial class SpaceBlockRuleSystem
                 continue;
             }
 
-            var view = Comp<SpaceBlockPlayerComponent>(current);
+            var view = Comp<SpaceBlockStatusComponent>(current);
             var changed = view.RedLost != match.Red.Lost || view.BlueLost != match.Blue.Lost;
             if (changed || view.RespawnAt != member?.RespawnAt || view.Music != match.Music)
                 UpdateStatus(match, current, member?.RespawnAt);
@@ -284,8 +315,8 @@ public sealed partial class SpaceBlockRuleSystem
 
     private void UpdateStatus(SpaceBlockRuleComponent match, EntityUid uid, TimeSpan? respawnAt = null)
     {
-        var status = Comp<SpaceBlockPlayerComponent>(uid);
-        if (status.Team is { } team)
+        var status = EnsureComp<SpaceBlockStatusComponent>(uid);
+        if (Comp<SpaceBlockPlayerComponent>(uid).Team is { } team)
             status.HomeIntegrity = match.Base(team).Integrity;
         status.RedLost = match.Red.Lost;
         status.BlueLost = match.Blue.Lost;

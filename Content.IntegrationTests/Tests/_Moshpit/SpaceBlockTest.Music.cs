@@ -48,7 +48,7 @@ public sealed partial class SpaceBlockTest
             Assert.That(first.Song, Is.AnyOf(SpaceBlockSong.EndlessSpace, SpaceBlockSong.VoyageNeverending));
             var length = Server.System<SharedAudioSystem>().GetAudioLength(new ResolvedPathSpecifier(first.Recording.Path));
             Assert.That((Match.NextSong - first.Start - length).TotalSeconds, Is.InRange(10d, 20d));
-            Assert.That(SComp<SpaceBlockPlayerComponent>(Enemy.Body!.Value).Music, Is.EqualTo(first));
+            Assert.That(SComp<SpaceBlockStatusComponent>(Enemy.Body!.Value).Music, Is.EqualTo(first));
         });
         await Client.WaitAssertion(() =>
         {
@@ -78,7 +78,7 @@ public sealed partial class SpaceBlockTest
         await RunSeconds(1);
         await Client.WaitAssertion(() =>
         {
-            var current = CComp<SpaceBlockPlayerComponent>(Client.AttachedEntity!.Value).Music;
+            var current = CComp<SpaceBlockStatusComponent>(Client.AttachedEntity!.Value).Music;
             Assert.That(current.Song, Is.Not.EqualTo(first.Song));
             Assert.That(PlayingSongs().Single().FileName, Is.EqualTo(current.Recording.Path));
         });
@@ -164,7 +164,7 @@ public sealed partial class SpaceBlockTest
     private void CheckFinale(string path, double duration)
     {
         var stream = PlayingSongs().Single();
-        var status = CComp<SpaceBlockPlayerComponent>(Client.AttachedEntity!.Value);
+        var status = CComp<SpaceBlockStatusComponent>(Client.AttachedEntity!.Value);
         Assert.That(stream.FileName, Is.EqualTo(path));
         Assert.That((status.Deadline!.Value - stream.AudioStart).TotalSeconds, Is.EqualTo(duration).Within(0.1));
     }

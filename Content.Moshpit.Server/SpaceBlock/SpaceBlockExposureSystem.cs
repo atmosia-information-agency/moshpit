@@ -5,23 +5,31 @@ using Content.Server.Suicide;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
+using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
+using Content.Shared.Mobs.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
+using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
 namespace Content.Moshpit.Server.SpaceBlock;
 
-public sealed partial class SpaceBlockRuleSystem
+public sealed partial class SpaceBlockExposureSystem : EntitySystem
 {
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private DamageableSystem _damage = default!;
+    [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private SuicideSystem _lethalDamage = default!;
     private static readonly ProtoId<DamageTypePrototype> Exposure = "Cold";
     private const float SafeDistance = 6;
     private const float LethalDistance = 18;
 
-    private void UpdateOpenSpace(EntityUid body)
+    // Resolve before the rule tests death, respawns and win conditions for this life.
+    public void Apply(EntityUid body)
     {
-        var player = Comp<SpaceBlockPlayerComponent>(body);
+        var player = Comp<SpaceBlockExposureComponent>(body);
         var position = _transform.GetMapCoordinates(body);
         // Test the actual tile, including lattice. A moving grid can have holes inside its bounds.
         if (_map.TryFindGridAt(position, out _, out _))
@@ -50,7 +58,7 @@ public sealed partial class SpaceBlockRuleSystem
         player.FurthestDisplacement = Math.Max(distance, previous);
         var damage = ExposureDamage(player.FurthestDisplacement) - ExposureDamage(previous);
         if (damage > 0)
-            _damage.TryChangeDamage(body, new DamageSpecifier(_prototypes.Index(Exposure), damage), ignoreResistances: true);
+            _damage.TryChangeDamage(body, new DamageSpecifier(ProtoMan.Index(Exposure), damage), ignoreResistances: true);
 
         // A drifting body must never provide a camera through crit. The normal death handler
         // transfers the mind off the body this tick, including after a hit from another player.

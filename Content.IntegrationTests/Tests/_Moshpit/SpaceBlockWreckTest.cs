@@ -21,13 +21,14 @@ public sealed class SpaceBlockWreckTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { InLobby = true, Dirty = true, Map = "" };
 
+    private SpaceBlockWrecksComponent Sites => SEntMan.AllEntities<SpaceBlockWrecksComponent>().Single().Comp;
     private SpaceBlockRuleComponent Match => SEntMan.AllEntities<SpaceBlockRuleComponent>().Single().Comp;
     private EntityUid Player => Match.Members[Pair.Player!.UserId].Body!.Value;
 
     private void AssertGuardCount(UnvisitedWreck site)
     {
         var guards = SEntMan.AllEntities<WreckGuardComponent>().Count(e => e.Comp.Home.EntityId == site.Grid);
-        Assert.That(guards, Is.EqualTo(site.Site.Guarded ? Match.Wrecks[site.Site.Kind].Guards : 0));
+        Assert.That(guards, Is.EqualTo(site.Site.Guarded ? Sites.Wrecks[site.Site.Kind].Guards : 0));
     }
 
     private async Task Start()
@@ -48,8 +49,8 @@ public sealed class SpaceBlockWreckTest : GameTest
         await Start();
         await Server.WaitAssertion(() =>
         {
-            var field = Match.Field;
-            var expected = Match.Wrecks.Where(p => field.StarterGuarded(p.Key)).Sum(p => p.Key switch
+            var field = Sites.Field;
+            var expected = Sites.Wrecks.Where(p => field.StarterGuarded(p.Key)).Sum(p => p.Key switch
             {
                 WreckKind.Armory => p.Value.Guards,
                 WreckKind.SignalBox or WreckKind.Checkpoint => 0,
@@ -72,8 +73,8 @@ public sealed class SpaceBlockWreckTest : GameTest
         await Start();
         await Server.WaitAssertion(() =>
         {
-            var loot = Match.Loot;
-            var clinic = Match.Wrecks[WreckKind.Clinic];
+            var loot = Sites.Loot;
+            var clinic = Sites.Wrecks[WreckKind.Clinic];
             var rolls = Enumerable.Range(0, 20000).Select(seed => loot.Roll(clinic, seed)).ToArray();
             var rares = rolls.Where(r => r.Bonus is { } item && clinic.Rare.Contains(item)).ToArray();
             var jackpots = rolls.Where(r => r.Bonus is { } item && loot.Jackpots.Contains(item)).ToArray();
@@ -96,13 +97,13 @@ public sealed class SpaceBlockWreckTest : GameTest
                 SEntMan.DeleteEntity(uid);
             }
             // The paired hulls may differ, but neither team should start with better special finds.
-            var outer = Match.Field.Loaded.Values.Select(w => w.Grid).ToHashSet();
+            var outer = Sites.Field.Loaded.Values.Select(w => w.Grid).ToHashSet();
             var grids = SEntMan.AllEntities<MapGridComponent>().Where(g => !outer.Contains(g.Owner)).ToArray();
             var contents = SEntMan.AllEntities<TransformComponent>().ToLookup(e => e.Comp.ParentUid,
                 e => SComp<MetaDataComponent>(e.Owner).EntityPrototype?.ID);
             foreach (var kind in new[] { WreckKind.Drydock, WreckKind.Clinic, WreckKind.Solar, WreckKind.Freighter })
             {
-                var profile = Match.Wrecks[kind];
+                var profile = Sites.Wrecks[kind];
                 var name = Loc.GetString(profile.Name);
                 var pair = grids.Where(g => SComp<MetaDataComponent>(g.Owner).EntityName == name).ToArray();
                 Assert.That(pair, Has.Length.EqualTo(2), name);
@@ -126,19 +127,19 @@ public sealed class SpaceBlockWreckTest : GameTest
             var tiles = Server.ResolveDependency<ITileDefinitionManager>();
             foreach (var kind in Enum.GetValues<WreckKind>())
             {
-                var profile = Match.Wrecks[kind];
+                var profile = Sites.Wrecks[kind];
                 Assert.That(tiles[profile.Deck].ID, Is.EqualTo(profile.Deck.Id));
                 Assert.That(tiles[profile.Stripe].ID, Is.EqualTo(profile.Stripe.Id));
                 Assert.That(profile.Extras, Has.Length.EqualTo(12));
                 Assert.That(profile.Extras, Is.Unique);
                 Assert.That(profile.Rare, Is.Unique);
                 var items = profile.Cargo.Select(c => c.Item).Concat(profile.Extras).Concat(profile.Fixtures)
-                    .Concat(profile.Rare).Concat(Match.Loot.Jackpots).Concat(Match.Loot.Canisters);
+                    .Concat(profile.Rare).Concat(Sites.Loot.Jackpots).Concat(Sites.Loot.Canisters);
                 Assert.That(items.Any(item => SProtoMan.Index(item).Components.ContainsKey("Jetpack")), Is.False);
                 var layouts = new HashSet<string>();
                 for (var seed = 0; seed < 100; seed++)
                 {
-                    var loot = Match.Loot.Roll(profile, seed);
+                    var loot = Sites.Loot.Roll(profile, seed);
                     var plan = new SpaceBlockWreckPlan(kind, profile, seed, loot);
                     if (loot.Bonus is { } bonus)
                         Assert.That(plan.Contents.Count(item => item.Item == bonus), Is.EqualTo(1));
@@ -182,7 +183,7 @@ public sealed class SpaceBlockWreckTest : GameTest
         await Server.WaitAssertion(() =>
         {
             original = transform.GetWorldPosition(Player);
-            first = Match.Field.Loaded.Values.OrderByDescending(w => w.Site.Guarded ? Match.Wrecks[w.Site.Kind].Guards : 0).ToArray();
+            first = Sites.Field.Loaded.Values.OrderByDescending(w => w.Site.Guarded ? Sites.Wrecks[w.Site.Kind].Guards : 0).ToArray();
             Assert.That(first.Length, Is.GreaterThanOrEqualTo(2));
             // Remove an item at range, without triggering a visit in person.
             SEntMan.DeleteEntity(first[0].Objects[0].Uid);
@@ -191,7 +192,7 @@ public sealed class SpaceBlockWreckTest : GameTest
         await Pair.RunTicksSync(45);
         await Server.WaitAssertion(() =>
         {
-            var field = Match.Field;
+            var field = Sites.Field;
             Assert.That(SEntMan.Deleted(first[0].Grid), Is.False);
             Assert.That(field.Visited, Does.Contain(first[0].Site.Sector));
             AssertGuardCount(first[0]);
@@ -207,7 +208,7 @@ public sealed class SpaceBlockWreckTest : GameTest
         await Pair.RunTicksSync(45);
         await Server.WaitAssertion(() =>
         {
-            var field = Match.Field;
+            var field = Sites.Field;
             Assert.That(field.Loaded.ContainsKey(first[0].Site.Sector), Is.False);
             Assert.That(field.Visited.Count, Is.EqualTo(1));
             foreach (var wreck in first.Skip(1))
@@ -233,7 +234,7 @@ public sealed class SpaceBlockWreckTest : GameTest
             await Pair.RunTicksSync(36);
             await Server.WaitAssertion(() =>
             {
-                var field = Match.Field;
+                var field = Sites.Field;
                 Assert.That(field.Loaded.Count, Is.InRange(4, 25));
                 Assert.That(field.Visited, Is.Empty);
                 var map = transform.GetMapCoordinates(Player).MapId;
@@ -251,15 +252,15 @@ public sealed class SpaceBlockWreckTest : GameTest
         UnvisitedWreck site = default;
         await Server.WaitPost(() =>
         {
-            site = Match.Field.Loaded.Values.First();
+            site = Sites.Field.Loaded.Values.First();
             transform.SetCoordinates(Player, new EntityCoordinates(site.Grid, 7.5f, 7.5f));
         });
         await Pair.RunTicksSync(16);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(Match.Field.Visited, Does.Contain(site.Site.Sector));
+            Assert.That(Sites.Field.Visited, Does.Contain(site.Site.Sector));
             AssertGuardCount(site);
-            Assert.That(Match.Field.Loaded.ContainsKey(site.Site.Sector), Is.False);
+            Assert.That(Sites.Field.Loaded.ContainsKey(site.Site.Sector), Is.False);
             transform.SetWorldPosition(site.Grid, new Vector2(-1900, 1300));
         });
         await Pair.RunTicksSync(32);
@@ -267,14 +268,14 @@ public sealed class SpaceBlockWreckTest : GameTest
         {
             Assert.That(SEntMan.Deleted(site.Grid), Is.False);
             Assert.That(SComp<TransformComponent>(Player).GridUid, Is.EqualTo(site.Grid));
-            Assert.That(Match.Field.Loaded.Count, Is.GreaterThan(4));
+            Assert.That(Sites.Field.Loaded.Count, Is.GreaterThan(4));
             transform.SetWorldPosition(Player, site.Site.Position + new Vector2(45, 0));
         });
         await Pair.RunTicksSync(36);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.Deleted(site.Grid), Is.False);
-            Assert.That(Match.Field.Loaded.ContainsKey(site.Site.Sector), Is.False);
+            Assert.That(Sites.Field.Loaded.ContainsKey(site.Site.Sector), Is.False);
         });
     }
 }

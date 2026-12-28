@@ -4,27 +4,12 @@ using System.Numerics;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Shared.Maps;
 using Content.Shared.Preferences;
-using Robust.Shared.Audio;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager.Attributes;
 
 namespace Content.Moshpit.Server.SpaceBlock;
-
-[RegisterComponent]
-public sealed partial class SpaceBlockHubComponent : Component
-{
-    [DataField(required: true)] public SpaceBlockTeam Team;
-    [DataField(required: true)] public SpaceBlockProduct[] Products = [];
-    [DataField] public SoundSpecifier? BuySuccessSound;
-    [DataField] public int Steel = 60;
-    [DataField] public int Capacity = 120;
-    [DataField] public int SecondsPerSheet = 3;
-    public double Rate = 1;
-    public double SheetInterval => SecondsPerSheet / Rate;
-    public TimeSpan NextSheet;
-}
 
 [RegisterComponent]
 public sealed partial class SpaceBlockRuleComponent : Component
@@ -38,9 +23,6 @@ public sealed partial class SpaceBlockRuleComponent : Component
     [DataField] public TimeSpan LastStand = TimeSpan.FromMinutes(2);
     [DataField] public TimeSpan SuddenDeath = TimeSpan.FromMinutes(5);
 
-    [DataField(required: true)] public Dictionary<WreckKind, WreckProfile> Wrecks = new();
-    [DataField(required: true)] public WreckLoot Loot = default!;
-    public readonly SpaceBlockWreckField Field = new();
     public readonly SpaceBlockBase Red = new();
     public readonly SpaceBlockBase Blue = new();
     public readonly Dictionary<NetUserId, SpaceBlockMember> Members = new();

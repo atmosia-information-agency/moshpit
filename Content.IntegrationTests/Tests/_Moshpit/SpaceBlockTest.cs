@@ -67,6 +67,7 @@ public sealed partial class SpaceBlockTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { InLobby = true, Dirty = true, Map = "" };
 
+    private SpaceBlockWrecksComponent Sites => SEntMan.AllEntities<SpaceBlockWrecksComponent>().Single().Comp;
     private SpaceBlockRuleComponent Match => SEntMan.AllEntities<SpaceBlockRuleComponent>().Single().Comp;
     private SpaceBlockMember Local => Match.Members[Pair.Player!.UserId];
     private SpaceBlockMember Enemy => Match.Members.Values.Single(m => m.Team != Local.Team);
@@ -90,7 +91,7 @@ public sealed partial class SpaceBlockTest : GameTest
         Assert.That(direction.Length(), Is.InRange(min, max));
         var grids = SEntMan.AllEntities<MapGridComponent>()
             .Where(e => transform.GetMapCoordinates(e.Owner).MapId == red.MapId).ToArray();
-        Assert.That(grids, Has.Length.EqualTo(11 + Match.Field.Loaded.Count));
+        Assert.That(grids, Has.Length.EqualTo(11 + Sites.Field.Loaded.Count));
         Assert.That(SEntMan.AllEntities<JetpackComponent>(), Is.Empty);
         foreach (var home in new[] { Match.Red, Match.Blue })
         {
@@ -112,7 +113,7 @@ public sealed partial class SpaceBlockTest : GameTest
                 var center = transform.ToMapCoordinates(new EntityCoordinates(grid.Owner, 7.5f, 7.5f)).Position;
                 var aim = center - start.Position;
                 if (aim.Length() > 58 || aim.LengthSquared() >= Vector2.DistanceSquared(center, other.Position) ||
-                    Vector2.DistanceSquared(center, Match.Field.Armory) < 1)
+                    Vector2.DistanceSquared(center, Sites.Field.Armory) < 1)
                     continue;
                 var hit = scanner.Scan(start, home.Grid, aim, 90);
                 Assert.That(hit?.Distance, Is.InRange(aim.Length() - 10, aim.Length() + 1));
@@ -179,7 +180,7 @@ public sealed partial class SpaceBlockTest : GameTest
             var ghost = Pair.Player!.AttachedEntity!.Value;
             var other = Local.Team == SpaceBlockTeam.Red ? Match.Blue : Match.Red;
             Assert.That(SComp<TransformComponent>(ghost).GridUid, Is.EqualTo(other.Grid));
-            Assert.That(SComp<SpaceBlockPlayerComponent>(ghost).Deadline, Is.EqualTo(Match.Deadline));
+            Assert.That(SComp<SpaceBlockStatusComponent>(ghost).Deadline, Is.EqualTo(Match.Deadline));
             foreach (var survivor in Match.Members.Values.Where(m => m.Team == Local.Team && m.Body != null))
                 SEntMan.DeleteEntity(survivor.Body!.Value);
         });
@@ -202,7 +203,7 @@ public sealed partial class SpaceBlockTest : GameTest
         var key = SpaceBlockHubUiKey.Key;
         await Server.AddDummySession();
         await Pair.RunUntilSynced();
-        EntityUid hub = default, body = default, bag = default;
+        EntityUid hub = default, body = default, bag = default, enemy = default;
         var hands = Server.System<SharedHandsSystem>();
         var wood = -1;
         var hammer = -1;
@@ -224,7 +225,7 @@ public sealed partial class SpaceBlockTest : GameTest
                 if (product.Count > 1)
                     Assert.That(stacks.GetMaxCount(product.Item), Is.GreaterThanOrEqualTo(product.Count), product.Item.ToString());
             }
-            var enemy = Enemy.Body!.Value;
+            enemy = Enemy.Body!.Value;
             transform.SetCoordinates(enemy, new EntityCoordinates(home.Grid, home.HubPosition - Vector2.UnitX));
             interaction.InteractHand(enemy, hub);
             Assert.That(ui.IsUiOpen(hub, key, enemy), Is.False);
@@ -236,7 +237,11 @@ public sealed partial class SpaceBlockTest : GameTest
         await Pair.RunTicksSync(10);
         await Client.WaitAssertion(() =>
         {
-            Assert.That(CComp<SpaceBlockPlayerComponent>(Client.AttachedEntity!.Value).HomeIntegrity, Is.EqualTo(75));
+            Assert.That(CComp<SpaceBlockStatusComponent>(Client.AttachedEntity!.Value).HomeIntegrity, Is.EqualTo(75));
+            var other = ToClientUid(enemy);
+            Assert.That(CEntMan.HasComponent<SpaceBlockPlayerComponent>(other), Is.True);
+            Assert.That(CEntMan.HasComponent<SpaceBlockStatusComponent>(other), Is.False);
+            Assert.That(CEntMan.HasComponent<SpaceBlockExposureComponent>(other), Is.False);
             var clientUi = Client.System<SharedUserInterfaceSystem>();
             Assert.That(clientUi.TryGetOpenUi(ToClientUid(hub), key, out var menu), Is.True);
             menu!.SendMessage(new SpaceBlockOrder(-1));
@@ -353,7 +358,7 @@ public sealed partial class SpaceBlockTest : GameTest
             Assert.That(SComp<ShuttleComponent>(Match.Blue.Grid).Enabled, Is.EqualTo(!fixedBases));
             var wrecks = SEntMan.AllEntities<MapGridComponent>().Where(e => e.Owner != Match.Red.Grid && e.Owner != Match.Blue.Grid &&
                 transform.GetMapCoordinates(e.Owner).MapId == ticker.DefaultMap).ToArray();
-            Assert.That(wrecks, Has.Length.EqualTo(9 + Match.Field.Loaded.Count));
+            Assert.That(wrecks, Has.Length.EqualTo(9 + Sites.Field.Loaded.Count));
             foreach (var wreck in wrecks)
             {
                 Assert.That(SComp<ShuttleComponent>(wreck.Owner).Enabled, Is.True);
@@ -687,7 +692,7 @@ public sealed partial class SpaceBlockTest : GameTest
                 Assert.That(designs!.Any(id => SProtoMan.Index(id).Result is { } item &&
                     SProtoMan.Index(item).Components.ContainsKey("Jetpack")), Is.False);
             }
-            var outer = Match.Field.Loaded.Values.Select(w => w.Grid).ToHashSet();
+            var outer = Sites.Field.Loaded.Values.Select(w => w.Grid).ToHashSet();
             var gold = SEntMan.AllEntities<StackComponent>().Where(e => Prototype(e.Owner) == "IngotGold1" &&
                 !outer.Contains(SComp<TransformComponent>(e.Owner).ParentUid)).ToArray();
             Assert.That(gold.Select(e => SComp<TransformComponent>(e.Owner).GridUid).Distinct().Count(), Is.EqualTo(7));
@@ -844,7 +849,7 @@ public sealed partial class SpaceBlockTest : GameTest
             eliminated = others.Single(session => session.UserId == Match.Cameras.Keys.Single());
             var ghost = Match.Cameras.Values.Single();
             Assert.That(SEntMan.HasComponent<GhostComponent>(ghost), Is.True);
-            Assert.That(SComp<SpaceBlockPlayerComponent>(ghost).Deadline, Is.EqualTo(Match.Deadline));
+            Assert.That(SComp<SpaceBlockStatusComponent>(ghost).Deadline, Is.EqualTo(Match.Deadline));
         });
         await Server.RemoveDummySession(eliminated);
         await RunTicksSync(5);
@@ -963,7 +968,7 @@ public sealed partial class SpaceBlockTest : GameTest
         await RunUntilSynced();
         await Client.WaitAssertion(() =>
         {
-            var status = CEntMan.GetComponent<SpaceBlockPlayerComponent>(Client.AttachedEntity!.Value);
+            var status = CEntMan.GetComponent<SpaceBlockStatusComponent>(Client.AttachedEntity!.Value);
             Assert.That(status.RedLost && status.BlueLost, Is.True);
             Assert.That(status.Deadline, Is.Not.Null);
         });
@@ -1056,7 +1061,7 @@ public sealed partial class SpaceBlockTest : GameTest
         });
         await Client.WaitAssertion(() =>
         {
-            var status = CEntMan.GetComponent<SpaceBlockPlayerComponent>(Client.AttachedEntity!.Value);
+            var status = CEntMan.GetComponent<SpaceBlockStatusComponent>(Client.AttachedEntity!.Value);
             Assert.That(status.Deadline, Is.Not.Null);
             Assert.That(status.BlueLost, Is.Not.EqualTo(status.RedLost));
         });

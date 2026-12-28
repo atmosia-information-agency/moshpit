@@ -51,7 +51,8 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);
-        if (!TryComp<SpaceBlockPlayerComponent>(_players.LocalEntity, out var status))
+        if (!TryComp<SpaceBlockPlayerComponent>(_players.LocalEntity, out var player) ||
+            !TryComp<SpaceBlockStatusComponent>(_players.LocalEntity, out var status))
         {
             _label?.Orphan();
             _label = null;
@@ -63,7 +64,7 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
         _nextUpdate = _timing.CurTime + TimeSpan.FromSeconds(0.2);
 
         // The local body can arrive before the gameplay Guidebook window has been created.
-        if (status.Team != null && !status.Watching && _state.CurrentState is GameplayState &&
+        if (player.Team != null && !player.Watching && _state.CurrentState is GameplayState &&
             !_config.GetCVar(SpaceBlockClientCVars.GuideSeen))
         {
             _ui.GetUIController<GuidebookUIController>().OpenGuidebook(selected: "SpaceBlock");
@@ -81,7 +82,7 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
             _ui.WindowRoot.AddChild(_label);
         }
 
-        var team = Loc.GetString(status.Team switch
+        var team = Loc.GetString(player.Team switch
         {
             SpaceBlockTeam.Red => "spaceblock-red",
             SpaceBlockTeam.Blue => "spaceblock-blue",
@@ -93,16 +94,16 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
             : Loc.GetString("spaceblock-objective");
         if (status.RespawnAt is { } respawn)
             team = Loc.GetString("spaceblock-respawn", ("team", team), ("time", Remaining(respawn)));
-        else if (status.Watching && status.Team != null)
+        else if (player.Watching && player.Team != null)
             team = Loc.GetString("spaceblock-out", ("team", team));
 
-        var homeLost = status.Team == SpaceBlockTeam.Red ? status.RedLost : status.BlueLost;
-        if (!status.Watching && !homeLost && status.HomeIntegrity < 100)
+        var homeLost = player.Team == SpaceBlockTeam.Red ? status.RedLost : status.BlueLost;
+        if (!player.Watching && !homeLost && status.HomeIntegrity < 100)
             team = Loc.GetString("spaceblock-integrity", ("team", team), ("percent", status.HomeIntegrity));
 
         var text = $"{team}\n{objective}";
-        if (status.OpenMeters > 0)
-            text += "\n" + Loc.GetString("spaceblock-open-space", ("distance", status.OpenMeters));
+        if (TryComp<SpaceBlockExposureComponent>(_players.LocalEntity, out var exposure) && exposure.OpenMeters > 0)
+            text += "\n" + Loc.GetString("spaceblock-open-space", ("distance", exposure.OpenMeters));
         if (_label.Text == text)
             return;
 

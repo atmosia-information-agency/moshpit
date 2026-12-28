@@ -69,7 +69,7 @@ public sealed partial class SpaceBlockTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SComp<TransformComponent>(body).LocalPosition.X, Is.InRange(17.5f, 18f));
-            Assert.That(SComp<SpaceBlockPlayerComponent>(body).OpenOrigin, Is.Null);
+            Assert.That(SComp<SpaceBlockExposureComponent>(body).OpenOrigin, Is.Null);
         });
         await Client.WaitAssertion(() =>
         {
@@ -88,7 +88,7 @@ public sealed partial class SpaceBlockTest
         {
             Assert.That(Local.EdgeGuard, Is.False);
             Assert.That(SComp<TransformComponent>(body).GridUid, Is.Null);
-            Assert.That(SComp<SpaceBlockPlayerComponent>(body).OpenOrigin, Is.Not.Null);
+            Assert.That(SComp<SpaceBlockExposureComponent>(body).OpenOrigin, Is.Not.Null);
         });
         await Pair.WaitClientCommand("suicide");
         await RunSeconds(1.5f);
@@ -192,14 +192,14 @@ public sealed partial class SpaceBlockTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(Injuries(), Is.Zero);
-            Assert.That(SComp<SpaceBlockPlayerComponent>(body).OpenMeters, Is.EqualTo(6));
+            Assert.That(SComp<SpaceBlockExposureComponent>(body).OpenMeters, Is.EqualTo(6));
             // Return to the deck and start a fresh crossing.
             transform.SetCoordinates(body, new EntityCoordinates(grid, 16.5f, 8.5f));
         });
         await RunTicksSync(3);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SComp<SpaceBlockPlayerComponent>(body).OpenMeters, Is.Zero);
+            Assert.That(SComp<SpaceBlockExposureComponent>(body).OpenMeters, Is.Zero);
             Move(0);
         });
         await RunTicksSync(3);
@@ -213,7 +213,7 @@ public sealed partial class SpaceBlockTest
         await RunSeconds(1);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SComp<SpaceBlockPlayerComponent>(body).OpenMeters, Is.EqualTo(2));
+            Assert.That(SComp<SpaceBlockExposureComponent>(body).OpenMeters, Is.EqualTo(2));
             Assert.That(Injuries(), Is.EqualTo(6.25f).Within(0.05));
             Move(9); // Reaching the previous maximum again costs nothing.
         });
@@ -275,8 +275,8 @@ public sealed partial class SpaceBlockTest
         await RunUntilSynced();
         await Client.WaitAssertion(() =>
         {
-            var status = CComp<SpaceBlockPlayerComponent>(Client.AttachedEntity!.Value);
-            Assert.That(status.Watching, Is.True);
+            var status = CComp<SpaceBlockStatusComponent>(Client.AttachedEntity!.Value);
+            Assert.That(CComp<SpaceBlockPlayerComponent>(Client.AttachedEntity!.Value).Watching, Is.True);
             Assert.That(status.RespawnAt, Is.Not.Null);
         });
     }

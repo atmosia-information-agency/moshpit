@@ -9,10 +9,10 @@ public sealed partial class SpaceBlockAudioSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<SpaceBlockPlayerComponent, GetScheduledMusicEvent>(OnMusic);
+        SubscribeLocalEvent<SpaceBlockStatusComponent, GetScheduledMusicEvent>(OnMusic);
     }
 
-    private void OnMusic(Entity<SpaceBlockPlayerComponent> player, ref GetScheduledMusicEvent args)
+    private void OnMusic(Entity<SpaceBlockStatusComponent> player, ref GetScheduledMusicEvent args)
     {
         var music = player.Comp.Music;
         var (path, volume) = music.Recording;

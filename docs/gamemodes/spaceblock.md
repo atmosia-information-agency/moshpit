@@ -246,7 +246,7 @@ sprinting at an edge, including the end of a lattice bridge. Hold movement while
 next tile appears. The action shows a green shield while enabled and an orange jump arrow while disabled.
 You can still be pushed or thrown off the deck.
 
-[Cold damage](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockRuleSystem.OpenSpace.cs) rises quadratically
+[Cold damage](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockExposureSystem.cs) rises quadratically
 past 6 m, reaching 25 damage at 12 m. At 18 m, or whenever you go critical in open space, you die and lose
 the view from your drifting body. A player waiting to
 respawn sees their hub. An eliminated player can spectate freely.
@@ -516,7 +516,7 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
 - **World generation.** [Sector selection](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckField.cs)
   uses a round seed and 66 m sectors. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs)
   uses the [wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml). The
-  [round rule](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockRuleSystem.Wrecks.cs) checks living crew positions
+  [wreck system](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckSystem.cs) checks living crew positions
   every quarter second. It loads sites within 136 m, nearest first, at most one per tick. Untouched sites
   beyond 176 m unload and regenerate from the same seed. The nine starting sites stay loaded. Approaching
   an outer site within 22 m activates its guards and keeps it for the round. Changed grids also stay loaded.
