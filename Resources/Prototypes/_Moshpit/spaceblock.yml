@@ -139,23 +139,6 @@
         rare: [RiotBulletShield, RiotLaserShield, WeaponCrusherDagger, WeaponRevolverPython,
                WeaponShotgunKammerer, EnergySword]
 
-- type: entity
-  parent: BaseAction
-  id: ActionSpaceBlockEdgeGuard
-  name: Toggle edge guard
-  description: Stop walking or sprinting at the edge of a deck or lattice. Switch off to jump. Does not stop knockback.
-  components:
-  - type: Sprite
-    sprite: _Moshpit/edge_guard.rsi
-    layers:
-    - state: off
-      map: ["enum.ActionVisuals.Icon"]
-    - state: on
-      map: ["enum.ActionVisuals.IconToggled"]
-      visible: false
-  - type: InstantAction
-    event: !type:ToggleSpaceBlockEdgeGuardEvent
-
 - type: gameMapPool
   id: MoshpitSpaceBlockPool
   maps:

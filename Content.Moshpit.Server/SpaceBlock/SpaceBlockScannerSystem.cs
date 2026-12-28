@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Moshpit.Shared.Maps;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Popups;
 using Content.Shared.ActionBlocker;
@@ -114,47 +115,16 @@ public sealed partial class SpaceBlockScannerSystem : EntitySystem
             if (grid.Owner == skip)
                 continue;
 
-            // Traverse grid boundaries in increasing distance, including short crossings at tile corners.
-            // Measure along the ray in world metres even when the grid is rotated.
             var inverse = _transform.GetInvWorldMatrix(grid.Owner);
-            var origin = Vector2.Transform(start.Position, inverse) / grid.Comp.TileSize;
-            var velocity = Vector2.TransformNormal(direction, inverse) / grid.Comp.TileSize;
-            var cell = new Vector2i((int) MathF.Floor(origin.X), (int) MathF.Floor(origin.Y));
-            var stepX = Math.Sign(velocity.X);
-            var stepY = Math.Sign(velocity.Y);
-            var deltaX = MathF.Abs(1 / velocity.X);
-            var deltaY = MathF.Abs(1 / velocity.Y);
-            var nextX = FirstBoundary(origin.X - cell.X, stepX, deltaX);
-            var nextY = FirstBoundary(origin.Y - cell.Y, stepY, deltaY);
-            var distance = 0f;
-            while (distance <= range)
-            {
-                // Lattice is exposed to space but still occupies a tile.
-                var tile = _map.GetTileRef(grid, cell);
-                if (!tile.Tile.IsEmpty)
-                {
-                    nearest = _turf.GetContentTileDefinition(tile);
-                    range = distance;
-                    break;
-                }
+            var hit = TileRay.Cast(_map, grid, Vector2.Transform(start.Position, inverse),
+                Vector2.TransformNormal(direction, inverse), range);
+            if (hit is not { } surface)
+                continue;
 
-                distance = MathF.Min(nextX, nextY);
-                if (nextX == distance)
-                {
-                    cell.X += stepX;
-                    nextX += deltaX;
-                }
-                if (nextY == distance)
-                {
-                    cell.Y += stepY;
-                    nextY += deltaY;
-                }
-            }
+            nearest = _turf.GetContentTileDefinition(surface.Tile);
+            range = surface.Distance;
         }
 
         return nearest == null ? null : (nearest, range);
     }
-
-    private static float FirstBoundary(float fraction, int step, float delta) =>
-        step == 0 ? float.PositiveInfinity : (step > 0 ? 1 - fraction : fraction) * delta;
 }

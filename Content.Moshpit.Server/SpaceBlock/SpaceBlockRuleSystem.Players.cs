@@ -1,10 +1,10 @@
 using System;
+using Content.Moshpit.Shared.Movement;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
 using Content.Server.GameTicking;
 using Content.Server.Mind;
-using Content.Shared.Actions;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Movement.Components;
@@ -20,7 +20,6 @@ using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
-using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
 namespace Content.Moshpit.Server.SpaceBlock;
@@ -29,13 +28,10 @@ public sealed partial class SpaceBlockRuleSystem
 {
     [Dependency] private SpaceBlockHubSystem _hubs = default!;
     [Dependency] private ISharedPlayerManager _players = default!;
-    [Dependency] private SharedActionsSystem _playerActions = default!;
     [Dependency] private SpaceBlockSpectatorSystem _spectators = default!;
     [Dependency] private MindSystem _mind = default!;
     [Dependency] private MovementSpeedModifierSystem _movementSpeed = default!;
     [Dependency] private StationSpawningSystem _spawning = default!;
-
-    private static readonly EntProtoId EdgeGuardAction = "ActionSpaceBlockEdgeGuard";
 
     private void InitializePlayers()
     {
@@ -43,7 +39,7 @@ public sealed partial class SpaceBlockRuleSystem
         SubscribeLocalEvent<RulePlayerSpawningEvent>(OnStartSpawning);
         SubscribeLocalEvent<PlayerBeforeSpawnEvent>(OnLateJoin);
         SubscribeLocalEvent<RefreshLateJoinAllowedEvent>(OnRefreshLateJoin);
-        SubscribeLocalEvent<SpaceBlockPlayerComponent, ToggleSpaceBlockEdgeGuardEvent>(OnToggleEdgeGuard);
+        SubscribeLocalEvent<SpaceBlockPlayerComponent, EdgeGuardToggledEvent>(OnEdgeGuardToggled);
     }
 
     public override void Shutdown()
@@ -176,9 +172,11 @@ public sealed partial class SpaceBlockRuleSystem
         EnsureComp<SpaceBlockExposureComponent>(mob);
         var status = EnsureComp<SpaceBlockPlayerComponent>(mob);
         status.Team = member.Team;
-        status.EdgeGuard = member.EdgeGuard;
-        var guard = _playerActions.AddAction(mob, EdgeGuardAction);
-        _playerActions.SetToggled(guard, member.EdgeGuard);
+        AddComp(mob, new EdgeGuardComponent
+        {
+            Enabled = member.EdgeGuard,
+            SafeDistance = SpaceBlockExposureComponent.SafeDistance,
+        });
         _factions.AddFaction(mob, TeamFaction(member.Team));
         _status.Refresh(match, mob);
 
@@ -189,17 +187,11 @@ public sealed partial class SpaceBlockRuleSystem
         _mind.TransferTo(mind.Owner, mob);
     }
 
-    private void OnToggleEdgeGuard(Entity<SpaceBlockPlayerComponent> player, ref ToggleSpaceBlockEdgeGuardEvent args)
+    private void OnEdgeGuardToggled(Entity<SpaceBlockPlayerComponent> player, ref EdgeGuardToggledEvent args)
     {
-        if (args.Handled || !TryComp<ActorComponent>(player, out var actor) || ActiveMatch() is not { } match ||
-            !match.Members.TryGetValue(actor.PlayerSession.UserId, out var member) || member.Body != player.Owner)
-            return;
-
-        member.EdgeGuard = !member.EdgeGuard;
-        player.Comp.EdgeGuard = member.EdgeGuard;
-        Dirty(player);
-        args.Toggle = true;
-        args.Handled = true;
+        if (TryComp<ActorComponent>(player, out var actor) && ActiveMatch() is { } match &&
+            match.Members.TryGetValue(actor.PlayerSession.UserId, out var member) && member.Body == player.Owner)
+            member.EdgeGuard = args.Enabled;
     }
 
     private void OnDeath(Entity<SpaceBlockRuleComponent> match, NetUserId id, SpaceBlockMember member)

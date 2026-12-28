@@ -28,8 +28,9 @@ damage to your hub and any active countdown. The lobby will get a mode vote when
    first surface and distance. A miss rules out just that line. Black, grey, red or blue shuttle floors suggest
    a base. Expect about two scanner ranges between hubs in a duel and three in 3v3. Scan again as you advance.
 3. Buy rods at the hub and [bridge](#building-a-bridge) to a wreck. Each base has four wrecks within 58 m.
-   **Edge guard** starts on. Toggle the green shield action off to jump. The game remembers your choice
-   until the end of the round. Jump up to **6 m** safely. Beyond that, cold damage climbs rapidly and **18 m is lethal**. Landing on
+   **Edge guard** starts on. Walk or sprint across a gap when your path reaches a tile within **6 m**.
+   Toggle the green shield off to risk a longer jump. The game remembers your choice until the end of the
+   round. Beyond 6 m, cold damage climbs rapidly and **18 m is lethal**. Landing on
    lattice or a floor resets the distance. If stranded, use `/suicide` while your hub stands to respawn and
    leave your gear behind. Once your hub falls, death eliminates you.
 4. Check the floor for free gear or buy a **loaded Mk 58 pistol for 15 steel** at the hub. Print spare
@@ -241,10 +242,12 @@ lattice are safe. In open space the HUD shows straight-line displacement from wh
 Only moving farther from that point than you have already been adds damage. Waiting, turning back or circling
 within that radius costs nothing extra. Landing resets the distance but leaves injuries in place.
 
-[Edge guard](../../Content.Moshpit.Shared/SpaceBlock/SpaceBlockEdgeGuardSystem.cs) stops manual walking and
-sprinting at an edge, including the end of a lattice bridge. Hold movement while building to advance as the
-next tile appears. The action shows a green shield while enabled and an orange jump arrow while disabled.
-You can still be pushed or thrown off the deck.
+[Edge guard](../../Content.Moshpit.Shared/Movement/EdgeGuardSystem.cs) lets you walk or sprint off an edge
+when your projected path reaches flooring or lattice within 6 m of takeoff. Aim for the middle of the
+landing. A moving target can change course while you drift. If the guard stops you, a reminder appears
+at most once every five seconds. Hold movement while building to advance as the next tile appears.
+The action shows a green shield while enabled and an orange jump arrow while disabled. You can still be
+pushed or thrown off the deck.
 
 [Cold damage](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockExposureSystem.cs) rises quadratically
 past 6 m, reaching 25 damage at 12 m. At 18 m, or whenever you go critical in open space, you die and lose

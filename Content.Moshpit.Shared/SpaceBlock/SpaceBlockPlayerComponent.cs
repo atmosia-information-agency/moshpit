@@ -14,13 +14,12 @@ public enum SpaceBlockTeam : byte
     Blue,
 }
 
-/// <summary>Team access and movement prediction apply to bodies in view.</summary>
+/// <summary>Team access applies to bodies in view.</summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class SpaceBlockPlayerComponent : Component
 {
     [AutoNetworkedField] public SpaceBlockTeam? Team;
     [AutoNetworkedField] public bool Watching;
-    [AutoNetworkedField] public bool EdgeGuard;
 }
 
 /// <summary>Only the attached player should receive remote hub health and respawn information.</summary>
@@ -40,6 +39,8 @@ public sealed partial class SpaceBlockStatusComponent : Component
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class SpaceBlockExposureComponent : Component
 {
+    public const float SafeDistance = 6;
+
     public override bool SendOnlyToOwner => true;
 
     [AutoNetworkedField] public int OpenMeters;

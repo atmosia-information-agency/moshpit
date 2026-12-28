@@ -2,6 +2,8 @@
 using System.Linq;
 using System.Numerics;
 using Content.Client.Actions;
+using Content.Client.Popups;
+using Content.Moshpit.Shared.Movement;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.GameTicking;
 using Content.Shared.Damage.Components;
@@ -77,11 +79,11 @@ public sealed partial class SpaceBlockTest
         {
             var player = Client.AttachedEntity!.Value;
             Assert.That(CComp<MovementSpeedModifierComponent>(player).BaseSprintSpeed, Is.EqualTo(6f));
-            Assert.That(CComp<SpaceBlockPlayerComponent>(player).EdgeGuard, Is.True);
+            Assert.That(CComp<EdgeGuardComponent>(player).Enabled, Is.True);
             Assert.That(CComp<TransformComponent>(player).LocalPosition.X, Is.InRange(17.5f, 18f));
             var actions = Client.System<ActionsSystem>();
             var guard = actions.GetClientActions().Single(e =>
-                CComp<MetaDataComponent>(e.Owner).EntityPrototype?.ID == "ActionSpaceBlockEdgeGuard");
+                CComp<MetaDataComponent>(e.Owner).EntityPrototype?.ID == "ActionToggleEdgeGuard");
             actions.TriggerAction(guard);
         });
         await RunTicksSync(18);
@@ -97,9 +99,116 @@ public sealed partial class SpaceBlockTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(Local.Body, Is.Not.Null.And.Not.EqualTo(body));
-            Assert.That(SComp<SpaceBlockPlayerComponent>(Local.Body!.Value).EdgeGuard, Is.False);
+            Assert.That(SComp<EdgeGuardComponent>(Local.Body!.Value).Enabled, Is.False);
             Assert.That(SComp<MovementSpeedModifierComponent>(Local.Body.Value).BaseSprintSpeed, Is.EqualTo(6f));
         });
+    }
+
+    [TestCase(6f, 0f, true)]
+    [TestCase(6.1f, 0f, false)]
+    [TestCase(2f, 1f, false)]
+    public async Task EdgeGuardChecksLandingOnAnotherGrid(float gap, float offset, bool allowed)
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var transform = Server.System<SharedTransformSystem>();
+        var maps = Server.System<SharedMapSystem>();
+        EntityUid home = default, landing = default;
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            home = Match.Base(Local.Team).Grid;
+            transform.SetCoordinates(Local.Body!.Value, new EntityCoordinates(home, 16.5f, 8.5f));
+            var target = maps.CreateGridEntity(SComp<TransformComponent>(home).MapID);
+            landing = target.Owner;
+            // Rotate a strip of lattice so the near edge is exactly 'gap' metres beyond the deck.
+            transform.SetWorldRotation(landing, Angle.FromDegrees(90));
+            transform.SetWorldPosition(landing, Vector2.Transform(new Vector2(17 + gap, 8 + offset), transform.GetWorldMatrix(home)));
+            var lattice = Server.ResolveDependency<ITileDefinitionManager>()["Lattice"];
+            for (var y = -1; y >= -6; y--)
+                maps.SetTile(target, new Vector2i(0, y), new Tile(lattice.TileId));
+        });
+        await RunUntilSynced();
+        await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Down);
+        await RunSeconds(1.5f);
+        await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Up);
+        await Server.WaitAssertion(() =>
+        {
+            var body = Local.Body!.Value;
+            Assert.That(SComp<TransformComponent>(body).GridUid, Is.EqualTo(allowed ? landing : home));
+            Assert.That(SComp<EdgeGuardComponent>(body).Enabled, Is.True);
+            Assert.That(SComp<SpaceBlockExposureComponent>(body).OpenOrigin, Is.Null);
+            var damage = Server.System<DamageableSystem>().GetPositiveDamage((body, SComp<DamageableComponent>(body)));
+            Assert.That(damage.GetTotal().Float(), Is.Zero);
+        });
+        await Client.WaitAssertion(() =>
+        {
+            var blocked = Client.System<PopupSystem>().WorldLabels.Any(p => p.Text.Contains("Edge guard stopped you"));
+            Assert.That(blocked, Is.EqualTo(!allowed));
+        });
+    }
+
+    [Test]
+    public async Task EdgeGuardCrossesHoleOnSameGrid()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            var grid = Match.Base(Local.Team).Grid;
+            // Cross a hole along the outer walkway, clear of the walls and airlocks.
+            Server.System<SharedMapSystem>().SetTile((grid, SComp<MapGridComponent>(grid)), new Vector2i(16, 11), Tile.Empty);
+            Server.System<SharedTransformSystem>().SetCoordinates(Local.Body!.Value, new EntityCoordinates(grid, 16.5f, 12.5f));
+        });
+        await RunUntilSynced();
+        await MovementKey(EngineKeyFunctions.MoveDown, BoundKeyState.Down);
+        await RunSeconds(0.5f);
+        await MovementKey(EngineKeyFunctions.MoveDown, BoundKeyState.Up);
+        await Server.WaitAssertion(() =>
+        {
+            var body = Local.Body!.Value;
+            var pose = SComp<TransformComponent>(body);
+            Assert.That(pose.GridUid, Is.EqualTo(Match.Base(Local.Team).Grid));
+            Assert.That(SComp<EdgeGuardComponent>(body).NextPopup, Is.EqualTo(TimeSpan.Zero));
+            Assert.That(pose.LocalPosition.Y, Is.LessThan(11));
+        });
+    }
+
+    [Test]
+    public async Task EdgeGuardPopupCooldown()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            var grid = Match.Base(Local.Team).Grid;
+            Server.System<SharedTransformSystem>().SetCoordinates(Local.Body!.Value, new EntityCoordinates(grid, 16.5f, 8.5f));
+        });
+        await RunUntilSynced();
+        await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Down);
+        await RunSeconds(0.5f);
+        TimeSpan next = default;
+        await Server.WaitAssertion(() => next = SComp<EdgeGuardComponent>(Local.Body!.Value).NextPopup);
+        await Client.WaitAssertion(() => Assert.That(Client.System<PopupSystem>().WorldLabels.Count(p =>
+            p.Text.Contains("Edge guard stopped you")), Is.EqualTo(1)));
+        await RunSeconds(4);
+        await Server.WaitAssertion(() => Assert.That(SComp<EdgeGuardComponent>(Local.Body!.Value).NextPopup, Is.EqualTo(next)));
+        await RunSeconds(1);
+        await Server.WaitAssertion(() =>
+        {
+            var body = Local.Body!.Value;
+            var repeated = SComp<EdgeGuardComponent>(body).NextPopup;
+            Assert.That((repeated - next).TotalSeconds, Is.InRange(5d, 5.05d));
+            Assert.That(SComp<TransformComponent>(body).GridUid, Is.EqualTo(Match.Base(Local.Team).Grid));
+        });
+        await Client.WaitAssertion(() => Assert.That(Client.System<PopupSystem>().WorldLabels.Any(p =>
+            p.Text.Contains("Edge guard stopped you")), Is.True));
+        await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Up);
     }
 
     [Test]
@@ -155,7 +264,7 @@ public sealed partial class SpaceBlockTest
             Server.System<SharedTransformSystem>().SetCoordinates(body, new EntityCoordinates(grid, 16.95f, 8.98f));
             Server.System<SharedMoverController>().UpdateBeforeSolve(false, 1f / 60);
             Server.System<SharedPhysicsSystem>().SetLinearVelocity(body, new Vector2(4, 1));
-            Server.System<SpaceBlockEdgeGuardSystem>().UpdateBeforeSolve(false, 1f / 60);
+            Server.System<EdgeGuardSystem>().UpdateBeforeSolve(false, 1f / 60);
             var velocity = SComp<PhysicsComponent>(body).LinearVelocity;
             Assert.That(velocity.Y, Is.EqualTo(1).Within(0.001f));
             Assert.That(velocity.X, Is.Zero.Within(0.001f));

@@ -138,6 +138,21 @@ Avoid requiring repeated clicks for routine actions across Moshpit modes. For co
 hold a control or select a quantity. Keep a single click precise and stop on release or item changes.
 For layered construction, one drag applies at most one layer to each tile it crosses.
 
+## Edge guard
+
+Add `EdgeGuardComponent` to a moving body to give it the guard and its toggle action. The component
+owns the enabled state, safe distance and popup cooldown. A zero distance requires continuous support.
+SpaceBlock supplies `SpaceBlockExposureComponent.SafeDistance` and remembers `EdgeGuardToggledEvent`
+for the next life. Other modes can set their own range without adding SpaceBlock components.
+
+`EdgeGuardSystem` runs after the mover on both simulation hosts. At an unsupported step it uses the
+same `TileRay` traversal as the directional scanner to find the launch edge and check the projected path
+for another occupied tile, including lattice on either grid. Measure from takeoff in map metres and use
+relative motion in each grid's axes. This projects current velocities. Steering, acceleration or impacts
+can change the landing. The server sends a private popup only when the guard actually clips movement,
+at most once every five seconds. Recheck support every tick so building a bridge still works while the
+popup is on cooldown.
+
 ## NPC laser aim
 
 `Content.Server/NPC/Systems/NPCCombatSystem.Ranged.cs` checks the current battery or basic ammo prototype

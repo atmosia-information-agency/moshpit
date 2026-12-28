@@ -23,7 +23,6 @@ public sealed partial class SpaceBlockExposureSystem : EntitySystem
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private SuicideSystem _lethalDamage = default!;
     private static readonly ProtoId<DamageTypePrototype> Exposure = "Cold";
-    private const float SafeDistance = 6;
     private const float LethalDistance = 18;
 
     // Resolve before the rule tests death, respawns and win conditions for this life.
@@ -68,7 +67,8 @@ public sealed partial class SpaceBlockExposureSystem : EntitySystem
 
     private static FixedPoint2 ExposureDamage(float distance)
     {
-        var fraction = Math.Clamp((distance - SafeDistance) / (LethalDistance - SafeDistance), 0, 1);
+        const float safe = SpaceBlockExposureComponent.SafeDistance;
+        var fraction = Math.Clamp((distance - safe) / (LethalDistance - safe), 0, 1);
         return FixedPoint2.New(100 * fraction * fraction);
     }
 }

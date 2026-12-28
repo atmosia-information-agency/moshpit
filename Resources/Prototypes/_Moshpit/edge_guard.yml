@@ -1,0 +1,16 @@
+- type: entity
+  parent: BaseAction
+  id: ActionToggleEdgeGuard
+  name: Toggle edge guard
+  description: Stop at edges unless a landing is within safe range. Switch off to jump farther. Knockback can still push you off.
+  components:
+  - type: Sprite
+    sprite: _Moshpit/edge_guard.rsi
+    layers:
+    - state: off
+      map: ["enum.ActionVisuals.Icon"]
+    - state: on
+      map: ["enum.ActionVisuals.IconToggled"]
+      visible: false
+  - type: InstantAction
+    event: !type:ToggleEdgeGuardEvent
