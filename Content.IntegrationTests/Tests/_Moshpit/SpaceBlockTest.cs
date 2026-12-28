@@ -206,6 +206,7 @@ public sealed partial class SpaceBlockTest : GameTest
         EntityUid hub = default, body = default, bag = default;
         var hands = Server.System<SharedHandsSystem>();
         var wood = -1;
+        var hammer = -1;
         await Server.WaitAssertion(() =>
         {
             ticker.SetGamePreset("MoshpitSpaceBlock");
@@ -305,6 +306,17 @@ public sealed partial class SpaceBlockTest : GameTest
         {
             var stock = SComp<SpaceBlockHubComponent>(hub);
             Assert.That(stock.Steel, Is.EqualTo(stock.Capacity));
+            Assert.That(stock.Products.Any(p => p.Item == "CableApcStack1"), Is.False);
+            hammer = Array.FindIndex(stock.Products, p => p.Item == "Sledgehammer");
+            Assert.That(hammer, Is.Not.Negative);
+            SEntMan.DeleteEntity(hands.GetActiveItem(body)!.Value);
+        });
+        await Order(hammer);
+        await Server.WaitAssertion(() =>
+        {
+            var stock = SComp<SpaceBlockHubComponent>(hub);
+            Assert.That(stock.Steel, Is.EqualTo(stock.Capacity - 8));
+            Assert.That(Prototype(hands.GetActiveItem(body)!.Value), Is.EqualTo("Sledgehammer"));
         });
     }
 

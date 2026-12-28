@@ -78,8 +78,8 @@ Once the hub is gone, the team loses production and its remaining stock. Physica
 | 20 steel floor tiles | 5 |
 | 10 steel, glass or plastic sheets | 10 |
 | 10 cloth or wood planks | 5 |
-| 10 LV cable coils | 3 |
 | Filled utility belt | 8 |
+| Sledgehammer | 8 |
 | Loaded Mk 58 pistol | 15 |
 | 5 gauze rolls | 3 |
 | 5 bruise packs | 4 |
@@ -133,7 +133,7 @@ Advanced ingredients come from wrecks. You can run out of a material even while 
 - The outfitter makes a backpack or satchel from four cloth and a duffel from six.
 - The weapons lathe makes sledgehammers for eight steel sheets, Mk 58 pistols for fifteen, magazines, throwable
   shrapnel grenades and launcher rounds. Search for `pistol` to find the gun and its magazines.
-  The tool lathe makes a grappling gun for five steel, four glass and one gold.
+  The tool lathe makes cable and a grappling gun. The gun costs five steel, four glass and one gold.
 - The tool lathe and player-built autolathes print a directional scanner for two steel and one glass.
   Add one gold and one silver for the [advanced scanner](#directional-scanner). Clinics and solar wrecks carry both.
 - The circuit imprinter makes computer and machine boards. Player-built equipment needs its usual parts and power.
