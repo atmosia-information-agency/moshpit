@@ -1,6 +1,8 @@
 
 ### UI
 
+paper-ui-pictures = Illustrated guide
+paper-ui-full-text = Full text
 paper-ui-blank-page-message = This page intentionally left blank
 
 # Shown when paper with words examined details

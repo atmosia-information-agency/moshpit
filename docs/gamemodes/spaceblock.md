@@ -20,7 +20,8 @@ Ready up in the lobby. Two players can start a **1v1**.
 One player can explore the arena alone. Teams are assigned automatically. The HUD shows your team, objective,
 spawn protection, damage to your hub and any active countdown. The lobby will get a mode vote when there are several full modes.
 
-1. Press **X** then **Z** to read the field guide in your other hand. Close it and press **Q** to drop it.
+1. Press **X** then **Z** to open the illustrated guide in your other hand. Choose **Full text** for details.
+   Close the guide and press **Q** to drop it.
    You receive one copy when you join. Your pockets hold a crowbar and a directional scanner on every life.
 2. Take the scanner from the second pocket. Outside combat mode, **hold left click and sweep slowly**.
    Each pulse checks a single line up to **90 m** long, skipping your grid and its bridges. Only you see the

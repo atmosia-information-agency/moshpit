@@ -1,0 +1,36 @@
+- files:
+  - base.png
+  license: "CC-BY-SA-3.0"
+  copyright: >-
+    SpaceBlock map, hub screenshot and annotations by Moshpit contributors.
+    Space Station 14 human and eyes from tgstation (8024397c), modified by DrSmugleaf.
+    Hardhat and shoes from tgstation (4f6190e2, c838ba21), with contributions by
+    TiniestShark and Flareguy. Jumpsuit from vgstation (993de554), modified by
+    Flareguy and P3MOIRA.
+    Autolathe, protolathe and metal rods from tgstation (c6e3401f).
+    Silo by MrDoomBringer from tgstation (d74b6782). Techfab by EmoGarbage.
+    Circuit imprinter and base of the uniform printer from tgstation (40d89d11),
+    uniform printer by Mithrandalf. Tile cutter by Ko4erga. Exosuit fabricator,
+    RTG and turret from tgstation (1da0b554, 99ed48ce and 42e0275d).
+    Solid wall by rye-rice and 20nypercent, modified by AftrLite.
+    Shuttle tiles by Imaginos16, modified by AftrLite. Mk 58 from DesertRose2/desertrose
+    (120961e2). Sledgehammer by Psychpsyo (CC0).
+  source: "https://github.com/space-wizards/space-station-14/tree/master/Resources/Textures"
+
+- files:
+  - bridge.png
+  - raid.png
+  - scan.png
+  license: "CC-BY-SA-4.0"
+  copyright: >-
+    SpaceBlock client screenshots cropped, brightened and annotated by Moshpit contributors.
+    Scanner readout repositioned. Space Station 14 human and eyes from tgstation (8024397c),
+    modified by DrSmugleaf. Hardhat and shoes from tgstation (4f6190e2, c838ba21),
+    with contributions by TiniestShark and Flareguy. Jumpsuit from vgstation (993de554),
+    modified by Flareguy and P3MOIRA. Gas analyzer from Baystation12 (ded74aff),
+    in-hand sprite by TiniestShark. Metal rods and steel from tgstation (c6e3401f),
+    rod in-hands by mubururu_. RTG and space background from tgstation. Solid walls by
+    rye-rice and 20nypercent, modified by AftrLite. Shuttle tiles by Imaginos16, modified
+    by AftrLite. Command airlock by AftrLite (CC BY-SA 4.0). Lattice by
+    AftrLite, sledgehammer by Psychpsyo (CC0). Other listed sprites CC BY-SA 3.0.
+  source: "https://github.com/atmosia-information-agency/moshpit/tree/bfdb5f27735c73e122dd2532aa90f02c0a9e367a/Resources/Textures"

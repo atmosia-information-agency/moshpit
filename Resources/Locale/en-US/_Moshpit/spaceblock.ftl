@@ -28,7 +28,11 @@ spaceblock-mk58-search = Mk58 pistol
 spaceblock-stock = Shared steel   { $steel } / { $capacity }     +1 every { $seconds } s
 spaceblock-collect = Stacks refill in your hands or bag. Check your feet for overflow.
 spaceblock-integrity = { $team }  ·  Hub { $percent }%
-spaceblock-welcome = Press X then Z to read the guide in your other hand. Your second pocket holds a scanner. Hold left click and sweep to find wrecks and the other base.
+spaceblock-welcome = Press X then Z to open the illustrated guide in your other hand. Your second pocket holds a scanner. Hold left click and sweep to find wrecks and the other base.
+spaceblock-guide-base = {"["}bold]Click the hub[/bold] to buy materials and tools. Use lathes to make other equipment.
+spaceblock-guide-scan = Take the scanner out of your pocket and [bold]click and hold[/bold] with it to scan for wrecks.
+spaceblock-guide-bridge = {"["}bold]Click and hold[/bold] with metal rods while walking to build lattice. No need for individual clicks. Move between islands by bridging. Expect hostile guards.
+spaceblock-guide-raid = Find the enemy base and [bold]destroy their hub.[/bold] Afterwards, finish off the survivors or defend your hub for 2 minutes.
 spaceblock-guide =
     {"["}bold]SPACEBLOCK  /  Field guide[/bold]
     {"["}bold]Drag-click[/bold] outside combat mode. Hold the left mouse button and drag to build bridges with rods, lay floor tiles, or sweep with your scanner.

@@ -109,6 +109,14 @@ Avoid requiring repeated clicks for routine actions across Moshpit modes. For co
 hold a control or select a quantity. Keep a single click precise and stop on release or item changes.
 For layered construction, one drag applies at most one layer to each tile it crosses.
 
+## Illustrated paper
+
+`Content.Client/Paper/UI/PaperVisualsComponent.cs` accepts an optional list of images and localized captions.
+`PaperWindow.xaml.cs` opens those papers on a scrollable illustrated tab and keeps the original paper on the
+full text tab. Editing goes directly to the original page. `Resources/Locale/en-US/paper/paper-component.ftl`
+names the tabs. SpaceBlock supplies the diagrams on its starting paper so new players can recognize their
+base and equipment. Keep the normal paper interaction and server text, stamps and editing behavior intact.
+
 ## Lathe search
 
 `Content.Shared/Research/Prototypes/LatheRecipePrototype.cs` provides an optional localized `searchAlias`.
