@@ -381,10 +381,11 @@ should preserve the rule against upgrading passive income. Research may improve 
 Keep scouting beyond the starting platforms. The field extends as players travel. The scanner can pick up
 incoming wrecks before you see them. Flying a wreck away leaves its old location empty.
 
-Every **five minutes**, each wreck restores **one unit total** to a randomly chosen depleted material
-pile. Gold, silver, plasteel, plasma, uranium, diamond and durathread can return. Each pile stops at its
-starting amount. The original tile must still be on the wreck, so you can tow a wreck home and collect
-materials there. Full wrecks save no credit for later. Other cargo, equipment and bonus items stay finite.
+Every **five minutes**, **each depleted pile gains one unit** up to its starting amount. This applies to
+gold, silver, plasteel, plasma, uranium, diamond and durathread. Two original plasteel piles can both
+refill in the same interval. Splitting a stack creates no extra supply. Keep the original tiles intact
+and you can tow a wreck home to collect materials there. Full piles save no credit for later. Other loot
+stays finite.
 
 Both teams start with a drydock and a clinic on opposite flanks. A freighter and solar relay sit on two more
 bearings away from the opposing hub. The first armory starts equidistant from both hubs, off the direct route.

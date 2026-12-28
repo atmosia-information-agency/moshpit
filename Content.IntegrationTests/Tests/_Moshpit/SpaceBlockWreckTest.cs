@@ -125,10 +125,11 @@ public sealed class SpaceBlockWreckTest : GameTest
         SEntMan.AllEntities<StackComponent>().Where(s => SComp<TransformComponent>(s.Owner).ParentUid == grid);
 
     [Test]
-    public async Task OneMaterialPerWreckPerInterval()
+    public async Task OneUnitPerResourceSpawnPerInterval()
     {
         await Start();
         var timing = Server.ResolveDependency<IGameTiming>();
+        var maps = Server.System<SharedMapSystem>();
         Entity<SpaceBlockWreckResourcesComponent>[] wrecks = [];
         await Server.WaitAssertion(() =>
         {
@@ -138,6 +139,9 @@ public sealed class SpaceBlockWreckTest : GameTest
             Assert.That(wrecks, Has.Length.EqualTo(9));
             Assert.That(wrecks.SelectMany(w => w.Comp.Spawns).Select(s => s.Material.Id).Distinct(),
                 Is.EquivalentTo(new[] { "Gold", "Silver", "Plasteel", "Plasma", "Uranium", "Diamond", "Durathread" }));
+            // Guarantee a duplicate material even if neither freighter rolled extra plasteel.
+            var spawns = wrecks.First(w => w.Comp.Spawns.Any(s => s.Material.Id == "Plasteel")).Comp.Spawns;
+            spawns.Add((SpaceBlockWreckPlan.Center, "Plasteel", 1));
             foreach (var wreck in wrecks)
             {
                 Assert.That((wreck.Comp.NextRestock - timing.CurTime).TotalSeconds, Is.InRange(295d, 300d));
@@ -159,11 +163,11 @@ public sealed class SpaceBlockWreckTest : GameTest
         {
             foreach (var wreck in wrecks)
             {
-                var stack = LooseStacks(wreck.Owner).Single();
-                Assert.That(stack.Comp.Count, Is.EqualTo(1));
                 var grid = SComp<MapGridComponent>(wreck.Owner);
-                var cell = Server.System<SharedMapSystem>().LocalToTile(wreck.Owner, grid, SComp<TransformComponent>(stack.Owner).Coordinates);
-                Assert.That(wreck.Comp.Spawns.Any(s => s.Cell == cell && s.Material == stack.Comp.StackTypeId), Is.True);
+                var restored = LooseStacks(wreck.Owner).Select(stack =>
+                    (maps.LocalToTile(wreck.Owner, grid, SComp<TransformComponent>(stack.Owner).Coordinates),
+                        stack.Comp.StackTypeId, stack.Comp.Count));
+                Assert.That(restored, Is.EquivalentTo(wreck.Comp.Spawns.Select(s => (s.Cell, s.Material, 1))));
                 Assert.That((wreck.Comp.NextRestock - timing.CurTime).TotalSeconds, Is.InRange(299d, 300d));
             }
         });
@@ -181,6 +185,7 @@ public sealed class SpaceBlockWreckTest : GameTest
         var capacity = 0;
         var cell = Vector2i.Zero;
         Entity<StackComponent>[] Gold() => LooseStacks(grid).Where(s => s.Comp.StackTypeId.Id == "Gold").ToArray();
+        Entity<StackComponent> Plasteel() => LooseStacks(grid).Single(s => s.Comp.StackTypeId.Id == "Plasteel");
         await Server.WaitAssertion(() =>
         {
             var wreck = SEntMan.AllEntities<SpaceBlockWreckResourcesComponent>().First(w =>
@@ -200,6 +205,7 @@ public sealed class SpaceBlockWreckTest : GameTest
         {
             Assert.That(Gold().Sum(s => s.Comp.Count), Is.EqualTo(capacity));
             SEntMan.DeleteEntity(Gold().Single(s => s.Comp.Count == 1).Owner);
+            SEntMan.DeleteEntity(Plasteel().Owner);
             stock.NextRestock = TimeSpan.Zero;
         });
         await RunSeconds(0.5f);
@@ -207,6 +213,7 @@ public sealed class SpaceBlockWreckTest : GameTest
         {
             var gold = Gold().Single();
             Assert.That(gold.Comp.Count, Is.EqualTo(capacity));
+            Assert.That(Plasteel().Comp.Count, Is.EqualTo(1));
             carried = gold.Owner;
             transform.SetCoordinates(carried, SComp<TransformComponent>(Player).Coordinates);
             Assert.That(Server.System<SharedHandsSystem>().TryPickup(Player, carried), Is.True);
@@ -226,7 +233,11 @@ public sealed class SpaceBlockWreckTest : GameTest
             stock.NextRestock = TimeSpan.Zero;
         });
         await RunSeconds(0.5f);
-        await Server.WaitAssertion(() => Assert.That(Gold(), Is.Empty));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Gold(), Is.Empty);
+            Assert.That(Plasteel().Comp.Count, Is.EqualTo(3));
+        });
     }
 
     [Test]

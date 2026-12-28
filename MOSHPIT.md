@@ -186,10 +186,11 @@ one-grid-per-tick limit and allow the denser field to finish loading in travel t
 extras. Keeping the record on the grid lets a captured ship resupply its crew and lets deleting or
 unloading the wreck discard its timer. The original sector still follows the normal exploration rules.
 
-The existing survey checks each wreck's deadline. Every `restockInterval` (300 seconds), shuffle the
-spawn locations and refill the first depleted pile by one unit. Count matching loose stacks on that
-tile, skip missing tiles and leave carried items alone. A full wreck skips the interval. This keeps
-production at one unit per wreck regardless of cargo variety or how players divide the stacks.
+The survey checks one deadline per wreck because its piles spawn together. Every `restockInterval`
+(300 seconds), `RestockPile` adds one unit to each depleted spawn so a crew can harvest several
+materials at once. Two spawns of the same material refill independently. Count matching loose stacks
+on each original tile toward its starting cap so splitting stacks cannot boost production. Skip missing
+tiles and carried items. Full piles bank no credit.
 
 ## SpaceBlock team radio
 

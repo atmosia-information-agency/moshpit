@@ -236,21 +236,17 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
             if (now < resources.NextRestock || Gone(uid))
                 continue;
 
-            // Spend at most one unit per wreck, with no credit for time spent fully stocked.
+            // All piles share the interval, but each depleted spawn gets its own unit.
             resources.NextRestock = now + sites.RestockInterval;
-            RobustRandom.Shuffle(resources.Spawns);
             foreach (var (cell, material, capacity) in resources.Spawns)
-            {
-                if (TryRestock((uid, grid), cell, material, capacity))
-                    break;
-            }
+                RestockPile((uid, grid), cell, material, capacity);
         }
     }
 
-    private bool TryRestock(Entity<MapGridComponent> grid, Vector2i cell, ProtoId<StackPrototype> material, int capacity)
+    private void RestockPile(Entity<MapGridComponent> grid, Vector2i cell, ProtoId<StackPrototype> material, int capacity)
     {
         if (_map.GetTileRef(grid, cell).Tile.IsEmpty)
-            return false;
+            return;
 
         // Count all matching loose stacks on this tile, including split or returned cargo.
         Entity<StackComponent>? partial = null;
@@ -265,7 +261,7 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
 
             capacity -= stack.Count;
             if (capacity <= 0)
-                return false;
+                return;
             if (stack.Count < _stacks.GetMaxCount(stack))
                 partial = (item, stack);
         }
@@ -274,7 +270,6 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
             _stacks.SetCount(target.AsNullable(), target.Comp.Count + 1);
         else
             _stacks.SpawnAtPosition(1, material, _map.GridTileToLocal(grid, grid.Comp, cell));
-        return true;
     }
 
     private void SpawnGuards(EntityUid grid, WreckProfile profile)
