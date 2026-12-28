@@ -251,7 +251,9 @@ public sealed partial class SpaceBlockTest : GameTest
             Assert.That(SComp<SpaceBlockHubComponent>(Match.Base(Enemy.Team).Hub).Steel, Is.EqualTo(60));
             Assert.That(Server.System<SharedHandsSystem>().TryGetActiveItem(body, out var rods), Is.True);
             Assert.That(stacks.GetCount(rods!.Value), Is.EqualTo(40));
-            Assert.That(hands.EnumerateHeld(body).Select(Prototype), Does.Contain("MoshpitSpaceBlockGuide"));
+            // Fill the spare hand so overflow has to go into the backpack.
+            var wrench = SSpawnAtPosition("Wrench", SComp<TransformComponent>(body).Coordinates);
+            Assert.That(hands.TryPickupAnyHand(body, wrench), Is.True);
             bag = SSpawnAtPosition("ClothingBackpack", SComp<TransformComponent>(body).Coordinates);
             Assert.That(Server.System<InventorySystem>().TryEquip(body, bag, "back", force: true), Is.True);
             wood = Array.FindIndex(stock.Products, p => p.Item.ToString() == "MaterialWoodPlank1");

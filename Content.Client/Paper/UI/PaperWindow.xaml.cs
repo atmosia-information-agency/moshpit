@@ -21,8 +21,6 @@ namespace Content.Client.Paper.UI
         [Dependency] private IInputManager _inputManager = default!;
         [Dependency] private IResourceCache _resCache = default!;
 
-        private TabContainer? _pages;
-
         private static Color DefaultTextColor = new(25, 25, 25);
 
         // Default color for text which hasn't been changed using markup
@@ -104,9 +102,6 @@ namespace Content.Client.Paper.UI
         /// </summary>
         public void InitVisuals(EntityUid entity, PaperVisualsComponent visuals)
         {
-            if (visuals.Illustrations is { Count: > 0 } illustrations)
-                AddIllustrations(illustrations);
-
             // Randomize the placement of any stamps based on the entity UID
             // so that there's some variety in different papers.
             StampDisplay.PlacementSeed = (int)entity;
@@ -209,51 +204,6 @@ namespace Content.Client.Paper.UI
             }
         }
 
-        private void AddIllustrations(List<PaperIllustration> illustrations)
-        {
-            var column = new BoxContainer
-            {
-                Orientation = BoxContainer.LayoutOrientation.Vertical,
-                SeparationOverride = 8,
-                Margin = new Thickness(10),
-                HorizontalExpand = true,
-            };
-            foreach (var illustration in illustrations)
-            {
-                column.AddChild(new PaperImage
-                {
-                    Texture = _resCache.GetResource<TextureResource>(illustration.Image).Texture,
-                    Stretch = TextureRect.StretchMode.KeepAspectCentered,
-                });
-                var caption = new RichTextLabel { Margin = new Thickness(2, 0, 2, 10) };
-                caption.SetMessage(FormattedMessage.FromMarkupOrThrow(Loc.GetString(illustration.Caption)));
-                column.AddChild(caption);
-            }
-
-            // Keep both tab titles accessible when the window is resized.
-            MinWidth = MathF.Max(MinWidth, 300);
-            PaperBackground.Orphan();
-            _pages = new TabContainer { VerticalExpand = true };
-            _pages.AddChild(new ScrollContainer { HScrollEnabled = false, Children = { column } });
-            _pages.AddChild(PaperBackground);
-            _pages.SetTabTitle(0, Loc.GetString("paper-ui-pictures"));
-            _pages.SetTabTitle(1, Loc.GetString("paper-ui-full-text"));
-            ContentsRoot.AddChild(_pages);
-            EditButtons.SetPositionLast();
-        }
-
-        private sealed class PaperImage : TextureRect
-        {
-            protected override Vector2 MeasureOverride(Vector2 availableSize)
-            {
-                if (Texture == null || Texture.Width == 0)
-                    return Vector2.Zero;
-
-                var width = MathF.Min(availableSize.X, Texture.Width);
-                return new Vector2(width, width * Texture.Height / Texture.Width);
-            }
-        }
-
         /// <summary>
         ///     Control interface. We'll mostly rely on the children to do the drawing
         ///     but in order to get lines on paper to match up with the rich text labels,
@@ -297,13 +247,6 @@ namespace Content.Client.Paper.UI
         public void Populate(PaperComponent.PaperBoundUserInterfaceState state)
         {
             bool isEditing = state.Mode == PaperComponent.PaperAction.Write;
-            if (_pages != null)
-            {
-                if (isEditing)
-                    _pages.CurrentTab = 1;
-                _pages.TabsVisible = !isEditing;
-            }
-
             bool wasEditing = InputContainer.Visible;
             InputContainer.Visible = isEditing;
             EditButtons.Visible = isEditing;

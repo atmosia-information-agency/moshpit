@@ -1,10 +1,14 @@
 using System;
 using System.Linq;
+using Content.Client.Gameplay;
 using Content.Client.RoundEnd;
+using Content.Client.UserInterface.Systems.Guidebook;
 using Content.Moshpit.Shared.SpaceBlock;
 using Robust.Client.Player;
+using Robust.Client.State;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
@@ -13,8 +17,17 @@ using Robust.Shared.Timing;
 
 namespace Content.Moshpit.Client.SpaceBlock;
 
+[CVarDefs]
+public static class SpaceBlockClientCVars
+{
+    public static readonly CVarDef<bool> GuideSeen =
+        CVarDef.Create("spaceblock.guide_seen", false, CVar.CLIENTONLY | CVar.ARCHIVE);
+}
+
 public sealed partial class SpaceBlockHudSystem : EntitySystem
 {
+    [Dependency] private IConfigurationManager _config = default!;
+    [Dependency] private IStateManager _state = default!;
     [Dependency] private IUserInterfaceManager _ui = default!;
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -48,6 +61,16 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
         if (_timing.CurTime < _nextUpdate && _label != null)
             return;
         _nextUpdate = _timing.CurTime + TimeSpan.FromSeconds(0.2);
+
+        // The local body can arrive before the gameplay Guidebook window has been created.
+        if (status.Team != null && !status.Watching && _state.CurrentState is GameplayState &&
+            !_config.GetCVar(SpaceBlockClientCVars.GuideSeen))
+        {
+            _ui.GetUIController<GuidebookUIController>().OpenGuidebook(selected: "SpaceBlock");
+            _config.SetCVar(SpaceBlockClientCVars.GuideSeen, true);
+            _config.SaveToFile();
+        }
+
         if (_label == null)
         {
             _label = new Label

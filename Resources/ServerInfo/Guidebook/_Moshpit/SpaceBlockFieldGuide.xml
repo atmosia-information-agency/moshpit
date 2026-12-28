@@ -1,0 +1,33 @@
+<Document>
+# SpaceBlock field guide
+[textlink="Back to the illustrated guide" link="SpaceBlock"/]
+
+[bold]Drag-click[/bold] outside combat mode. Hold the left mouse button and drag to build bridges with rods, lay floor tiles, or sweep with your scanner.
+
+Break the enemy hub with a wielded sledgehammer to stop respawns. Finish the survivors or hold your hub for two minutes. Critical players cannot keep a team in play alone.
+
+If both hubs fall, eliminate the other team or have more survivors after five minutes. Ties go to the higher total value of survivors and their gear, then a coin toss. Once eliminated, you can spectate freely.
+
+## Board a base
+Walk through any team airlock to reach the outer walkway. Follow enemies inside or breach a wall. Stay behind cover until you destroy the laser sentry south of their hub. Losing the hub shuts it down.
+
+## Find a target
+Take the scanner from your second pocket. Outside combat mode, hold left click and move the cursor. Each pulse checks a single line up to 90 m away. It skips your grid. Four wrecks start within 58 m of your hub. Sweep slowly so the beam catches them.
+
+Print a replacement at the tool lathe for two steel and one glass. Add one gold and one silver from a clinic or solar wreck to print the advanced scanner. Each pulse shows arcs all around you. Their width shows how much of the horizon each grid fills. Brighter arcs are closer. Aim at an arc for the surface and distance.
+
+Mass scanners and shuttle consoles only detect other grids whose centers are within 35 m.
+
+## Cross the gap
+Edge guard stops you at the edge. Toggle the green shield off to jump. The orange arrow means you can walk off. Your choice lasts through respawns.
+Jump up to 6 m safely. Beyond 6 m from takeoff, cold damage rises and kills at 18 m. Turning back adds no damage. Going critical in open space is fatal. Land on lattice or flooring to reset the distance.
+Buy rods at your hub. Point ahead and hold left click while walking to bridge to a wreck. Drag floor tiles once for plating, then again to finish the floor. Stranded? Use /suicide to respawn while your hub stands.
+
+## Resupply
+Load the north silo to supply all eight machines. The silo and starting machines are fixed and indestructible. Click your glowing hub empty-handed to buy a sledgehammer for 8 shared steel or a loaded Mk 58 pistol for 15. Search for "pistol" at the northeast weapons lathe to print guns and spare magazines. Smaller teams earn steel and respawn faster. Tap G for construction or hold G for recent builds. Quickbuild uses carried supplies. Leave a hand free for tools.
+
+Your hub supplies 50 kW. Print LV cable at the tool lathe. Start beside the hub and run cable to your machines without diagonal gaps. You can lay cable through finished floors. Use a T-ray scanner to find hidden wires.
+
+## Salvage
+Nearby drydocks have gold for grappling guns and grenades, and plasteel for thrusters. Clinics have medicine and silver. About three in four wrecks have space carp. Farther out, look for signal boxes with tools and checkpoints with helmets. Each wreck has a 25% chance of rare gear or a 3% chance of a jackpot. Half carry a full gas canister. Check the label before opening the valve! Loot runs out. You can fly a wreck home with a powered console and thrusters.
+</Document>

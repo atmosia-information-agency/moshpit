@@ -122,17 +122,4 @@ public sealed partial class PaperVisualsComponent : Component
     /// </summary>
     [DataField]
     public Vector2? MaxWritableArea;
-
-    /// <summary>
-    /// Optional illustrated front page. The ordinary paper remains available on the text tab.
-    /// </summary>
-    [DataField]
-    public List<PaperIllustration>? Illustrations;
-}
-
-[DataDefinition]
-public sealed partial class PaperIllustration
-{
-    [DataField(required: true)] public ResPath Image;
-    [DataField(required: true)] public LocId Caption;
 }

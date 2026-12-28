@@ -366,24 +366,18 @@
   - type: SpaceBlockScanner
     showArcs: true
 
-- type: entity
-  parent: Paper
-  id: MoshpitSpaceBlockGuide
-  name: SpaceBlock quick guide
-  description: An illustrated field guide. Switch hands with X and press Z to read, then Q to drop it.
-  components:
-  - type: Paper
-    content: spaceblock-guide
-  - type: PaperVisuals
-    illustrations:
-    - image: /Textures/_Moshpit/Guide/base.png
-      caption: spaceblock-guide-base
-    - image: /Textures/_Moshpit/Guide/scan.png
-      caption: spaceblock-guide-scan
-    - image: /Textures/_Moshpit/Guide/bridge.png
-      caption: spaceblock-guide-bridge
-    - image: /Textures/_Moshpit/Guide/raid.png
-      caption: spaceblock-guide-raid
+- type: guideEntry
+  id: SpaceBlock
+  name: spaceblock-title
+  priority: -1
+  text: /ServerInfo/Guidebook/_Moshpit/SpaceBlock.xml
+  children:
+  - SpaceBlockFieldGuide
+
+- type: guideEntry
+  id: SpaceBlockFieldGuide
+  name: spaceblock-field-guide
+  text: /ServerInfo/Guidebook/_Moshpit/SpaceBlockFieldGuide.xml
 
 - type: entity
   parent: WeaponLauncherChinaLake

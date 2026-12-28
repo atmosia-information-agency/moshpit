@@ -1,7 +1,11 @@
 #nullable enable
+using System.Linq;
+using Content.Client.Guidebook.Controls;
+using Content.Moshpit.Client.SpaceBlock;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.GameTicking;
 using Content.Shared.Ghost.Components;
+using Robust.Client.UserInterface;
 using Robust.Server.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -14,6 +18,7 @@ public sealed partial class SpaceBlockTest
     [TestCase(false)]
     public async Task SpawnAfterObserverRespawn(bool adminGhost)
     {
+        await Client.WaitPost(() => Client.CfgMan.SetCVar(SpaceBlockClientCVars.GuideSeen, false));
         var ticker = Server.System<ServerGameTicker>();
         var console = Server.ResolveDependency<IServerConsoleHost>();
         var player = Pair.Player!;
@@ -30,6 +35,13 @@ public sealed partial class SpaceBlockTest
         await Pair.RunTicksSync(10);
         var camera = player.AttachedEntity!.Value;
         await Server.WaitAssertion(() => Assert.That(SComp<SpaceBlockPlayerComponent>(camera).Watching, Is.True));
+        await Client.WaitAssertion(() =>
+        {
+            Client.System<SpaceBlockHudSystem>().FrameUpdate(0);
+            Assert.That(Client.CfgMan.GetCVar(SpaceBlockClientCVars.GuideSeen), Is.False);
+            var ui = Client.ResolveDependency<IUserInterfaceManager>();
+            Assert.That(ui.WindowRoot.Children.OfType<GuidebookWindow>(), Is.Empty);
+        });
         if (adminGhost)
         {
             await Server.WaitPost(() => console.ExecuteCommand(player, "aghost"));
@@ -53,6 +65,9 @@ public sealed partial class SpaceBlockTest
             var body = Client.AttachedEntity!.Value;
             Assert.That(CComp<SpaceBlockPlayerComponent>(body).Watching, Is.False);
             Assert.That(CComp<TransformComponent>(body).MapID, Is.Not.EqualTo(MapId.Nullspace));
+            Client.System<SpaceBlockHudSystem>().FrameUpdate(0);
+            var ui = Client.ResolveDependency<IUserInterfaceManager>();
+            Assert.That(ui.WindowRoot.Children.OfType<GuidebookWindow>().Single().Selected?.ToString(), Is.EqualTo("SpaceBlock"));
         });
     }
 }

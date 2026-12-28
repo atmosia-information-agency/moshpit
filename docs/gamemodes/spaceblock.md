@@ -20,9 +20,9 @@ Ready up in the lobby. Two players can start a **1v1**.
 One player can explore the arena alone. Teams are assigned automatically. The HUD shows your team, objective,
 spawn protection, damage to your hub and any active countdown. The lobby will get a mode vote when there are several full modes.
 
-1. Press **X** then **Z** to open the illustrated guide in your other hand. Choose **Full text** for details.
-   Close the guide and press **Q** to drop it.
-   You receive one copy when you join. Your pockets hold a crowbar and a directional scanner on every life.
+1. The illustrated guide opens on your first SpaceBlock spawn on this installation. To reopen it, choose
+   **SpaceBlock** in the Guidebook (default **Numpad 0**). Open **Field guide** for details.
+   You start with both hands free and a crowbar and directional scanner in your pockets on every life.
 2. Take the scanner from the second pocket. Outside combat mode, **hold left click and sweep slowly**.
    Each pulse checks a single line up to **90 m** long, skipping your grid and its bridges. Only you see the
    first surface and distance. A miss rules out just that line. Black, grey, red or blue shuttle floors suggest

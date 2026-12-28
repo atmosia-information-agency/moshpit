@@ -349,7 +349,8 @@ public sealed class AutoBuildTest : InteractionTest
     [TestCase("PartRodMetal10", "/Audio/_Moshpit/Handling/generic_drop")]
     [TestCase("PartRodMetal", "/Audio/_Moshpit/Handling/generic_drop")]
     [TestCase("FloorTileItemSteel", "/Audio/Effects/metal_thud")]
-    [TestCase("MoshpitSpaceBlockGuide", "/Audio/_Moshpit/Handling/paper_drop")]
+    // PlaceInHands resolves "Paper" to a crafting stack before the writable paper entity.
+    [TestCase("PaperOffice", "/Audio/_Moshpit/Handling/paper_drop")]
     [TestCase("ClothingBackpack", "/Audio/_Moshpit/Handling/backpack_drop")]
     [TestCase("IDComputerCircuitboard", "/Audio/_Moshpit/Handling/component_drop")]
     [TestCase("Wrench", "/Audio/Items/wrench_drop")]
