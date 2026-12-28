@@ -445,6 +445,19 @@ public sealed partial class AccessReaderSystem : EntitySystem
     #region: AccessLists API
 
     /// <summary>
+    /// Program a newly installed reader, replacing any previous permissions on reused electronics.
+    /// Examination uses these settings as the baseline for subsequent modifications.
+    /// </summary>
+    public void SetInitialAccesses(Entity<AccessReaderComponent> ent, List<HashSet<ProtoId<AccessLevelPrototype>>> accesses)
+    {
+        ent.Comp.Enabled = true;
+        ent.Comp.DenyTags.Clear();
+        ent.Comp.AccessKeys.Clear();
+        ent.Comp.AccessListsOriginal = [.. accesses];
+        SetAccesses(ent, ent.Comp.AccessListsOriginal);
+    }
+
+    /// <summary>
     /// Tries to clear the entity's <see cref="AccessReaderComponent.AccessLists"/>.
     /// </summary>
     /// <param name="ent">The access reader entity which is having its access permissions cleared.</param>

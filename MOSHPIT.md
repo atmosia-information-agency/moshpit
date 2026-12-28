@@ -209,6 +209,21 @@ materials at once. Two spawns of the same material refill independently. Count m
 on each original tile toward its starting cap so splitting stacks cannot boost production. Skip missing
 tiles and carried items. Full piles bank no credit.
 
+## SpaceBlock airlocks
+
+Team-built airlocks need the same power and access rules as the four starter doors, even on a captured grid.
+`Content.Server/Construction/ConstructionSystem.Graph.cs` passes the user who finished the transition to
+`AfterConstructionChangeEntityEvent` after moving the installed board. This covers manual work and Quickbuild.
+RCDs spawn objects directly, so `Content.Shared/RCD/Systems/RCDSystem.cs` raises `RCDObjectBuiltEvent`
+from `Content.Shared/RCD/RCDEvents.cs` on the new object with the operator as its user.
+
+`SpaceBlockAirlockSystem` sets the APC load to zero, disables the grid power requirement and programs
+the installed reader once on completion. `Content.Shared/Access/Systems/AccessReaderSystem.cs` provides
+`SetInitialAccesses` to replace previous permissions and record the finishing player's team as the original
+access shown on examination. Otherwise a salvaged board could still show the enemy team. Later changes
+still use ordinary access checks, wiring and dismantling. Keep the final assembly steps in the Airlock and
+AirlockShuttle graphs distinct from security plating changes.
+
 ## SpaceBlock team radio
 
 The arena has no telecomms server. `spaceblock_radio.yml` gives the two starting headsets `TelecomExempt`

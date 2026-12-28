@@ -625,6 +625,8 @@ public sealed partial class RCDSystem : EntitySystem
                 }
 
                 var ent = SpawnAttachedTo(prototype.Prototype, _mapSystem.GridTileToLocal(gridUid, mapGrid, position), rotation: rotation);
+                var built = new RCDObjectBuiltEvent(user);
+                RaiseLocalEvent(ent, ref built);
 
                 _adminLogger.Add(LogType.RCD, LogImpact.High, $"{ToPrettyString(user):user} used RCD to spawn {ToPrettyString(ent)} at {position} on grid {gridUid}");
                 break;

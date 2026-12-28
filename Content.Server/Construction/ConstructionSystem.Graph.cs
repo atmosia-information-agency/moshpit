@@ -434,7 +434,7 @@ namespace Content.Server.Construction
 
             // If ChangeEntity has ran, then the entity uid has changed and the
             // new entity should be initialized by this point.
-            var afterChangeEv = new AfterConstructionChangeEntityEvent(construction.Graph, construction.Node, previousNode);
+            var afterChangeEv = new AfterConstructionChangeEntityEvent(construction.Graph, construction.Node, previousNode, userUid);
             RaiseLocalEvent(newUid, ref afterChangeEv);
 
             return newUid;
@@ -491,8 +491,9 @@ namespace Content.Server.Construction
     /// <param name="Graph">Construction graph for this entity.</param>
     /// <param name="CurrentNode">New node that has become active.</param>
     /// <param name="PreviousNode">Previous node that was active on the graph.</param>
+    /// <param name="User">The user who completed the transition, if any.</param>
     [ByRefEvent]
-    public record struct AfterConstructionChangeEntityEvent(string Graph, string CurrentNode, string? PreviousNode)
+    public record struct AfterConstructionChangeEntityEvent(string Graph, string CurrentNode, string? PreviousNode, EntityUid? User)
     {
     }
 }

@@ -49,6 +49,10 @@ Direct attacks on your own hub are blocked. Reinforced walls surround the worksh
 team airlocks to reach the one-tile walkway around the outside. The doors work without grid power and
 recognize teammates after respawns. Watch for raiders slipping through behind you.
 
+Airlocks you build also work without grid power. The player who finishes the door sets access for their
+team, even with salvaged electronics. This includes glass and docking airlocks. RCD airlocks use the
+operator's team. Raiders can still bypass or dismantle them.
+
 | Ready players | Hub separation | Drydock and clinic offset | Hub health | Sledgehammers per team | Pistols per team |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1–2 | 116–140 m | 28 m | 1,200 | 2 | 1 |

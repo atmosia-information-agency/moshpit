@@ -16,6 +16,10 @@ public sealed class RCDConstructionGhostRotationEvent(NetEntity netEntity, Direc
     public readonly Direction Direction = direction;
 }
 
+/// <summary>Raised on an object after the RCD has built it on the server.</summary>
+[ByRefEvent]
+public readonly record struct RCDObjectBuiltEvent(EntityUid User);
+
 [Serializable, NetSerializable]
 public enum RcdUiKey : byte
 {

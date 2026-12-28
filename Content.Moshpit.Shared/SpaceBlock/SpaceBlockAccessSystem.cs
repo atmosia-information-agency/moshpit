@@ -1,5 +1,7 @@
+using Content.Shared.Access;
 using Content.Shared.Access.Components;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Prototypes;
 
 namespace Content.Moshpit.Shared.SpaceBlock;
 
@@ -12,9 +14,17 @@ public sealed partial class SpaceBlockAccessSystem : EntitySystem
         SubscribeLocalEvent<SpaceBlockPlayerComponent, GetAccessTagsEvent>(OnGetAccess);
     }
 
+    public static ProtoId<AccessLevelPrototype>? TeamAccess(SpaceBlockPlayerComponent player)
+    {
+        if (player.Watching || player.Team is not { } team)
+            return null;
+
+        return team == SpaceBlockTeam.Red ? "SpaceBlockRed" : "SpaceBlockBlue";
+    }
+
     private void OnGetAccess(Entity<SpaceBlockPlayerComponent> player, ref GetAccessTagsEvent args)
     {
-        if (!player.Comp.Watching && player.Comp.Team is { } team)
-            args.Tags.Add(team == SpaceBlockTeam.Red ? "SpaceBlockRed" : "SpaceBlockBlue");
+        if (TeamAccess(player.Comp) is { } access)
+            args.Tags.Add(access);
     }
 }
