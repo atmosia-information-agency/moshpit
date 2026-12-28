@@ -138,6 +138,15 @@ Avoid requiring repeated clicks for routine actions across Moshpit modes. For co
 hold a control or select a quantity. Keep a single click precise and stop on release or item changes.
 For layered construction, one drag applies at most one layer to each tile it crosses.
 
+## SpaceBlock layout
+
+`Resources/Prototypes/_Moshpit/spaceblock.yml` sets hub separation to 80% of the original ranges
+for all three player counts. Keep the four local wreck positions per team and the shared armory.
+`SpaceBlockWreckField` halves both the exploration sector width and the placement inset to put four
+times as many candidate wrecks in the same area. Each 33 m sector has one seeded position. Adjacent
+centers are at least 19 m apart, enough for the 13 m hulls and the grid clearance check. Keep the
+one-grid-per-tick limit and allow the denser field to finish loading in travel tests.
+
 ## SpaceBlock wreck materials
 
 `SpaceBlockWreckSystem.PlaceWreck` records the local tile, stack type and starting count of each

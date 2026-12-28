@@ -11,8 +11,8 @@ namespace Content.Moshpit.Server.SpaceBlock;
 public sealed class SpaceBlockWreckField
 {
     private const float GuardChance = 0.75f;
-    public const int SectorSize = 66;
-    private const int Inset = 18;
+    public const int SectorSize = 33;
+    private const int Inset = 9;
     public const int LoadRadius = 136;
     public const int UnloadRadius = 176;
     public const int VisitRadius = 22;
@@ -43,7 +43,8 @@ public sealed class SpaceBlockWreckField
     public WreckSite SiteFor(Vector2i sector)
     {
         // Independent random streams keep hulls, orientation and cargo stable across unloads and
-        // different exploration orders. The inset separates adjacent hulls by at least 36 metres.
+        // different exploration orders. The exclusive upper bound puts adjacent centers at least
+        // 2 * Inset + 1 metres apart, leaving a 6 m gap between even the widest 13 m hulls.
         var random = new Random(HashCode.Combine(Seed, sector.X, sector.Y));
         var position = (Vector2) sector * SectorSize +
             new Vector2(random.Next(Inset, SectorSize - Inset), random.Next(Inset, SectorSize - Inset));

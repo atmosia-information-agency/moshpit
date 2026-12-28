@@ -50,9 +50,9 @@ recognize teammates after respawns. Watch for raiders slipping through behind yo
 
 | Ready players | Hub separation | Drydock and clinic offset | Hub health | Sledgehammers per team | Pistols per team |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1–2 | 145–175 m | 28 m | 1,200 | 2 | 1 |
-| 3–4 | 180–220 m | 37 m | 1,800 | 4 | 2 |
-| 5+ | 230–265 m | 48 m | 2,400 | 7 | 4 |
+| 1–2 | 116–140 m | 28 m | 1,200 | 2 | 1 |
+| 3–4 | 144–176 m | 37 m | 1,800 | 4 | 2 |
+| 5+ | 184–212 m | 48 m | 2,400 | 7 | 4 |
 
 ### Uneven teams
 
@@ -532,7 +532,8 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
   references. Review individual licenses, attribution, dependencies and maintenance costs before any direct
   port. Their licensing varies across contributions, and Moshpit aims to retain MIT licensing for original code.
 - **World generation.** [Sector selection](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckField.cs)
-  uses a round seed and 66 m sectors. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs)
+  places one candidate wreck per 33 × 33 m sector outside the starting areas. A 9 m inset keeps
+  neighboring centers at least 19 m apart. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs)
   uses the [wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml). The
   [wreck system](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckSystem.cs) checks living crew positions
   every quarter second. It loads sites within 136 m, nearest first, at most one per tick. Untouched sites

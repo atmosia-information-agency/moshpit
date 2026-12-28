@@ -285,6 +285,22 @@ public sealed class SpaceBlockWreckTest : GameTest
     }
 
     [Test]
+    public void ExplorationSpacing()
+    {
+        var field = new SpaceBlockWreckField { Seed = 42 };
+        for (var x = -16; x < 16; x++)
+        for (var y = -16; y < 16; y++)
+        {
+            var sector = new Vector2i(x, y);
+            var site = field.SiteFor(sector);
+            var offset = site.Position - (Vector2) sector * 33;
+            // Every 33 m square has one site, with room for a 13 m hull and the placement check.
+            Assert.That(offset.X, Is.InRange(9f, 23f));
+            Assert.That(offset.Y, Is.InRange(9f, 23f));
+        }
+    }
+
+    [Test]
     public async Task ExploreAndReturn()
     {
         await Start();
@@ -316,7 +332,7 @@ public sealed class SpaceBlockWreckTest : GameTest
             Assert.That(field.Loaded.Values.All(w => w.Site.Sector.X > 0 && w.Site.Sector.Y < 0), Is.True);
             transform.SetWorldPosition(Player, original);
         });
-        await Pair.RunTicksSync(45);
+        await Pair.RunTicksSync(96);
         await Server.WaitAssertion(() =>
         {
             var field = Sites.Field;
@@ -342,11 +358,24 @@ public sealed class SpaceBlockWreckTest : GameTest
         {
             await Server.WaitPost(() => transform.SetWorldPosition(SComp<TransformComponent>(Player).GridUid!.Value,
                 new Vector2(i * 500, -1200)));
-            await Pair.RunTicksSync(36);
+            // Allow one survey and one tick per new grid before checking the whole region.
+            await Pair.RunTicksSync(96);
             await Server.WaitAssertion(() =>
             {
                 var field = Sites.Field;
-                Assert.That(field.Loaded.Count, Is.InRange(4, 25));
+                var viewer = field.Viewers.Single();
+                // Every site outside the ship's clearance zone should load. No grid from the
+                // last stop should remain in the field or on the map.
+                var origin = new Vector2i((int) MathF.Floor(viewer.X / SectorSize), (int) MathF.Floor(viewer.Y / SectorSize));
+                const int reach = (LoadRadius + SectorSize - 1) / SectorSize;
+                for (var x = -reach; x <= reach; x++)
+                for (var y = -reach; y <= reach; y++)
+                {
+                    var site = field.SiteFor(origin + new Vector2i(x, y));
+                    if (Vector2.Distance(site.Position, viewer) is > 36 and <= LoadRadius)
+                        Assert.That(field.Loaded.ContainsKey(site.Sector), Is.True, $"Missing wreck at {site.Position}");
+                }
+                Assert.That(field.Loaded.Values.All(w => Vector2.Distance(w.Site.Position, viewer) <= LoadRadius), Is.True);
                 Assert.That(field.Visited, Is.Empty);
                 var map = transform.GetMapCoordinates(Player).MapId;
                 var grids = SEntMan.AllEntities<MapGridComponent>().Count(e => transform.GetMapCoordinates(e.Owner).MapId == map);

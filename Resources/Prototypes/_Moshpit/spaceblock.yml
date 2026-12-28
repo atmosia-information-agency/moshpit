@@ -14,9 +14,9 @@
   components:
   - type: SpaceBlockRule
     arena: MoshpitSpaceBlockArena
-    duel: { minSeparation: 145, maxSeparation: 175, wreckDistance: 28, hubHealth: 1200, sledgehammers: 2, pistols: 1 }
-    small: { minSeparation: 180, maxSeparation: 220, wreckDistance: 37, hubHealth: 1800, sledgehammers: 4, pistols: 2 }
-    standard: { minSeparation: 230, maxSeparation: 265, wreckDistance: 48, hubHealth: 2400, sledgehammers: 7, pistols: 4 }
+    duel: { minSeparation: 116, maxSeparation: 140, wreckDistance: 28, hubHealth: 1200, sledgehammers: 2, pistols: 1 }
+    small: { minSeparation: 144, maxSeparation: 176, wreckDistance: 37, hubHealth: 1800, sledgehammers: 4, pistols: 2 }
+    standard: { minSeparation: 184, maxSeparation: 212, wreckDistance: 48, hubHealth: 2400, sledgehammers: 7, pistols: 4 }
     respawnDelay: 12
     lastStand: 120
     suddenDeath: 300

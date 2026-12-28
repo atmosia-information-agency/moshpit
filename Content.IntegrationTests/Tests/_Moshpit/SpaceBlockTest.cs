@@ -175,9 +175,9 @@ public sealed partial class SpaceBlockTest : GameTest
             Assert.That(Match.Red.Members, Is.EqualTo(size));
             Assert.That(Match.Blue.Members, Is.EqualTo(size));
             if (size == 2)
-                CheckArena(180, 220, 1800, 4, 2);
+                CheckArena(144, 176, 1800, 4, 2);
             else
-                CheckArena(230, 265, 2400, 7, 4);
+                CheckArena(184, 212, 2400, 7, 4);
             var positions = Match.Members.Values.Select(m => SComp<TransformComponent>(m.Body!.Value).Coordinates);
             Assert.That(positions.Distinct().Count(), Is.EqualTo(2 * size));
             foreach (var member in Match.Members.Values)
@@ -243,7 +243,7 @@ public sealed partial class SpaceBlockTest : GameTest
             ticker.SetGamePreset("MoshpitSpaceBlock");
             ticker.ToggleReadyAll(true);
             ticker.StartRound();
-            CheckArena(145, 175, 1200, 2, 1);
+            CheckArena(116, 140, 1200, 2, 1);
             body = Local.Body!.Value;
             var home = Match.Base(Local.Team);
             hub = home.Hub;
@@ -1159,7 +1159,7 @@ public sealed partial class SpaceBlockTest : GameTest
                 Assert.That(Match.Result, Is.Null);
                 var distance = Vector2.Distance(SComp<TransformComponent>(Match.Red.Grid).LocalPosition,
                     SComp<TransformComponent>(Match.Blue.Grid).LocalPosition);
-                Assert.That(distance, Is.InRange(145f, 175f));
+                Assert.That(distance, Is.InRange(116f, 140f));
                 foreach (var member in Match.Members.Values)
                 {
                     var body = member.Body!.Value;
