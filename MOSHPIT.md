@@ -138,6 +138,14 @@ Avoid requiring repeated clicks for routine actions across Moshpit modes. For co
 hold a control or select a quantity. Keep a single click precise and stop on release or item changes.
 For layered construction, one drag applies at most one layer to each tile it crosses.
 
+## SpaceBlock team radio
+
+The arena has no telecomms server. `spaceblock_radio.yml` gives the two starting headsets `TelecomExempt`
+so the stock radio system can deliver messages on the arena map without power. Each loadout equips one
+headset with a single team key. The key supplies the default `:h` channel and replaces the inherited Common
+key. Channel access follows the equipment through capture and key changes. `TeamHeadsetsWorkWithoutTelecomms`
+checks both directions of a 2v2 match through chat and the radio events delivered to wearers.
+
 ## SpaceBlock movement in vacuum
 
 `SpaceBlockRuleSystem.SpawnMember` removes `TemperatureSpeedComponent` on each life. Players cool down

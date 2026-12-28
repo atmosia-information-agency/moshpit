@@ -166,6 +166,7 @@
     jumpsuit: ClothingUniformJumpsuitColorRed
     shoes: ClothingShoesColorBlack
     head: ClothingHeadHatHardhatRed
+    ears: MoshpitSpaceBlockRedHeadset
     pocket1: Crowbar
     pocket2: MoshpitSpaceBlockScanner
 
@@ -175,6 +176,7 @@
     jumpsuit: ClothingUniformJumpsuitColorBlue
     shoes: ClothingShoesColorBlack
     head: ClothingHeadHatHardhatBlue
+    ears: MoshpitSpaceBlockBlueHeadset
     pocket1: Crowbar
     pocket2: MoshpitSpaceBlockScanner
 

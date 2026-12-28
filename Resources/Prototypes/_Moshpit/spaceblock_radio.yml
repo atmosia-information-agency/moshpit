@@ -1,0 +1,72 @@
+# The default headset shortcut (:h) selects the installed team's channel.
+- type: radioChannel
+  id: SpaceBlockRedTeam
+  name: spaceblock-red
+  keycode: '1'
+  frequency: 147.1
+  color: "#ff6969"
+
+- type: radioChannel
+  id: SpaceBlockBlueTeam
+  name: spaceblock-blue
+  keycode: '2'
+  frequency: 147.3
+  color: "#69baff"
+
+- type: entity
+  parent: EncryptionKey
+  id: MoshpitSpaceBlockRedKey
+  name: red team radio key
+  components:
+  - type: EncryptionKey
+    channels: [SpaceBlockRedTeam]
+    defaultChannel: SpaceBlockRedTeam
+  - type: Sprite
+    state: crypt_red
+
+- type: entity
+  parent: EncryptionKey
+  id: MoshpitSpaceBlockBlueKey
+  name: blue team radio key
+  components:
+  - type: EncryptionKey
+    channels: [SpaceBlockBlueTeam]
+    defaultChannel: SpaceBlockBlueTeam
+  - type: Sprite
+    state: crypt_blue
+
+- type: entity
+  abstract: true
+  parent: ClothingHeadset
+  id: MoshpitSpaceBlockHeadset
+  description: Use :h to talk to the team whose key is installed. Works without a telecomms server.
+  components:
+  - type: TelecomExempt
+  - type: EncryptionKeyHolder
+    keySlots: 1
+
+- type: entity
+  parent: MoshpitSpaceBlockHeadset
+  id: MoshpitSpaceBlockRedHeadset
+  name: red team headset
+  components:
+  - type: ContainerFill
+    containers:
+      key_slots: [MoshpitSpaceBlockRedKey]
+  - type: Sprite
+    sprite: Clothing/Ears/Headsets/security.rsi
+  - type: Clothing
+    sprite: Clothing/Ears/Headsets/security.rsi
+
+- type: entity
+  parent: MoshpitSpaceBlockHeadset
+  id: MoshpitSpaceBlockBlueHeadset
+  name: blue team headset
+  components:
+  - type: ContainerFill
+    containers:
+      key_slots: [MoshpitSpaceBlockBlueKey]
+  - type: Sprite
+    sprite: Clothing/Ears/Headsets/medical.rsi
+  - type: Clothing
+    sprite: Clothing/Ears/Headsets/medical.rsi

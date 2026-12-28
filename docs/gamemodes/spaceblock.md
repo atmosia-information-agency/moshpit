@@ -23,6 +23,7 @@ damage to your hub and any active countdown. The lobby will get a mode vote when
 1. The illustrated guide opens on your first SpaceBlock spawn on this installation. To reopen it, choose
    **SpaceBlock** in the Guidebook (default **Numpad 0**). Open **Field guide** for details.
    You start with both hands free and a crowbar and directional scanner in your pockets on every life.
+   Use `:h` in chat to [talk to your team](#team-radio) through your headset.
 2. Take the scanner from the second pocket. Outside combat mode, **hold left click and sweep slowly**.
    Each pulse checks a single line up to **90 m** long, skipping your grid and its bridges. Only you see the
    first surface and distance. A miss rules out just that line. Black, grey, red or blue shuttle floors suggest
@@ -293,14 +294,16 @@ scanner away. They reveal no team, crew or cargo.
 
 ### Team radio
 
-Start with local speech and cheap stationary intercoms. Construction automatically tunes an intercom to the
-builder's team. A scout must return, build a communications post or find a friendly intercom to share a report.
-Portable radios are a research unlock, followed by hands-free headsets. Battery-powered remote intercoms,
-transmitting scanner readings, distress beacons and jamming are candidates. Automated information gives radios
-value even for teams using external voice chat.
+Each life starts with a [headset](../../Resources/Prototypes/_Moshpit/spaceblock_radio.yml) tuned to your team.
+Type `:h Found a clinic` in local chat to call your teammates anywhere in the arena, including in vacuum.
+The headset works without a powered telecomms server, even after the hub falls. Its single key determines
+who can hear and transmit on that channel. An enemy wearing a captured headset can listen in and reply.
+Nearby players can still overhear you whispering into the microphone.
 
-The operational hub transmits team alerts for nearby enemies, damage and critical integrity. Limit repeated
-warnings. A proximity warning gives defenders time to react without revealing attacker counts or positions.
+**Candidates.** Team intercoms, scanner reports, distress beacons and jamming could give radios value even
+for teams using external voice chat. The hub could broadcast alerts for nearby enemies, damage and critical
+integrity. Limit repeated warnings. A proximity warning gives defenders time to react without revealing
+attacker counts or positions.
 For example, a base intercom might announce *Enemy presence detected within 12 metres.* A match-wide hub loss
 and the resulting countdown must remain visible even to players away from receivers.
 
