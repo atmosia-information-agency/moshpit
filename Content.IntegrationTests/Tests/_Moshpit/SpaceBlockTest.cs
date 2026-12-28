@@ -1110,7 +1110,19 @@ public sealed partial class SpaceBlockTest : GameTest
             var view = SComp<SpaceBlockPlayerComponent>(observer.AttachedEntity!.Value);
             Assert.That(view.Watching, Is.True);
             Assert.That(view.Team, Is.Null);
-            Assert.That(SEntMan.HasComponent<GhostComponent>(observer.AttachedEntity), Is.False);
+            Assert.That(Server.System<GhostSystem>().CanGhostWarp(observer, out _), Is.True);
+        });
+        await Server.RemoveDummySession(observer);
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() => Assert.That(Spectators.Cameras.ContainsKey(observer.UserId), Is.False));
+        var returningObserver = await Server.AddDummySession(observer.Name);
+        await Pair.RunUntilSynced();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.System<GhostSystem>().CanGhostWarp(returningObserver, out var ghost), Is.True);
+            Assert.That(Spectators.Cameras[returningObserver.UserId], Is.EqualTo(ghost));
+            Assert.That(SComp<SpaceBlockPlayerComponent>(ghost).Team, Is.Null);
+            Assert.That(SComp<SpaceBlockStatusComponent>(ghost).Deadline, Is.EqualTo(Match.Deadline));
             Server.System<MobStateSystem>().ChangeMobState(body, MobState.Critical);
         });
         await Pair.RunTicksSync(5);

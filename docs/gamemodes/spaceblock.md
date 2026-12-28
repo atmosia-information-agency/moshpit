@@ -211,7 +211,10 @@ signatures late in the match. Preserve the initial search.
   or theft. Teams manufacture replacement weapons. Cheap defensive weapons are available from the outset.
 - While waiting to respawn, view the friendly hub. Once your hub falls, eliminated players can fly freely,
   warp to players and follow either team. This includes anyone whose pending respawn was cancelled.
-- Dedicated spectators sit out the match and automatically follow a player from either side.
+- Dedicated spectators start near a player and can fly anywhere, warp to players and follow either team.
+  Move to stop following. Spectators sit out the match and do not count toward team balance.
+- The admin `respawn` command removes the player from the roster and cancels any pending respawn.
+  Joining again uses the normal team balancer while teams are open. Once a hub falls, new arrivals can only spectate.
 
 ## The map
 

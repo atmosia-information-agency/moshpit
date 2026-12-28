@@ -1,14 +1,11 @@
 using System.Collections.Generic;
-using System.Numerics;
 using Content.Moshpit.Server.Spectating;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.GameTicking;
 using Content.Server.Ghost;
 using Content.Server.Mind;
 using Content.Shared.GameTicking;
-using Content.Shared.GameTicking.Components;
 using Content.Shared.Ghost.Components;
-using Content.Shared.Mobs.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
@@ -31,45 +28,52 @@ public sealed partial class SpaceBlockSpectatorSystem : EntitySystem
     [Dependency] private GameTicker _ticker = default!;
     [Dependency] private MindSystem _mind = default!;
     [Dependency] private GhostSystem _ghosts = default!;
-    [Dependency] private MobStateSystem _mobs = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
 
     public override void Initialize()
     {
         base.Initialize();
         SubscribeLocalEvent<PlayerAttachedEvent>(OnObserver);
-        SubscribeLocalEvent<PlayerJoinedLobbyEvent>(OnJoinedLobby);
     }
 
     public void Begin(EntityUid rule, NetUserId id) =>
         Comp<SpaceBlockSpectatorsComponent>(rule).Cameras.TryAdd(id, EntityUid.Invalid);
 
-    public bool IsWatching(NetUserId id)
-    {
-        var rules = EntityQueryEnumerator<SpaceBlockSpectatorsComponent, ActiveGameRuleComponent>();
-        return rules.MoveNext(out var spectators, out _) && spectators.Cameras.ContainsKey(id);
-    }
-
     private void OnObserver(PlayerAttachedEvent args)
     {
-        if (_ticker.RunLevel != GameRunLevel.InRound || !HasComp<GhostComponent>(args.Entity))
+        if (_ticker.RunLevel != GameRunLevel.InRound || !TryComp<GhostComponent>(args.Entity, out var ghost))
             return;
 
         foreach (var rule in _ticker.GetActiveGameRules<SpaceBlockSpectatorsComponent>())
-            Begin(rule.Owner, args.Player.UserId);
-    }
-
-    private void OnJoinedLobby(PlayerJoinedLobbyEvent args)
-    {
-        // Admin respawn wipes the observer's mind. Let them late join again, preserving team respawns.
-        var id = args.PlayerSession.UserId;
-        foreach (var rule in _ticker.GetActiveGameRules<SpaceBlockSpectatorsComponent>())
         {
-            if (!Comp<SpaceBlockRuleComponent>(rule).Members.ContainsKey(id))
-                rule.Comp.Cameras.Remove(id);
+            var match = Comp<SpaceBlockRuleComponent>(rule);
+            var id = args.Player.UserId;
+            if (match.Members.ContainsKey(id))
+                continue;
+
+            // The ticker creates a fresh observer ghost on join and reconnect. Start near the action
+            // without parenting the ghost to a player or overriding a later warp or follow.
+            if (!ghost.CanGhostInteract && !HasComp<SpaceBlockPlayerComponent>(args.Entity))
+                _transform.SetCoordinates(args.Entity, ObserverStart(match));
+
+            rule.Comp.Cameras[id] = args.Entity;
+            EnsureComp<SpaceBlockPlayerComponent>(args.Entity).Watching = true;
+            _status.Refresh(match, args.Entity);
         }
     }
 
-    // Resolve only after all deaths and respawns for the tick, so observers never follow a stale body.
+    private EntityCoordinates ObserverStart(SpaceBlockRuleComponent match)
+    {
+        foreach (var member in match.Members.Values)
+        {
+            if (member.Body is { } body && _transform.TryGetMapOrGridCoordinates(body, out var position))
+                return position.Value;
+        }
+
+        return new EntityCoordinates(match.Red.Grid, match.Red.HubPosition);
+    }
+
+    // Resolve team cameras after all deaths and respawns for the tick.
     public void Refresh(Entity<SpaceBlockRuleComponent> rule)
     {
         var match = rule.Comp;
@@ -83,65 +87,49 @@ public sealed partial class SpaceBlockSpectatorSystem : EntitySystem
                 continue;
             }
 
-            var free = member != null && match.Base(member.Team).Lost;
             var missing = TerminatingOrDeleted(current) || EntityManager.IsQueuedForDeletion(current);
-            if (missing || free && !HasComp<GhostComponent>(current))
+            if (missing && member == null)
             {
-                if (CreateView(match, id, member, free) is not { } camera)
+                // The ticker will attach another ghost if the spectator reconnects.
+                views.Remove(id);
+                continue;
+            }
+
+            if (member != null && (missing || match.Base(member.Team).Lost && !HasComp<GhostComponent>(current)))
+            {
+                if (CreateView(match.Base(member.Team), id, member) is not { } camera)
                     continue;
 
                 views[id] = camera;
                 var player = EnsureComp<SpaceBlockPlayerComponent>(camera);
-                player.Team = member?.Team;
+                player.Team = member.Team;
                 player.Watching = true;
-                _status.Refresh(match, camera, member?.RespawnAt);
+                _status.Refresh(match, camera, member.RespawnAt);
                 continue;
             }
 
             var status = Comp<SpaceBlockStatusComponent>(current);
             if (status.RedLost != match.Red.Lost || status.BlueLost != match.Blue.Lost || status.RespawnAt != member?.RespawnAt)
                 _status.Refresh(match, current, member?.RespawnAt);
-
-            if (member != null)
-                continue;
-
-            // A neutral observer waits at the red hub during a wipe, then follows the next player.
-            var parent = Transform(current).ParentUid;
-            if ((parent == match.Red.Grid || _mobs.IsDead(parent)) && _mind.TryGetMind(id, out var viewer))
-                _cameras.Watch(viewer.Value, CameraPosition(match, null));
         }
     }
 
-    private EntityUid? CreateView(SpaceBlockRuleComponent match, NetUserId id, SpaceBlockMember? member, bool free)
+    private EntityUid? CreateView(SpaceBlockBase home, NetUserId id, SpaceBlockMember member)
     {
         if (!_mind.TryGetMind(id, out var mindId, out var mind))
             return null;
 
-        if (!free)
-            return _cameras.Watch((mindId.Value, mind), CameraPosition(match, member));
+        var position = new EntityCoordinates(home.Grid, home.HubPosition);
+        if (!home.Lost)
+            return _cameras.Watch((mindId.Value, mind), position);
 
         // Detached ghosts are deleted. The ticker may have already created a replacement on reconnect.
-        if (member?.ReconnectUntil != null)
+        if (member.ReconnectUntil != null)
             return null;
         if (mind.OwnedEntity is { } ghost && HasComp<GhostComponent>(ghost) &&
             !TerminatingOrDeleted(ghost) && !EntityManager.IsQueuedForDeletion(ghost))
             return ghost;
 
-        return _ghosts.SpawnGhost((mindId.Value, mind), CameraPosition(match, member));
-    }
-
-    private static EntityCoordinates CameraPosition(SpaceBlockRuleComponent match, SpaceBlockMember? member)
-    {
-        if (member == null)
-        {
-            foreach (var other in match.Members.Values)
-            {
-                if (other.Body is { } body)
-                    return new EntityCoordinates(body, Vector2.Zero);
-            }
-        }
-
-        var home = match.Base(member?.Team ?? SpaceBlockTeam.Red);
-        return new EntityCoordinates(home.Grid, home.HubPosition);
+        return _ghosts.SpawnGhost((mindId.Value, mind), position);
     }
 }

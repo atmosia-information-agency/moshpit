@@ -103,12 +103,19 @@ another entity to end spectating. `MindRemovedMessage` cleans up the camera. The
 `Resources/Prototypes/_Moshpit/spectator.yml` has an eye and a mind container. It blocks ghost attempts
 locally so the mind keeps its own policy. Ordinary ghosts can warp and followers can break away on input.
 
-`SpaceBlockSpectatorsComponent` tracks pending and active views on the rule entity. Resolve them after
-all deaths and respawns for the tick. `SpaceBlockSpectatorSystem` keeps waiting players at home and
-neutral observers on a surviving body, falling back to the red hub during a wipe. If deleting a target
-also deletes its camera, resolve the viewer's mind again on the next update. Eliminated players get
-ordinary free ghosts through `GhostSystem`. `SpaceBlockStatusSystem` publishes the same owner-only match
-information to bodies, locked cameras and ghosts.
+`SpaceBlockSpectatorsComponent` tracks pending and active views on the rule entity. On attachment,
+`SpaceBlockSpectatorSystem` keeps the ticker's ordinary ghost for a dedicated spectator. Place it once
+near a player or at the red hub if everyone is down. Use grid or map coordinates so the spectator can
+fly freely and choose whom to follow. After deaths and respawns each tick, give waiting team members a
+locked camera at their hub and eliminated members a free ghost. `SpaceBlockStatusSystem` publishes the
+same owner-only match information to bodies, locked cameras and ghosts.
+
+The admin `respawn` command wipes the player's mind. `SpaceBlockRuleSystem.OnJoinedLobby` clears their
+view and roster entry together, cancelling any team respawn and updating the balance bonus. Otherwise
+`OnLateJoin` can report a handled spawn while the client has no body or eye. A fresh Join uses normal
+team balancing. With the lobby disabled the rule handles a wiped mind on late join itself. Ordinary
+reconnects keep the mind and team. `SpaceBlockTest.Observers.cs` exercises the console commands and
+checks that the gameplay viewport uses the new body's eye.
 
 ## SpaceBlock visibility
 

@@ -37,6 +37,7 @@ public sealed partial class SpaceBlockRuleSystem
     {
         _players.PlayerStatusChanged += OnPlayerStatusChanged;
         SubscribeLocalEvent<RulePlayerSpawningEvent>(OnStartSpawning);
+        SubscribeLocalEvent<PlayerJoinedLobbyEvent>(OnJoinedLobby);
         SubscribeLocalEvent<PlayerBeforeSpawnEvent>(OnLateJoin);
         SubscribeLocalEvent<RefreshLateJoinAllowedEvent>(OnRefreshLateJoin);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, EdgeGuardToggledEvent>(OnEdgeGuardToggled);
@@ -121,14 +122,41 @@ public sealed partial class SpaceBlockRuleSystem
             args.Disallow();
     }
 
+    private void OnJoinedLobby(PlayerJoinedLobbyEvent args)
+    {
+        // Round restart sends everyone to the lobby before deleting the entire match.
+        if (GameTicker.RunLevel != GameRunLevel.InRound)
+            return;
+
+        // Admin respawn wipes the mind. Drop the whole previous life, including any pending respawn,
+        // before the player can choose to join a team or observe. Reconnects with a mind skip the lobby.
+        foreach (var rule in GameTicker.GetActiveGameRules<SpaceBlockRuleComponent>())
+            ResetPlayer(rule, args.PlayerSession.UserId);
+    }
+
+    private void ResetPlayer(Entity<SpaceBlockRuleComponent> rule, NetUserId id)
+    {
+        Comp<SpaceBlockSpectatorsComponent>(rule).Cameras.Remove(id);
+        if (rule.Comp.Members.Remove(id, out var member) && member.ReconnectUntil == null)
+            ChangeRoster(rule.Comp, member.Team, -1);
+    }
+
     private void OnLateJoin(PlayerBeforeSpawnEvent args)
     {
-        if (args.Handled || ActiveMatch() is not { } match)
+        var rules = QueryActiveRules();
+        if (args.Handled || !rules.MoveNext(out var uid, out var match, out _, out _))
             return;
 
         args.Handled = true;
-        if (match.Members.ContainsKey(args.Player.UserId) || _spectators.IsWatching(args.Player.UserId))
-            return;
+        var id = args.Player.UserId;
+        if (match.Members.ContainsKey(id) || Comp<SpaceBlockSpectatorsComponent>(uid).Cameras.ContainsKey(id))
+        {
+            if (_mind.TryGetMind(id, out _))
+                return;
+
+            // With the lobby disabled, respawn goes directly from mind wipe to late join.
+            ResetPlayer((uid, match), id);
+        }
 
         // The lobby update can lag the destruction event by a tick.
         if (match.JoiningClosed || Gone(match.Red.Hub) || Gone(match.Blue.Hub))
