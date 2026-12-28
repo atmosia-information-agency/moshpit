@@ -66,8 +66,9 @@ policy and coordinate entity behavior through the systems that own it.
 
 For example, `SpaceBlockRuleComponent` keeps the roster, objectives and outcome. `SpaceBlockWrecksComponent`
 shares the rule entity's lifetime and keeps sector history and loot settings. A hub owns its stock and timer,
-a builder owns pending construction, and open-space exposure lasts one life. Replicate personal status only to
-the attached player. Team access and movement prediction still need shared player state.
+a builder owns pending construction, and a member keeps their edge guard setting across lives.
+Replicate personal status only to the attached player. Team access and movement prediction still need
+shared player state.
 
 Follow the useful part of [Goobstation's module design](https://github.com/Goob-Station/Goob-Station).
 Keep fork gameplay in downstream client, shared, and server code. Put contracts needed by both upstream and
@@ -103,28 +104,37 @@ another entity to end spectating. `MindRemovedMessage` cleans up the camera. The
 `Resources/Prototypes/_Moshpit/spectator.yml` has an eye and a mind container. It blocks ghost attempts
 locally so the mind keeps its own policy. Ordinary ghosts can warp and followers can break away on input.
 
-`SpaceBlockSpectatorsComponent` tracks pending and active views on the rule entity. On attachment,
-`SpaceBlockSpectatorSystem` keeps the ticker's ordinary ghost for a dedicated spectator. Place it once
-near a player or at the red hub if everyone is down. Use grid or map coordinates so the spectator can
-fly freely and choose whom to follow. After deaths and respawns each tick, give waiting team members a
-locked camera at their hub and eliminated members a free ghost. `SpaceBlockStatusSystem` publishes the
-same owner-only match information to bodies, locked cameras and ghosts.
+SS14's mind owns the current body, spectator camera or ghost. SpaceBlock stores team membership,
+the living body and the next respawn time. For a member without a body, `SpaceBlockSpectatorSystem`
+checks `OwnedEntity` so a temporary admin visit leaves the underlying view alone. Use a locked camera
+while the hub stands. After hub loss, reuse a valid ghost or spawn one for a connected player.
+This avoids a second registry of views that could go stale on disconnect or mind wipe.
 
-The admin `respawn` command wipes the player's mind. `SpaceBlockRuleSystem.OnJoinedLobby` clears their
-view and roster entry together, cancelling any team respawn and updating the balance bonus. Otherwise
-`OnLateJoin` can report a handled spawn while the client has no body or eye. A fresh Join uses normal
-team balancing. With the lobby disabled the rule handles a wiped mind on late join itself. Ordinary
+Dedicated spectators keep the ticker's ordinary ghost. Place it once near a player or at the red hub
+if everyone is down. Grid or map coordinates let the spectator fly freely and choose whom to follow.
+Refresh their match snapshot on attachment and hub changes. `SpaceBlockStatusSystem` publishes the same
+owner-only match information to bodies, locked cameras and ghosts.
+
+The admin `respawn` command wipes the player's mind. `SpaceBlockRuleSystem.OnJoinedLobby` removes the
+roster entry, cancelling any team respawn and updating the balance bonus. With the lobby disabled,
+`OnLateJoin` handles the wiped mind directly. Joining again uses normal team balancing. Ordinary
 reconnects keep the mind and team. `SpaceBlockTest.Observers.cs` exercises the console commands and
 checks that the gameplay viewport uses the new body's eye.
 
 ## SpaceBlock visibility
 
+`SpaceBlockRuleSystem.SpawnMember` links the first pocket's pinpointer to the opposing hub and turns it
+on. A moving platform carries the signal with it. Once the hub is gone, replacement devices start without
+a target. `Content.Server/Pinpointer/PinpointerSystem.cs` routes a missing or deleted target through the
+normal distance-change check so the visualizer receives `Unknown` and clears the old arrow. Check both
+the distance state and the client appearance when merging upstream changes.
+
 `Resources/ConfigPresets/Moshpit.toml` disables `accessibility.vacuum_overlay` on the server. Most Moshpit
 decks are open to space, so the vacuum shader washes out team colors throughout play. The preset leaves
 personal overlay intensity settings and the simulation of vacuum unchanged.
 
-`Resources/Maps/_Moshpit/spaceblock.yml` sets `RadarRangeLimit` on the map so distant bases and wrecks
-still require scouting. The optional networked component in `Content.Shared/Shuttles/Components` lets
+`Resources/Maps/_Moshpit/spaceblock.yml` sets `RadarRangeLimit` to keep radar local even while
+a pinpointer tracks a distant hub. The optional networked component in `Content.Shared/Shuttles/Components` lets
 `Content.Client/Shuttles/Systems/ShuttleSystem.Console.cs` measure 35 m to the nearest point of a
 nonempty tile. A long hull can enter range well before its center. Transform the sensor into grid axes,
 reject distant bounds and check occupied tiles in the search area so gaps and empty corners stay clear.
@@ -176,9 +186,9 @@ production at one unit per wreck regardless of cargo variety or how players divi
 
 The arena has no telecomms server. `spaceblock_radio.yml` gives the two starting headsets `TelecomExempt`
 so the stock radio system can deliver messages on the arena map without power. Each loadout equips one
-headset with a single team key. The key supplies the default `:h` channel and replaces the inherited Common
-key. Channel access follows the equipment through capture and key changes. `TeamHeadsetsWorkWithoutTelecomms`
-checks both directions of a 2v2 match through chat and the radio events delivered to wearers.
+headset with one key granting its team channel (the `:h` default) and Common (`;`) for both teams.
+Channel access follows the equipment through capture and key changes. `TeamHeadsetsWorkWithoutTelecomms`
+checks private and shared delivery in both directions of a 2v2 match.
 
 ## SpaceBlock movement in vacuum
 
@@ -192,14 +202,15 @@ bridge under a player and checks both the fragment and the gap.
 
 `SpaceBlockRuleSystem.SpawnMember` removes `TemperatureSpeedComponent` on each life. Players cool down
 on exposed decks, and setting the cold injury threshold to zero alone still lets cold slow them by 30%.
-Keep temperature simulation, heat damage, equipment modifiers and distance-based exposure damage active.
+Keep temperature simulation, heat damage and equipment modifiers active. Distance traveled in vacuum
+causes no injury. Drifting critical players can be rescued just like those on deck.
 `ColdDeckPreservesMovementSpeed` checks a chilled player with and without a duffel bag.
 
 ## Edge guard
 
 Add `EdgeGuardComponent` to a moving body to give it the guard and its toggle action. The component
 owns the enabled state, safe distance and popup cooldown. A zero distance requires continuous support.
-SpaceBlock supplies `SpaceBlockExposureComponent.SafeDistance` and remembers `EdgeGuardToggledEvent`
+SpaceBlock sets a 12 m landing range in `SpawnMember` and remembers `EdgeGuardToggledEvent`
 for the next life. Other modes can set their own range without adding SpaceBlock components.
 
 `EdgeGuardSystem` runs after the mover on both simulation hosts. At an unsupported step it uses the

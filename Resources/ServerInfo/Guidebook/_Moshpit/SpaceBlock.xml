@@ -6,13 +6,13 @@ Destroy the enemy hub and protect your own. Reopen this guide with [bold][keybin
 [bold]Click the hub[/bold] to buy materials and tools. Use lathes to make other equipment.
 
 <GuideImage Path="/Textures/_Moshpit/Guide/scan.png"/>
-Take the scanner out of your pocket and [bold]click and hold[/bold] with it to scan for wrecks.
+Take the scanner from your second pocket and [bold]click and hold[/bold] with it to scan for wrecks.
 
 <GuideImage Path="/Textures/_Moshpit/Guide/bridge.png"/>
 [bold]Click and hold[/bold] with metal rods while walking to build lattice. No need for individual clicks. Move between islands by bridging. Expect hostile guards.
 
 <GuideImage Path="/Textures/_Moshpit/Guide/raid.png"/>
-Find the enemy base and [bold]destroy their hub.[/bold] Afterwards, finish off the survivors or defend your hub for 2 minutes.
+Follow the pinpointer in your first pocket and [bold]destroy the enemy hub.[/bold] Afterwards, finish off the survivors or defend your hub for 2 minutes.
 
 [textlink="Read the field guide" link="SpaceBlockFieldGuide"/] for scanning, movement, resupply and salvage.
 </Document>

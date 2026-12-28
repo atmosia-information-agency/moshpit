@@ -7,9 +7,12 @@ using Content.Server.GameTicking;
 using Content.Server.Mind;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.GameTicking;
+using Content.Shared.Ghost.Components;
+using Content.Shared.Inventory;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition.Components;
+using Content.Shared.Pinpointer;
 using Content.Shared.Preferences;
 using Content.Shared.Station.Systems;
 using Content.Shared.Temperature.Components;
@@ -29,6 +32,8 @@ public sealed partial class SpaceBlockRuleSystem
     [Dependency] private SpaceBlockHubSystem _hubs = default!;
     [Dependency] private ISharedPlayerManager _players = default!;
     [Dependency] private SpaceBlockSpectatorSystem _spectators = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private SharedPinpointerSystem _pinpointers = default!;
     [Dependency] private MindSystem _mind = default!;
     [Dependency] private MovementSpeedModifierSystem _movementSpeed = default!;
     [Dependency] private StationSpawningSystem _spawning = default!;
@@ -130,33 +135,28 @@ public sealed partial class SpaceBlockRuleSystem
 
         // Admin respawn wipes the mind. Drop the whole previous life, including any pending respawn,
         // before the player can choose to join a team or observe. Reconnects with a mind skip the lobby.
-        foreach (var rule in GameTicker.GetActiveGameRules<SpaceBlockRuleComponent>())
-            ResetPlayer(rule, args.PlayerSession.UserId);
+        if (ActiveMatch() is { } match)
+            ResetPlayer(match, args.PlayerSession.UserId);
     }
 
-    private void ResetPlayer(Entity<SpaceBlockRuleComponent> rule, NetUserId id)
+    private void ResetPlayer(SpaceBlockRuleComponent match, NetUserId id)
     {
-        Comp<SpaceBlockSpectatorsComponent>(rule).Cameras.Remove(id);
-        if (rule.Comp.Members.Remove(id, out var member) && member.ReconnectUntil == null)
-            ChangeRoster(rule.Comp, member.Team, -1);
+        if (match.Members.Remove(id, out var member) && member.ReconnectUntil == null)
+            ChangeRoster(match, member.Team, -1);
     }
 
     private void OnLateJoin(PlayerBeforeSpawnEvent args)
     {
-        var rules = QueryActiveRules();
-        if (args.Handled || !rules.MoveNext(out var uid, out var match, out _, out _))
+        if (args.Handled || ActiveMatch() is not { } match)
             return;
 
         args.Handled = true;
         var id = args.Player.UserId;
-        if (match.Members.ContainsKey(id) || Comp<SpaceBlockSpectatorsComponent>(uid).Cameras.ContainsKey(id))
-        {
-            if (_mind.TryGetMind(id, out _))
-                return;
-
-            // With the lobby disabled, respawn goes directly from mind wipe to late join.
-            ResetPlayer((uid, match), id);
-        }
+        // With the lobby disabled, respawn goes directly from mind wipe to late join.
+        if (!_mind.TryGetMind(id, out _, out var mind))
+            ResetPlayer(match, id);
+        else if (match.Members.ContainsKey(id) || HasComp<GhostComponent>(mind.CurrentEntity))
+            return;
 
         // The lobby update can lag the destruction event by a tick.
         if (match.JoiningClosed || Gone(match.Red.Hub) || Gone(match.Blue.Hub))
@@ -196,15 +196,22 @@ public sealed partial class SpaceBlockRuleSystem
             temperature.ColdDamageThreshold = 0;
 
         _spawning.EquipStartingGear(mob, member.Team == SpaceBlockTeam.Red ? "SpaceBlockRedGear" : "SpaceBlockBlueGear");
+        if (_inventory.TryGetSlotEntity(mob, "pocket1", out var item) && TryComp<PinpointerComponent>(item, out var pin))
+        {
+            var enemy = member.Team == SpaceBlockTeam.Red ? match.Blue : match.Red;
+            if (!Gone(enemy.Hub))
+                _pinpointers.SetTarget((item.Value, pin), enemy.Hub);
+            _pinpointers.TogglePinpointer((item.Value, pin));
+        }
+
         member.Body = mob;
         member.RespawnAt = null;
-        EnsureComp<SpaceBlockExposureComponent>(mob);
         var status = EnsureComp<SpaceBlockPlayerComponent>(mob);
         status.Team = member.Team;
         AddComp(mob, new EdgeGuardComponent
         {
             Enabled = member.EdgeGuard,
-            SafeDistance = SpaceBlockExposureComponent.SafeDistance,
+            SafeDistance = 12f,
         });
         _factions.AddFaction(mob, TeamFaction(member.Team));
         _status.Refresh(match, mob);
@@ -223,12 +230,11 @@ public sealed partial class SpaceBlockRuleSystem
             member.EdgeGuard = args.Enabled;
     }
 
-    private void OnDeath(Entity<SpaceBlockRuleComponent> match, NetUserId id, SpaceBlockMember member)
+    private void OnDeath(SpaceBlockRuleComponent match, SpaceBlockMember member)
     {
         member.Body = null;
-        var home = match.Comp.Base(member.Team);
+        var home = match.Base(member.Team);
         if (!home.Lost)
-            member.RespawnAt = Timing.CurTime + match.Comp.RespawnDelay / Comp<SpaceBlockHubComponent>(home.Hub).Rate;
-        _spectators.Begin(match.Owner, id);
+            member.RespawnAt = Timing.CurTime + match.RespawnDelay / Comp<SpaceBlockHubComponent>(home.Hub).Rate;
     }
 }

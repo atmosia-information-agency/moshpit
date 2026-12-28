@@ -162,7 +162,7 @@ public sealed partial class SpaceBlockTest
             Assert.That(SComp<HTNComponent>(home.Sentry).Enabled, Is.True);
             var origin = SComp<TransformComponent>(home.Sentry).Coordinates;
             var wall = SEntMan.AllEntities<TransformComponent>().Single(e => e.Comp.ParentUid == home.Grid &&
-                e.Comp.LocalPosition == origin.Position + 7 * Vector2.UnitX && Prototype(e.Owner) == "WallSolid");
+                e.Comp.LocalPosition == origin.Position + 7 * Vector2.UnitX && Prototype(e.Owner) == "WallReinforced");
             SEntMan.DeleteEntity(wall.Owner);
             transform.SetCoordinates(Local.Body!.Value, origin.Offset(2 * Vector2.UnitX));
             carp = SSpawnAtPosition(hostile, origin.Offset(8 * Vector2.UnitX));
@@ -218,7 +218,7 @@ public sealed partial class SpaceBlockTest
                 var home = Match.Base(member.Team);
                 var enemy = member == Local ? raider : defender;
                 var fixtures = SEntMan.AllEntities<TransformComponent>().Where(e => e.Comp.ParentUid == home.Grid)
-                    .Where(e => Prototype(e.Owner) is "WallSolid" or "MoshpitSpaceBlockAirlockRed" or "MoshpitSpaceBlockAirlockBlue")
+                    .Where(e => Prototype(e.Owner) is "WallReinforced" or "MoshpitSpaceBlockAirlockRed" or "MoshpitSpaceBlockAirlockBlue")
                     .ToArray();
                 Assert.That(fixtures.Length, Is.EqualTo(56));
                 Assert.That(fixtures.Select(f => f.Comp.LocalPosition), Is.Unique);
@@ -228,7 +228,7 @@ public sealed partial class SpaceBlockTest
                     Assert.That(Math.Max(offset.X, offset.Y), Is.EqualTo(7));
                     if (Math.Min(offset.X, offset.Y) != 0)
                     {
-                        Assert.That(Prototype(fixture.Owner), Is.EqualTo("WallSolid"));
+                        Assert.That(Prototype(fixture.Owner), Is.EqualTo("WallReinforced"));
                         continue;
                     }
                     Assert.That(SComp<DoorComponent>(fixture.Owner).BumpOpen, Is.True);

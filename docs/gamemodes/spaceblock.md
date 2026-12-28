@@ -1,7 +1,7 @@
 # SpaceBlock
 
-Two teams start on small platforms in open space. Each knows where its own hub is. Find the enemy, build a
-base and bring home salvage to equip a raiding party. **Destroy the enemy hub to stop their respawns, then
+Two teams start on small platforms in open space. Every player has a pinpointer to the enemy hub.
+Build up your base and bring home salvage to equip a raiding party. **Destroy the enemy hub to stop their respawns, then
 eliminate the survivors or protect your own hub for two minutes.**
 
 SpaceBlock is the default [Moshpit](../../README.md) playtest. The current build covers a full match with
@@ -22,18 +22,17 @@ damage to your hub and any active countdown. The lobby will get a mode vote when
 
 1. The illustrated guide opens on your first SpaceBlock spawn on this installation. To reopen it, choose
    **SpaceBlock** in the Guidebook (default **Numpad 0**). Open **Field guide** for details.
-   You start with both hands free and a crowbar and directional scanner in your pockets on every life.
-   Use `:h` in chat to [talk to your team](#team-radio) through your headset.
+   Each life starts with both hands free. The pinpointer in your first pocket tracks the enemy hub.
+   Use `:h` in chat to [talk to your team](#team-radio) or `;` to reach both teams.
 2. Take the scanner from the second pocket. Outside combat mode, **hold left click and sweep slowly**.
    Each pulse checks a single line up to **90 m** long, skipping your grid and its bridges. Only you see the
-   first surface and distance. A miss rules out just that line. Black, grey, red or blue shuttle floors suggest
-   a base. Expect about two scanner ranges between hubs in a duel and three in 3v3. Scan again as you advance.
+   first surface and distance. A miss rules out just that line. Sweep for wrecks and landing spots on the
+   way to the enemy base.
 3. Buy rods at the hub and [bridge](#building-a-bridge) to a wreck. Each base has four wrecks within 58 m.
-   **Edge guard** starts on. Walk or sprint across a gap when your path reaches a tile within **6 m**.
+   **Edge guard** starts on. Walk or sprint across a gap when your path reaches a tile within **12 m**.
    Toggle the green shield off to risk a longer jump. The game remembers your choice until the end of the
-   round. Beyond 6 m, cold damage climbs rapidly and **18 m is lethal**. Landing on
-   lattice or a floor resets the distance. If stranded, use `/suicide` while your hub stands to respawn and
-   leave your gear behind. Once your hub falls, death eliminates you.
+   round. Drifting causes no damage, but a missed jump can leave you stranded. Use `/suicide` while your
+   hub stands to respawn and leave your gear behind. Once your hub falls, death eliminates you.
 4. Check the floor for free gear or buy a **loaded Mk 58 pistol for 15 steel** at the hub. Print spare
    magazines at the weapons lathe. Take gold from a nearby drydock to print a grappling gun or grenades.
    Wield a sledgehammer to break a hub. After the first hub falls, defend yours or hunt down the survivors.
@@ -44,7 +43,7 @@ damage to your hub and any active countdown. The lobby will get a mode vote when
 The [round rule](../../Resources/Prototypes/_Moshpit/spaceblock.yml) counts ready players once. Late joins
 do not change the layout or starting equipment. Each [platform](../../Resources/Maps/_Moshpit/spaceblock.yml) is 17 × 17.
 Distances below are measured at round start. Each starting pistol comes with a spare magazine.
-Direct attacks on your own hub are blocked. A solid wall surrounds the workshop. Walk into any of the four
+Direct attacks on your own hub are blocked. Reinforced walls surround the workshop. Walk into any of the four
 team airlocks to reach the one-tile walkway around the outside. The doors work without grid power and
 recognize teammates after respawns. Watch for raiders slipping through behind you.
 
@@ -194,14 +193,13 @@ unless a team is eliminated first. The server checks both hubs and both teams be
 A second hub lost on the expiry tick forces sudden death. An empty team loses as soon as its hub falls.
 
 **Candidate for stalled rounds.** After a grace period in sudden death, periodically reveal approximate survivor
-locations. If teams routinely fail to find each other before either hub falls, try progressively clearer hub
-signatures late in the match. Preserve the initial search.
+locations.
 
 ### Players, death and spectating
 
 - Balance teams at round start and assign late joiners to the smaller roster. Break ties randomly. The first
   hub loss closes both teams to new players. Reconnecting players keep their team and current body or camera.
-- Death or body destruction ends a life. A critical player on a tile can still be rescued, but cannot keep a team
+- Death or body destruction ends a life. A critical player can still be rescued, but cannot keep a team
   in the match alone after its hub falls. An otherwise healthy player who disconnects counts for another
   30 seconds. These same rules determine who counts at timeout. For a tie, add up the appraisal gun values
   of those survivors, including worn gear and carried items, to the nearest cent per person.
@@ -224,26 +222,11 @@ materials, lathes and spawn access. The starting platforms can move. Their origi
 indestructible. The starting production line is protected. The hub, sentry, perimeter walls, doors and
 player-built extensions can all be destroyed independently.
 
-Leave the enemy location unknown. Check GPS, navigation displays, map origins, station names, research server
-lists, radio messages and spectator views for accidental clues. A player should be able to infer a base's
-location by following a bridge or watching traffic. A known map center and perfectly mirrored spawns would
-let them calculate it immediately.
+### Enemy hub pinpointer
 
-### Grid visibility
-
-The server currently sends every client the starting grids. The engine's
-[grid initialization hook](../../RobustToolbox/Robust.Server/GameStates/PvsOverrideSystem.cs) forces the grid
-entity into every session's potentially visible set (PVS). Its [full state](../../RobustToolbox/Robust.Shared/GameObjects/Systems/SharedMapSystem.Grid.cs)
-includes all terrain chunks. A modified client can therefore locate a base outside the normal view.
-
-A first experiment could withhold grid roots until an authorized viewer approaches occupied tiles, then keep
-that grid visible to the session. Include a margin for fast shuttles, lag and prediction. A bridge connected
-to the base would reveal the whole grid. A discovered mobile base would remain trackable. Audit independent
-location updates from radar, explosions, camera targets and overlays. Keep the scanner's server-side raycast.
-
-Before hiding grids again, test stock-client re-entry, collision indexing and full terrain synchronization
-after a chunk disappears out of view. Check what two clients actually receive during join, resync, splits,
-death and reconnect. Chunk-level secrecy would also require filtering fixtures, navigation data and origins.
+Both teams know the bearing to the opposing hub from the start. The pinpointer starts on and tracks the
+hub as the platform moves. Its signal disappears when the hub falls. Devices issued on later respawns
+also show no signal. Use the directional scanner to look for other grids and plan a route.
 
 ### Vacuum, construction and travel
 
@@ -251,25 +234,19 @@ Players can live and talk in vacuum without breathing gear, food or pressure pro
 lattice are safe. Every grid has gravity, even a bridge section cut loose from a base. Low body temperature
 leaves your speed unchanged. Heavy gear can still slow you down.
 
-In open space you drift weightlessly. The HUD shows straight-line displacement from where you left the surface.
-Only moving farther from that point than you have already been adds damage. Waiting, turning back or circling
-within that radius costs nothing extra. Landing resets the distance but leaves injuries in place.
+You drift weightlessly in open space. Distance traveled causes no damage. Critically injured players
+can be rescued in space just as they can on deck.
 
 [Edge guard](../../Content.Moshpit.Shared/Movement/EdgeGuardSystem.cs) lets you walk or sprint off an edge
-when your projected path reaches flooring or lattice within 6 m of takeoff. Aim for the middle of the
+when your projected path reaches flooring or lattice within 12 m of takeoff. Aim for the middle of the
 landing. A moving target can change course while you drift. If the guard stops you, a reminder appears
 at most once every five seconds. Hold movement while building to advance as the next tile appears.
 The action shows a green shield while enabled and an orange jump arrow while disabled. You can still be
 pushed or thrown off the deck.
 
-[Cold damage](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockExposureSystem.cs) rises quadratically
-past 6 m, reaching 25 damage at 12 m. At 18 m, or whenever you go critical in open space, you die and lose
-the view from your drifting body. A player waiting to
-respawn sees their hub. An eliminated player can spectate freely.
-
 | Method | Use and trade-off |
 | --- | --- |
-| Throwing yourself into space | Cross short gaps. A bad launch can leave you drifting beyond the safe radius. |
+| Throwing yourself into space | Cross gaps without spending materials. A bad launch can leave you drifting past the target. |
 | Lattice | Cheap permanent routes to wrecks and outposts. Easy to cut and easy for enemies to follow. |
 | Plating | More expensive expansion that supports machinery, buildings and defenses. |
 | Grappling gun | Fast, reusable and discreet near anchor points. Limited reach in open space. |
@@ -309,8 +286,9 @@ scanner away. They reveal no team, crew or cargo.
 
 Each life starts with a [headset](../../Resources/Prototypes/_Moshpit/spaceblock_radio.yml) tuned to your team.
 Type `:h Found a clinic` in local chat to call your teammates anywhere in the arena, including in vacuum.
+Use `; Hello` to broadcast on Common to both teams.
 The headset works without a powered telecomms server, even after the hub falls. Its single key determines
-who can hear and transmit on that channel. An enemy wearing a captured headset can listen in and reply.
+which team channel you can hear and transmit on. An enemy wearing a captured headset can listen in and reply.
 Nearby players can still overhear you whispering into the microphone.
 
 **Candidates.** Team intercoms, scanner reports, distress beacons and jamming could give radios value even
@@ -470,7 +448,7 @@ counterattack. The two-minute rule begins only on hub destruction.
 | Hub proximity warning | 12 tiles |
 | Respawn delay | 8–12 seconds |
 
-Measure the time to find the enemy separately from the time to travel to known coordinates. Test throwing,
+Measure the time to reach the enemy hub from the opening spawn. Test throwing,
 grappling, the cost of laying a bridge and the difficulty of getting back with loot before fixing
 map dimensions. Watch for free scouting through spectator views, unanswerable opening rushes and bases that never
 need to send out expeditions.

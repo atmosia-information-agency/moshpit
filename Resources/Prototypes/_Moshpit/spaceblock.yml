@@ -20,7 +20,6 @@
     respawnDelay: 12
     lastStand: 120
     suddenDeath: 300
-  - type: SpaceBlockSpectators
   - type: SpaceBlockMusic
   - type: SpaceBlockWrecks
     restockInterval: 300
@@ -169,7 +168,7 @@
     shoes: ClothingShoesColorBlack
     head: ClothingHeadHatHardhatRed
     ears: MoshpitSpaceBlockRedHeadset
-    pocket1: Crowbar
+    pocket1: MoshpitSpaceBlockPinpointer
     pocket2: MoshpitSpaceBlockScanner
 
 - type: startingGear
@@ -179,8 +178,17 @@
     shoes: ClothingShoesColorBlack
     head: ClothingHeadHatHardhatBlue
     ears: MoshpitSpaceBlockBlueHeadset
-    pocket1: Crowbar
+    pocket1: MoshpitSpaceBlockPinpointer
     pocket2: MoshpitSpaceBlockScanner
+
+- type: entity
+  parent: PinpointerBase
+  id: MoshpitSpaceBlockPinpointer
+  name: enemy hub pinpointer
+  description: Tracks the opposing hub, even when the platform moves. The signal disappears when the hub falls.
+  components:
+  - type: Pinpointer
+    updateTargetName: true
 
 # At full size, 300 crowbar hits, 55 wielded sledgehammer hits or 600 standard pistol rounds.
 - type: damageModifierSet

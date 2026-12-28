@@ -41,7 +41,7 @@ public sealed partial class SpaceBlockTest
                 SEntMan.EnsureComponent<TestListenerComponent>(body);
                 var headset = SComp<WearingHeadsetComponent>(body).Headset;
                 var expected = member.Team == SpaceBlockTeam.Red ? "SpaceBlockRedTeam" : "SpaceBlockBlueTeam";
-                Assert.That(SComp<ActiveRadioComponent>(headset).Channels.Select(c => c.Id), Is.EquivalentTo(new[] { expected }));
+                Assert.That(SComp<ActiveRadioComponent>(headset).Channels.Select(c => c.Id), Is.EquivalentTo(new[] { expected, "Common" }));
             }
 
             foreach (var team in new[] { SpaceBlockTeam.Red, SpaceBlockTeam.Blue })
@@ -58,6 +58,13 @@ public sealed partial class SpaceBlockTest
                 {
                     var received = listener.Count(member.Body!.Value, e => e.RelayedEvent.MessageSource == sender);
                     Assert.That(received, Is.EqualTo(member.Team == team ? 1 : 0));
+                    listener.Clear(member.Body.Value);
+                }
+                chat.TrySendInGameICMessage(sender, "; Common check", InGameICChatType.Speak, hideChat: false);
+                foreach (var member in Match.Members.Values)
+                {
+                    var received = listener.GetEvents(member.Body!.Value, e => e.RelayedEvent.MessageSource == sender);
+                    Assert.That(received.Single().RelayedEvent.Channel.ID, Is.EqualTo("Common"));
                 }
             }
         });
@@ -71,6 +78,8 @@ public sealed partial class SpaceBlockTest
             var chat = Client.System<Content.Client.Chat.ChatSystem>();
             Assert.That(chat.TryProcessRadioMessage(player, ":h Radio check", out _, out var channel), Is.True);
             Assert.That(channel?.ID, Is.EqualTo(team == SpaceBlockTeam.Red ? "SpaceBlockRedTeam" : "SpaceBlockBlueTeam"));
+            Assert.That(chat.TryProcessRadioMessage(player, "; Common check", out _, out channel), Is.True);
+            Assert.That(channel?.ID, Is.EqualTo("Common"));
         });
     }
 }

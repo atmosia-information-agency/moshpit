@@ -142,14 +142,8 @@ public sealed partial class PinpointerSystem : SharedPinpointerSystem
         if (!pinpointer.IsActive)
             return;
 
-        var target = pinpointer.Target;
-        if (target == null || !Exists(target.Value))
-        {
-            SetDistance(ent, Distance.Unknown);
-            return;
-        }
-
-        var dirVec = CalculateDirection(ent, target.Value);
+        // A lost target must also clear the arrow shown by the appearance visualizer.
+        var dirVec = pinpointer.Target is { } target && Exists(target) ? CalculateDirection(ent, target) : null;
         var oldDist = pinpointer.DistanceToTarget;
         if (dirVec != null)
         {

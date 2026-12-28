@@ -19,7 +19,7 @@
   name: red team radio key
   components:
   - type: EncryptionKey
-    channels: [SpaceBlockRedTeam]
+    channels: [SpaceBlockRedTeam, Common]
     defaultChannel: SpaceBlockRedTeam
   - type: Sprite
     state: crypt_red
@@ -30,7 +30,7 @@
   name: blue team radio key
   components:
   - type: EncryptionKey
-    channels: [SpaceBlockBlueTeam]
+    channels: [SpaceBlockBlueTeam, Common]
     defaultChannel: SpaceBlockBlueTeam
   - type: Sprite
     state: crypt_blue
@@ -39,7 +39,7 @@
   abstract: true
   parent: ClothingHeadset
   id: MoshpitSpaceBlockHeadset
-  description: Use :h to talk to the team whose key is installed. Works without a telecomms server.
+  description: Use :h for the team whose key is installed or ; for both teams. Works without a telecomms server.
   components:
   - type: TelecomExempt
   - type: EncryptionKeyHolder

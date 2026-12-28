@@ -8,6 +8,7 @@ using Content.Moshpit.Server.Spectating;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.GameTicking;
 using Content.Server.Ghost;
+using Content.Server.Mind;
 using Content.Shared.CCVar;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
@@ -53,6 +54,9 @@ public sealed partial class SpaceBlockTest
             Assert.That(SComp<SpaceBlockStatusComponent>(ghost).Music, Is.EqualTo(Schedule.Current));
             Assert.That(SComp<TransformComponent>(ghost).ParentUid, Is.AnyOf(Match.Red.Grid, Match.Blue.Grid));
             Assert.That(Match.Members.ContainsKey(player.UserId), Is.False);
+            ticker.MakeJoinGame(player, EntityUid.Invalid);
+            Assert.That(player.AttachedEntity, Is.EqualTo(ghost));
+            Assert.That(Match.Members.ContainsKey(player.UserId), Is.False);
         });
 
         foreach (var session in teams)
@@ -89,6 +93,14 @@ public sealed partial class SpaceBlockTest
         {
             Assert.That(player.AttachedEntity, Is.EqualTo(ghost));
             Assert.That(SEntMan.Count<SpectatorCameraComponent>(), Is.Zero);
+            SEntMan.DeleteEntity(Match.Red.Hub);
+        });
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() =>
+        {
+            var status = CComp<SpaceBlockStatusComponent>(Client.AttachedEntity!.Value);
+            Assert.That(status.RedLost, Is.True);
+            Assert.That(status.Deadline, Is.Not.Null);
         });
     }
 
@@ -109,7 +121,7 @@ public sealed partial class SpaceBlockTest
             {
                 Assert.That(player.AttachedEntity, Is.Null);
                 Assert.That(Match.Members.ContainsKey(player.UserId), Is.False);
-                Assert.That(Spectators.Cameras.ContainsKey(player.UserId), Is.False);
+                Assert.That(Server.System<MindSystem>().GetMind(player.UserId), Is.Null);
                 Assert.That(Match.Red.Members + Match.Blue.Members, Is.EqualTo(1));
                 var station = SEntMan.AllEntities<StationJobsComponent>().Single().Owner;
                 console.ExecuteCommand(player, $"joingame Passenger {SEntMan.GetNetEntity(station)}");
@@ -124,7 +136,9 @@ public sealed partial class SpaceBlockTest
             Assert.That(player.AttachedEntity, Is.Not.Null);
             Assert.That(player.AttachedEntity, Is.EqualTo(Local.Body));
             spawned = SEntMan.GetNetEntity(Local.Body!.Value);
-            Assert.That(Spectators.Cameras.ContainsKey(player.UserId), Is.False);
+            var minds = Server.System<MindSystem>();
+            Assert.That(minds.TryGetMind(player.UserId, out _, out var mind), Is.True);
+            Assert.That(mind!.OwnedEntity, Is.EqualTo(Local.Body));
         });
         await Client.WaitAssertion(() =>
         {
@@ -147,6 +161,7 @@ public sealed partial class SpaceBlockTest
     [TestCase(false, true)]
     [TestCase(true, true)]
     [TestCase(false, false)]
+    [TestCase(true, false)]
     public async Task SpawnAfterMemberRespawn(bool waiting, bool lobby)
     {
         var ticker = Server.System<ServerGameTicker>();

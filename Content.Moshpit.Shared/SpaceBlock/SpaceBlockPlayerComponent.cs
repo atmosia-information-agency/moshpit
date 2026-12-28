@@ -1,5 +1,4 @@
 using System;
-using System.Numerics;
 using Robust.Shared.Analyzers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
@@ -34,18 +33,4 @@ public sealed partial class SpaceBlockStatusComponent : Component
     [AutoNetworkedField] public TimeSpan? Deadline;
     [AutoNetworkedField] public SpaceBlockMusic Music;
     [AutoNetworkedField] public TimeSpan? RespawnAt;
-}
-
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-public sealed partial class SpaceBlockExposureComponent : Component
-{
-    public const float SafeDistance = 6;
-
-    public override bool SendOnlyToOwner => true;
-
-    [AutoNetworkedField] public int OpenMeters;
-
-    // Per life, server only. Replicate the distance in whole metres for the HUD.
-    public Vector2? OpenOrigin;
-    public float FurthestDisplacement;
 }

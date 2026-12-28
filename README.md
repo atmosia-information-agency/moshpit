@@ -7,7 +7,7 @@ round-based games. Each server runs one match at a time. Roleplay is neither exp
 
 | Mode | Status | Objective |
 | --- | --- | --- |
-| [SpaceBlock](docs/gamemodes/spaceblock.md) | Default playtest | Find the other platform, destroy its hub and eliminate the survivors or hold your hub for two minutes. |
+| [SpaceBlock](docs/gamemodes/spaceblock.md) | Default playtest | Follow the pinpointer, destroy the enemy hub and eliminate the survivors or hold your hub for two minutes. |
 | [Button Race](docs/gamemodes/button-race.md) | Test mode | Race through Switchback and press the finish button before the 60-second timer expires. |
 
 Once Moshpit has several full game modes, players will choose one by vote in the lobby. Button Race is a

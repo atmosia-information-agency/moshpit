@@ -135,7 +135,7 @@ public sealed partial class EdgeGuardSystem : VirtualController
     private bool HasLanding(EntityUid uid, PhysicsComponent body, TransformComponent xform, Vector2 step,
         (TileRef Tile, float Distance) exit, float range)
     {
-        // Exposure measures map displacement. A jumper carries the launch grid's motion into space.
+        // A jumper carries the launch grid's motion into space.
         var motion = PhysicsSystem.GetMapLinearVelocity(uid, body, xform);
         var speed = motion.Length();
         if (speed < 0.01f)

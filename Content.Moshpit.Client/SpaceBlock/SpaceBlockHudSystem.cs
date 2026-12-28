@@ -98,8 +98,6 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
             team = Loc.GetString("spaceblock-integrity", ("team", team), ("percent", status.HomeIntegrity));
 
         var text = $"{team}\n{objective}";
-        if (TryComp<SpaceBlockExposureComponent>(_players.LocalEntity, out var exposure) && exposure.OpenMeters > 0)
-            text += "\n" + Loc.GetString("spaceblock-open-space", ("distance", exposure.OpenMeters));
         if (_label.Text == text)
             return;
 

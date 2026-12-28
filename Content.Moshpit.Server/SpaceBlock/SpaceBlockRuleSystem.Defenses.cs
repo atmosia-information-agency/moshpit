@@ -30,7 +30,7 @@ public sealed partial class SpaceBlockRuleSystem
             if (Math.Max(Math.Abs(x), Math.Abs(y)) != WallRadius)
                 continue;
             var position = new EntityCoordinates(home.Grid, home.HubPosition + new Vector2(x, y));
-            SpawnAtPosition(x == 0 || y == 0 ? airlock : "WallSolid", position);
+            SpawnAtPosition(x == 0 || y == 0 ? airlock : "WallReinforced", position);
         }
 
         home.Sentry = SpawnAtPosition("MoshpitSpaceBlockSentry",
