@@ -56,17 +56,18 @@ public sealed partial class SpaceBlockTest
                 Assert.That(radar.WorldRange, Is.EqualTo(35));
             }
 
-            var map = CComp<TransformComponent>(target).MapUid!.Value;
-            var center = Client.System<SharedMapSystem>().GetGridPosition(target);
-            bool Detected(Vector2 offset) => shuttles.CanDetectGrid(
-                shuttles.GetRadarRange(new EntityCoordinates(map, center + offset)), target);
-            Assert.That(Detected(new Vector2(35, 0)), Is.True);
-            Assert.That(Detected(new Vector2(25, 25)), Is.False);
-            Assert.That(Detected(new Vector2(24, 24)), Is.True);
+            // The deck spans [0, 17] on both axes. The center is outside the scanner's
+            // range even when the last 25 cm of the outermost tile are visible.
+            var transform = Client.System<SharedTransformSystem>();
+            MapCoordinates At(float x, float y) => transform.ToMapCoordinates(new EntityCoordinates(target, x, y));
+            var near = transform.ToCoordinates(own, At(51.75f, 8.5f));
+            Assert.That(shuttles.CanDetectGrid(shuttles.GetRadarRange(near), target, out var distance), Is.True);
+            Assert.That(distance, Is.EqualTo(34.75f).Within(0.001f));
+            Assert.That(shuttles.CanDetectGrid(new(At(52.1f, 8.5f), own, 35), target), Is.False);
+            Assert.That(shuttles.CanDetectGrid(new(At(42, 42), own, 35), target), Is.False);
+            Assert.That(shuttles.CanDetectGrid(new(At(41, 41), own, 35), target), Is.True);
 
-            // Move the sensor close to the target, ping, then return to the helm without pinging again.
-            var near = Client.System<SharedTransformSystem>().ToCoordinates(own,
-                new MapCoordinates(center, CComp<TransformComponent>(target).MapID));
+            // Ping from the edge, then return to the helm without pinging again.
             screen = new MapScreen();
             screen.SetShuttle(near);
             screen.Visible = true;
@@ -100,5 +101,63 @@ public sealed partial class SpaceBlockTest
             radar.UpdateState(new NavInterfaceState(256, CEntMan.GetNetCoordinates(helm), Angle.Zero, new()));
             Assert.That(radar.WorldRange, Is.EqualTo(256));
         });
+    }
+
+    [Test]
+    public async Task RadarTileGeometry()
+    {
+        EntityUid single = default, elbow = default;
+        await Server.WaitPost(() =>
+        {
+            var ticker = Server.System<ServerGameTicker>();
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            var map = SComp<TransformComponent>(Match.Red.Grid).MapID;
+            var maps = Server.System<SharedMapSystem>();
+            var transform = Server.System<SharedTransformSystem>();
+            var tile = new Tile(Server.ResolveDependency<ITileDefinitionManager>()["Lattice"].TileId);
+            var small = maps.CreateGridEntity(map);
+            single = small.Owner;
+            transform.SetWorldPosition(single, new Vector2(1024, 1024));
+            maps.SetTile(small, Vector2i.Zero, tile);
+            var corner = maps.CreateGridEntity(map);
+            elbow = corner.Owner;
+            transform.SetWorldPositionRotation(elbow, new Vector2(-1024, 1024), Angle.FromDegrees(37));
+            maps.SetTile(corner, Vector2i.Zero, tile);
+            for (var i = 1; i < 5; i++)
+            {
+                maps.SetTile(corner, new Vector2i(i, 0), tile);
+                maps.SetTile(corner, new Vector2i(0, i), tile);
+            }
+        });
+        await RunTicksSync(10);
+        await Client.WaitAssertion(() =>
+        {
+            var shuttles = Client.System<ShuttleSystem>();
+            var transform = Client.System<SharedTransformSystem>();
+            ShuttleSystem.RadarRange At(EntityUid grid, float x, float y) =>
+                new(transform.ToMapCoordinates(new EntityCoordinates(grid, x, y)), null, 35);
+            var small = ToClientUid(single);
+            Assert.That(shuttles.CanDraw(small), Is.True);
+            Assert.That(shuttles.CanDetectGrid(At(small, 36, 0.5f), small, out var distance), Is.True);
+            Assert.That(distance, Is.EqualTo(35));
+            Assert.That(shuttles.CanDetectGrid(At(small, -35, 0.5f), small), Is.True);
+            Assert.That(shuttles.CanDetectGrid(At(small, 36.01f, 0.5f), small), Is.False);
+
+            // The empty corner of the rotated L is inside the circle, but both arms are outside.
+            var corner = ToClientUid(elbow);
+            Assert.That(shuttles.CanDetectGrid(At(corner, 28, 28), corner), Is.False);
+            Assert.That(shuttles.CanDetectGrid(At(corner, 29, 25), corner, out distance), Is.True);
+            Assert.That(distance, Is.EqualTo(MathF.Sqrt(24 * 24 + 24 * 24)).Within(0.001f));
+        });
+        await Server.WaitPost(() => Server.System<Content.Server.Shuttles.Systems.ShuttleSystem>()
+            .AddIFFFlag(single, IFFFlags.Hide));
+        await RunTicksSync(10);
+        await Client.WaitAssertion(() => Assert.That(Client.System<ShuttleSystem>().CanDraw(ToClientUid(single)), Is.False));
+        await Server.WaitPost(() => SEntMan.RemoveComponent<RadarRangeLimitComponent>(
+            SComp<TransformComponent>(single).MapUid!.Value));
+        await RunTicksSync(10);
+        await Client.WaitAssertion(() => Assert.That(Client.System<ShuttleSystem>().CanDraw(ToClientUid(elbow)), Is.False));
     }
 }

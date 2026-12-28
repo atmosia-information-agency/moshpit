@@ -118,11 +118,17 @@ personal overlay intensity settings and the simulation of vacuum unchanged.
 
 `Resources/Maps/_Moshpit/spaceblock.yml` sets `RadarRangeLimit` on the map so distant bases and wrecks
 still require scouting. The optional networked component in `Content.Shared/Shuttles/Components` lets
-`Content.Client/Shuttles/Systems/ShuttleSystem.Console.cs` measure 35 m from the sensor to each other
-grid's physics center. `Content.Client/Shuttles/UI` uses the same origin for mass scanners and the
-navigation, docking and map tabs. Filter before drawing IFF edge labels and remove lost contacts from
-ping results as grids move. Keep the local grid visible and leave flight controls intact. This limits
-the displays only. The engine still replicates grid terrain to clients.
+`Content.Client/Shuttles/Systems/ShuttleSystem.Console.cs` measure 35 m to the nearest point of a
+nonempty tile. A long hull can enter range well before its center. Transform the sensor into grid axes,
+reject distant bounds and check occupied tiles in the search area so gaps and empty corners stay clear.
+`Content.Client/Shuttles/UI/ShuttleNavControl.xaml.cs` uses that distance on IFF labels while keeping
+coordinates centered. `Content.Shared/Shuttles/Systems/SharedShuttleSystem.cs` skips the minimum mass
+on range-limited maps so a single tile registers. Explicit IFF hiding still applies.
+
+`Content.Client/Shuttles/UI` uses the same origin for mass scanners and the navigation, docking and map
+tabs. Filter before drawing IFF edge labels and remove lost contacts from ping results as grids move.
+Keep the local grid visible and leave flight controls intact. This limits the displays only. The engine
+still replicates grid terrain to clients.
 
 ## Player chat
 

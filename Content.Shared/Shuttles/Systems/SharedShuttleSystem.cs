@@ -136,7 +136,9 @@ public abstract partial class SharedShuttleSystem : EntitySystem
         if (!Resolve(gridUid, ref physics))
             return true;
 
-        if (physics.BodyType != BodyType.Static && physics.Mass < (20f * TileDensityMultiplier)) // A grid of approx 20 tiles, to not draw tiny grids.
+        // Short-range radar detects even a single tile. Other maps retain the usual mass cutoff.
+        if (physics.BodyType != BodyType.Static && physics.Mass < 20f * TileDensityMultiplier &&
+            !HasComp<RadarRangeLimitComponent>(Transform(gridUid).MapUid))
         {
             return false;
         }

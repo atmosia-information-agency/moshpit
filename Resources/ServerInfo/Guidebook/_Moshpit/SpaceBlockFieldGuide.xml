@@ -19,7 +19,7 @@ Take the scanner from your second pocket. Outside combat mode, hold left click a
 
 Print a replacement at the tool lathe for two steel and one glass. Add one gold and one silver from a clinic or solar wreck to print the advanced scanner. Each pulse shows arcs all around you. Their width shows how much of the horizon each grid fills. Brighter arcs are closer. Aim at an arc for the surface and distance.
 
-Mass scanners and shuttle consoles only detect other grids whose centers are within 35 m.
+Mass scanners and shuttle consoles detect other grids when any part of a tile comes within 35 m. Even one lattice tile counts. Distance is measured to the nearest tile. Coordinates mark the grid center.
 
 ## Cross the gap
 Edge guard lets you cross a gap if your path reaches a floor or lattice within 6 m. Otherwise it stops you at the edge. Toggle the green shield off to risk a jump. The orange arrow means the guard is off. Your choice lasts through respawns.

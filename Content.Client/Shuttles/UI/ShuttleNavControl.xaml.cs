@@ -203,7 +203,7 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
             var gridBody = bodyQuery.GetComponent(gUid);
             EntManager.TryGetComponent<IFFComponent>(gUid, out var iff);
 
-            if (!_shuttles.CanDetectGrid(range, gUid) || !_shuttles.CanDraw(gUid, gridBody, iff))
+            if (!_shuttles.CanDetectGrid(range, gUid, out var tileDistance) || !_shuttles.CanDraw(gUid, gridBody, iff))
                 continue;
 
             var curGridToWorld = _transform.GetWorldMatrix(gUid);
@@ -222,11 +222,11 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
             {
                 var gridBounds = grid.Comp.LocalAABB;
 
-                // Display the coordinates of the center of the grid and its distance from the console.
+                // Keep coordinates centered even when the range label measures to the hull.
                 var gridCentre = Vector2.Transform(gridBody.LocalCenter, curGridToView);
                 var gridCenterMapPos = _transform.ToWorldPosition(new EntityCoordinates(gUid, gridBody.LocalCenter));
 
-                var gridDistance = (gridCenterMapPos - mapPos.Position).Length();
+                var gridDistance = tileDistance ?? (gridCenterMapPos - mapPos.Position).Length();
                 var labelText = Loc.GetString("shuttle-console-iff-label", ("name", labelName),
                     ("distance", $"{gridDistance:0.0}"));
                 var coordsText = $"({gridCenterMapPos.X:0.0}, {gridCenterMapPos.Y:0.0})";
