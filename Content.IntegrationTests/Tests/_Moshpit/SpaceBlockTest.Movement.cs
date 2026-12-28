@@ -10,6 +10,8 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Gravity;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
@@ -38,6 +40,55 @@ public sealed partial class SpaceBlockTest
                 Coordinates = CComp<TransformComponent>(Client.AttachedEntity!.Value).Coordinates,
             };
             Client.System<Robust.Client.GameObjects.InputSystem>().HandleInputCommand(Client.Session, key, message);
+        });
+    }
+
+    [Test]
+    public async Task PlayerBuiltGridHasGravity()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var maps = Server.System<SharedMapSystem>();
+        var transform = Server.System<SharedTransformSystem>();
+        NetEntity built = default;
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+        });
+        await RunUntilSynced();
+        await Server.WaitAssertion(() =>
+        {
+            var body = Local.Body!.Value;
+            var home = Match.Base(Local.Team).Grid;
+            var rods = SSpawnAtPosition("PartRodMetal", SComp<TransformComponent>(body).Coordinates);
+            Assert.That(Server.System<SharedHandsSystem>().TryPickup(body, rods), Is.True);
+
+            // Place lattice far enough from the walkway that the click cannot extend the home grid.
+            var space = transform.ToMapCoordinates(new EntityCoordinates(home, 19.5f, 8.5f));
+            transform.SetMapCoordinates(body, space);
+            Assert.That(Server.System<SharedGravitySystem>().IsWeightless(body), Is.True);
+            var existing = maps.GetAllGrids(space.MapId).Select(g => g.Owner).ToHashSet();
+            var click = transform.ToCoordinates(space).Offset(Vector2.UnitX);
+            Server.System<SharedInteractionSystem>().UserInteraction(body, click, null);
+            var grid = maps.GetAllGrids(space.MapId).Single(g => !existing.Contains(g.Owner));
+            built = SEntMan.GetNetEntity(grid.Owner);
+            var gravity = SComp<GravityComponent>(grid.Owner);
+            Assert.That(gravity.Inherent && gravity.Enabled, Is.True);
+
+            var center = maps.GridTileToLocal(grid.Owner, grid.Comp, Vector2i.Zero);
+            transform.SetMapCoordinates(body, transform.ToMapCoordinates(center));
+            Assert.That(SComp<TransformComponent>(body).GridUid, Is.EqualTo(grid.Owner));
+            Assert.That(Server.System<SharedGravitySystem>().IsWeightless(body), Is.False);
+        });
+        await RunUntilSynced();
+        await Client.WaitAssertion(() =>
+        {
+            var player = Client.AttachedEntity!.Value;
+            var grid = CEntMan.GetEntity(built);
+            Assert.That(CComp<TransformComponent>(player).GridUid, Is.EqualTo(grid));
+            Assert.That(CComp<GravityComponent>(grid).Enabled, Is.True);
+            Assert.That(Client.System<SharedGravitySystem>().IsWeightless(player), Is.False);
         });
     }
 
