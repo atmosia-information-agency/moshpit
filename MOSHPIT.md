@@ -109,6 +109,13 @@ Avoid requiring repeated clicks for routine actions across Moshpit modes. For co
 hold a control or select a quantity. Keep a single click precise and stop on release or item changes.
 For layered construction, one drag applies at most one layer to each tile it crosses.
 
+## NPC laser aim
+
+`Content.Server/NPC/Systems/NPCCombatSystem.Ranged.cs` checks the current battery or basic ammo prototype
+for `HitscanAmmoComponent` before leading a moving target. The SpaceBlock sentry uses the stock energy turret
+AI with instant red beams. Predicting projectile travel aimed those beams past moving players and outside
+the checked line of fire. Travelling projectiles retain the upstream lead calculation.
+
 ## SpaceBlock guidebook
 
 The SpaceBlock guide now uses the standard Guidebook so its close button stays in the title bar and both

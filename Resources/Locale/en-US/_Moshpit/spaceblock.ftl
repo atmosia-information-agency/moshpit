@@ -5,7 +5,6 @@ spaceblock-blue = Blue team
 spaceblock-observer = Spectating
 spaceblock-objective = Destroy the enemy hub
 spaceblock-open-space = Open space · { $distance } m · Damage past 6 m, lethal at 18 m
-spaceblock-protected = { $team } (protected)
 spaceblock-respawn = { $team } (respawn in { $time })
 spaceblock-out = { $team } (eliminated)
 spaceblock-red-lost = Red hub destroyed! Red can no longer respawn. Destroy the blue hub before time runs out to force sudden death.

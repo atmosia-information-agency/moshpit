@@ -28,7 +28,6 @@ using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
-using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Lathe;
@@ -1043,9 +1042,7 @@ public sealed partial class SpaceBlockTest : GameTest
             Assert.That(Match.Members, Has.Count.EqualTo(2));
             Assert.That(Enemy.Body, Is.EqualTo(body));
             Assert.That(SEntMan.HasComponent<RespiratorComponent>(body), Is.False);
-            Assert.That(Hit(body, Local.Body!.Value, 1), Is.False);
-            SEntMan.EventBus.RaiseLocalEvent(body, new AttackAttemptEvent(body));
-            Assert.That(Hit(body, Local.Body.Value, 1), Is.True);
+            Assert.That(Hit(body, Local.Body!.Value, 1), Is.True);
             SEntMan.DeleteEntity(Match.Base(Enemy.Team).Hub);
         });
         await Pair.RunTicksSync(5);

@@ -12,11 +12,8 @@ using Content.Shared.GameTicking.Components;
 using Content.Shared.GameTicking.Rules;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.Power;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Spawners.Components;
-using Content.Shared.Throwing;
-using Content.Shared.Weapons.Ranged.Events;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
@@ -45,11 +42,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         InitializeFabrication();
         SubscribeLocalEvent<LoadingMapsEvent>(OnLoadingMaps);
         SubscribeLocalEvent<SpaceBlockHubComponent, BeforeDamageChangedEvent>(OnHubHit);
-        SubscribeLocalEvent<SpaceBlockPlayerComponent, BeforeDamageChangedEvent>(OnPlayerHit);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, SuicideGhostEvent>(OnGiveUp, before: [typeof(SuicideSystem)]);
-        SubscribeLocalEvent<SpaceBlockPlayerComponent, AttackAttemptEvent>(OnAttack);
-        SubscribeLocalEvent<SpaceBlockPlayerComponent, SelfBeforeGunShotEvent>(OnShoot);
-        SubscribeLocalEvent<SpaceBlockPlayerComponent, ThrowEvent>(OnThrow);
     }
 
     private void OnLoadingMaps(LoadingMapsEvent args)
@@ -117,33 +110,13 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
             args.Cancelled = true;
     }
 
-    private void OnPlayerHit(Entity<SpaceBlockPlayerComponent> player, ref BeforeDamageChangedEvent args)
-    {
-        if (Timing.CurTime < player.Comp.ProtectionUntil && args.Damage.GetTotal() > 0)
-            args.Cancelled = true;
-    }
-
     private void OnGiveUp(Entity<SpaceBlockPlayerComponent> player, ref SuicideGhostEvent args)
     {
         // /suicide normally creates a free ghost before dealing damage. Our death handler owns the camera.
         if (player.Comp.Watching || GameTicker.RunLevel != GameRunLevel.InRound)
             return;
 
-        EndProtection(player);
         args.Handled = true;
-    }
-
-    private void OnAttack(Entity<SpaceBlockPlayerComponent> player, ref AttackAttemptEvent args) => EndProtection(player);
-    private void OnShoot(Entity<SpaceBlockPlayerComponent> player, ref SelfBeforeGunShotEvent args) => EndProtection(player);
-    private void OnThrow(Entity<SpaceBlockPlayerComponent> player, ref ThrowEvent args) => EndProtection(player);
-
-    private void EndProtection(Entity<SpaceBlockPlayerComponent> player)
-    {
-        if (player.Comp.ProtectionUntil <= Timing.CurTime)
-            return;
-
-        player.Comp.ProtectionUntil = TimeSpan.Zero;
-        Dirty(player);
     }
 
     private bool Gone(EntityUid uid) => TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid);
@@ -156,8 +129,6 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         // Resolve both sides from one snapshot. A second loss on the deadline tick takes priority over expiry.
         var changed = UpdateHubs(match);
         changed |= UpdateMusic(match);
-        DefendBase(match, SpaceBlockTeam.Red);
-        DefendBase(match, SpaceBlockTeam.Blue);
         Supply(match, match.Red, match.Blue);
         Supply(match, match.Blue, match.Red);
         var redAlive = 0;
@@ -208,6 +179,8 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         else
             return;
 
+        DisableSentry(match.Red);
+        DisableSentry(match.Blue);
         _roundEnd.EndRound();
     }
 
@@ -254,10 +227,10 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         if (redLost == match.Red.Lost && blueLost == match.Blue.Lost)
             return false;
 
-        if (redLost && !match.Red.Lost && !Gone(match.Red.Sentry))
-            _appearance.SetData(match.Red.Sentry, PowerDeviceVisuals.Powered, false);
-        if (blueLost && !match.Blue.Lost && !Gone(match.Blue.Sentry))
-            _appearance.SetData(match.Blue.Sentry, PowerDeviceVisuals.Powered, false);
+        if (redLost && !match.Red.Lost)
+            DisableSentry(match.Red);
+        if (blueLost && !match.Blue.Lost)
+            DisableSentry(match.Blue);
         match.Red.Lost = redLost;
         match.Blue.Lost = blueLost;
         var both = redLost && blueLost;

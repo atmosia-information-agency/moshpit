@@ -95,8 +95,6 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
             team = Loc.GetString("spaceblock-respawn", ("team", team), ("time", Remaining(respawn)));
         else if (status.Watching && status.Team != null)
             team = Loc.GetString("spaceblock-out", ("team", team));
-        else if (status.ProtectionUntil > _timing.CurTime)
-            team = Loc.GetString("spaceblock-protected", ("team", team));
 
         var homeLost = status.Team == SpaceBlockTeam.Red ? status.RedLost : status.BlueLost;
         if (!status.Watching && !homeLost && status.HomeIntegrity < 100)

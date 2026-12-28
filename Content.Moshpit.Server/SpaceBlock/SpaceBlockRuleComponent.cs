@@ -34,7 +34,6 @@ public sealed partial class SpaceBlockRuleComponent : Component
     [DataField(required: true)] public SpaceBlockLayout Small = default!;
     [DataField(required: true)] public SpaceBlockLayout Standard = default!;
     [DataField] public TimeSpan RespawnDelay = TimeSpan.FromSeconds(12);
-    [DataField] public TimeSpan SpawnProtection = TimeSpan.FromSeconds(3);
     [DataField] public TimeSpan ReconnectGrace = TimeSpan.FromSeconds(30);
     [DataField] public TimeSpan LastStand = TimeSpan.FromMinutes(2);
     [DataField] public TimeSpan SuddenDeath = TimeSpan.FromMinutes(5);
@@ -73,7 +72,6 @@ public sealed class SpaceBlockBase
     public EntityUid Grid;
     public EntityUid Hub;
     public EntityUid Sentry;
-    public TimeSpan NextScan;
     public bool Lost;
     public int Integrity = 100;
     // Connected team members, including those waiting for a respawn.

@@ -25,7 +25,6 @@ public sealed partial class SpaceBlockPlayerComponent : Component
     [AutoNetworkedField] public TimeSpan? Deadline;
     [AutoNetworkedField] public SpaceBlockMusic Music;
     [AutoNetworkedField] public TimeSpan? RespawnAt;
-    [AutoNetworkedField] public TimeSpan ProtectionUntil;
     [AutoNetworkedField] public bool Watching;
     [AutoNetworkedField] public bool EdgeGuard;
     [AutoNetworkedField] public int OpenMeters;

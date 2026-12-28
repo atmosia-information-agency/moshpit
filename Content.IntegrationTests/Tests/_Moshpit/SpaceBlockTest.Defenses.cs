@@ -5,6 +5,9 @@ using Content.Moshpit.Server.SpaceBlock;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Construction.Components;
 using Content.Server.GameTicking;
+using Content.Server.NPC.Components;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.Systems;
 using Content.Shared.CombatMode;
 using Content.Shared.Construction.Components;
 using Content.Shared.Damage.Components;
@@ -18,6 +21,7 @@ using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Physics.Systems;
 
 namespace Content.IntegrationTests.Tests.Moshpit;
 
@@ -113,6 +117,79 @@ public sealed partial class SpaceBlockTest
     }
 
     [Test]
+    public async Task SentryTracksMovingBoarder()
+    {
+        await StartDefenseRound();
+        await RunSeconds(0.5f);
+        await Server.WaitAssertion(() =>
+        {
+            var sentry = Match.Base(Local.Team).Sentry;
+            var origin = SComp<TransformComponent>(sentry).Coordinates;
+            var raider = Enemy.Body!.Value;
+            var transform = Server.System<SharedTransformSystem>();
+            transform.SetCoordinates(Local.Body!.Value, origin.Offset(-2 * Vector2.UnitX));
+            transform.SetCoordinates(raider, origin.Offset(5 * Vector2.UnitX));
+
+            // Fire in this frame, before movement friction or steering changes the target's velocity.
+            // Leading a 6 m/s target by 0.25 s would miss by 1.5 m.
+            Server.System<SharedPhysicsSystem>().SetLinearVelocity(raider, 6 * Vector2.UnitY);
+            var combat = SEntMan.EnsureComponent<NPCRangedCombatComponent>(sentry);
+            combat.Target = raider;
+            combat.ShootDelay = 0;
+            Server.System<NPCCombatSystem>().Update(1f / 60);
+            var damage = Server.System<DamageableSystem>().GetPositiveDamage(SEntity<DamageableComponent>(raider));
+            Assert.That(damage.DamageDict.ContainsKey("Heat"), Is.True, "Instant beams should hit a strafing target");
+        });
+    }
+
+    [TestCase("MobCarp")]
+    [TestCase("MoshpitWreckGuard")]
+    public async Task SentryFiresVisibleBeamThroughBreach(string hostile)
+    {
+        await StartDefenseRound();
+        var transform = Server.System<SharedTransformSystem>();
+        var hitscanEffects = 0;
+        void CountEffects(Entity<MetaDataComponent> entity)
+        {
+            if (entity.Comp.EntityPrototype?.ID == "HitscanEffect")
+                hitscanEffects++;
+        }
+        await Client.WaitPost(() => CEntMan.EntityInitialized += CountEffects);
+        EntityUid carp = default;
+        await Server.WaitAssertion(() =>
+        {
+            var home = Match.Base(Local.Team);
+            Assert.That(SComp<HTNComponent>(home.Sentry).Enabled, Is.True);
+            var origin = SComp<TransformComponent>(home.Sentry).Coordinates;
+            var wall = SEntMan.AllEntities<TransformComponent>().Single(e => e.Comp.ParentUid == home.Grid &&
+                e.Comp.LocalPosition == origin.Position + 7 * Vector2.UnitX && Prototype(e.Owner) == "WallSolid");
+            SEntMan.DeleteEntity(wall.Owner);
+            transform.SetCoordinates(Local.Body!.Value, origin.Offset(2 * Vector2.UnitX));
+            carp = SSpawnAtPosition(hostile, origin.Offset(8 * Vector2.UnitX));
+            // Hold the carp on the outer walkway while a friendly player stands in the line of fire.
+            Server.System<HTNSystem>().SetHTNEnabled((carp, SComp<HTNComponent>(carp)), false);
+        });
+        await RunSeconds(2);
+        await Client.WaitAssertion(() => Assert.That(hitscanEffects, Is.Zero, "Friendly player in the beam path"));
+        await Server.WaitAssertion(() =>
+        {
+            var defender = Local.Body!.Value;
+            var damage = Server.System<DamageableSystem>();
+            Assert.That(damage.GetPositiveDamage(SEntity<DamageableComponent>(defender)).Empty, Is.True);
+            Assert.That(damage.GetPositiveDamage(SEntity<DamageableComponent>(carp)).Empty, Is.True);
+            var origin = SComp<TransformComponent>(Match.Base(Local.Team).Sentry).Coordinates;
+            transform.SetCoordinates(defender, origin.Offset(-2 * Vector2.UnitX));
+        });
+        await RunSeconds(3);
+        await Client.WaitAssertion(() =>
+        {
+            CEntMan.EntityInitialized -= CountEffects;
+            Assert.That(hitscanEffects, Is.GreaterThanOrEqualTo(3), "Muzzle, beam and impact");
+        });
+        await Server.WaitAssertion(() => Assert.That(Server.System<MobStateSystem>().IsDead(carp), Is.True));
+    }
+
+    [Test]
     public async Task SpaceBlockDefense()
     {
         await Server.AddDummySession();
@@ -132,7 +209,6 @@ public sealed partial class SpaceBlockTest
             defender = Local.Body!.Value;
             grid = Match.Base(Local.Team).Grid;
             transform.SetCoordinates(defender, new EntityCoordinates(grid, 4.5f, 7.5f));
-            transform.SetCoordinates(raider, new EntityCoordinates(grid, 13.5f, 7.5f));
         });
         await RunSeconds(1);
         await Server.WaitAssertion(() =>
@@ -160,8 +236,8 @@ public sealed partial class SpaceBlockTest
                     Assert.That(doors.CanOpen(fixture.Owner, user: enemy), Is.False);
                 }
             }
-            Assert.That(Injuries(raider), Is.Zero, "Spawn protection");
             cover = SSpawnAtPosition("WallSolid", new EntityCoordinates(grid, 11.5f, 7.5f));
+            transform.SetCoordinates(raider, new EntityCoordinates(grid, 13.5f, 7.5f));
         });
         await RunSeconds(3);
         await Server.WaitAssertion(() =>
@@ -174,7 +250,7 @@ public sealed partial class SpaceBlockTest
         await RunSeconds(0.5f);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(Injuries(raider), Is.Zero, "Walkway");
+            Assert.That(Injuries(raider), Is.Zero, "Intact perimeter wall");
             var other = Match.Base(Enemy.Team);
             SEntMan.DeleteEntity(other.Hub);
             transform.SetCoordinates(defender, new EntityCoordinates(other.Grid, 13.5f, 7.5f));
@@ -184,6 +260,7 @@ public sealed partial class SpaceBlockTest
         {
             Assert.That(Match.Result, Is.Null);
             Assert.That(Match.Base(Enemy.Team).Lost, Is.True);
+            Assert.That(SComp<HTNComponent>(Match.Base(Enemy.Team).Sentry).Enabled, Is.False);
             Assert.That(Injuries(defender), Is.Zero, "Hub offline");
             Hit(Match.Base(Enemy.Team).Sentry, defender, 300);
             transform.SetCoordinates(raider, new EntityCoordinates(grid, 13.5f, 7.5f));

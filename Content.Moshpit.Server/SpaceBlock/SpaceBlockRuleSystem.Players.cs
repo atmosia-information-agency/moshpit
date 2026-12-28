@@ -153,7 +153,7 @@ public sealed partial class SpaceBlockRuleSystem
         status.EdgeGuard = member.EdgeGuard;
         var guard = _playerActions.AddAction(mob, EdgeGuardAction);
         _playerActions.SetToggled(guard, member.EdgeGuard);
-        status.ProtectionUntil = Timing.CurTime + match.SpawnProtection;
+        _factions.AddFaction(mob, TeamFaction(member.Team));
         UpdateStatus(match, mob);
 
         // Keep one mind per player across lives. The old body and its inventory stay in the world.

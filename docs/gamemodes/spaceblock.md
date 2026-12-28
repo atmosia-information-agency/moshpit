@@ -18,7 +18,7 @@ can play now. Later sections also cover planned features. **Playtest values** ar
 [Start a local match](../../README.md#run-a-local-match) or [host for launcher users](../playtesting.md).
 Ready up in the lobby. Two players can start a **1v1**.
 One player can explore the arena alone. Teams are assigned automatically. The HUD shows your team, objective,
-spawn protection, damage to your hub and any active countdown. The lobby will get a mode vote when there are several full modes.
+damage to your hub and any active countdown. The lobby will get a mode vote when there are several full modes.
 
 1. The illustrated guide opens on your first SpaceBlock spawn on this installation. To reopen it, choose
    **SpaceBlock** in the Guidebook (default **Numpad 0**). Open **Field guide** for details.
@@ -198,7 +198,7 @@ signatures late in the match. Preserve the initial search.
   30 seconds. These same rules determine who counts at timeout. For a tie, add up the appraisal gun values
   of those survivors, including worn gear and carried items, to the nearest cent per person.
 - While the hub lives, respawn players after [up to 12 seconds](#uneven-teams) at one of eight points near it. Losing a hub cancels
-  pending respawns. Protection lasts three seconds and ends early on a melee attack attempt, gunfire or a throw.
+  pending respawns. Players can take damage immediately on every spawn.
 - Respawn with basic clothing, team identification and minimal tools. Leave equipment on the body for recovery
   or theft. Teams manufacture replacement weapons. Cheap defensive weapons are available from the outset.
 - While waiting to respawn, view the friendly hub. Once your hub falls, eliminated players can fly freely,
@@ -248,7 +248,7 @@ You can still be pushed or thrown off the deck.
 
 [Cold damage](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockRuleSystem.OpenSpace.cs) rises quadratically
 past 6 m, reaching 25 damage at 12 m. At 18 m, or whenever you go critical in open space, you die and lose
-the view from your drifting body. Spawn protection cannot shield you from this damage. A player waiting to
+the view from your drifting body. A player waiting to
 respawn sees their hub. An eliminated player can spectate freely.
 
 | Method | Use and trade-off |
@@ -326,10 +326,10 @@ salvage tools, cargo handling, magnetic retrieval, wreck detection or improved a
 ### Attacking and defending
 
 Each hub has one [laser sentry](../../Resources/Prototypes/_Moshpit/spaceblock_defenses.yml) immediately
-south of it. It fires at the nearest visible enemy inside the wall ring, up to 10 m away. It ignores players
-under spawn protection and stops firing when its hub falls. An exposed raider can go down in under three
-seconds. Work from the walkway, use machinery as cover, or bring a partner to destroy the sentry (300 damage)
-before committing to the hub. Defenders can block their own sentry's line of fire.
+south of it. The standard energy turret AI targets enemy players and hostile creatures such as carp within
+10 m. It can fire through an open airlock or a breach, even at targets on the outer walkway. The sentry
+fires red laser beams at up to 3.5 shots per second, dealing 14 heat damage per hit. Walls, machinery and
+defenders can block the beam. Destroy the sentry (300 damage) or bring down its hub to stop it firing.
 
 Test these uninterrupted attack times before settling on hub health and resistances.
 

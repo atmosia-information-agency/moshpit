@@ -50,18 +50,12 @@ public sealed partial class SpaceBlockRuleSystem
         player.FurthestDisplacement = Math.Max(distance, previous);
         var damage = ExposureDamage(player.FurthestDisplacement) - ExposureDamage(previous);
         if (damage > 0)
-        {
-            EndProtection((body, player));
             _damage.TryChangeDamage(body, new DamageSpecifier(_prototypes.Index(Exposure), damage), ignoreResistances: true);
-        }
 
         // A drifting body must never provide a camera through crit. The normal death handler
         // transfers the mind off the body this tick, including after a hit from another player.
         if (_mobs.IsCritical(body) || distance >= LethalDistance && !_mobs.IsDead(body))
-        {
-            EndProtection((body, player));
             _lethalDamage.ApplyLethalDamage((body, Comp<DamageableComponent>(body)), Exposure);
-        }
     }
 
     private static FixedPoint2 ExposureDamage(float distance)

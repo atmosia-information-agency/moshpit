@@ -128,8 +128,7 @@ public sealed partial class WreckGuardSystem : EntitySystem
         foreach (var target in _factions.GetNearbyHostiles(uid, Sight))
         {
             if (!_mobs.IsAlive(target) ||
-                TryComp<SpaceBlockPlayerComponent>(target, out var player) &&
-                (player.Watching || player.ProtectionUntil > _timing.CurTime))
+                TryComp<SpaceBlockPlayerComponent>(target, out var player) && player.Watching)
                 continue;
 
             var other = Transform(target);

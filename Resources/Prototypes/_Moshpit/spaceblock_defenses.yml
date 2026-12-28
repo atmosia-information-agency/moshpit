@@ -49,6 +49,14 @@
     containers:
       board: [MoshpitSpaceBlockBoardBlue]
 
+- type: npcFaction
+  id: SpaceBlockRed
+  hostile: [SpaceBlockBlue]
+
+- type: npcFaction
+  id: SpaceBlockBlue
+  hostile: [SpaceBlockRed]
+
 - type: entity
   parent: RedLaser
   id: MoshpitSpaceBlockLaser
@@ -58,20 +66,18 @@
     collisionMask: [Opaque, BulletImpassable]
 
 - type: entity
-  parent: BaseStructure
+  parent: BaseWeaponTurretIndestructible
   id: MoshpitSpaceBlockSentry
   name: hub sentry
-  description: Tracks enemy boarders inside the perimeter. Destroy the sentry directly or knock out its hub to cut power.
+  description: Tracks enemy players and hostile creatures within ten metres. Destroy the sentry directly or knock out its hub to cut power.
   components:
-  - type: InteractionOutline
-  - type: Fixtures
-    fixtures:
-      fix1:
-        shape: !type:PhysShapeCircle
-          radius: 0.45
-        density: 60
-        mask: [MachineMask]
-        layer: [MachineLayer]
+  - type: SpaceBlockSentry
+  - type: HTN
+    rootTask:
+      task: EnergyTurretCompound
+  - type: NpcFactionMember
+    # Standard station threats. Team membership is set when the base spawns.
+    addHostileFactions: [SimpleHostile, Syndicate, Xeno, Zombie, Revolutionary, Dragon, AllHostile, Wizard, Xenoborg]
   - type: Sprite
     sprite: Objects/Weapons/Guns/Turrets/turrets.rsi
     drawdepth: Mobs
@@ -91,8 +97,14 @@
     maxAngle: 0
     angleIncrease: 0
     soundGunshot: /Audio/Weapons/Guns/Gunshots/laser.ogg
-  - type: BasicEntityAmmoProvider
+  - type: BatteryAmmoProvider
     proto: MoshpitSpaceBlockLaser
+    fireCost: 100
+  - type: Battery
+    maxCharge: 2000
+    startingCharge: 2000
+  - type: BatterySelfRecharger
+    autoRechargeRate: 400
   - type: Damageable
   - type: Injurable
     damageContainer: StructuralInorganic

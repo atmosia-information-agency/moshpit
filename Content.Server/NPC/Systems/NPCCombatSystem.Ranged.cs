@@ -2,10 +2,12 @@ using Content.Server.NPC.Components;
 using Content.Shared.CombatMode;
 using Content.Shared.Interaction;
 using Content.Shared.Physics;
+using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server.NPC.Systems;
 
@@ -20,7 +22,6 @@ public sealed partial class NPCCombatSystem
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
 
-    // TODO: Don't predict for hitscan
     private const float ShootSpeed = 20f;
 
     /// <summary>
@@ -118,7 +119,6 @@ public sealed partial class NPCCombatSystem
             var worldPos = _transform.GetWorldPosition(xform);
             var targetPos = _transform.GetWorldPosition(targetXform);
 
-            // We'll work out the projected spot of the target and shoot there instead of where they are.
             var distance = (targetPos - worldPos).Length();
             var oldInLos = comp.TargetInLOS;
 
@@ -158,8 +158,10 @@ public sealed partial class NPCCombatSystem
                 continue;
             }
 
-            var mapVelocity = targetBody.LinearVelocity;
-            var targetSpot = targetPos + mapVelocity * distance / ShootSpeed;
+            // Instant beams hit this tick. Leading the target would also aim past the checked line of sight.
+            var targetSpot = targetPos;
+            if (targetBody.LinearVelocity != default && !UsesHitscan(gun.Owner))
+                targetSpot += targetBody.LinearVelocity * distance / ShootSpeed;
 
             // If we have a max rotation speed then do that.
             var goalRotation = (targetSpot - worldPos).ToWorldAngle();
@@ -201,5 +203,14 @@ public sealed partial class NPCCombatSystem
 
             _gun.AttemptShoot(uid, gun, targetCordinates, comp.Target);
         }
+    }
+
+    private bool UsesHitscan(EntityUid gun)
+    {
+        if (TryComp<BatteryAmmoProviderComponent>(gun, out var battery))
+            return ProtoMan.Index(battery.Prototype).HasComp<HitscanAmmoComponent>(Factory);
+        if (TryComp<BasicEntityAmmoProviderComponent>(gun, out var basic))
+            return ProtoMan.Index(basic.Proto).HasComp<HitscanAmmoComponent>(Factory);
+        return false;
     }
 }

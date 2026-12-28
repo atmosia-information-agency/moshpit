@@ -18,7 +18,6 @@
     small: { minSeparation: 180, maxSeparation: 220, wreckDistance: 37, hubHealth: 1800, sledgehammers: 4, pistols: 2 }
     standard: { minSeparation: 230, maxSeparation: 265, wreckDistance: 48, hubHealth: 2400, sledgehammers: 7, pistols: 4 }
     respawnDelay: 12
-    spawnProtection: 3
     lastStand: 120
     suddenDeath: 300
     loot:
