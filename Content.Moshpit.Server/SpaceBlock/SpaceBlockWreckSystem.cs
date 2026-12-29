@@ -13,7 +13,6 @@ using Content.Shared.GameTicking.Components;
 using Content.Shared.GameTicking.Rules;
 using Content.Shared.Light.Components;
 using Content.Shared.Lock;
-using Content.Shared.Prying.Components;
 using Content.Shared.Stacks;
 using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.GameObjects;
@@ -233,9 +232,6 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
                 : SpawnAtPosition(item, position);
             if (plan.Surface.TryGetValue(cell, out var top))
                 objects[index++] = Snapshot(SpawnAtPosition(top, position), cell, out _);
-            // Jammed wreck doors need a prying tool. Keep their usual receiver and damage thresholds.
-            if (item == preset.InteriorDoor)
-                RemComp<PryUnpoweredComponent>(uid);
 
             // Salvagers have no station ID to unlock hazardous gas controls or lockers.
             if (HasComp<GasCanisterComponent>(uid))

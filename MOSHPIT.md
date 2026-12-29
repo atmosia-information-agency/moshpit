@@ -225,9 +225,9 @@ still use ordinary access checks, wiring and dismantling. Keep the final assembl
 AirlockShuttle graphs distinct from security plating changes.
 
 `SpaceBlockWreckSystem.PlaceWreck` directly spawns ordinary airlocks with their APC receivers intact.
-It removes `PryUnpoweredComponent` so salvagers need a tool to pry a closed wreck door. The standard
-crowbar interaction and destruction thresholds still apply. Rebuilding the door assigns team access
-through the normal construction events.
+It keeps `PryUnpoweredComponent` so salvagers can open an unpowered airlock by hand when they lack a
+crowbar. Normal door activation starts the slower pry. Power, bolts and welds still prevent hand prying.
+Rebuilding the door assigns team access through the normal construction events.
 
 ## SpaceBlock team radio
 

@@ -12,6 +12,7 @@ using Content.Shared.Doors.Components;
 using Content.Shared.EntityTable;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Lock;
+using Content.Shared.Prying.Components;
 using Content.Shared.Stacks;
 using Content.Shared.Storage.Components;
 using Robust.Shared.GameObjects;
@@ -76,7 +77,8 @@ public sealed class SpaceBlockWreckTest : GameTest
             Assert.That(defenders.Select(e => e.Comp.Home), Is.Unique);
             var doors = SEntMan.AllEntities<AirlockComponent>()
                 .Where(e => SComp<TransformComponent>(e.Owner).GridUid == flagship.Owner).ToArray();
-            Assert.That(doors.All(e => !e.Comp.Powered && SComp<DoorComponent>(e.Owner).CanPry), Is.True);
+            Assert.That(doors.All(e => !e.Comp.Powered && SComp<DoorComponent>(e.Owner).CanPry &&
+                SEntMan.HasComponent<PryUnpoweredComponent>(e.Owner)), Is.True);
             var sites = Enumerable.Range(0, 10000).Select(x => field.SiteFor(new Vector2i(x, 0))).ToArray();
             foreach (var kind in Enum.GetValues<WreckKind>())
             {

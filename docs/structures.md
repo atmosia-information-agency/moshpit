@@ -172,7 +172,8 @@ If no matching room fits, the generator places the item elsewhere. Items can sui
 [SpaceBlockWreckPlan](../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs) alternates each site's
 primary room with utility rooms. Keep the scanner target clear and reserve safe wall positions for
 bulky cargo before dealing loose equipment and guard posts around successive rooms. Treat doors as
-passable for connectivity checks. Wreck airlocks require a prying tool or a breach.
+passable for connectivity checks. Salvagers can pry unpowered wreck airlocks open by hand or use a
+crowbar to work faster.
 
 Keep individual bundle contents disjoint within each site's weighted table. The entity table excludes
 items already drawn. Keep bulky machines in single-item entries so they receive a wall position.

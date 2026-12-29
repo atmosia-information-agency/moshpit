@@ -403,7 +403,8 @@ up to 41 × 33 tiles across, starts halfway between the hubs. Follow the enemy p
 Both teams can board, fight for cover, strip the hull or tow it away.
 
 Look for breaches in the reinforced outer walls of larger wrecks. Exterior windows use reinforced glass.
-Interior windows can be ordinary or reinforced. Bring a crowbar for unpowered airlocks or break them down.
+Interior windows can be ordinary or reinforced. Click an unpowered airlock with an empty hand to pry it
+open in 15 seconds. A basic crowbar takes 1.5 seconds.
 Farther out, all seven types can appear, including signal boxes and checkpoints. Larger wrecks are more
 common near midfield.
 
