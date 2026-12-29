@@ -402,15 +402,24 @@ bearings away from the opposing hub. These compact wrecks fit in 13 × 13 tiles.
 armory wreck, starts directly halfway between the hubs. Follow the enemy pinpointer to intercept it.
 Both teams can board, fight for cover, strip the hull or tow it away.
 
-Every hull has a different arrangement of rooms, equipment, windows and breaches. Check several compartments
-for supplies. A row of damaged plating and lattice can mark a shortcut through the bulkheads. Farther out,
-all seven types can appear, including signal boxes and checkpoints. Look for larger wrecks near midfield.
+Look for breaches in the reinforced outer walls of larger wrecks. Exterior windows use reinforced glass.
+Interior windows can be ordinary or reinforced. Bring a crowbar for unpowered airlocks or break them down.
+Farther out, all seven types can appear, including signal boxes and checkpoints. Larger wrecks are more
+common near midfield.
 
-Each wreck carries its essential cargo plus [weighted salvage bundles](../../Resources/Prototypes/_Moshpit/spaceblock_loot.yml).
-A bundle can be one machine or several related items, such as a drydock's empty RCD with ammunition or a signal
-box's remote signaller, trigger and multitool. Compact wrecks have two bundles, 23 × 23 wrecks have four and
-the central armory has seven. Salvaged machinery can require power, fuel or setup. The
-[wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml) also give each wreck three rolls.
+Search the deck, crates and unlocked lockers. Each wreck carries essential cargo, everyday supplies and
+[weighted salvage bundles](../../Resources/Prototypes/_Moshpit/spaceblock_loot.yml). Supplies include
+spare parts, tools, food, clothing, first aid, toys and scrap. A bundle can be one machine or several
+related items, such as a drydock's empty RCD with ammunition or a signal box's remote signaller, trigger
+and multitool. Salvaged machinery can require power, fuel or setup.
+
+| Hull | Extra supplies | Bundles | Guards |
+| --- | ---: | ---: | --- |
+| Compact, 13 × 13 | 12 | 2 | 75% chance of one carp, or two at an armory |
+| Large, 23 × 23 | 30 | 4 | Three, or four at an armory. Half of large wrecks have a sharkminnow in place of one carp. |
+| Midpoint armory, 41 × 33 | 60 | 7 | Five carp and two sharkminnows |
+
+The [wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml) also give each wreck two independent rolls.
 
 - **Bonus item** – 25% chance of a rare find tied to the site, 3% chance of a jackpot, 72% chance of neither.
   A drydock can yield a mining drill, a clinic a combat medkit and an armory a loaded rifle. Any wreck can
@@ -419,22 +428,21 @@ the central armory has seven. Salvaged machinery can require power, fuel or setu
 - **Gas** – 50% chance of one full, unlocked 1,500 L canister with its valve closed. Check the label before
   opening it. Air, oxygen, nitrogen, water vapor, carbon dioxide, plasma, tritium, ammonia, nitrous oxide and
   frezon are equally likely.
-- **Guards** – 75% chance of space carp, including at clinics and armories.
 
-Matching starter wrecks share their bundles, bonus item, gas and guard rolls. Hulls and material quantities vary.
+Matching starter wrecks share supplies, bundles, bonus item, gas and guard rolls. Hulls and material quantities vary.
 An outer site's rolls persist when its sector unloads and reloads.
 
-| Site | Recognition and salvage | Carp when guarded |
-| --- | --- | ---: |
-| Split Keel drydock | Diamond plate, gold, plasteel, plasma, diamonds and engineering tools | 1 |
-| Lifeline trauma bay | White wards with green markings, silver, gold, medical supplies and durathread | 1 |
-| Breach Nine armory | Dark hull with red markings, uranium, armor, shotgun, shells and empty grenade launcher | 2 |
-| Daybreak solar relay | Blue markings, gold, silver, power cells and cable | 1 |
-| Long Haul freighter | Dark markings and cargo bays, steel, wood, plasteel and plasma | 1 |
-| Switchback signal box | Purple markings, wirecutters, flashlight, cable and a chance of signaling tools or crayons | 1 |
-| Deadbolt checkpoint | Orange markings, helmet, gauze, glass and a chance of security gear | 1 |
+| Site | Recognition and salvage |
+| --- | --- |
+| Split Keel drydock | Diamond plate, gold, plasteel, plasma, diamonds and engineering tools |
+| Lifeline trauma bay | White wards with green markings, silver, gold, medical supplies and durathread |
+| Breach Nine armory | Dark hull with red markings, uranium, armor, shotgun, shells and empty grenade launcher |
+| Daybreak solar relay | Blue markings, gold, silver, power cells and cable |
+| Long Haul freighter | Dark markings and cargo bays, steel, wood, plasteel and plasma |
+| Switchback signal box | Purple markings, wirecutters, flashlight, cable and a chance of signaling tools or crayons |
+| Deadbolt checkpoint | Orange markings, helmet, gauze, glass and a chance of security gear |
 
-Watch for space carp on approach. They can chase you across open gaps and swim back to their home grid.
+Guards start in separate compartments and can chase you across open gaps before swimming home.
 Use cover to break sight. You can strip, occupy or refit any wreck. Salvage brought home aboard a captured
 ship can include the guards.
 
@@ -502,7 +510,7 @@ in Moshpit's server, shared and client assemblies. Follow the [upstream change p
 | 3 | Assign teams, place platforms, survive vacuum, respawn and resolve hub losses. Scale initial supplies and hub durability by player count. |
 | 4 | In progress. Team steel, hub fabrication, standard handcrafting, drag construction and directional scans are playable. Physical lathes and shuttle construction are available. Team intercoms remain. |
 | 5 | Introduce team research, leadership, the tree UI and advanced equipment. |
-| 6 | Explore a procedural field of salvage sites guarded by space carp. Research disks remain. |
+| 6 | Explore a procedural field of salvage sites guarded by carp and sharkminnows. Research disks remain. |
 | 7 | Refine detection, defenses, population scaling, balance and performance under realistic load. |
 
 ### Reuse and verification

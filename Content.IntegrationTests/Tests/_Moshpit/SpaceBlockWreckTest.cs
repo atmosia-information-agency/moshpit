@@ -8,10 +8,12 @@ using Content.Moshpit.Server.Structures;
 using Content.Moshpit.Shared.Structures;
 using Content.Server.GameTicking;
 using Content.Shared.Atmos.Piping.Unary.Components;
+using Content.Shared.Doors.Components;
 using Content.Shared.EntityTable;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Lock;
 using Content.Shared.Stacks;
+using Content.Shared.Storage.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
@@ -34,7 +36,7 @@ public sealed class SpaceBlockWreckTest : GameTest
     private void AssertGuardCount(UnvisitedWreck site)
     {
         var guards = SEntMan.AllEntities<WreckGuardComponent>().Count(e => e.Comp.Home.EntityId == site.Grid);
-        Assert.That(guards, Is.EqualTo(site.Site.Guarded ? Sites.Wrecks[site.Site.Kind].Guards : 0));
+        Assert.That(guards, Is.EqualTo(site.Site.Guarded ? Sites.Wrecks[site.Site.Kind].GuardCount(site.Site.Size) : 0));
     }
 
     private async Task Start()
@@ -63,17 +65,26 @@ public sealed class SpaceBlockWreckTest : GameTest
             Assert.That(flagship.Comp.LocalAABB.Width, Is.GreaterThan(field.LargeWidth));
             var expected = Sites.Wrecks.Where(p => field.StarterGuarded(p.Key)).Sum(p => p.Key switch
             {
-                WreckKind.Armory => p.Value.Guards,
+                WreckKind.Armory => p.Value.GuardCount(WreckSize.Flagship),
                 WreckKind.SignalBox or WreckKind.Checkpoint => 0,
                 _ => 2 * p.Value.Guards,
             });
             Assert.That(SEntMan.AllEntities<WreckGuardComponent>().Count(), Is.EqualTo(expected));
+            var defenders = SEntMan.AllEntities<WreckGuardComponent>().Where(e => e.Comp.Home.EntityId == flagship.Owner).ToArray();
+            Assert.That(defenders, Has.Length.EqualTo(7));
+            Assert.That(defenders.Count(e => SComp<MetaDataComponent>(e.Owner).EntityPrototype?.ID == "MoshpitWreckShark"), Is.EqualTo(2));
+            Assert.That(defenders.Select(e => e.Comp.Home), Is.Unique);
+            var doors = SEntMan.AllEntities<AirlockComponent>()
+                .Where(e => SComp<TransformComponent>(e.Owner).GridUid == flagship.Owner).ToArray();
+            Assert.That(doors.All(e => !e.Comp.Powered && SComp<DoorComponent>(e.Owner).CanPry), Is.True);
             var sites = Enumerable.Range(0, 10000).Select(x => field.SiteFor(new Vector2i(x, 0))).ToArray();
             foreach (var kind in Enum.GetValues<WreckKind>())
             {
                 var group = sites.Where(site => site.Kind == kind).ToArray();
                 Assert.That(group.Length, Is.GreaterThan(1000));
-                Assert.That(group.Count(site => site.Guarded) / (double) group.Length, Is.InRange(0.65, 0.85));
+                Assert.That(group.Where(site => site.Size == WreckSize.Large).All(site => site.Guarded), Is.True);
+                var compact = group.Where(site => site.Size == WreckSize.Compact).ToArray();
+                Assert.That(compact.Count(site => site.Guarded) / (double) compact.Length, Is.InRange(0.65, 0.85));
             }
         });
     }
@@ -124,6 +135,14 @@ public sealed class SpaceBlockWreckTest : GameTest
                 Assert.That(first, Is.EquivalentTo(second), name);
             }
             var locks = Server.System<LockSystem>();
+            var lockers = SEntMan.AllEntities<EntityStorageComponent>()
+                .Where(e => SComp<MetaDataComponent>(e.Owner).EntityPrototype?.ID == "LockerSteel").ToArray();
+            Assert.That(lockers, Is.Not.Empty);
+            foreach (var locker in lockers)
+            {
+                Assert.That(locks.IsLocked(locker.Owner), Is.False);
+                Assert.That(locker.Comp.Contents.ContainedEntities, Has.Count.EqualTo(4));
+            }
             foreach (var can in SEntMan.AllEntities<GasCanisterComponent>())
                 Assert.That(locks.IsLocked(can.Owner), Is.False);
         });
@@ -265,6 +284,7 @@ public sealed class SpaceBlockWreckTest : GameTest
                 Assert.That(extras, Is.Unique, "Overlapping bundles break sampling without replacement");
                 Assert.That(profile.Rare, Is.Unique);
                 var items = profile.Cargo.Select(c => c.Item).Concat(extras).Concat(profile.Room.Fixtures)
+                    .Concat(profile.Supplies).Concat(Sites.Loot.Common)
                     .Concat(profile.Rare).Concat(Sites.Loot.Jackpots).Concat(Sites.Loot.Canisters);
                 Assert.That(items.Any(item => SProtoMan.Index(item).Components.ContainsKey("Jetpack")), Is.False);
                 var layouts = new HashSet<string>();
@@ -283,7 +303,12 @@ public sealed class SpaceBlockWreckTest : GameTest
                     Assert.That(cells.Count, Is.EqualTo(plan.Tiles.Count));
                     Assert.That(plan.Contents.All(item => cells.Contains(item.Cell)), Is.True);
                     Assert.That(plan.Contents.All(item => item.Cell != SpaceBlockWreckPlan.Center), Is.True);
-                    Assert.That(plan.Contents.Select(o => o.Cell), Is.Unique);
+                    Assert.That(plan.Contents.Select(o => o.Cell).Concat(plan.Guards.Select(g => g.Cell)), Is.Unique);
+                    Assert.That(plan.Guards.All(g => cells.Contains(g.Cell)), Is.True);
+                    Assert.That(plan.Packed.Count, Is.AtLeast(1));
+                    Assert.That(plan.Packed.Values.SelectMany(items => items), Is.Unique);
+                    Assert.That(plan.Packed.Keys.All(cell => plan.Contents.Any(o => o.Cell == cell &&
+                        SProtoMan.Index(o.Item).Components.ContainsKey("EntityStorage"))), Is.True);
                     Assert.That(profile.Cargo.All(cargo => plan.Contents.Any(o => o.Item == cargo.Item)), Is.True);
                     AssertConnected(cells, SpaceBlockWreckPlan.Center, $"Detached tiles in {kind} seed {seed}");
                 }
@@ -304,7 +329,27 @@ public sealed class SpaceBlockWreckTest : GameTest
                 var label = $"{preset.ID} seed {seed}";
                 Assert.That(plan.Rooms.Count, Is.GreaterThan(1), label);
                 Assert.That(plan.Entrances.Count, Is.EqualTo(preset.Entrances), label);
-                var open = plan.Tiles.Keys.Except(plan.Fixtures.Keys).ToHashSet();
+                var open = plan.Tiles.Keys.Where(cell => !plan.Fixtures.TryGetValue(cell, out var item) ||
+                    item == preset.InteriorDoor).ToHashSet();
+                var damaged = plan.Tiles.Values.Count(t => t.Id is "PlatingDamaged" or "FloorSteelDamaged" or "Lattice");
+                Assert.That(damaged, Is.LessThan(plan.Tiles.Count / 4), label);
+                var rooms = plan.Rooms.SelectMany(room => room).ToHashSet();
+                bool Outside(Vector2i cell) => !plan.Tiles.ContainsKey(cell);
+                bool Clear(Vector2i cell) => !plan.Fixtures.ContainsKey(cell) && !plan.Alcoves.Contains(cell) &&
+                    (rooms.Contains(cell) || Outside(cell));
+                foreach (var (cell, item) in plan.Fixtures)
+                {
+                    var exterior = Outside(cell - Vector2i.Up) || Outside(cell + Vector2i.Up) ||
+                        Outside(cell - Vector2i.Right) || Outside(cell + Vector2i.Right);
+                    if (exterior && preset.ExteriorWall != null)
+                        Assert.That(item, Is.Not.EqualTo(preset.Wall), label);
+                    if (exterior && preset.ReinforcedWindow != null)
+                        Assert.That(item, Is.Not.EqualTo(preset.Window), label);
+                    if (item != preset.Window && item != preset.ReinforcedWindow)
+                        continue;
+                    Assert.That(Clear(cell - Vector2i.Up) && Clear(cell + Vector2i.Up) ||
+                        Clear(cell - Vector2i.Right) && Clear(cell + Vector2i.Right), Is.True, $"Blind window {cell} on {label}");
+                }
                 AssertConnected(open, plan.Entrances[0], label);
             }
         });
@@ -360,11 +405,21 @@ public sealed class SpaceBlockWreckTest : GameTest
         var original = Vector2.Zero;
         UnvisitedWreck[] first = [];
         var originalLoot = new Dictionary<Vector2i, string?[]>();
-        string?[] Items(UnvisitedWreck wreck) => wreck.Objects.Select(o => SComp<MetaDataComponent>(o.Uid).EntityPrototype?.ID).ToArray();
+        string?[] Items(UnvisitedWreck wreck)
+        {
+            var items = new List<string?>();
+            foreach (var obj in wreck.Objects)
+            {
+                items.Add(SComp<MetaDataComponent>(obj.Uid).EntityPrototype?.ID);
+                if (SEntMan.TryGetComponent<EntityStorageComponent>(obj.Uid, out var store))
+                    items.AddRange(store.Contents.ContainedEntities.Select(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID));
+            }
+            return items.ToArray();
+        }
         await Server.WaitAssertion(() =>
         {
             original = transform.GetWorldPosition(Player);
-            first = Sites.Field.Loaded.Values.OrderByDescending(w => w.Site.Guarded ? Sites.Wrecks[w.Site.Kind].Guards : 0).ToArray();
+            first = Sites.Field.Loaded.Values.OrderByDescending(w => w.Site.Guarded ? w.Guards.Length : 0).ToArray();
             Assert.That(first.Length, Is.GreaterThanOrEqualTo(2));
             foreach (var wreck in first.Skip(1))
                 originalLoot.Add(wreck.Site.Sector, Items(wreck));
@@ -399,6 +454,7 @@ public sealed class SpaceBlockWreckTest : GameTest
                 var rebuilt = field.Loaded[wreck.Site.Sector];
                 Assert.That(rebuilt.Site, Is.EqualTo(wreck.Site));
                 Assert.That(rebuilt.Rotation, Is.EqualTo(wreck.Rotation));
+                Assert.That(rebuilt.Guards, Is.EqualTo(wreck.Guards));
                 Assert.That(Items(rebuilt), Is.EqualTo(originalLoot[wreck.Site.Sector]));
                 Assert.That(rebuilt.Objects.Select(o => (o.Cell, o.Count)), Is.EqualTo(wreck.Objects.Select(o => (o.Cell, o.Count))));
             }

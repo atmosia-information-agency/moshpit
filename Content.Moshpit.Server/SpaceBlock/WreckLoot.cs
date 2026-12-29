@@ -19,8 +19,16 @@ public sealed partial class WreckProfile
     [DataField(required: true)] public ProtoId<ContentTileDefinition> Stripe;
     [DataField(required: true)] public WreckCargo[] Cargo = [];
     [DataField(required: true)] public EntityTableSelector Extras = default!;
+    [DataField(required: true)] public EntProtoId[] Supplies = [];
     [DataField(required: true)] public EntProtoId[] Rare = [];
     [DataField] public int Guards = 1;
+
+    public int GuardCount(WreckSize size) => Guards + (size switch
+    {
+        WreckSize.Flagship => 5,
+        WreckSize.Large => 2,
+        _ => 0,
+    });
 }
 
 [DataDefinition]
@@ -34,6 +42,7 @@ public sealed partial class WreckCargo
 [DataDefinition]
 public sealed partial class WreckLoot
 {
+    [DataField(required: true)] public EntProtoId[] Common = [];
     [DataField(required: true)] public EntProtoId[] Jackpots = [];
     [DataField(required: true)] public EntProtoId[] Canisters = [];
 
@@ -49,6 +58,34 @@ public sealed partial class WreckLoot
             _ => (EntProtoId?) null,
         };
         return (bonus, canister);
+    }
+
+    // Deal site-specific supplies first. Top up from the shared pool without repeating cargo or bundles.
+    public EntProtoId[] RollSupplies(WreckProfile profile, int seed, int count, HashSet<EntProtoId> used)
+    {
+        var random = new Random(seed);
+        var items = new EntProtoId[count];
+        var next = 0;
+        void Draw(EntProtoId[] pool, int limit)
+        {
+            var deck = (EntProtoId[]) pool.Clone();
+            random.Shuffle(deck);
+            foreach (var item in deck)
+            {
+                if (!used.Add(item))
+                    continue;
+                items[next++] = item;
+                if (next == limit)
+                    break;
+            }
+        }
+
+        Draw(profile.Supplies, count / 4);
+        Draw(Common, count);
+        if (next < count)
+            throw new InvalidOperationException($"Too few distinct supplies for {profile.Name}.");
+        random.Shuffle(items);
+        return items;
     }
 
     public static IEnumerable<List<EntProtoId>> RollExtras(EntityTableSystem tables, WreckProfile profile, int seed, int caches)

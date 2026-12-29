@@ -17,8 +17,9 @@ namespace Content.IntegrationTests.Tests.Moshpit;
 
 public sealed class WreckGuardTest : GameTest
 {
-    [Test]
-    public async Task CrossesSpaceAndReturnsToMovingWreck()
+    [TestCase("MoshpitWreckGuard")]
+    [TestCase("MoshpitWreckShark")]
+    public async Task CrossesSpaceAndReturnsToMovingWreck(string prototype)
     {
         var maps = Server.System<SharedMapSystem>();
         var transform = Server.System<SharedTransformSystem>();
@@ -35,7 +36,7 @@ public sealed class WreckGuardTest : GameTest
             maps.SetTile(grid, Vector2i.Right, plating);
             home = new EntityCoordinates(grid.Owner, 0.5f, 0.5f);
             wall = SSpawnAtPosition("WallSolid", home.Offset(Vector2.UnitX));
-            guard = SSpawnAtPosition("MoshpitWreckGuard", home);
+            guard = SSpawnAtPosition(prototype, home);
             salvager = SSpawnAtPosition("MobHuman", new EntityCoordinates(map, 7.5f, 0.5f));
             SEntMan.RemoveComponent<RespiratorComponent>(salvager);
             SEntMan.RemoveComponent<BarotraumaComponent>(salvager);

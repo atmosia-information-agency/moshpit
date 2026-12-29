@@ -18,6 +18,9 @@ public sealed partial class StructurePrototype : IPrototype
     [DataField] public int Recess;
     [DataField] public EntProtoId Wall = "WallSolid";
     [DataField] public EntProtoId Window = "Window";
+    [DataField] public EntProtoId? ExteriorWall;
+    [DataField] public EntProtoId? ReinforcedWindow;
+    [DataField] public EntProtoId? InteriorDoor;
     [DataField] public ProtoId<ContentTileDefinition> Passage = "FloorSteel";
     [DataField(required: true)] public Compartment[] Rooms = [];
 }

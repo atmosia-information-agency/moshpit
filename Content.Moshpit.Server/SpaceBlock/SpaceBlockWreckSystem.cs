@@ -13,7 +13,9 @@ using Content.Shared.GameTicking.Components;
 using Content.Shared.GameTicking.Rules;
 using Content.Shared.Light.Components;
 using Content.Shared.Lock;
+using Content.Shared.Prying.Components;
 using Content.Shared.Stacks;
+using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
@@ -58,7 +60,6 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private MetaDataSystem _metadata = default!;
     [Dependency] private ITileDefinitionManager _tiles = default!;
-    private static readonly EntProtoId Guard = "MoshpitWreckGuard";
     private static readonly Vector2 WreckCenter = (Vector2) SpaceBlockWreckPlan.Center + new Vector2(0.5f);
 
     public void SetUp(SpaceBlockWrecksComponent sites, SpaceBlockLayout layout, Vector2 center, Vector2 offset)
@@ -150,7 +151,7 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
                 // and all visited sites in the world, without ever refilling their original sector.
                 // Activate guards in both cases so distant damage can't bypass them on return.
                 if (wreck.Site.Guarded)
-                    SpawnGuards(wreck.Grid, sites.Wrecks[wreck.Site.Kind]);
+                    SpawnGuards(wreck.Grid, wreck.Guards);
                 field.Visited.Add(sector);
                 field.Loaded.Remove(sector);
             }
@@ -164,10 +165,10 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
             ref nearby, includeMap: false);
         if (nearby.Count != 0)
             return;
-        var grid = PlaceWreck(sites, site.Kind, site.Position, site.Seed, site.Size, out var objects);
+        var grid = PlaceWreck(sites, site.Kind, site.Position, site.Seed, site.Size, out var objects, out var guards);
         var xform = Transform(grid);
         field.Loaded.Add(site.Sector, new UnvisitedWreck(grid, site, xform.LocalPosition, xform.LocalRotation,
-            grid.Comp.LastTileModifiedTick, objects));
+            grid.Comp.LastTileModifiedTick, objects, guards));
     }
 
     private bool Unchanged(UnvisitedWreck wreck)
@@ -198,16 +199,18 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
     {
         // Pair special finds across the two starts, independently of hull shape and ordinary supplies.
         var size = kind == WreckKind.Armory ? WreckSize.Flagship : WreckSize.Compact;
-        var grid = PlaceWreck(sites, kind, center, seed, size, out _, HashCode.Combine(sites.Field.Seed, kind, 1));
+        var grid = PlaceWreck(sites, kind, center, seed, size, out _, out var guards, HashCode.Combine(sites.Field.Seed, kind, 1));
         if (sites.Field.StarterGuarded(kind))
-            SpawnGuards(grid, sites.Wrecks[kind]);
+            SpawnGuards(grid, guards);
     }
 
     private Entity<MapGridComponent> PlaceWreck(SpaceBlockWrecksComponent sites, WreckKind kind, Vector2 center, int seed,
-        WreckSize size, out WreckObject[] objects, int? starterLootSeed = null)
+        WreckSize size, out WreckObject[] objects, out WreckGuardSpawn[] guards, int? starterLootSeed = null)
     {
         var profile = sites.Wrecks[kind];
-        var plan = new SpaceBlockWreckPlan(ProtoMan.Index(sites.Layouts[size]), size, profile, seed, sites.Loot, _tables, starterLootSeed);
+        var preset = ProtoMan.Index(sites.Layouts[size]);
+        var plan = new SpaceBlockWreckPlan(preset, size, profile, seed, sites.Loot, _tables, starterLootSeed);
+        guards = plan.Guards;
         var rotation = Angle.FromDegrees(90 * plan.QuarterTurns);
         var grid = _map.CreateGridEntity(_ticker.DefaultMap);
         _transform.SetWorldPositionRotation(grid, center - rotation.RotateVec(WreckCenter), rotation);
@@ -225,9 +228,21 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
         foreach (var (cell, item, count) in plan.Contents)
         {
             var uid = SpawnAtPosition(item, _map.GridTileToLocal(grid, grid.Comp, cell));
-            // Salvagers have no station ID to unlock hazardous gas controls.
+            // Jammed wreck doors need a prying tool. Keep their usual receiver and damage thresholds.
+            if (item == preset.InteriorDoor)
+                RemComp<PryUnpoweredComponent>(uid);
+
+            // Salvagers have no station ID to unlock hazardous gas controls or lockers.
             if (HasComp<GasCanisterComponent>(uid))
                 _locks.Unlock(uid, null);
+            if (plan.Packed.TryGetValue(cell, out var contents))
+            {
+                if (TryComp<LockComponent>(uid, out var locker))
+                    _locks.Unlock(uid, null, locker);
+                foreach (var supply in contents)
+                    SpawnInContainerOrDrop(supply, uid, SharedEntityStorageSystem.ContainerName);
+            }
+
             if (count > 1)
                 _stacks.SetCount((uid, null), count);
             TryComp<StackComponent>(uid, out var stack);
@@ -287,14 +302,13 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
             _stacks.SpawnAtPosition(1, material, _map.GridTileToLocal(grid, grid.Comp, cell));
     }
 
-    private void SpawnGuards(EntityUid grid, WreckProfile profile)
+    private void SpawnGuards(EntityUid grid, WreckGuardSpawn[] guards)
     {
-        for (var i = 0; i < profile.Guards; i++)
+        var hull = Comp<MapGridComponent>(grid);
+        foreach (var (tile, mob) in guards)
         {
-            var tile = SpaceBlockWreckPlan.Center + Vector2i.Right * i;
-            var hull = Comp<MapGridComponent>(grid);
             if (!_map.GetTileRef(grid, hull, tile).Tile.IsEmpty)
-                SpawnAtPosition(Guard, _map.GridTileToLocal(grid, hull, tile));
+                SpawnAtPosition(mob, _map.GridTileToLocal(grid, hull, tile));
         }
     }
 }

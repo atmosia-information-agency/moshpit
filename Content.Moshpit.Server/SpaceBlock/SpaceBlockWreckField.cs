@@ -37,14 +37,15 @@ public sealed class SpaceBlockWreckField
     }
 
     public readonly record struct UnvisitedWreck(EntityUid Grid, WreckSite Site, Vector2 Origin, Angle Rotation,
-        GameTick LastChange, WreckObject[] Objects);
+        GameTick LastChange, WreckObject[] Objects, WreckGuardSpawn[] Guards);
 
     public readonly record struct WreckObject(EntityUid Uid, Vector2i Cell, int Count);
 
     private static readonly WreckKind[] Kinds = Enum.GetValues<WreckKind>();
 
     // Matching starter wrecks share the same roll even though their layouts differ.
-    public bool StarterGuarded(WreckKind kind) => new Random(HashCode.Combine(Seed, kind)).NextSingle() < GuardChance;
+    public bool StarterGuarded(WreckKind kind) =>
+        kind == WreckKind.Armory || new Random(HashCode.Combine(Seed, kind)).NextSingle() < GuardChance;
 
     public WreckSite SiteFor(Vector2i sector)
     {
@@ -59,7 +60,7 @@ public sealed class SpaceBlockWreckField
         var inset = width / 2 + 3;
         var position = origin + new Vector2(random.Next(inset, SectorSize - inset), random.Next(inset, SectorSize - inset));
         return new WreckSite(sector, position, Kinds[random.Next(Kinds.Length)], random.Next(),
-            random.NextSingle() < GuardChance, large ? WreckSize.Large : WreckSize.Compact, width);
+            large || random.NextSingle() < GuardChance, large ? WreckSize.Large : WreckSize.Compact, width);
     }
 
     public void Survey()

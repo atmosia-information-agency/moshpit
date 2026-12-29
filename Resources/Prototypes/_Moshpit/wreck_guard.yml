@@ -6,8 +6,8 @@
       operator: !type:WreckGuardOperator
 
 - type: entity
-  parent: MobCarp
-  id: MoshpitWreckGuard
+  abstract: true
+  id: BaseMoshpitWreckGuard
   components:
   - type: WreckGuard
   - type: HTN
@@ -22,6 +22,11 @@
     # Air friction is 0.2 by default. Brake within half a tile after cutting thrust.
     baseWeightlessFriction: 40
     minimumFrictionSpeed: 0
+
+- type: entity
+  parent: [BaseMoshpitWreckGuard, MobCarp]
+  id: MoshpitWreckGuard
+  components:
   - type: MobThresholds
     thresholds:
       0: Alive
@@ -30,3 +35,17 @@
     damage:
       types:
         Slash: 7
+
+- type: entity
+  parent: [BaseMoshpitWreckGuard, MobShark]
+  id: MoshpitWreckShark
+  components:
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      60: Dead
+  - type: MeleeWeapon
+    damage:
+      types:
+        Slash: 9
+        Bloodloss: 2

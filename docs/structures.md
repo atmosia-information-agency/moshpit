@@ -16,7 +16,10 @@ The preview uses the layout's own rooms. SpaceBlock adds its themed rooms, guard
    for two minimum spans and a one-tile wall. A room can exceed the preferred maximum if it cannot split.
 2. Supply each room's floor and fixture pool. `islands` supplies props for rows in the middle of larger
    rooms. These leave a walkable ring. `recess` allows outside walls to step back. Keep `impacts` at zero
-   for intact buildings or increase it to breach walls and damage the deck.
+   for intact buildings or increase it to breach walls and scatter damage across the deck.
+   `exteriorWall` replaces exposed walls, including recessed sections. `reinforcedWindow` applies to
+   exterior windows and half the interior windows. Windows require clear space on opposite sides after
+   furnishing. `interiorDoor` fits a door in some surviving internal openings. Entrances stay open.
 3. Call `StructureGenerator.Generate(preset, seed)` on the server. It returns a disposable plan with tile
    offsets relative to the center, fixtures, room interiors, entrances and furniture positions. The same
    preset and seed reproduce the layout. Fixture prototypes run their own normal initialization on spawn.
@@ -35,10 +38,21 @@ Check local tile and entity IDs, particularly machinery and furniture, before en
 ## SpaceBlock policy
 
 [SpaceBlockWreckPlan](../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs) alternates each site's
-primary room with utility rooms. The plan reserves the guard landing and distributes equipment bundles across
-bays before cycling back through them. Keep individual bundle contents disjoint within each site's weighted
-table. The entity table excludes items already drawn. Keep bulky machines in single-item entries so they
-receive a wall position. Only guaranteed cargo should include renewing materials.
+primary room with utility rooms. Keep the scanner target clear and reserve safe wall positions for
+bulky cargo before dealing loose equipment and guard posts around successive rooms. Treat doors as
+passable for connectivity checks. Wreck airlocks require a prying tool or a breach.
+
+Keep individual bundle contents disjoint within each site's weighted table. The entity table excludes
+items already drawn. Keep bulky machines in single-item entries so they receive a wall position.
+Only guaranteed cargo should include renewing materials.
+
+The extra supply draw uses a shared pool and a shorter list for each profile. The selection draws on the
+[base salvage tables](../Resources/Prototypes/Entities/Markers/Spawners/Random/Salvage/tables_loot.yml),
+including emergency supplies seen in [Goob](https://github.com/Goob-Station/Goob-Station/blob/ba5f781d76b/Resources/Prototypes/Entities/Markers/Spawners/Random/Salvage/tables_loot.yml)
+and crayons seen in [Monolith](https://github.com/Monolith-Station/Monolith/blob/b6d3a1ad4b9/Resources/Prototypes/Entities/Markers/Spawners/Random/Salvage/tables_loot.yml).
+Use local item IDs and fixed fills so unvisited sectors can regenerate the same loot. Each group of six
+supplies puts four items in a locker or crate and two on the deck. If no safe storage position remains,
+the rest go on the deck. The rare, jackpot and gas rolls are independent of this draw.
 
 The game rule's `SpaceBlockWrecksComponent` owns sector state and layout selections. The grid's
 `SpaceBlockWreckResourcesComponent` tracks renewable piles after placement. Geometry and actual items

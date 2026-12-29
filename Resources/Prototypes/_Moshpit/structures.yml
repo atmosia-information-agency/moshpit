@@ -31,11 +31,13 @@
   minRoom: 3
   maxRoom: 7
   wall: WallSolidRust
+  reinforcedWindow: ReinforcedWindow
+  interiorDoor: Airlock
   impacts: 3
   recess: 1
   entrances: 4
   rooms: &utility
-  - floor: FloorSteelDamaged
+  - floor: FloorSteel
     fixtures: [ScrapAirlock1, Girder, ScrapIntercom]
     islands: [Girder, Table]
   - floor: FloorMetalDiamond
@@ -51,6 +53,9 @@
   minRoom: 4
   maxRoom: 9
   wall: WallSolidRust
+  reinforcedWindow: ReinforcedWindow
+  interiorDoor: Airlock
+  exteriorWall: WallReinforced
   impacts: 6
   recess: 1
   entrances: 5
@@ -62,6 +67,9 @@
   minRoom: 5
   maxRoom: 10
   wall: WallSolidRust
+  reinforcedWindow: ReinforcedWindow
+  interiorDoor: Airlock
+  exteriorWall: WallReinforced
   impacts: 11
   recess: 2
   entrances: 8

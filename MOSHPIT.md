@@ -224,6 +224,11 @@ access shown on examination. Otherwise a salvaged board could still show the ene
 still use ordinary access checks, wiring and dismantling. Keep the final assembly steps in the Airlock and
 AirlockShuttle graphs distinct from security plating changes.
 
+`SpaceBlockWreckSystem.PlaceWreck` directly spawns ordinary airlocks with their APC receivers intact.
+It removes `PryUnpoweredComponent` so salvagers need a tool to pry a closed wreck door. The standard
+crowbar interaction and destruction thresholds still apply. Rebuilding the door assigns team access
+through the normal construction events.
+
 ## SpaceBlock team radio
 
 The arena has no telecomms server. `spaceblock_radio.yml` gives the two starting headsets `TelecomExempt`
