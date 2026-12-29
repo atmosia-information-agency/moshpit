@@ -488,3 +488,11 @@ It clips fast rounds before the next discrete contact, leaving hit processing in
 system. `RequireProjectileTargetSystem.ShouldPassThrough` keeps untargeted prone bodies and similar blockers
 consistent between sweeps and contacts. Stock builds retain discrete collision. When updating Robust,
 recheck predicted spawn cleanup, event ordering, fixture filters and the sweep helper's availability.
+
+## Hand switching
+
+`SharedHandsSystem` derives the active hand bit from the registered network fields. Server `HandsSystem`
+compares the entire modified mask with that bit so an isolated switch avoids copying and sending hand
+lists and displacement data. Robust already includes unclassified changes in the mask. Keep full states
+for those changes and for new hands. `HandsComponentActiveHandDeltaState.CreateNewFullState` uses the incoming
+hand ID when reconstructing a snapshot so replay and in-place updates agree.

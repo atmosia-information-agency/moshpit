@@ -33,7 +33,7 @@ public abstract partial class SharedHandsSystem
     public event Action<Entity<HandsComponent>, string, HandLocation>? OnPlayerAddHand;
     public event Action<Entity<HandsComponent>, string>? OnPlayerRemoveHand;
     protected event Action<Entity<HandsComponent>?>? OnHandSetActive;
-    protected byte ActiveHandIdIndex;
+    protected ulong ActiveHandIdMask { get; private set; }
 
     public override void Initialize()
     {
@@ -60,7 +60,8 @@ public abstract partial class SharedHandsSystem
             nameof(HandsComponent.RightHandDisplacement),
             nameof(HandsComponent.CanBeStripped));
 
-        ActiveHandIdIndex = 0; // Corresponds to HandsComponentActiveHandDeltaState
+        var fields = Factory.GetRegistration<HandsComponent>().NetworkedFieldLookup;
+        ActiveHandIdMask = 1UL << fields[nameof(HandsComponent.ActiveHandId)];
     }
 
     public override void Shutdown()

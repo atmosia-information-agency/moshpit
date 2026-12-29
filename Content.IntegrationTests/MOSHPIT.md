@@ -26,3 +26,5 @@ deletions for simultaneous events.
 
 `Tests/_Moshpit/BulletPredictionTest.cs` drives client shooting requests through replay, acceptance and
 rejection. It also checks close impacts and Monolith's fast projectile sweep through a prone bystander.
+`Tests/_Moshpit/HandDeltaTest.cs` checks when the server can send an active hand delta and verifies both
+ways of applying that delta to a full snapshot.
