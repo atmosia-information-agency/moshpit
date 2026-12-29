@@ -190,8 +190,13 @@ For layered construction, one drag applies at most one layer to each tile it cro
 ## SpaceBlock layout
 
 `Resources/Prototypes/_Moshpit/spaceblock.yml` sets hub separation to 80% of the original ranges
-for all three player counts. Keep the four local wreck positions per team and the shared armory.
-The armory is a guaranteed flagship at the midpoint. `SpaceBlockWreckField` rolls one candidate per
+for all three player counts. `SpaceBlockRuleSystem.RollHubPlacement` keeps the original random bearing
+in 15% of rounds. In the other 85%, pick one of four cardinal directions and mirror whole-tile offsets
+around the armory's center tile. Each hub sits at most two tiles off the bridge line so crews can build
+straight across both gaps. Account for that lateral offset when bounding the hub-to-hub distance.
+
+Keep the four local wreck positions per team and the shared armory. The armory is a guaranteed
+flagship at the midpoint. `SpaceBlockWreckField` rolls one candidate per
 33 m sector and favours larger wrecks near that midpoint. The rule reads hull sizes from the
 [structure layouts](docs/structures.md) and reserves a three-tile margin per side even after rotation.
 Keep the one-grid-per-tick limit and allow the field to finish loading in travel tests.

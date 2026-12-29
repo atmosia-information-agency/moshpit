@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using Content.Server.Destructible.Thresholds;
 using Content.Server.Destructible.Thresholds.Behaviors;
@@ -24,11 +25,30 @@ public sealed partial class SpaceBlockRuleSystem
             <= 4 => match.Small,
             _ => match.Standard,
         };
-        var center = RobustRandom.NextVector2Box(500, 500);
-        var offset = RobustRandom.NextVector2(layout.MinSeparation, layout.MaxSeparation) / 2;
+        var (center, offset) = RollHubPlacement(layout, RobustRandom);
         SetUpBase(match.Red, layout, center + offset);
         SetUpBase(match.Blue, layout, center - offset);
         _wrecks.SetUp(Comp<SpaceBlockWrecksComponent>(rule), layout, center, offset);
+    }
+
+    public static (Vector2 Center, Vector2 Offset) RollHubPlacement(SpaceBlockLayout layout, IRobustRandom random)
+    {
+        var center = random.NextVector2Box(500, 500);
+        if (!random.Prob(0.85f))
+            return (center, random.NextVector2(layout.MinSeparation, layout.MaxSeparation) / 2);
+
+        // Both hubs and the armory sit on tile centers. Keep one row or column through all three decks.
+        center = new Vector2(MathF.Floor(center.X) + 0.5f, MathF.Floor(center.Y) + 0.5f);
+        var lateral = random.Next(-2, 3);
+        // Bound the full hub-to-hub distance, not just its projection along the bridge.
+        float Along(float separation) => MathF.Sqrt(separation * separation / 4 - lateral * lateral);
+        var min = (int) MathF.Ceiling(Along(layout.MinSeparation));
+        var max = (int) MathF.Floor(Along(layout.MaxSeparation));
+        var along = random.Next(min, max + 1);
+        if (random.Prob(0.5f))
+            along = -along;
+        var offset = random.Prob(0.5f) ? new Vector2(along, lateral) : new Vector2(lateral, along);
+        return (center, offset);
     }
 
     private void SetUpBase(SpaceBlockBase home, SpaceBlockLayout layout, Vector2 position)

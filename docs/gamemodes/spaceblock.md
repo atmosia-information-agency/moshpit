@@ -227,11 +227,14 @@ locations.
 
 ## The map
 
-Place two premapped platforms in a finite region of otherwise empty space. Randomize absolute positions,
-relative bearing and hub separation within configured bounds. Give both teams equivalent layouts, starting
-materials, lathes and spawn access. The starting platforms can move. Their original floor tiles are
-indestructible. The starting production line is protected. The hub, sentry, perimeter walls, doors and
-player-built extensions can all be destroyed independently.
+The platforms start at random positions within the [hub separation range](#starting-conditions) for the
+player count. In about **85% of rounds**, you can bridge straight east–west or north–south from one
+platform to the other via the midpoint armory. Each hub sits at most two tiles off that line. In the
+other **15%**, the enemy can start at any bearing.
+
+Both teams have equivalent layouts, starting materials, lathes and spawn access. The starting platforms
+can move. Their original floor tiles are indestructible. The starting production line is protected. The hub,
+sentry, perimeter walls, doors and player-built extensions can all be destroyed independently.
 
 ### Enemy hub pinpointer
 

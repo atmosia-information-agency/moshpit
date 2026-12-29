@@ -21,6 +21,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
 using Robust.Shared.Timing;
 using static Content.Moshpit.Server.SpaceBlock.SpaceBlockWreckField;
 
@@ -50,6 +51,53 @@ public sealed class SpaceBlockWreckTest : GameTest
             ticker.StartRound();
         });
         await Pair.RunTicksSync(36);
+    }
+
+    [Test]
+    public async Task HubPlacement()
+    {
+        await Start();
+        await Server.WaitAssertion(() =>
+        {
+            var field = Sites.Field;
+            var transform = Server.System<SharedTransformSystem>();
+            var red = transform.GetWorldPosition(Match.Red.Hub);
+            var blue = transform.GetWorldPosition(Match.Blue.Hub);
+            Assert.That(Vector2.Distance(red, field.RedStart), Is.LessThan(0.01f));
+            Assert.That(Vector2.Distance(blue, field.BlueStart), Is.LessThan(0.01f));
+            Assert.That(Vector2.Distance((red + blue) / 2, field.Armory), Is.LessThan(0.01f));
+
+            var random = new RobustRandom();
+            random.SetSeed(42);
+            foreach (var layout in new[] { Match.Duel, Match.Small, Match.Standard })
+            {
+                var directions = new int[4];
+                var laterals = new HashSet<float>();
+                var oblique = 0;
+                for (var i = 0; i < 10000; i++)
+                {
+                    var (center, offset) = SpaceBlockRuleSystem.RollHubPlacement(layout, random);
+                    Assert.That(2 * offset.Length(), Is.InRange(layout.MinSeparation, layout.MaxSeparation));
+                    var horizontal = Math.Abs(offset.X) > Math.Abs(offset.Y);
+                    var along = horizontal ? offset.X : offset.Y;
+                    var lateral = horizontal ? offset.Y : offset.X;
+                    if (Math.Abs(lateral) > Math.Abs(along) / 2)
+                        oblique++;
+
+                    // Only the straight layouts snap both legs of the trip to whole tiles.
+                    if (along % 1 != 0 || lateral % 1 != 0)
+                        continue;
+                    Assert.That(Math.Abs(center.X % 1), Is.EqualTo(0.5f));
+                    Assert.That(Math.Abs(center.Y % 1), Is.EqualTo(0.5f));
+                    laterals.Add(lateral);
+                    directions[(horizontal ? 0 : 2) + (along > 0 ? 1 : 0)]++;
+                }
+                Assert.That(directions.Sum(), Is.InRange(8300, 8700));
+                Assert.That(directions, Has.All.InRange(1900, 2350));
+                Assert.That(laterals, Is.EquivalentTo(new[] { -2f, -1f, 0f, 1f, 2f }));
+                Assert.That(oblique, Is.GreaterThan(400));
+            }
+        });
     }
 
     [Test]
