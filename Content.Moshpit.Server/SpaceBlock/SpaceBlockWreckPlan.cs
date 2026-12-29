@@ -33,6 +33,8 @@ public sealed class SpaceBlockWreckPlan
     public readonly List<(Vector2i Cell, ProtoId<ContentTileDefinition> Tile)> Tiles = new();
     public readonly List<(Vector2i Cell, EntProtoId Item, int Count)> Contents = new();
     public readonly Dictionary<Vector2i, EntProtoId[]> Packed = new();
+    public readonly Dictionary<Vector2i, EntProtoId> Surface = new();
+    public readonly Dictionary<Vector2i, Angle> Rotations = new();
     public readonly WreckGuardSpawn[] Guards;
     public readonly int QuarterTurns;
 
@@ -41,7 +43,11 @@ public sealed class SpaceBlockWreckPlan
     {
         var random = new Random(seed);
         QuarterTurns = random.Next(4);
-        var hull = StructureGenerator.Generate(preset, random.Next(), profile.Room, profile.Stripe);
+        var caches = size switch { WreckSize.Flagship => 7, WreckSize.Large => 4, _ => 2 };
+        // Each cache could be bulky. Also reserve a wall position for a gas canister.
+        var hull = StructureGenerator.GenerateHull(preset, random.Next(), profile.Room, profile.Stripe, caches + 1);
+        foreach (var (cell, angle) in hull.Rotations)
+            Rotations.Add(Center + cell, angle);
         foreach (var (cell, tile) in hull.Tiles)
             Tiles.Add((Center + cell, tile));
 
@@ -66,6 +72,7 @@ public sealed class SpaceBlockWreckPlan
                     continue;
                 var cell = room[index];
                 room.RemoveAt(index);
+                hull.Alcoves.Remove(cell);
                 hull.Fixtures.Remove(cell);
                 return Center + cell;
             }
@@ -77,7 +84,6 @@ public sealed class SpaceBlockWreckPlan
         var (bonus, canister) = loot.Roll(profile, lootSeed);
         if (canister is { } gas)
             Contents.Add((TakeAlcove() ?? throw Full(), gas, 1));
-        var caches = size switch { WreckSize.Flagship => 7, WreckSize.Large => 4, _ => 2 };
         var bundles = WreckLoot.RollExtras(tables, profile, HashCode.Combine(lootSeed, 2), caches).ToArray();
         foreach (var bundle in bundles)
         {
@@ -85,27 +91,14 @@ public sealed class SpaceBlockWreckPlan
                 Contents.Add((TakeAlcove() ?? throw Full(), bundle[0], 1));
         }
 
-        // Reuse the room's existing crates. Add lockers and extra crates only where there is space.
-        var stores = size switch { WreckSize.Flagship => 10, WreckSize.Large => 5, _ => 2 };
-        var containers = new List<Vector2i>();
-        for (var i = 0; i < stores / 2 && TakeAlcove() is { } locker; i++)
-        {
-            Contents.Add((locker, "LockerSteel", 1));
-            containers.Add(locker);
-        }
-        var crates = hull.Fixtures.Where(pair => pair.Value.Id is "CrateGenericSteel" or "CratePlastic" or
-            "CrateEngineering" or "CrateMedical").Select(pair => Center + pair.Key).ToArray();
-        random.Shuffle(crates);
-        foreach (var existing in crates.Take(stores - containers.Count))
-        {
-            hull.Alcoves.Remove(existing - Center);
-            containers.Add(existing);
-        }
-        while (containers.Count < stores && TakeAlcove() is { } crate)
-        {
-            Contents.Add((crate, "CrateGenericSteel", 1));
-            containers.Add(crate);
-        }
+        var used = profile.Cargo.Select(c => c.Item).Concat(bundles.SelectMany(bundle => bundle)).ToHashSet();
+        if (canister is { } cylinder)
+            used.Add(cylinder);
+        if (bonus is { } rare)
+            used.Add(rare);
+        StructureGenerator.Stock(hull, preset, HashCode.Combine(lootSeed, 4), used);
+        foreach (var (cell, item) in hull.Surface)
+            Surface.Add(Center + cell, item);
 
         // Clear out fixtures once, then deal bundles and guard posts around successive rooms.
         foreach (var room in hull.Rooms)
@@ -146,12 +139,11 @@ public sealed class SpaceBlockWreckPlan
         for (var i = 0; i < Guards.Length; i++)
             Guards[i] = new WreckGuardSpawn(Take(PickRoom(1)), i < sharks ? "MoshpitWreckShark" : "MoshpitWreckGuard");
 
-        var supplies = loot.RollSupplies(profile, HashCode.Combine(lootSeed, 3), stores * 6,
-            Contents.Select(o => o.Item).ToHashSet());
+        var supplies = loot.RollSupplies(profile, HashCode.Combine(lootSeed, 3), preset.Workshops * 6, used);
         var packed = 0;
-        foreach (var cell in containers)
+        foreach (var (cell, contents) in hull.Packed)
         {
-            Packed.Add(cell, supplies[packed..(packed + 4)]);
+            Packed.Add(Center + cell, [.. contents, .. supplies[packed..(packed + 4)]]);
             packed += 4;
         }
         for (var i = packed; i < supplies.Length; i++)

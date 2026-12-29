@@ -22,6 +22,8 @@ public sealed partial class StructurePrototype : IPrototype
     [DataField] public EntProtoId? ReinforcedWindow;
     [DataField] public EntProtoId? InteriorDoor;
     [DataField] public ProtoId<ContentTileDefinition> Passage = "FloorSteel";
+    [DataField] public int Workshops;
+    [DataField] public WorkshopStock? Stock;
     [DataField(required: true)] public Compartment[] Rooms = [];
 }
 
@@ -30,5 +32,24 @@ public sealed partial class Compartment
 {
     [DataField(required: true)] public ProtoId<ContentTileDefinition> Floor;
     [DataField(required: true)] public EntProtoId[] Fixtures = [];
-    [DataField] public EntProtoId[] Islands = [];
+    [DataField] public ProtoId<ContentTileDefinition>? Trim;
+    [DataField] public ProtoId<ContentTileDefinition>? Accent;
+    [DataField] public RoomArrangement[] Layouts = [];
+}
+
+public enum RoomArrangement : byte
+{
+    Mess, Games, Dispatch, Booth, Console, Waiting, Parts, Sorting,
+    Ward, Triage, Armory, Workshop, Office, Solar, Gallery, Dining,
+}
+
+[DataDefinition]
+public sealed partial class WorkshopStock
+{
+    [DataField(required: true)] public EntProtoId[] Machines = [];
+    [DataField(required: true)] public EntProtoId[] Boards = [];
+    [DataField(required: true)] public EntProtoId[] Tools = [];
+    [DataField(required: true)] public EntProtoId[] Materials = [];
+    [DataField(required: true)] public EntProtoId[] Details = [];
+    [DataField(required: true)] public EntProtoId[] Crates = [];
 }

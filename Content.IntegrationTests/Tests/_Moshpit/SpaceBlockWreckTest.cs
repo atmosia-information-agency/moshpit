@@ -123,25 +123,28 @@ public sealed class SpaceBlockWreckTest : GameTest
             var grids = SEntMan.AllEntities<MapGridComponent>().Where(g => !outer.Contains(g.Owner)).ToArray();
             var contents = SEntMan.AllEntities<TransformComponent>().ToLookup(e => e.Comp.ParentUid,
                 e => SComp<MetaDataComponent>(e.Owner).EntityPrototype?.ID);
+            var stock = SProtoMan.Index(Sites.Layouts[WreckSize.Compact]).Stock!;
             foreach (var kind in new[] { WreckKind.Drydock, WreckKind.Clinic, WreckKind.Solar, WreckKind.Freighter })
             {
                 var profile = Sites.Wrecks[kind];
                 var name = Loc.GetString(profile.Name);
                 var pair = grids.Where(g => SComp<MetaDataComponent>(g.Owner).EntityName == name).ToArray();
                 Assert.That(pair, Has.Length.EqualTo(2), name);
-                var special = profile.Rare.Concat(loot.Jackpots).Concat(loot.Canisters).Select(id => id.Id).ToHashSet();
+                var special = profile.Rare.Concat(loot.Jackpots).Concat(loot.Canisters)
+                    .Concat(stock.Machines).Select(id => id.Id).ToHashSet();
                 var first = contents[pair[0].Owner].Where(id => id != null && special.Contains(id));
                 var second = contents[pair[1].Owner].Where(id => id != null && special.Contains(id));
                 Assert.That(first, Is.EquivalentTo(second), name);
             }
             var locks = Server.System<LockSystem>();
+            var containers = stock.Crates.Select(id => id.Id).Append("LockerSteel").ToHashSet();
             var lockers = SEntMan.AllEntities<EntityStorageComponent>()
-                .Where(e => SComp<MetaDataComponent>(e.Owner).EntityPrototype?.ID == "LockerSteel").ToArray();
+                .Where(e => SComp<MetaDataComponent>(e.Owner).EntityPrototype is { } p && containers.Contains(p.ID)).ToArray();
             Assert.That(lockers, Is.Not.Empty);
             foreach (var locker in lockers)
             {
                 Assert.That(locks.IsLocked(locker.Owner), Is.False);
-                Assert.That(locker.Comp.Contents.ContainedEntities, Has.Count.EqualTo(4));
+                Assert.That(locker.Comp.Contents.ContainedEntities, Has.Count.InRange(6, 8));
             }
             foreach (var can in SEntMan.AllEntities<GasCanisterComponent>())
                 Assert.That(locks.IsLocked(can.Owner), Is.False);
@@ -292,7 +295,8 @@ public sealed class SpaceBlockWreckTest : GameTest
                 {
                     var size = seed % 11 == 0 ? WreckSize.Flagship : seed % 5 == 0 ? WreckSize.Large : WreckSize.Compact;
                     var loot = Sites.Loot.Roll(profile, HashCode.Combine(seed, 1));
-                    var plan = new SpaceBlockWreckPlan(SProtoMan.Index(Sites.Layouts[size]), size, profile, seed, Sites.Loot, tables);
+                    var preset = SProtoMan.Index(Sites.Layouts[size]);
+                    var plan = new SpaceBlockWreckPlan(preset, size, profile, seed, Sites.Loot, tables);
                     if (loot.Bonus is { } bonus)
                         Assert.That(plan.Contents.Count(item => item.Item == bonus), Is.EqualTo(1));
                     if (loot.Canister is { } canister)
@@ -305,8 +309,19 @@ public sealed class SpaceBlockWreckTest : GameTest
                     Assert.That(plan.Contents.All(item => item.Cell != SpaceBlockWreckPlan.Center), Is.True);
                     Assert.That(plan.Contents.Select(o => o.Cell).Concat(plan.Guards.Select(g => g.Cell)), Is.Unique);
                     Assert.That(plan.Guards.All(g => cells.Contains(g.Cell)), Is.True);
-                    Assert.That(plan.Packed.Count, Is.AtLeast(1));
-                    Assert.That(plan.Packed.Values.SelectMany(items => items), Is.Unique);
+                    var stock = preset.Stock!;
+                    Assert.That(plan.Packed.Count, Is.EqualTo(preset.Workshops));
+                    var machines = plan.Contents.Where(o => stock.Machines.Contains(o.Item)).Select(o => o.Item).ToArray();
+                    Assert.That(machines.Length, Is.AtLeast(preset.Workshops));
+                    Assert.That(machines, Is.Unique);
+                    Assert.That(plan.Packed.Values.All(items => items.Any(stock.Materials.Contains) &&
+                        items.Any(stock.Boards.Contains)), Is.True);
+                    // Foldable chairs and plants are furniture with an Item component. Check every loot source.
+                    var portable = plan.Contents.Where(o => o.Item != "ChairFolding" &&
+                        !o.Item.Id.StartsWith("PottedPlant", StringComparison.Ordinal) &&
+                        SProtoMan.Index(o.Item).Components.ContainsKey("Item")).Select(o => o.Item)
+                        .Concat(plan.Surface.Values).Concat(plan.Packed.Values.SelectMany(items => items));
+                    Assert.That(portable, Is.Unique, $"{kind} {size} seed {seed}");
                     Assert.That(plan.Packed.Keys.All(cell => plan.Contents.Any(o => o.Cell == cell &&
                         SProtoMan.Index(o.Item).Components.ContainsKey("EntityStorage"))), Is.True);
                     Assert.That(profile.Cargo.All(cargo => plan.Contents.Any(o => o.Item == cargo.Item)), Is.True);
@@ -329,6 +344,10 @@ public sealed class SpaceBlockWreckTest : GameTest
                 var label = $"{preset.ID} seed {seed}";
                 Assert.That(plan.Rooms.Count, Is.GreaterThan(1), label);
                 Assert.That(plan.Entrances.Count, Is.EqualTo(preset.Entrances), label);
+                Assert.That(plan.Packed.Count, Is.EqualTo(preset.Workshops), label);
+                Assert.That(plan.Fixtures.Where(pair => SProtoMan.Index(pair.Value).Components.ContainsKey("EntityStorage"))
+                    .Select(pair => pair.Key), Is.EquivalentTo(plan.Packed.Keys), label);
+                Assert.That(plan.Surface.Values.Concat(plan.Packed.Values.SelectMany(items => items)), Is.Unique, label);
                 var open = plan.Tiles.Keys.Where(cell => !plan.Fixtures.TryGetValue(cell, out var item) ||
                     item == preset.InteriorDoor).ToHashSet();
                 var damaged = plan.Tiles.Values.Count(t => t.Id is "PlatingDamaged" or "FloorSteelDamaged" or "Lattice");
@@ -347,6 +366,9 @@ public sealed class SpaceBlockWreckTest : GameTest
                         Assert.That(item, Is.Not.EqualTo(preset.Window), label);
                     if (item != preset.Window && item != preset.ReinforcedWindow)
                         continue;
+                    bool Pane(Vector2i other) => plan.Fixtures.TryGetValue(other, out var adjacent) && adjacent == item;
+                    Assert.That(Pane(cell - Vector2i.Up) || Pane(cell + Vector2i.Up) ||
+                        Pane(cell - Vector2i.Right) || Pane(cell + Vector2i.Right), Is.True, $"Isolated pane {cell} on {label}");
                     Assert.That(Clear(cell - Vector2i.Up) && Clear(cell + Vector2i.Up) ||
                         Clear(cell - Vector2i.Right) && Clear(cell + Vector2i.Right), Is.True, $"Blind window {cell} on {label}");
                 }

@@ -223,11 +223,16 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
             tiles.Add((cell, new Tile(_tiles[tile].TileId)));
         _map.SetTiles(grid, tiles);
 
-        objects = new WreckObject[plan.Contents.Count];
+        objects = new WreckObject[plan.Contents.Count + plan.Surface.Count];
         var index = 0;
         foreach (var (cell, item, count) in plan.Contents)
         {
-            var uid = SpawnAtPosition(item, _map.GridTileToLocal(grid, grid.Comp, cell));
+            var position = _map.GridTileToLocal(grid, grid.Comp, cell);
+            var uid = plan.Rotations.TryGetValue(cell, out var facing)
+                ? SpawnAttachedTo(item, position, rotation: facing)
+                : SpawnAtPosition(item, position);
+            if (plan.Surface.TryGetValue(cell, out var top))
+                objects[index++] = Snapshot(SpawnAtPosition(top, position), cell, out _);
             // Jammed wreck doors need a prying tool. Keep their usual receiver and damage thresholds.
             if (item == preset.InteriorDoor)
                 RemComp<PryUnpoweredComponent>(uid);
@@ -245,8 +250,7 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
 
             if (count > 1)
                 _stacks.SetCount((uid, null), count);
-            TryComp<StackComponent>(uid, out var stack);
-            objects[index++] = new WreckObject(uid, cell, stack?.Count ?? 0);
+            objects[index++] = Snapshot(uid, cell, out var stack);
             if (stack != null && sites.RenewableMaterials.Contains(stack.StackTypeId))
             {
                 var resources = EnsureComp<SpaceBlockWreckResourcesComponent>(grid);
@@ -256,6 +260,10 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
         }
         return grid;
     }
+
+    // Unchanged compares the actual initial count even for parts left on a workbench.
+    private WreckObject Snapshot(EntityUid uid, Vector2i cell, out StackComponent? stack) =>
+        new(uid, cell, TryComp(uid, out stack) ? stack.Count : 0);
 
     private void RestockWrecks(SpaceBlockWrecksComponent sites)
     {

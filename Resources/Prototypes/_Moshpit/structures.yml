@@ -7,26 +7,63 @@
   entrances: 4
   recess: 2
   passage: FloorSteelMono
+  workshops: 10
+  stock: &stock
+    machines: [PowerCellRecharger, WeaponCapacitorRecharger, Autolathe, Sheetifier, SeedExtractor,
+               SMESBasic, SubstationBasic, KitchenMicrowave, MachineFlatpacker, MedicalScanner, ChemMaster,
+               StasisBed, OreProcessor, Recycler, Gyroscope, PortableGeneratorPacman, MachineCentrifuge,
+               KitchenReagentGrinder, MachineElectrolysisUnit]
+    boards: [ThrusterMachineCircuitboard, GyroscopeMachineCircuitboard, ShuttleConsoleCircuitboard,
+             SubstationMachineCircuitboard, SMESMachineCircuitboard, AutolatheMachineCircuitboard,
+             CellRechargerCircuitboard, WeaponCapacitorRechargerCircuitboard, FlatpackerMachineCircuitboard,
+             StasisBedMachineCircuitboard, CircuitImprinterMachineCircuitboard, RadarConsoleCircuitboard,
+             OreProcessorMachineCircuitboard, PortableGeneratorPacmanMachineCircuitboard, SolarControlComputerCircuitboard,
+             RecyclerMachineCircuitboard, ChemDispenserMachineCircuitboard, ProtolatheMachineCircuitboard]
+    materials: [SheetSteel10, SheetGlass10, SheetPlasteel10, SheetPlasma10, SheetPlastic10, PartRodMetal10,
+                MaterialWoodPlank10, MaterialCloth10, CableApcStack10, CableMVStack10, CableHVStack10,
+                MaterialCardboard10, IngotGold1, IngotSilver1, MaterialDiamond1, MaterialDurathread1,
+                SheetUranium1, SheetSteel, SheetGlass, Coal10]
+    tools: [Wrench, Crowbar, Screwdriver, Wirecutter, Multitool, Welder, TRayScanner, GasAnalyzer,
+            HandheldHealthAnalyzer, GeigerCounter, SprayPainter, HandheldGPSBasic, NetworkConfigurator,
+            AppraisalTool, Pickaxe, Shovel, FireExtinguisher, HandLabeler, FlashlightLantern, Binoculars,
+            RadioHandheld, RemoteSignaller, Sledgehammer]
+    details: [DrinkMugMetal, Pen, Beaker, TimerTrigger, PowerCellMedium, APCElectronics, Lamp,
+              MicroManipulatorStockPart, SignalTimerElectronics, DoorElectronics, SolarTrackerElectronics,
+              ProximitySensor, SignalTrigger, LightTube, HandheldGPSBasic, FlashlightSeclite, RubberStampApproved,
+              d6Dice, Paper, RadioHandheld, CrayonBlue, Flare, FoodSnackChips]
+    crates: [CrateEngineering, CrateGenericSteel, CratePlastic, CrateMedical]
   rooms:
   - floor: FloorWhite
-    fixtures: [Bed, Table, CrateMedical, MedkitFilled]
-    islands: [Bed, Table]
-  - floor: FloorMetalDiamond
-    fixtures: [Rack, CrateEngineering, Table, Welder, ToolboxMechanical]
-    islands: [Table, Rack]
-  - floor: FloorDark
-    fixtures: [TableReinforced, Rack, FlashlightSeclite, CrateGenericSteel]
-    islands: [TableReinforced, Rack]
-  - floor: FloorTechMaint2
-    fixtures: [Table, Rack, ComputerBroken, Multitool]
-    islands: [Table, Rack]
+    trim: FloorSteelLime
+    accent: FloorWhiteMini
+    layouts: [Ward, Triage, Waiting]
+    fixtures: [Bed, PottedPlant19, TableGlass]
   - floor: FloorSteel
-    fixtures: [CratePlastic, CrateGenericSteel, Rack, Table, MaterialWoodPlank10]
-    islands: [CratePlastic, Rack]
+    trim: FloorDarkPavement
+    accent: FloorMetalDiamond
+    layouts: [Parts, Workshop, Sorting]
+    fixtures: [Rack, TableReinforced, Stool]
+  - floor: FloorDark
+    trim: FloorShuttleBlack
+    accent: FloorShuttleGrey
+    layouts: [Gallery, Armory, Dispatch]
+    fixtures: [Rack, TableReinforced, ComputerBroken]
+  - floor: FloorTechMaint2
+    trim: FloorBlue
+    accent: FloorSteelMono
+    layouts: [Console, Office, Dispatch]
+    fixtures: [Table, ComputerBroken, PottedPlant5]
+  - floor: FloorSteel
+    trim: FloorCarpetOffice
+    accent: FloorWoodTile
+    layouts: [Mess, Dining, Games, Booth]
+    fixtures: [PottedPlant14, TableWood, ComfyChair]
 
 # The wreck's own deck, stripes and fixtures alternate with these utility rooms.
 - type: structureLayout
   id: MoshpitWreckCompact
+  workshops: 2
+  stock: *stock
   size: 13,13
   minRoom: 3
   maxRoom: 7
@@ -38,17 +75,35 @@
   entrances: 4
   rooms: &utility
   - floor: FloorSteel
-    fixtures: [ScrapAirlock1, Girder, ScrapIntercom]
-    islands: [Girder, Table]
+    trim: FloorWhite
+    accent: FloorCarpetOffice
+    layouts: [Waiting, Games, Triage, Booth]
+    fixtures: [PottedPlant14, Girder, BenchComfy]
   - floor: FloorMetalDiamond
-    fixtures: [CrateGenericSteel, Rack, CratePlastic]
-    islands: [Rack, CrateGenericSteel]
+    trim: FloorDarkPavement
+    accent: FloorDarkMini
+    layouts: [Parts, Sorting, Workshop]
+    fixtures: [Rack, TableWood, MachineFrameDestroyed]
   - floor: FloorTechMaint2
-    fixtures: [ScrapCamera, ComputerBroken, ScrapGeneratorFrame]
-    islands: [Table, Rack]
+    trim: FloorBlue
+    accent: FloorSteelMono
+    layouts: [Dispatch, Console, Office]
+    fixtures: [ComputerFrame, ComputerBroken, ScrapGeneratorFrame]
+  - floor: FloorWhiteMini
+    trim: FloorSteelLime
+    accent: FloorWhite
+    layouts: [Ward, Triage, Waiting]
+    fixtures: [Bed, CryoPodDestroyed, TableGlass]
+  - floor: FloorWood
+    trim: FloorCarpetOffice
+    accent: FloorWoodTile
+    layouts: [Dining, Games, Mess, Booth]
+    fixtures: [PottedPlant5, TableCarpet, StoolBar]
 
 - type: structureLayout
   id: MoshpitWreckLarge
+  workshops: 5
+  stock: *stock
   size: 23,23
   minRoom: 4
   maxRoom: 9
@@ -63,6 +118,8 @@
 
 - type: structureLayout
   id: MoshpitWreckFlagship
+  workshops: 10
+  stock: *stock
   size: 41,33
   minRoom: 5
   maxRoom: 10

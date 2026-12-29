@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using Content.Shared.Lock;
+using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
@@ -9,6 +11,7 @@ namespace Content.Moshpit.Server.Structures;
 
 public sealed partial class StructurePlacementSystem : EntitySystem
 {
+    [Dependency] private LockSystem _locks = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private ITileDefinitionManager _tiles = default!;
@@ -39,7 +42,18 @@ public sealed partial class StructurePlacementSystem : EntitySystem
 
         _map.SetTiles(grid, tiles);
         foreach (var (offset, fixture) in plan.Fixtures)
-            SpawnAttachedTo(fixture, _map.GridTileToLocal(grid, grid.Comp, center + offset));
+        {
+            var position = _map.GridTileToLocal(grid, grid.Comp, center + offset);
+            var uid = SpawnAttachedTo(fixture, position, rotation: plan.Rotations.GetValueOrDefault(offset));
+            if (plan.Surface.TryGetValue(offset, out var top))
+                SpawnAttachedTo(top, position);
+            if (!plan.Packed.TryGetValue(offset, out var contents))
+                continue;
+            if (TryComp<LockComponent>(uid, out var locker))
+                _locks.Unlock(uid, null, locker);
+            foreach (var item in contents)
+                SpawnInContainerOrDrop(item, uid, SharedEntityStorageSystem.ContainerName);
+        }
 
         return true;
     }

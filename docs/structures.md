@@ -14,15 +14,19 @@ The preview uses the layout's own rooms. SpaceBlock adds its themed rooms, guard
 1. Define a `structureLayout` prototype. Give it odd dimensions including the perimeter, minimum interior
    room span of at least three, a preferred maximum span, and a list of compartments. A split needs room
    for two minimum spans and a one-tile wall. A room can exceed the preferred maximum if it cannot split.
-2. Supply each room's floor and fixture pool. `islands` supplies props for rows in the middle of larger
-   rooms. These leave a walkable ring. `recess` allows outside walls to step back. Keep `impacts` at zero
-   for intact buildings or increase it to breach walls and scatter damage across the deck.
-   `exteriorWall` replaces exposed walls, including recessed sections. `reinforcedWindow` applies to
-   exterior windows and half the interior windows. Windows require clear space on opposite sides after
-   furnishing. `interiorDoor` fits a door in some surviving internal openings. Entrances stay open.
+2. Supply each compartment's `floor`, optional `trim` around its edges, `accent` under furniture,
+   `layouts` and `fixtures`. Layouts rotate whole groups of furniture. Fixtures are individual pieces
+   of furniture drawn without replacement along the walls. Keep loot and storage in `stock`.
+   Set `workshops` to the number of machines and stocked containers. Give each pool enough distinct
+   entries to cover this count after accounting for the mode's other loot.
+   `recess` allows outside walls to step back. Keep `impacts` at zero for intact buildings or increase
+   it to breach walls and damage the deck. `exteriorWall` replaces exposed walls, including recessed
+   sections. `reinforcedWindow` applies to exterior windows and half the interior banks. `interiorDoor`
+   fits a door in some surviving internal openings. Entrances stay open.
 3. Call `StructureGenerator.Generate(preset, seed)` on the server. It returns a disposable plan with tile
-   offsets relative to the center, fixtures, room interiors, entrances and furniture positions. The same
-   preset and seed reproduce the layout. Fixture prototypes run their own normal initialization on spawn.
+   offsets relative to the center, fixtures, rotations, worktop items, container contents, room interiors
+   and entrances. The same preset and seed reproduce the layout. Fixture prototypes run their own
+   normal initialization on spawn.
 4. For ground buildings, call `StructurePlacementSystem.TryPlace(grid, center, plan)`. The caller selects
    terrain suitable for replacement. Placement checks every planned tile for existing ground and occupants
    before applying floors and spawning fixtures. It leaves space outside the footprint untouched. Choose a
@@ -35,6 +39,37 @@ and [preview command](../Content.Moshpit.Server/Structures/StructurePreviewComma
 A port can bring over the schema, generator and chosen layouts, then adapt placement to its engine version.
 Check local tile and entity IDs, particularly machinery and furniture, before enabling the presets.
 
+## Room design
+
+The generator shuffles the supporting room types and prefers the least used arrangements in each room.
+One in eighteen furnished rooms draws a candidate from the whole catalogue. A quarter of eligible
+oversized spans draw a higher split threshold from a Pareto distribution capped at 2.5 times `maxRoom`.
+This occasionally leaves a big hall intact. When a hall outgrows its own furniture catalogue it can
+borrow additional groups from the layout's other room types. Door approaches and access checks always apply.
+
+The [arrangements](../Content.Moshpit.Server/Structures/StructureGenerator.Furniture.cs) include small
+extracts from [Snowy Labs](../Resources/Maps/Dungeon/snowy_labs.yml). The [room definitions](../Resources/Prototypes/Procedural/Themes/snowylabs.yml)
+give the atlas coordinates. The generator stores relative offsets and quarter turns so it can use the
+furniture without loading the dungeon map, its spawners or its loot tables.
+
+| Arrangement | Source room | Contents |
+| --- | --- | --- |
+| Mess | `SnowyLab17x5c` | Three chairs around a table |
+| Games | `SnowyLab5x5b` | Folding chairs at a glass table |
+| Console | `SnowyLab7x5f` | Wraparound desk with an office chair |
+| Booth | `SnowyLab13x3a` | Two facing chairs and a carpeted table |
+| Dispatch | `SnowyLab7x5e` | Shared T-shaped desk with two seats |
+| Parts | `SnowyLab3x5b` | Mirrored racks and benches with crossing aisles |
+| Sorting | `SnowyLab11x3b` | Racks across from wooden tables |
+| Waiting | `SnowyLab7x3a` | Two chairs flanking a fixed plant variant |
+
+Before accepting a group, the generator checks that the remaining floor connects and every fitting
+has a reachable side, counting reserved cargo positions as blocked. Small cabins can fall back to a
+two-piece workstation. After impacts, each window bank needs two or three clear views and solid end
+posts. Its sightlines stay clear of bulky cargo. The [stock pass](../Content.Moshpit.Server/Structures/StructureGenerator.Stock.cs)
+pairs machines with unlocked storage, then puts tools and smaller finds on surviving tables and racks.
+Items without a free worktop go in storage. The preview includes this stock.
+
 ## SpaceBlock policy
 
 [SpaceBlockWreckPlan](../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs) alternates each site's
@@ -44,15 +79,17 @@ passable for connectivity checks. Wreck airlocks require a prying tool or a brea
 
 Keep individual bundle contents disjoint within each site's weighted table. The entity table excludes
 items already drawn. Keep bulky machines in single-item entries so they receive a wall position.
-Only guaranteed cargo should include renewing materials.
+Only guaranteed deck cargo should include renewing materials. Materials inside containers are finite.
 
 The extra supply draw uses a shared pool and a shorter list for each profile. The selection draws on the
 [base salvage tables](../Resources/Prototypes/Entities/Markers/Spawners/Random/Salvage/tables_loot.yml),
 including emergency supplies seen in [Goob](https://github.com/Goob-Station/Goob-Station/blob/ba5f781d76b/Resources/Prototypes/Entities/Markers/Spawners/Random/Salvage/tables_loot.yml)
 and crayons seen in [Monolith](https://github.com/Monolith-Station/Monolith/blob/b6d3a1ad4b9/Resources/Prototypes/Entities/Markers/Spawners/Random/Salvage/tables_loot.yml).
 Use local item IDs and fixed fills so unvisited sectors can regenerate the same loot. Each group of six
-supplies puts four items in a locker or crate and two on the deck. If no safe storage position remains,
-the rest go on the deck. The rare, jackpot and gas rolls are independent of this draw.
+supplies adds four items to a stocked locker or crate and two to the deck. Workshop draws exclude the
+site cargo, bundles and special finds. The supply draw then excludes all of those and the workshop
+items. This checks exact prototype IDs across the wreck. Variants and the contents of prefilled kits
+are separate. The rare, jackpot and gas rolls are independent of this draw.
 
 The game rule's `SpaceBlockWrecksComponent` owns sector state and layout selections. The grid's
 `SpaceBlockWreckResourcesComponent` tracks renewable piles after placement. Geometry and actual items

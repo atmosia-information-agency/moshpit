@@ -31,6 +31,7 @@
     loot:
       # Loose salvage and unlocked storage. Each draw is unique within a wreck.
       common: [ScrapBucket, ScrapTube, ScrapPAI, ScrapFireExtinguisher, ScrapFaxMachine, ScrapMedkit,
+               ScrapIntercom, ScrapCloset, ScrapAirlock1, ScrapCamera, ScrapTarget, ScrapGeneratorFuelTank, ScrapFirelock1,
                SheetSteel1, SheetGlass1, SheetPlastic1, PartRodMetal1, MaterialWoodPlank1, MaterialCloth1,
                CableApcStack1, CableMVStack1, CableHVStack1, PowerCellSmall, LightBulb, LightTube,
                Screwdriver, Wrench, Crowbar, Wirecutter, FlashlightLantern, Flare, GlowstickGreen, GlowstickRed,
@@ -49,14 +50,16 @@
                   PlasmaCanister, TritiumCanister, AmmoniaCanister, NitrousOxideCanister, FrezonCanister]
     wrecks:
       Drydock:
-        supplies: [ClothingHeadHatWelding, ClothingEyesGlassesMeson, ToolboxMechanical, CrowbarYellow,
+        supplies: [ClothingHeadHatWelding, ClothingEyesGlassesMeson, ToolboxMechanicalFilledAllTools, CrowbarYellow,
                    WelderIndustrial, FireExtinguisher, Shovel, Pickaxe]
         name: spaceblock-drydock
         stripe: FloorSteel
         room:
           floor: FloorMetalDiamond
-          fixtures: [Rack, CrateEngineering, ScrapGeneratorFrame, Girder, ScrapAirlock1]
-          islands: [Rack, Girder]
+          trim: FloorShuttleOrange
+          accent: FloorSteelCheckerDark
+          layouts: [Workshop, Sorting, Parts]
+          fixtures: [Rack, ScrapGeneratorFrame, Girder, MachineFrame]
         cargo:
         - { item: IngotGold1, min: 5, max: 8 }
         - { item: SheetPlasteel1, min: 8, max: 14 }
@@ -75,8 +78,10 @@
         stripe: FloorGreenCircuit
         room:
           floor: FloorWhite
-          fixtures: [Bed, CrateMedical, CryoPodDestroyed, Table, ScrapMedkit]
-          islands: [Bed, Table]
+          trim: FloorSteelLime
+          accent: FloorWhiteMini
+          layouts: [Ward, Triage, Waiting]
+          fixtures: [Bed, CryoPodDestroyed, TableGlass]
         cargo:
         - { item: IngotSilver1, min: 5, max: 9 }
         - { item: MaterialDurathread1, min: 5, max: 10 }
@@ -96,8 +101,10 @@
         guards: 2
         room:
           floor: FloorDark
-          fixtures: [TableReinforced, Rack, ScrapTarget, ComputerBroken, ScrapFirelock1]
-          islands: [TableReinforced, Rack]
+          trim: FloorShuttleBlack
+          accent: FloorDarkPavement
+          layouts: [Armory, Gallery, Dispatch]
+          fixtures: [TableReinforced, Rack, TargetSyndicate, ComputerBroken, Stool]
         cargo:
         - { item: IngotGold1, min: 3, max: 6 }
         - { item: SheetUranium1, min: 20, max: 25 }
@@ -111,13 +118,15 @@
                WeaponLaserCarbine, WeaponRevolverPython, GrenadeShrapnel]
       Solar:
         supplies: [LightBulbOld, SolarTrackerElectronics, PowerCellMedium, TRayScanner,
-                   ClothingHandsGlovesColorYellowBudget, ClothingHeadHatHardhatOrange, ToolboxElectrical, GasAnalyzer]
+                   ClothingHandsGlovesColorYellowBudget, ClothingHeadHatHardhatOrange, CellRechargerCircuitboard, GasAnalyzer]
         name: spaceblock-solar
         stripe: FloorBlueCircuit
         room:
           floor: FloorSteel
-          fixtures: [SolarPanel, SolarPanel, ComputerBroken, ScrapCamera, ScrapGeneratorFrame, ScrapGeneratorFuelTank]
-          islands: [SolarPanel]
+          trim: FloorShuttleBlue
+          accent: FloorShuttleWhite
+          layouts: [Solar, Console, Workshop]
+          fixtures: [SolarPanel, ComputerBroken, ComputerFrame, ScrapGeneratorFrame, Rack]
         cargo:
         - { item: IngotGold1, min: 3, max: 7 }
         - { item: IngotSilver1, min: 3, max: 7 }
@@ -135,8 +144,10 @@
         stripe: FloorDark
         room:
           floor: FloorMetalDiamond
-          fixtures: [CrateGenericSteel, CratePlastic, Rack, ScrapIntercom, ScrapCloset]
-          islands: [CrateGenericSteel, CratePlastic]
+          trim: FloorDark
+          accent: FloorWoodTile
+          layouts: [Parts, Sorting, Office]
+          fixtures: [Rack, TableWood, MachineFrame]
         cargo:
         - { item: SheetSteel10 }
         - { item: SheetPlasteel1, min: 6, max: 15 }
@@ -153,8 +164,10 @@
         stripe: FloorShuttlePurple
         room:
           floor: FloorTechMaint2
-          fixtures: [ScrapIntercom, ComputerBroken, ScrapCamera]
-          islands: [Rack, Table]
+          trim: FloorShuttlePurple
+          accent: FloorBlue
+          layouts: [Console, Office, Dispatch]
+          fixtures: [Table, ComputerBroken, ComputerFrame]
         cargo:
         - { item: Wirecutter }
         - { item: FlashlightSeclite }
@@ -170,8 +183,10 @@
         stripe: FloorShuttleOrange
         room:
           floor: FloorSteelMono
-          fixtures: [ScrapFirelock1, Table, ScrapTarget]
-          islands: [TableReinforced, Table]
+          trim: FloorShuttleOrange
+          accent: FloorSteelMini
+          layouts: [Dispatch, Waiting, Armory]
+          fixtures: [BenchRedComfy, Table, TargetHuman]
         cargo:
         - { item: ClothingHeadHelmetBasic }
         - { item: Gauze }

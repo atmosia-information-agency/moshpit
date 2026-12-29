@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Content.Moshpit.Shared.Structures;
 using Content.Shared.Maps;
 using Robust.Shared.Maths;
@@ -12,29 +13,51 @@ public sealed class StructurePlan
 {
     public readonly Dictionary<Vector2i, ProtoId<ContentTileDefinition>> Tiles = new();
     public readonly Dictionary<Vector2i, EntProtoId> Fixtures = new();
+    public readonly Dictionary<Vector2i, Angle> Rotations = new();
+    public readonly Dictionary<Vector2i, EntProtoId[]> Packed = new();
+    public readonly Dictionary<Vector2i, EntProtoId> Surface = new();
     public readonly List<Vector2i> Entrances = new();
     public readonly List<List<Vector2i>> Rooms = new();
     // Free or replaceable furnishing positions that won't obstruct paths between entrances.
     public readonly HashSet<Vector2i> Alcoves = new();
 }
 
-public static class StructureGenerator
+public static partial class StructureGenerator
 {
     /// <summary>Optionally alternate a primary compartment with the preset's supporting rooms.</summary>
     public static StructurePlan Generate(StructurePrototype preset, int seed, Compartment? primary = null,
         ProtoId<ContentTileDefinition>? passage = null)
     {
-        return new Builder(preset, new Random(seed), primary, passage ?? preset.Passage).Build();
+        var plan = GenerateHull(preset, seed, primary, passage);
+        Stock(plan, preset, seed, new HashSet<EntProtoId>());
+        return plan;
     }
 
-    private sealed class Builder(StructurePrototype preset, Random random, Compartment? primary,
-        ProtoId<ContentTileDefinition> passage)
+    internal static StructurePlan GenerateHull(StructurePrototype preset, int seed, Compartment? primary,
+        ProtoId<ContentTileDefinition>? passage, int cargoSlots = 0)
+    {
+        var random = new Random(seed);
+        var required = 2 * preset.Workshops + cargoSlots;
+        // A very small hull can lose too many corners to doorways. Redraw it before
+        // dealing any cargo, so the equipment roll and all access guarantees survive.
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            var plan = new Builder(preset, random, primary, passage ?? preset.Passage, required).Build();
+            if (plan.Alcoves.Count >= required)
+                return plan;
+        }
+        throw new InvalidOperationException($"No room for {required} cargo positions in {preset.ID}, seed {seed}.");
+    }
+
+    private sealed partial class Builder(StructurePrototype preset, Random random, Compartment? primary,
+        ProtoId<ContentTileDefinition> passage, int requiredSlots)
     {
         private readonly StructurePlan _plan = new();
         private readonly HashSet<Vector2i> _inside = new();
         private readonly HashSet<Vector2i> _doors = new();
         private readonly List<Vector2i> _walls = new();
-        private readonly List<(Vector2i Cell, Compartment Type, bool Corner)> _fittings = new();
+        private readonly List<Compartment> _themes = new();
+        private readonly List<Compartment> _deck = new();
         private readonly int _x = preset.Size.X / 2;
         private readonly int _y = preset.Size.Y / 2;
 
@@ -43,7 +66,8 @@ public static class StructureGenerator
             if (preset.MinRoom < 3 || preset.MaxRoom < preset.MinRoom || preset.Rooms.Length == 0 ||
                 preset.Size.X % 2 != 1 || preset.Size.Y % 2 != 1 || preset.Entrances < 1 ||
                 preset.Size.X < preset.MinRoom + 2 || preset.Size.Y < preset.MinRoom + 2 ||
-                preset.Recess < 0 || preset.Impacts < 0)
+                preset.Recess < 0 || preset.Impacts < 0 || preset.Workshops < 0 ||
+                preset.Workshops > 0 && preset.Stock == null)
                 throw new ArgumentException($"Invalid structure dimensions or room settings for {preset.ID}.");
 
             Split(-_x + 1, -_y + 1, _x - 1, _y - 1);
@@ -59,16 +83,8 @@ public static class StructureGenerator
                 Wall(cell - Vector2i.Right);
             }
 
-            foreach (var (cell, type, corner) in _fittings)
-            {
-                if (_doors.Contains(cell) ||
-                    _doors.Contains(cell + Vector2i.Up) || _doors.Contains(cell - Vector2i.Up) ||
-                    _doors.Contains(cell + Vector2i.Right) || _doors.Contains(cell - Vector2i.Right))
-                    continue;
-                _plan.Alcoves.Add(cell);
-                if (type.Fixtures.Length != 0 && random.Next(corner ? 2 : 4) == 0)
-                    _plan.Fixtures.Add(cell, type.Fixtures[random.Next(type.Fixtures.Length)]);
-            }
+            for (var i = 0; i < _plan.Rooms.Count; i++)
+                Furnish(_plan.Rooms[i], _themes[i]);
 
             // Some vessels took a raking hit. Other impacts are independent blast sites.
             var rake = preset.Impacts >= 3 && random.Next(3) == 0;
@@ -112,9 +128,10 @@ public static class StructureGenerator
             }
             foreach (var wall in _walls)
             {
-                if (_plan.Fixtures.ContainsKey(wall))
-                    FinishWall(wall);
+                if (preset.ExteriorWall is { } armor && _plan.Fixtures.ContainsKey(wall) && Exterior(wall))
+                    _plan.Fixtures[wall] = armor;
             }
+            Windows();
             return _plan;
         }
 
@@ -127,42 +144,60 @@ public static class StructureGenerator
             }
         }
 
-        private void FinishWall(Vector2i cell)
+        private bool Exterior(Vector2i cell) =>
+            !_plan.Tiles.ContainsKey(cell + Vector2i.Up) || !_plan.Tiles.ContainsKey(cell - Vector2i.Up) ||
+            !_plan.Tiles.ContainsKey(cell + Vector2i.Right) || !_plan.Tiles.ContainsKey(cell - Vector2i.Right);
+
+        private void Windows()
         {
-            var up = cell + Vector2i.Up;
-            var down = cell - Vector2i.Up;
-            var right = cell + Vector2i.Right;
-            var left = cell - Vector2i.Right;
-            bool Outside(Vector2i pos) => !_plan.Tiles.ContainsKey(pos);
-            var exterior = Outside(up) || Outside(down) || Outside(left) || Outside(right);
-            if (exterior && preset.ExteriorWall is { } armor)
-                _plan.Fixtures[cell] = armor;
-
-            // A window needs a clear room on one side and another room or open space opposite.
-            // Check after furnishing and damage, then keep later bulky cargo out of the sightline.
-            if (random.Next(5) != 0)
-                return;
-
-            bool Clear(Vector2i pos) => _inside.Contains(pos) && !_plan.Fixtures.ContainsKey(pos);
-            bool View(Vector2i a, Vector2i b) => exterior
-                ? Clear(a) && Outside(b) || Clear(b) && Outside(a)
-                : Clear(a) && Clear(b);
-
-            if (View(up, down))
+            // Cut one centred bank per straight, unobstructed wall span. The two end posts
+            // must survive, and later cargo may not occupy either face of any pane.
+            foreach (var cell in _walls)
             {
-                _plan.Alcoves.Remove(up);
-                _plan.Alcoves.Remove(down);
-            }
-            else if (View(left, right))
-            {
-                _plan.Alcoves.Remove(left);
-                _plan.Alcoves.Remove(right);
-            }
-            else
-                return;
+                var outside = Exterior(cell);
+                var across = _inside.Contains(cell + Vector2i.Up) || _inside.Contains(cell - Vector2i.Up)
+                    ? Vector2i.Up : Vector2i.Right;
+                var along = new Vector2i(across.Y, across.X);
+                bool Post(Vector2i pos) => _plan.Fixtures.TryGetValue(pos, out var item) &&
+                    (item == preset.Wall || item == preset.ExteriorWall);
+                bool Clear(Vector2i pos) => _inside.Contains(pos) && !_plan.Fixtures.ContainsKey(pos);
+                bool View(Vector2i pos)
+                {
+                    var a = pos + across;
+                    var b = pos - across;
+                    return Post(pos) && (outside
+                        ? Clear(a) && !_plan.Tiles.ContainsKey(b) || Clear(b) && !_plan.Tiles.ContainsKey(a)
+                        : !Exterior(pos) && Clear(a) && Clear(b));
+                }
 
-            _plan.Fixtures[cell] = preset.ReinforcedWindow is { } reinforced && (exterior || random.Next(2) == 0)
-                ? reinforced : preset.Window;
+                if (!View(cell) || !Post(cell - along) || View(cell - along))
+                    continue;
+                var length = 1;
+                while (View(cell + along * length))
+                    length++;
+                if (length < 2 || !Post(cell + along * length) || random.Next(100) >= (outside ? 80 : 45))
+                    continue;
+                var panes = Math.Min(length, 2 + length % 2);
+                var first = cell + along * ((length - panes) / 2);
+                var remaining = _plan.Alcoves.Count;
+                for (var i = 0; i < panes; i++)
+                {
+                    var pane = first + along * i;
+                    if (_plan.Alcoves.Contains(pane + across)) remaining--;
+                    if (_plan.Alcoves.Contains(pane - across)) remaining--;
+                }
+                if (remaining < requiredSlots)
+                    continue;
+                var glass = preset.ReinforcedWindow is { } reinforced && (outside || random.Next(2) == 0)
+                    ? reinforced : preset.Window;
+                for (var i = 0; i < panes; i++)
+                {
+                    var pane = first + along * i;
+                    _plan.Fixtures[pane] = glass;
+                    _plan.Alcoves.Remove(pane + across);
+                    _plan.Alcoves.Remove(pane - across);
+                }
+            }
         }
 
         private void Corner(int x, int y, int dx, int dy)
@@ -179,7 +214,12 @@ public static class StructureGenerator
             var height = top - bottom + 1;
             var vertical = width > height || width == height && random.Next(2) == 0;
             var length = Math.Max(width, height);
-            if (length < 2 * preset.MinRoom + 1 || length <= preset.MaxRoom && random.Next(3) != 0)
+            // A truncated Pareto tail occasionally keeps a long hall or oversized workshop intact.
+            // Never waive the first split, minimum overlap, or clearance checks.
+            var limit = preset.MaxRoom;
+            if (length > limit && length < Math.Max(_x, _y) * 2 - 1 && random.Next(4) == 0)
+                limit = (int) Math.Min(limit * 2.5, limit / Math.Sqrt(random.NextDouble()));
+            if (length < 2 * preset.MinRoom + 1 || length <= limit && random.Next(3) != 0)
             {
                 Room(left, bottom, right, top);
                 return;
@@ -226,8 +266,17 @@ public static class StructureGenerator
             if (right == _x - 1) right -= Inset(right - left + 1);
             if (top == _y - 1) top -= Inset(top - bottom + 1);
 
-            var type = primary != null && _plan.Rooms.Count % 2 == 0
-                ? primary : preset.Rooms[random.Next(preset.Rooms.Length)];
+            if (_deck.Count == 0)
+            {
+                _deck.AddRange(preset.Rooms);
+                random.Shuffle(CollectionsMarshal.AsSpan(_deck));
+            }
+            var type = _deck[^1];
+            if (primary != null && _plan.Rooms.Count % 2 == 0)
+                type = primary;
+            else
+                _deck.RemoveAt(_deck.Count - 1);
+            _themes.Add(type);
             var room = new List<Vector2i>();
             _plan.Rooms.Add(room);
             for (var y = bottom; y <= top; y++)
@@ -237,27 +286,6 @@ public static class StructureGenerator
                 room.Add(cell);
                 _inside.Add(cell);
                 _plan.Tiles.Add(cell, type.Floor);
-                // Furniture hugs walls. Keep the inner rectangle and door approaches traversable.
-                var edgeX = Math.Min(x - left, right - x);
-                var edgeY = Math.Min(y - bottom, top - y);
-                // Leave both neighbours of each corner open for corner entrances.
-                if (Math.Min(edgeX, edgeY) == 0 && edgeX + edgeY != 1)
-                    _fittings.Add((cell, type, edgeX + edgeY == 0));
-            }
-
-            // Work benches, storage rows and defensive cover. Leave a continuous clear ring
-            // between the island and wall-mounted furniture, including in the narrow direction.
-            if (right - left >= 5 && top - bottom >= 5 && type.Islands.Length > 0)
-            {
-                var horizontal = right - left >= top - bottom;
-                var length = (horizontal ? right - left : top - bottom) - 3;
-                var item = type.Islands[random.Next(type.Islands.Length)];
-                var center = new Vector2i((left + right) / 2, (bottom + top) / 2);
-                for (var i = 0; i < length; i++)
-                {
-                    var cell = horizontal ? new Vector2i(left + 2 + i, center.Y) : new Vector2i(center.X, bottom + 2 + i);
-                    _plan.Fixtures.Add(cell, item);
-                }
             }
         }
 
@@ -292,7 +320,7 @@ public static class StructureGenerator
 
         private bool TouchesInterior(Vector2i cell)
         {
-            bool Free(Vector2i pos) => _inside.Contains(pos) && !_plan.Fixtures.ContainsKey(pos);
+            bool Free(Vector2i pos) => _inside.Contains(pos) && !_plan.Alcoves.Contains(pos) && !_plan.Fixtures.ContainsKey(pos);
             return Free(cell + Vector2i.Right) || Free(cell - Vector2i.Right) ||
                    Free(cell + Vector2i.Up) || Free(cell - Vector2i.Up);
         }
@@ -308,6 +336,7 @@ public static class StructureGenerator
                 if (!_inside.Contains(cell) && !_doors.Contains(cell) && !TouchesInterior(cell))
                     continue;
                 _plan.Fixtures.Remove(cell);
+                _plan.Rotations.Remove(cell);
                 // Tear away exposed hull. Keep interior decking and doorways, so damage can't
                 // detach a room or cut the one route to a cache.
                 if (!_inside.Contains(cell) && !_doors.Contains(cell) &&

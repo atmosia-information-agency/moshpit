@@ -63,6 +63,8 @@ public sealed partial class WreckLoot
     // Deal site-specific supplies first. Top up from the shared pool without repeating cargo or bundles.
     public EntProtoId[] RollSupplies(WreckProfile profile, int seed, int count, HashSet<EntProtoId> used)
     {
+        if (count == 0)
+            return [];
         var random = new Random(seed);
         var items = new EntProtoId[count];
         var next = 0;

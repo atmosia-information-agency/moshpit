@@ -407,17 +407,21 @@ Interior windows can be ordinary or reinforced. Bring a crowbar for unpowered ai
 Farther out, all seven types can appear, including signal boxes and checkpoints. Larger wrecks are more
 common near midfield.
 
-Search the deck, crates and unlocked lockers. Each wreck carries essential cargo, everyday supplies and
-[weighted salvage bundles](../../Resources/Prototypes/_Moshpit/spaceblock_loot.yml). Supplies include
-spare parts, tools, food, clothing, first aid, toys and scrap. A bundle can be one machine or several
-related items, such as a drydock's empty RCD with ammunition or a signal box's remote signaller, trigger
-and multitool. Salvaged machinery can require power, fuel or setup.
+Bring a **wrench**. You can take home whole machines, including autolathes, rechargers, gyroscopes
+and ore processors. Some need power, fuel or setup. Each workshop adds a different machine, an unlocked
+locker or crate with a material stack and a spare circuit board, a tool and a smaller find. Check tables
+and racks first. Supplies without a free worktop go in storage. Materials in containers never refill.
 
-| Hull | Extra supplies | Bundles | Guards |
-| --- | ---: | ---: | --- |
-| Compact, 13 × 13 | 12 | 2 | 75% chance of one carp, or two at an armory |
-| Large, 23 × 23 | 30 | 4 | Three, or four at an armory. Half of large wrecks have a sharkminnow in place of one carp. |
-| Midpoint armory, 41 × 33 | 60 | 7 | Five carp and two sharkminnows |
+Each wreck also carries its site's cargo, everyday supplies and
+[weighted salvage bundles](../../Resources/Prototypes/_Moshpit/spaceblock_loot.yml). A bundle can be an
+additional machine or several related items, such as a drydock's empty RCD with ammunition or a signal
+box's remote signaller, trigger and multitool.
+
+| Hull | Workshops | Extra supplies | Bundles | Guards |
+| --- | ---: | ---: | ---: | --- |
+| Compact, 13 × 13 | 2 | 12 | 2 | 75% chance of one carp, or two at an armory |
+| Large, 23 × 23 | 5 | 30 | 4 | Three, or four at an armory. Half of large wrecks have a sharkminnow in place of one carp. |
+| Midpoint armory, 41 × 33 | 10 | 60 | 7 | Five carp and two sharkminnows |
 
 The [wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml) also give each wreck two independent rolls.
 
@@ -429,7 +433,7 @@ The [wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml) also gi
   opening it. Air, oxygen, nitrogen, water vapor, carbon dioxide, plasma, tritium, ammonia, nitrous oxide and
   frezon are equally likely.
 
-Matching starter wrecks share supplies, bundles, bonus item, gas and guard rolls. Hulls and material quantities vary.
+Matching starter wrecks share workshop equipment, supplies, bundles, bonus item, gas and guard rolls. Hulls and material quantities vary.
 An outer site's rolls persist when its sector unloads and reloads.
 
 | Site | Recognition and salvage |

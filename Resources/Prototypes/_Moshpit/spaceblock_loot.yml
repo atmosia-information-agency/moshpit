@@ -15,7 +15,7 @@
       children: [{ id: CableApcStack }, { id: DoorElectronics }, { id: Crowbar }]
     - !type:AllSelector
       weight: 5
-      children: [{ id: ToolboxMechanical }, { id: Wrench }, { id: Screwdriver }]
+      children: [{ id: ToolboxMechanicalFilledAllTools }, { id: PowerCellMedium }]
     - !type:AllSelector
       weight: 4
       children: [{ id: Pickaxe }, { id: ClothingEyesGlassesMeson }, { id: SeismicCharge }]
@@ -146,7 +146,7 @@
       children: [{ id: CableApcStack }, { id: TRayScanner }, { id: Wirecutter }]
     - !type:AllSelector
       weight: 5
-      children: [{ id: ToolboxElectrical }, { id: Multitool }, { id: Screwdriver }]
+      children: [{ id: CellRechargerCircuitboard }, { id: Multitool }, { id: Screwdriver }]
     - !type:AllSelector
       weight: 5
       children: [{ id: ClothingHandsGlovesColorYellow }, { id: CrowbarYellow }]
@@ -200,7 +200,7 @@
       children: [{ id: ClothingBeltSalvageWebbing }, { id: ClothingShoesBootsMag }]
     - !type:AllSelector
       weight: 4
-      children: [{ id: ToolboxMechanical }, { id: WelderIndustrial }, { id: Screwdriver }]
+      children: [{ id: ToolboxMechanicalFilledAllTools }, { id: ConveyorBeltAssembly }]
     - !type:AllSelector
       weight: 4
       children: [{ id: CableMVStack }, { id: CableApcStack }, { id: CableHVStack10 }]
