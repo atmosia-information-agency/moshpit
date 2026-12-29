@@ -6,12 +6,8 @@ namespace Content.Client.Audio;
 
 public sealed partial class ContentAudioSystem : SharedContentAudioSystem
 {
-    // Need how much volume to change per tick and just remove it when it drops below "0"
-    private readonly Dictionary<EntityUid, float> _fadingOut = new();
-
-    // Need volume change per tick + target volume.
-    private readonly Dictionary<EntityUid, (float VolumeChange, float TargetVolume)> _fadingIn = new();
-
+    private readonly record struct Fade(TimeSpan Start, float Duration, float From, float To);
+    private readonly Dictionary<EntityUid, Fade> _fades = new();
     private readonly List<EntityUid> _fadeToRemove = new();
 
     private const float MinVolume = -32f;
@@ -42,7 +38,7 @@ public sealed partial class ContentAudioSystem : SharedContentAudioSystem
 
     private void OnRoundCleanup(RoundRestartCleanupEvent ev)
     {
-        _fadingOut.Clear();
+        _fades.Clear();
 
         // Preserve lobby music but everything else should get dumped.
         var lobbyMusic = _lobbySoundtrackInfo?.MusicStreamEntityUid;
@@ -83,7 +79,7 @@ public sealed partial class ContentAudioSystem : SharedContentAudioSystem
 
         UpdateAmbientMusic();
         UpdateLobbyMusic();
-        UpdateFades(frameTime);
+        UpdateFades();
     }
 
     #region Fades
@@ -93,16 +89,15 @@ public sealed partial class ContentAudioSystem : SharedContentAudioSystem
         if (stream == null || duration <= 0f || !Resolve(stream.Value, ref component))
             return;
 
-        // Just in case
-        // TODO: Maybe handle the removals by making it seamless?
-        _fadingIn.Remove(stream.Value);
-        if (component.Params.Volume <= MinVolume)
+        var volume = component.Params.Volume;
+        if (volume <= MinVolume)
         {
+            _fades.Remove(stream.Value);
             _audio.Stop(stream);
             return;
         }
-        var diff = component.Params.Volume - MinVolume;
-        _fadingOut.Add(stream.Value, diff / duration);
+
+        _fades[stream.Value] = new Fade(_timing.CurTime, duration, volume, MinVolume);
     }
 
     public void FadeIn(EntityUid? stream, AudioComponent? component = null, float duration = DefaultDuration)
@@ -110,18 +105,17 @@ public sealed partial class ContentAudioSystem : SharedContentAudioSystem
         if (stream == null || duration <= 0f || !Resolve(stream.Value, ref component) || component.Params.Volume <= MinVolume)
             return;
 
-        _fadingOut.Remove(stream.Value);
         // The engine zeros the hardware gain until the first frame and reapplies Params each frame.
-        var target = component.Params.Volume;
-        _fadingIn.Add(stream.Value, ((MinVolume - target) / duration, target));
+        _fades[stream.Value] = new Fade(_timing.CurTime, duration, MinVolume, component.Params.Volume);
         _audio.SetVolume(stream, MinVolume, component);
     }
 
-    private void UpdateFades(float frameTime)
+    private void UpdateFades()
     {
+        // First-time prediction can skip ticks. Measure elapsed game time just like the song clock.
+        var now = _timing.CurTime;
         _fadeToRemove.Clear();
-
-        foreach (var (stream, change) in _fadingOut)
+        foreach (var (stream, fade) in _fades)
         {
             if (!TryComp(stream, out AudioComponent? component))
             {
@@ -129,46 +123,19 @@ public sealed partial class ContentAudioSystem : SharedContentAudioSystem
                 continue;
             }
 
-            var volume = component.Params.Volume - change * frameTime;
-            volume = MathF.Max(MinVolume, volume);
-            _audio.SetVolume(stream, volume, component);
+            var progress = Math.Clamp((float) (now - fade.Start).TotalSeconds / fade.Duration, 0f, 1f);
+            _audio.SetVolume(stream, float.Lerp(fade.From, fade.To, progress), component);
+            if (progress < 1f)
+                continue;
 
-            if (volume.Equals(MinVolume))
-            {
+            if (fade.To == MinVolume)
                 _audio.Stop(stream);
-                _fadeToRemove.Add(stream);
-            }
+            _fadeToRemove.Add(stream);
         }
 
         foreach (var stream in _fadeToRemove)
         {
-            _fadingOut.Remove(stream);
-        }
-
-        _fadeToRemove.Clear();
-
-        foreach (var (stream, (change, target)) in _fadingIn)
-        {
-            // Cancelled elsewhere
-            if (!TryComp(stream, out AudioComponent? component))
-            {
-                _fadeToRemove.Add(stream);
-                continue;
-            }
-
-            var volume = component.Params.Volume - change * frameTime;
-            volume = MathF.Min(target, volume);
-            _audio.SetVolume(stream, volume, component);
-
-            if (volume.Equals(target))
-            {
-                _fadeToRemove.Add(stream);
-            }
-        }
-
-        foreach (var stream in _fadeToRemove)
-        {
-            _fadingIn.Remove(stream);
+            _fades.Remove(stream);
         }
     }
 

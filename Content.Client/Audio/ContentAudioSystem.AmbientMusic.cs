@@ -81,7 +81,7 @@ public sealed partial class ContentAudioSystem
         if (_ambientMusicStream is { } stream && Exists(stream))
         {
             // The old fade target must not override a live volume change or unmute the stream.
-            _fadingIn.Remove(stream);
+            _fades.Remove(stream);
             var volume = _musicProto?.Sound.Params.Volume ?? _scheduled.Volume;
             _audio.SetVolume(stream, volume + _volumeSlider);
         }

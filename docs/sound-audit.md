@@ -83,7 +83,9 @@ deadline or when the round ends early. *Running Out* is omitted because its voic
 
 These are the existing stereo recordings. The volume adjustments target about −26 LUFS in normal
 play and −23 LUFS during countdowns before the listener's slider. Levels use FFmpeg's integrated
-EBU R128 measurements. The source files are unchanged.
+EBU R128 measurements. Robust converts volume to gain with `10^(volume/10)` and OpenAL multiplies
+the sample amplitude by that gain. Use half the dB adjustment below as the Robust volume so the
+result is `10^(dB/20)`. The source files are unchanged.
 
 | Track | Original loudness | Adjustment | Credit in this checkout |
 | --- | ---: | ---: | --- |

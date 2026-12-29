@@ -379,7 +379,11 @@ supply a song and start time for the listener. `SpaceBlockAudioSystem` reads the
 from the owner-only `SpaceBlockStatusComponent`. The same client player handles ambient volume, seeks to the game
 clock on late arrival and stops on the scoreboard. A driver's initial playing flag and gain can both
 be zero. `Content.Client/Audio/ContentAudioSystem.cs` uses the requested volume in `Params` for fades.
-Moving the slider cancels the pending fade-in so mute takes effect immediately.
+Measure fades from their start on the game clock. First-time prediction can skip ticks, which made a
+ten-second fade take nearly forty seconds on a slow client. Moving the slider cancels the pending
+fade-in so mute takes effect immediately. `SpaceBlockMusic.Recording` converts measured amplitude
+decibels into Robust volume units before the client applies the slider. Recheck that conversion if
+`SharedAudioSystem.VolumeToGain` changes.
 
 `SpaceBlockMusicSystem` owns scheduling on a separate `SpaceBlockMusicComponent` on the rule entity.
 Read the hub state and deadline after the rule resolves both losses. Synchronize attached listeners on a
