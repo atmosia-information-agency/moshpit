@@ -179,6 +179,10 @@ Advanced ingredients come from wrecks. You can run out of a material even while 
   frame with four modular machine parts and one more glass sheet. Finish with a screwdriver, supply LV power
   and use a multitool to link a two-way lever to the recycler.
 
+In SpaceBlock, China Lake and compatible grenade rounds deal 20% of their usual impact, blast,
+shrapnel and stamina damage. The blast radius and utility effects stay the same. Hand grenades and
+rockets retain their normal damage.
+
 ### Building a bridge
 
 Hold metal rods outside combat mode. Click next to the platform to place one lattice tile, or **hold the mouse
