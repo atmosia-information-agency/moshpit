@@ -101,6 +101,21 @@ public class ListContainer : Control
         _vScrollBar.OnValueChanged += ScrollValueChanged;
     }
 
+    protected override void EnteredTree()
+    {
+        base.EnteredTree();
+
+        // BaseButton leaves its group on exit, but reopening a window reuses its visible rows.
+        if (_buttonGroup == null)
+            return;
+
+        foreach (var (data, button) in _buttons)
+        {
+            button.Group = _buttonGroup;
+            button.Pressed = data == _selected;
+        }
+    }
+
     public virtual void PopulateList(IReadOnlyList<ListData> data)
     {
         if ((_itemHeight == 0 || _data is {Count: 0}) && data.Count > 0)
@@ -147,6 +162,8 @@ public class ListContainer : Control
             return;
         if (_buttons.TryGetValue(data, out var button) && Toggle)
             button.Pressed = true;
+        else if (button == null && _buttonGroup?.Pressed is { } previous)
+            previous.Pressed = false; // An offscreen row has no button to clear the old selection.
         _selected = data;
         button ??= new ListContainerButton(data, _data.IndexOf(data));
         OnItemPressed(new BaseButton.ButtonEventArgs(button,

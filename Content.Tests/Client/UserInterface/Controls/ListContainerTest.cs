@@ -253,6 +253,39 @@ public sealed class ListContainerTest : RobustUnitTest
     }
 
     [Test]
+    public void GroupedSelectionSurvivesReopening()
+    {
+        var root = IoCManager.Resolve<IUserInterfaceManager>().RootControl;
+        var list = new ListContainer { Group = true, Toggle = true, SeparationOverride = 0 };
+        list.GenerateItem += (_, button) => button.MinSize = new Vector2(10, 10);
+        var rows = new TestListData[] { new(0), new(1), new(2) };
+        root.AddChild(list);
+        try
+        {
+            list.PopulateList(rows);
+            list.Arrange(new UIBox2(0, 0, 50, 20));
+            list.Select(rows[0]);
+            list.Orphan();
+            root.AddChild(list);
+
+            var buttons = list.Children.OfType<ListContainerButton>().ToArray();
+            Assert.That(buttons, Has.Length.EqualTo(2));
+            Assert.That(buttons[0].Pressed, Is.True);
+            list.Select(rows[1]);
+            Assert.That(buttons[0].Pressed, Is.False);
+            Assert.That(buttons[1].Pressed, Is.True);
+
+            // History can select a recipe outside the visible range.
+            list.Select(rows[2]);
+            Assert.That(buttons[1].Pressed, Is.False);
+        }
+        finally
+        {
+            list.Orphan();
+        }
+    }
+
+    [Test]
     public void TestSelectedItemStillSelectedWhenScrolling()
     {
         var height = 10;
