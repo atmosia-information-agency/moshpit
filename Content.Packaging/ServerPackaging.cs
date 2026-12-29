@@ -155,7 +155,6 @@ public static class ServerPackaging
                 "-c", configuration,
                 $"/p:TargetOs={targetOs}",
                 "/p:FullRelease=True",
-                $"/p:CustomAfterMicrosoftCommonTargets={Path.GetFullPath("MSBuild/StockClient.targets")}",
                 "/m",
                 "RobustToolbox/Robust.Server/Robust.Server.csproj"
             }

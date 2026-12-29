@@ -314,9 +314,9 @@ SpaceBlock's permanent starting deck has no removable cover, so it counts as exp
 
 ## Engine selection
 
-Moshpit pins `RobustToolbox` to `369ae7952a268a586a7da475a0597a265255855f`, the engine revision used by
-Monolith `4770a7ad5ea3a3d40ef3329b603ea8f7fbb52137`. This picks up Monolith's changes to state delivery,
-including re-entry into visibility, while keeping stock client `299.3.2`. The [publishing tools](Tools/MOSHPIT.md) read that version
+Moshpit pins `RobustToolbox` to `6941fe7b48b3be7a8a5a648983a87c3083c61903`, the engine revision used by
+Monolith `d4d08d59654fbea62d247b5f71d963f9c33390b9`. This includes the stock `299.3.2` protocol fixes
+alongside Monolith's visibility re-entry changes. The [publishing tools](Tools/MOSHPIT.md) read that version
 from the engine's project metadata. `.gitmodules` sets the repository URL and names `main` for explicit
 `--remote` updates. Ordinary submodule updates check out the recorded commit.
 
@@ -500,11 +500,8 @@ hand ID when reconstructing a snapshot so replay and in-place updates agree.
 
 ## Stock client protocol
 
-The Monolith pin above needs [server packaging compatibility changes](Content.Packaging/MOSHPIT.md).
-`MSBuild/stock-client.patch` restores the WizDen 299.3.2 serializer type list by sending full grid fixture
-states. Actor changes send a full, viewer-filtered UI state so opening and closing interfaces needs no new
-fields on the stock actor delta. Empty ticks keep normal game state serialization and the previous empty
-state still informs Monolith's sparse delivery hint. Visibility removal lists use fixed-width fields.
-The patch is applied to the published server only. For a development server serving
-stock launchers, pass `-p:CustomAfterMicrosoftCommonTargets="$PWD/MSBuild/StockClient.targets"` to
-`dotnet build` for the server project. Keep the launcher engine unchanged.
+Monolith now ships the compatibility fixes in the pinned engine. Full fixture states keep serializer IDs
+aligned with WizDen 299.3.2. Actor changes send viewer-filtered UI states, empty ticks use regular game
+states and visibility removals use fixed-width fields. We removed `MSBuild/stock-client.patch` and
+`MSBuild/StockClient.targets` to avoid applying the same changes twice. Development and packaged servers
+now use the same engine sources. Keep the launcher engine unchanged.
