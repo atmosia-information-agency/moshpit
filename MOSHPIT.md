@@ -314,8 +314,9 @@ SpaceBlock's permanent starting deck has no removable cover, so it counts as exp
 
 ## Engine selection
 
-Moshpit pins `RobustToolbox` to Monolith commit `8679d43701862d379c4ea7fde4670f90a5a9d875` in the parent
-repository. Its stock client version is `299.3.2`. The [publishing tools](Tools/MOSHPIT.md) read that version
+Moshpit pins `RobustToolbox` to `369ae7952a268a586a7da475a0597a265255855f`, the engine revision used by
+Monolith `4770a7ad5ea3a3d40ef3329b603ea8f7fbb52137`. This picks up Monolith's changes to state delivery,
+including re-entry into visibility, while keeping stock client `299.3.2`. The [publishing tools](Tools/MOSHPIT.md) read that version
 from the engine's project metadata. `.gitmodules` sets the repository URL and names `main` for explicit
 `--remote` updates. Ordinary submodule updates check out the recorded commit.
 
@@ -496,3 +497,14 @@ compares the entire modified mask with that bit so an isolated switch avoids cop
 lists and displacement data. Robust already includes unclassified changes in the mask. Keep full states
 for those changes and for new hands. `HandsComponentActiveHandDeltaState.CreateNewFullState` uses the incoming
 hand ID when reconstructing a snapshot so replay and in-place updates agree.
+
+## Stock client protocol
+
+The Monolith pin above needs [server packaging compatibility changes](Content.Packaging/MOSHPIT.md).
+`MSBuild/stock-client.patch` restores the WizDen 299.3.2 serializer type list by sending full grid fixture
+states. Actor changes send a full, viewer-filtered UI state so opening and closing interfaces needs no new
+fields on the stock actor delta. Empty ticks keep normal game state serialization and the previous empty
+state still informs Monolith's sparse delivery hint. Visibility removal lists use fixed-width fields.
+The patch is applied to the published server only. For a development server serving
+stock launchers, pass `-p:CustomAfterMicrosoftCommonTargets="$PWD/MSBuild/StockClient.targets"` to
+`dotnet build` for the server project. Keep the launcher engine unchanged.

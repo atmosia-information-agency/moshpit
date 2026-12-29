@@ -1,0 +1,32 @@
+<Project>
+  <!-- Imported only by the server publish. Apply the upstreamable patch to private compiler inputs. -->
+  <Target Name="MoshpitStockClient" BeforeTargets="CoreCompile"
+          Condition="('$(MSBuildProjectName)' == 'Robust.Shared' Or '$(MSBuildProjectName)' == 'Robust.Server')
+                     And Exists('$(MSBuildProjectDirectory)/../Lidgren.Network/NetUtility.Window.cs')">
+    <PropertyGroup>
+      <_ProtocolDir>$(IntermediateOutputPath)StockClient/</_ProtocolDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ProtocolSource Include="Network/Messages/MsgState.cs;
+                                Network/Messages/MsgStateLeavePvs.cs;
+                                GameObjects/Components/UserInterface/UserInterfaceComponent.cs;
+                                GameObjects/Systems/SharedUserInterfaceSystem.cs;
+                                GameObjects/Systems/SharedGridFixtureSystem.cs;
+                                GameObjects/Systems/SharedMapSystem.Grid.cs;
+                                Map/Components/MapGridComponent.cs;
+                                Physics/FixturesComponent.cs;
+                                Physics/Systems/FixtureSystem.cs"
+                       Condition="'$(MSBuildProjectName)' == 'Robust.Shared'" />
+      <_ProtocolSource Include="GameStates/PvsSystem.Send.cs;GameStates/PvsSystem.Serialize.cs"
+                       Condition="'$(MSBuildProjectName)' == 'Robust.Server'" />
+      <_ProtocolCopy Include="@(_ProtocolSource->'$(_ProtocolDir)$(MSBuildProjectName)/%(Identity)')" />
+      <Compile Remove="@(_ProtocolSource)" />
+      <Compile Include="@(_ProtocolCopy)" />
+      <FileWrites Include="@(_ProtocolCopy)" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_ProtocolSource)" DestinationFiles="@(_ProtocolCopy)" />
+    <!-- Stop Git above the copy so paths resolve identically inside a checkout and in a source export. -->
+    <Exec WorkingDirectory="$(_ProtocolDir)" EnvironmentVariables="GIT_CEILING_DIRECTORIES=$(MSBuildProjectDirectory)"
+          Command="git apply --ignore-space-change --include=&quot;$(MSBuildProjectName)/*&quot; &quot;$(MSBuildThisFileDirectory)stock-client.patch&quot;" />
+  </Target>
+</Project>

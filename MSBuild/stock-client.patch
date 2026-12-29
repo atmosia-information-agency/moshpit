@@ -1,0 +1,643 @@
+diff --git a/Robust.Server.IntegrationTests/GameStates/ConsoleInterestTest.cs b/Robust.Server.IntegrationTests/GameStates/ConsoleInterestTest.cs
+index 4ba811f..e9ab0e9 100644
+--- a/Robust.Server.IntegrationTests/GameStates/ConsoleInterestTest.cs
++++ b/Robust.Server.IntegrationTests/GameStates/ConsoleInterestTest.cs
+@@ -45,8 +45,8 @@ public sealed class ConsoleInterestTest : RobustIntegrationTest
+             var initial = Full(viewer);
+             Assert.That(initial.States, Is.Empty);
+             ui.OpenUi(console, Key.A, viewer);
+-            var delta = (UserInterfaceActorsDeltaState) em.GetComponentState(em.EventBus, component, viewer, ack)!;
+-            Assert.That(delta.CreateNewFullState(initial).States.Keys, Is.EquivalentTo(new[] { Key.A }));
++            var opened = (UserInterfaceComponentState) em.GetComponentState(em.EventBus, component, viewer, ack)!;
++            Assert.That(opened.States.Keys, Is.EquivalentTo(new[] { Key.A }));
+             Assert.That(initial.States, Is.Empty);
+             Assert.That(Full(viewer).States.Keys, Is.EquivalentTo(new[] { Key.A }));
+             Assert.That(Full(bystander).States, Is.Empty);
+@@ -60,12 +60,10 @@ public sealed class ConsoleInterestTest : RobustIntegrationTest
+             var delta = (UserInterfaceStatesDeltaState) em.GetComponentState(em.EventBus, component, viewer, ack)!;
+             Assert.That(delta.States.Keys, Is.EquivalentTo(new[] { Key.A }));
+             Assert.That(em.GetComponentState(em.EventBus, component, bystander, ack), Is.Null);
+-            var previous = Full(viewer);
+             ui.CloseUi(console, Key.A, viewer);
+-            var close = (UserInterfaceActorsDeltaState) em.GetComponentState(em.EventBus, component, viewer, ack)!;
+-            close.ApplyToFullState(previous);
+-            Assert.That(previous.States, Is.Empty);
+-            Assert.That(previous.Actors, Is.Empty);
++            var close = (UserInterfaceComponentState) em.GetComponentState(em.EventBus, component, viewer, ack)!;
++            Assert.That(close.States, Is.Empty);
++            Assert.That(close.Actors, Is.Empty);
+         });
+
+         UserInterfaceComponentState Full(ICommonSession? session) =>
+diff --git a/Robust.Server.IntegrationTests/GameStates/GridInterestTest.cs b/Robust.Server.IntegrationTests/GameStates/GridInterestTest.cs
+index b2a0004..c8ba98f 100644
+--- a/Robust.Server.IntegrationTests/GameStates/GridInterestTest.cs
++++ b/Robust.Server.IntegrationTests/GameStates/GridInterestTest.cs
+@@ -63,7 +63,9 @@ public sealed class GridInterestTest : RobustIntegrationTest
+         {
+             maps.SetTile(grid, Vector2i.One, tile);
+             var manager = em.GetComponent<FixturesComponent>(grid);
+-            Assert.That(em.GetComponentState(em.EventBus, manager, null, ack), Is.InstanceOf<IComponentDeltaState>());
++            var state = em.GetComponentState(em.EventBus, manager, null, ack);
++            Assert.That(state, Is.Not.Null);
++            Assert.That(state, Is.Not.InstanceOf<IComponentDeltaState>());
+         });
+         await RunTicksSync(server, client, 10);
+         await Check(9, false);
+diff --git a/Robust.Server/GameStates/PvsSystem.Send.cs b/Robust.Server/GameStates/PvsSystem.Send.cs
+index fd285d7..20f8851 100644
+--- a/Robust.Server/GameStates/PvsSystem.Send.cs
++++ b/Robust.Server/GameStates/PvsSystem.Send.cs
+@@ -46,7 +46,6 @@ internal sealed partial class PvsSystem
+             {
+                 StateStream = stateStream,
+                 // Mono Start
+-                State = data.EmptyState,
+                 Hint = data.DeliveryHint,
+                 // Mono End
+                 ForceSendReliably = data.ForceSendReliably,
+diff --git a/Robust.Server/GameStates/PvsSystem.Serialize.cs b/Robust.Server/GameStates/PvsSystem.Serialize.cs
+index 1a70bf4..8b00ee5 100644
+--- a/Robust.Server/GameStates/PvsSystem.Serialize.cs
++++ b/Robust.Server/GameStates/PvsSystem.Serialize.cs
+@@ -69,12 +69,13 @@ internal sealed partial class PvsSystem
+         if (data.Session.Channel is not DummyChannel)
+         {
+             data.StateStream = data.GetStateBuffer();
++            // The stock client expects a serialized GameState even when all three lists are empty.
++            _serializer.SerializeDirect(data.StateStream, state);
+             // Mono Start
+-            data.EmptyState = null;
+-            if (data.States.Count == 0 && data.Deletions.Count == 0 && data.PlayerStates.Count == 0)
+-                data.EmptyState = state;
+-            else
+-                _serializer.SerializeDirect(data.StateStream, state);
++            // Keep the previous tick for the sparse delivery hint only.
++            data.EmptyState = data.States.Count == 0 && data.Deletions.Count == 0 && data.PlayerStates.Count == 0
++                ? state
++                : null;
+
+             if (_profileSample >= 0)
+                 ProfilePrepared(data, index);
+diff --git a/Robust.Shared.Tests/Networking/MsgStateTest.cs b/Robust.Shared.Tests/Networking/MsgStateTest.cs
+index f9f7280..f40c1c8 100644
+--- a/Robust.Shared.Tests/Networking/MsgStateTest.cs
++++ b/Robust.Shared.Tests/Networking/MsgStateTest.cs
+@@ -52,15 +52,26 @@ internal sealed class MsgStateTest
+     }
+
+     [Test]
+-    public void ConsecutiveLeaveIdsUseOneByteEach()
++    public void LeaveUsesStockFixedWidthFields()
+     {
+-        var message = new MsgStateLeavePvs { Tick = new(123456) };
+-        for (var i = 40000; i < 40500; i++)
+-            message.Entities.Add(new(i));
++        var message = new MsgStateLeavePvs
++        {
++            Tick = new(123456),
++            Entities = [new(40001), new(40000)],
++            ChunkEntities = [new(140000)]
++        };
+         var peer = new NetPeer(new NetPeerConfiguration(nameof(MsgStateTest)));
+         var buffer = peer.CreateMessage();
+         message.WriteToBuffer(buffer, null!);
+-        Assert.That(buffer.LengthBytes, Is.EqualTo(508));
++
++        // Read independently of our own decoder so a coordinated format change fails here.
++        Assert.That(buffer.ReadUInt32(), Is.EqualTo(123456u));
++        Assert.That(buffer.ReadInt32(), Is.EqualTo(2));
++        Assert.That(buffer.ReadInt32(), Is.EqualTo(40001));
++        Assert.That(buffer.ReadInt32(), Is.EqualTo(40000));
++        Assert.That(buffer.ReadInt32(), Is.EqualTo(1));
++        Assert.That(buffer.ReadInt32(), Is.EqualTo(140000));
++        Assert.That(buffer.PositionInBytes, Is.EqualTo(buffer.LengthBytes));
+     }
+
+     [Test]
+diff --git a/Robust.Shared/GameObjects/Components/UserInterface/UserInterfaceComponent.cs b/Robust.Shared/GameObjects/Components/UserInterface/UserInterfaceComponent.cs
+index e170cb6..7a739bf 100644
+--- a/Robust.Shared/GameObjects/Components/UserInterface/UserInterfaceComponent.cs
++++ b/Robust.Shared/GameObjects/Components/UserInterface/UserInterfaceComponent.cs
+@@ -58,11 +58,9 @@ namespace Robust.Shared.GameObjects
+     internal sealed class UserInterfaceActorsDeltaState : IComponentDeltaState<UserInterfaceComponentState>
+     {
+         public Dictionary<Enum, List<NetEntity>> Actors = new();
+-        public Dictionary<Enum, BoundUserInterfaceState> States = new(); // Mono
+
+         public void ApplyToFullState(UserInterfaceComponentState fullState)
+         {
+-            fullState.States = new(States); // Mono
+             fullState.Actors.Clear();
+
+             foreach (var (key, value) in Actors)
+@@ -75,7 +73,7 @@ namespace Robust.Shared.GameObjects
+         {
+             var newState = new UserInterfaceComponentState(
+                 new Dictionary<Enum, List<NetEntity>>(Actors),
+-                new(States), // Mono
++                new(fullState.States),
+                 new(fullState.Data));
+
+             return newState;
+diff --git a/Robust.Shared/GameObjects/Systems/SharedGridFixtureSystem.cs b/Robust.Shared/GameObjects/Systems/SharedGridFixtureSystem.cs
+index 65a32a5..48480ee 100644
+--- a/Robust.Shared/GameObjects/Systems/SharedGridFixtureSystem.cs
++++ b/Robust.Shared/GameObjects/Systems/SharedGridFixtureSystem.cs
+@@ -16,10 +16,6 @@ using Robust.Shared.Physics.Components;
+ using Robust.Shared.Physics.Dynamics;
+ using Robust.Shared.Physics.Systems;
+ using Robust.Shared.Serialization;
+-// Mono Start
+-using Robust.Shared.Network;
+-using Robust.Shared.Timing;
+-// Mono End
+
+ namespace Robust.Shared.GameObjects
+ {
+@@ -33,11 +29,6 @@ namespace Robust.Shared.GameObjects
+         [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
+         [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
+
+-        // Mono Start
+-        [Dependency] private INetManager _net = default!;
+-        [Dependency] private IGameTiming _timing = default!;
+-        // Mono End
+-
+         private bool _enabled;
+         private float _fixtureEnlargement;
+         private readonly Dictionary<string, Fixture> _changedFixtures = new();
+@@ -103,14 +94,11 @@ namespace Robust.Shared.GameObjects
+             }
+
+             _changedFixtures.Clear();
+-            // Mono Start
+-            var anyUpdated = removedChunks.Count != 0;
+-            var history = _net.IsServer ? grid?.FixtureHistory : null;
+-            // Mono End
++            var anyUpdated = removedChunks.Count != 0; // Mono
+
+             foreach (var (chunk, rectangles) in mapChunks)
+             {
+-                if (!UpdateFixture(uid, chunk, rectangles, body, manager, xform, history)) // Mono
++                if (!UpdateFixture(uid, chunk, rectangles, body, manager, xform))
+                     continue;
+
+                 anyUpdated = true;
+@@ -118,7 +106,6 @@ namespace Robust.Shared.GameObjects
+                 foreach (var id in chunk.Fixtures)
+                 {
+                     _changedFixtures[id] = manager.Fixtures[id];
+-                    history?.Add((_timing.CurTick, id)); // Mono
+                 }
+             }
+
+@@ -129,11 +116,7 @@ namespace Robust.Shared.GameObjects
+             }
+
+             EntityManager.EventBus.RaiseLocalEvent(uid,new GridFixtureChangeEvent {NewFixtures = _changedFixtures}, true);
+-            // Mono Start
+-            _fixtures.FixtureUpdate(uid, dirty: history == null, manager: manager, body: body);
+-            if (history != null)
+-                DirtyField(uid, manager, nameof(FixturesComponent.Fixtures));
+-            // Mono End
++            _fixtures.FixtureUpdate(uid, manager: manager, body: body);
+
+             CheckSplit(uid, mapChunks, removedChunks, grid);
+         }
+@@ -143,7 +126,7 @@ namespace Robust.Shared.GameObjects
+
+         internal virtual void CheckSplit(EntityUid gridEuid, MapChunk chunk, List<Box2i> rectangles, MapGridComponent? grid = null) {}
+
+-        private bool UpdateFixture(EntityUid uid, MapChunk chunk, List<Box2i> rectangles, PhysicsComponent body, FixturesComponent manager, TransformComponent xform, List<(GameTick Tick, string Id)>? history) // Mono
++        private bool UpdateFixture(EntityUid uid, MapChunk chunk, List<Box2i> rectangles, PhysicsComponent body, FixturesComponent manager, TransformComponent xform)
+         {
+             var origin = chunk.Indices * chunk.ChunkSize;
+
+@@ -184,7 +167,6 @@ namespace Robust.Shared.GameObjects
+             foreach (var oldId in toRemove)
+             {
+                 chunk.Fixtures.Remove(oldId);
+-                history?.Add((_timing.CurTick, oldId)); // Mono
+
+                 if (manager.Fixtures.TryGetValue(oldId, out var fixture))
+                     _fixtures.DestroyFixture(uid, oldId, fixture, false, body: body, manager: manager, xform: xform);
+diff --git a/Robust.Shared/GameObjects/Systems/SharedMapSystem.Grid.cs b/Robust.Shared/GameObjects/Systems/SharedMapSystem.Grid.cs
+index e39f770..6606190 100644
+--- a/Robust.Shared/GameObjects/Systems/SharedMapSystem.Grid.cs
++++ b/Robust.Shared/GameObjects/Systems/SharedMapSystem.Grid.cs
+@@ -542,12 +542,6 @@ public abstract partial class SharedMapSystem
+             while (count < chunks.Count && chunks[count].tick < upToTick)
+                 grid.LastCulledChunkDeletion = chunks[count++].tick;
+             chunks.RemoveRange(0, count);
+-
+-            var fixtures = grid.FixtureHistory;
+-            count = 0;
+-            while (count < fixtures.Count && fixtures[count].Tick < upToTick)
+-                grid.LastCulledFixtureChange = fixtures[count++].Tick;
+-            fixtures.RemoveRange(0, count);
+             // Mono End
+         }
+     }
+@@ -718,10 +712,6 @@ public abstract partial class SharedMapSystem
+                 foreach (var id in mapChunk.Fixtures)
+                 {
+                     mapChunk.Fixtures.Remove(id);
+-                    // Mono Start
+-                    if (_netManager.IsServer)
+-                        grid.FixtureHistory.Add((_timing.CurTick, id));
+-                    // Mono End
+                     _fixtures.DestroyFixture(uid, id, false, manager: manager, body: body, xform: xform);
+                 }
+
+diff --git a/Robust.Shared/GameObjects/Systems/SharedUserInterfaceSystem.cs b/Robust.Shared/GameObjects/Systems/SharedUserInterfaceSystem.cs
+index 73fa8c7..ebc188c 100644
+--- a/Robust.Shared/GameObjects/Systems/SharedUserInterfaceSystem.cs
++++ b/Robust.Shared/GameObjects/Systems/SharedUserInterfaceSystem.cs
+@@ -310,35 +310,21 @@ public abstract partial class SharedUserInterfaceSystem : EntitySystem
+         {
+             var aspects = EntityManager.GetModifiedAspects(ent.Comp, args.FromTick);
+
+-            switch (aspects)
++            // Mono Start
++            // Stock actor deltas cannot carry the newly visible states or clear them on close.
++            // Send a viewer-filtered full state whenever actors change.
++            if (aspects == 1 << 2)
+             {
+-                case >= DeltaAspect.Unclassified:
+-                    break;
+-                // Mono Start
+-                case 1 << 0:
+-                case (1 << 0) | (1 << 2):
++                if (!args.ReplayState && (args.Player.AttachedEntity is not { } player || !IsViewer(ent.Comp, player)))
+                 {
+-                    var state = new UserInterfaceActorsDeltaState { States = GetVisibleStates(ent.Comp, ref args) };
+-                    // Mono End
+-                    AddActors(ent, state.Actors, ref args);
+-
+-                    args.State = state;
++                    args.SkipDelta = true;
+                     return;
+                 }
+-                case 1 << 2:
+-                {
+-                    // Mono Start
+-                    if (!args.ReplayState && (args.Player.AttachedEntity is not { } player || !IsViewer(ent.Comp, player)))
+-                    {
+-                        args.SkipDelta = true;
+-                        return;
+-                    }
+
+-                    args.State = new UserInterfaceStatesDeltaState { States = GetVisibleStates(ent.Comp, ref args) };
+-                    // Mono End
+-                    return;
+-                }
++                args.State = new UserInterfaceStatesDeltaState { States = GetVisibleStates(ent.Comp, ref args) };
++                return;
+             }
++            // Mono End
+         }
+
+         var actors = new Dictionary<Enum, List<NetEntity>>();
+@@ -426,7 +412,6 @@ public abstract partial class SharedUserInterfaceSystem : EntitySystem
+         else if (args.Current is UserInterfaceActorsDeltaState actorDelta)
+         {
+             stateActors = actorDelta.Actors;
+-            stateStates = actorDelta.States; // Mono
+         }
+         else if (args.Current is UserInterfaceStatesDeltaState stateDelta)
+         {
+diff --git a/Robust.Shared/Map/Components/MapGridComponent.cs b/Robust.Shared/Map/Components/MapGridComponent.cs
+index 15a9c18..17ede8f 100644
+--- a/Robust.Shared/Map/Components/MapGridComponent.cs
++++ b/Robust.Shared/Map/Components/MapGridComponent.cs
+@@ -71,8 +71,6 @@ public sealed partial class MapGridComponent : Component
+
+     // Mono Start
+     internal GameTick LastCulledChunkDeletion;
+-    internal GameTick LastCulledFixtureChange;
+-    internal List<(GameTick Tick, string Id)> FixtureHistory = new();
+     // Mono End
+
+     /// <summary>
+diff --git a/Robust.Shared/Network/Messages/MsgState.cs b/Robust.Shared/Network/Messages/MsgState.cs
+index 0c8f3c7..8434f24 100644
+--- a/Robust.Shared/Network/Messages/MsgState.cs
++++ b/Robust.Shared/Network/Messages/MsgState.cs
+@@ -6,7 +6,6 @@ using Robust.Shared.GameObjects;
+ using Robust.Shared.GameStates;
+ using Robust.Shared.Serialization;
+ using Robust.Shared.Utility;
+-using Robust.Shared.Timing; // Mono
+
+ #nullable disable
+
+@@ -46,10 +45,6 @@ namespace Robust.Shared.Network.Messages
+
+         public override int EstimateBufferSize()
+         {
+-            // Mono Start
+-            if (State != null)
+-                return 17;
+-            // Mono End
+             var uncompressedLength = (int) StateStream.Length;
+             // We have no idea what the compressed size will be but we'll try and guess slightly over
+             // mostly want to avoid a small initial size and then immediately copying.
+@@ -84,17 +79,6 @@ namespace Robust.Shared.Network.Messages
+         {
+             MsgSize = buffer.LengthBytes;
+             var uncompressedLength = buffer.ReadVariableInt32();
+-            // Mono Start
+-            if (uncompressedLength == 0)
+-            {
+-                var to = buffer.ReadVariableUInt32();
+-                var age = buffer.ReadVariableUInt32();
+-                var input = buffer.ReadVariableUInt32();
+-                State = new GameState(new GameTick(to - age), new GameTick(to), input,
+-                    Array.Empty<EntityState>(), Array.Empty<SessionState>(), Array.Empty<NetEntity>());
+-                return;
+-            }
+-            // Mono End
+             var compressedLength = buffer.ReadVariableInt32();
+             MemoryStream finalStream;
+
+@@ -133,19 +117,6 @@ namespace Robust.Shared.Network.Messages
+
+         public override void WriteToBuffer(NetOutgoingMessage buffer, IRobustSerializer serializer)
+         {
+-            // Mono Start
+-            if (State != null)
+-            {
+-                DebugTools.Assert(StateStream.Length == 0);
+-                buffer.WriteVariableInt32(0);
+-                buffer.WriteVariableUInt32(State.ToSequence.Value);
+-                buffer.WriteVariableUInt32(State.ToSequence.Value - State.FromSequence.Value);
+-                buffer.WriteVariableUInt32(State.LastProcessedInput);
+-                HasWritten = true;
+-                MsgSize = buffer.LengthBytes;
+-                return;
+-            }
+-            // Mono End
+             buffer.WriteVariableInt32((int)StateStream.Length);
+
+             // We compress the state.
+diff --git a/Robust.Shared/Network/Messages/MsgStateLeavePvs.cs b/Robust.Shared/Network/Messages/MsgStateLeavePvs.cs
+index 2470073..1469626 100644
+--- a/Robust.Shared/Network/Messages/MsgStateLeavePvs.cs
++++ b/Robust.Shared/Network/Messages/MsgStateLeavePvs.cs
+@@ -1,7 +1,6 @@
+ using System.Collections.Generic;
+ using Lidgren.Network;
+ using Robust.Shared.GameObjects;
+-using System.IO; // Mono
+ using Robust.Shared.Serialization;
+ using Robust.Shared.Timing;
+
+@@ -25,53 +24,42 @@ public sealed class MsgStateLeavePvs : NetMessage
+
+     public override void ReadFromBuffer(NetIncomingMessage buffer, IRobustSerializer serializer)
+     {
+-        // Mono Start
+-        Tick = new GameTick(ReadValue(buffer));
+-        ReadEntities(buffer, Entities);
+-        ReadEntities(buffer, ChunkEntities);
+-    }
++        Tick = buffer.ReadGameTick();
++        var length = buffer.ReadInt32();
+
+-    private static uint ReadValue(NetIncomingMessage buffer)
+-    {
+-        var start = buffer.PositionInBytes;
+-        if (!buffer.ReadVariableUInt32(out var value) || buffer.PositionInBytes - start > 5)
+-            throw new InvalidDataException();
+-        return value;
+-    }
++        buffer.AssertAtLeastSize(length * NetMessageExt.SizeOfNetEntity);
++        Entities = new(length);
+
+-    private static void ReadEntities(NetIncomingMessage buffer, List<NetEntity> entities)
+-    {
+-        var count = (int) ReadValue(buffer);
+-        buffer.AssertAtLeastSize(count);
+-        entities.Clear();
+-        entities.EnsureCapacity(count);
+-        var id = 0;
+-        for (var i = 0; i < count; i++)
++        for (int i = 0; i < length; i++)
++        {
++            Entities.Add(buffer.ReadNetEntity());
++        }
++
++        length = buffer.ReadInt32();
++        buffer.AssertAtLeastSize(length * NetMessageExt.SizeOfNetEntity);
++        ChunkEntities = new(length);
++
++        for (int i = 0; i < length; i++)
+         {
+-            var delta = ReadValue(buffer);
+-            id = unchecked(id + ((int) (delta >> 1) ^ -(int) (delta & 1)));
+-            entities.Add(new NetEntity(id));
++            ChunkEntities.Add(buffer.ReadNetEntity());
+         }
+     }
+
+     public override void WriteToBuffer(NetOutgoingMessage buffer, IRobustSerializer serializer)
+     {
+-        buffer.WriteVariableUInt32(Tick.Value);
+-        WriteEntities(buffer, Entities);
+-        WriteEntities(buffer, ChunkEntities);
+-    }
++        buffer.Write(Tick);
++        buffer.Write(Entities.Count);
++        foreach (var ent in Entities)
++        {
++            buffer.Write(ent);
++        }
+
+-    private static void WriteEntities(NetOutgoingMessage buffer, List<NetEntity> entities)
+-    {
+-        buffer.WriteVariableUInt32((uint) entities.Count);
+-        var previous = 0;
+-        foreach (var entity in entities)
++        buffer.Write(ChunkEntities.Count);
++        foreach (var ent in ChunkEntities)
+         {
+-            buffer.WriteVariableInt32(unchecked(entity.Id - previous));
+-            previous = entity.Id;
++            buffer.Write(ent);
+         }
+     }
+-    // Mono End
+
+     public override NetDeliveryMethod DeliveryMethod => NetDeliveryMethod.ReliableUnordered;
+ }
+diff --git a/Robust.Shared/Physics/FixturesComponent.cs b/Robust.Shared/Physics/FixturesComponent.cs
+index 6537550..9c6772b 100644
+--- a/Robust.Shared/Physics/FixturesComponent.cs
++++ b/Robust.Shared/Physics/FixturesComponent.cs
+@@ -7,7 +7,6 @@ using Robust.Shared.Physics.Dynamics;
+ using Robust.Shared.Physics.Systems;
+ using Robust.Shared.Serialization.Manager.Attributes;
+ using Robust.Shared.ViewVariables;
+-using Robust.Shared.Timing; // Mono
+
+ namespace Robust.Shared.Physics
+ {
+@@ -17,14 +16,9 @@ namespace Robust.Shared.Physics
+     /// <remarks>
+     /// In its own component to decrease physics comp state size significantly.
+     /// </remarks>
+-    // Mono Start
+     [RegisterComponent, NetworkedComponent]
+-    public sealed partial class FixturesComponent : Component, IComponentDelta
++    public sealed partial class FixturesComponent : Component
+     {
+-        public GameTick LastUnclassifiedDirty { get; set; }
+-        public GameTick[] LastModifiedFields { get; set; } = default!;
+-        // Mono End
+-
+         // This is a snowflake component whose main job is making physics states smaller for massive bodies
+         // (e.g. grids)
+         // Content generally shouldn't care about its existence.
+diff --git a/Robust.Shared/Physics/Systems/FixtureSystem.cs b/Robust.Shared/Physics/Systems/FixtureSystem.cs
+index ced9e0a..964e38b 100644
+--- a/Robust.Shared/Physics/Systems/FixtureSystem.cs
++++ b/Robust.Shared/Physics/Systems/FixtureSystem.cs
+@@ -35,7 +35,6 @@ namespace Robust.Shared.Physics.Systems
+         {
+             base.Initialize();
+
+-            EntityManager.ComponentFactory.RegisterNetworkedFields<FixturesComponent>(nameof(FixturesComponent.Fixtures)); // Mono
+             SubscribeLocalEvent<FixturesComponent, ComponentShutdown>(OnShutdown);
+             SubscribeLocalEvent<FixturesComponent, ComponentGetState>(OnGetState);
+             SubscribeLocalEvent<FixturesComponent, ComponentHandleState>(OnHandleState);
+@@ -259,41 +258,6 @@ namespace Robust.Shared.Physics.Systems
+
+         private void OnGetState(EntityUid uid, FixturesComponent component, ref ComponentGetState args)
+         {
+-            // Mono Start
+-            if (args.FromTick > component.CreationTick &&
+-                args.FromTick >= component.LastUnclassifiedDirty &&
+-                TryComp(uid, out MapGridComponent? grid) &&
+-                args.FromTick >= grid.LastCulledFixtureChange && grid.FixtureHistory.Count > 0)
+-            {
+-                var delta = new GridFixtureDeltaState();
+-                for (var i = grid.FixtureHistory.Count - 1; i >= 0; i--)
+-                {
+-                    var (tick, id) = grid.FixtureHistory[i];
+-                    if (tick <= args.FromTick)
+-                        break;
+-
+-                    if (!component.Fixtures.TryGetValue(id, out var fixture))
+-                    {
+-                        delta.Removed.Add(id);
+-                        continue;
+-                    }
+-
+-                    if (delta.Changed.ContainsKey(id))
+-                        continue;
+-
+-                    var copy = new Fixture();
+-                    fixture.CopyTo(copy);
+-                    delta.Changed.Add(id, copy);
+-                }
+-
+-                if (delta.Changed.Count + delta.Removed.Count < component.FixtureCount)
+-                {
+-                    args.State = delta;
+-                    return;
+-                }
+-            }
+-            // Mono End
+-
+             var copied = new Dictionary<string, Fixture>(component.Fixtures.Count);
+
+             foreach (var (id, fixture) in component.Fixtures)
+@@ -311,12 +275,8 @@ namespace Robust.Shared.Physics.Systems
+
+         private void OnHandleState(EntityUid uid, FixturesComponent component, ref ComponentHandleState args)
+         {
+-            // Mono Start
+-            var delta = args.Current as GridFixtureDeltaState;
+-            var incoming = delta?.Changed ?? (args.Current as FixtureManagerComponentState)?.Fixtures;
+-            if (incoming == null)
++            if (args.Current is not FixtureManagerComponentState state)
+                 return;
+-            // Mono End
+
+             if (!TryComp(uid, out PhysicsComponent? physics))
+             {
+@@ -329,12 +289,10 @@ namespace Robust.Shared.Physics.Systems
+             var computeProperties = false;
+
+             // Given a bunch of data isn't serialized need to sort of re-initialise it
+-            // Mono Start
+-            var newFixtures = new Dictionary<string, Fixture>(incoming.Count);
++            var newFixtures = new Dictionary<string, Fixture>(state.Fixtures.Count);
+
+-            foreach (var (id, fixture) in incoming)
++            foreach (var (id, fixture) in state.Fixtures)
+             {
+-                // Mono End
+                 var newFixture = new Fixture();
+                 fixture.CopyTo(newFixture);
+                 newFixtures.Add(id, newFixture);
+@@ -365,24 +323,13 @@ namespace Robust.Shared.Physics.Systems
+             }
+
+             // Remove old fixtures
+-            // Mono Start
+-            if (delta != null)
++            foreach (var (existingId, existing) in component.Fixtures)
+             {
+-                foreach (var id in delta.Removed)
++                if (!newFixtures.ContainsKey(existingId))
+                 {
+-                    if (component.Fixtures.TryGetValue(id, out var existing))
+-                        toRemoveFixtures.Add((id, existing));
++                    toRemoveFixtures.Add((existingId, existing));
+                 }
+             }
+-            else
+-            {
+-                foreach (var (existingId, existing) in component.Fixtures)
+-                {
+-                    if (!newFixtures.ContainsKey(existingId))
+-                        toRemoveFixtures.Add((existingId, existing));
+-                }
+-            }
+-            // Mono End
+
+             // TODO add a DestroyFixture() override that takes in a list.
+             // reduced broadphase lookups
+@@ -477,30 +424,6 @@ namespace Robust.Shared.Physics.Systems
+             return manager.FixtureCount;
+         }
+
+-        // Mono Start
+-        [Serializable, NetSerializable]
+-        private sealed class GridFixtureDeltaState : ComponentState, IComponentDeltaState<FixtureManagerComponentState>
+-        {
+-            public Dictionary<string, Fixture> Changed = new();
+-            public HashSet<string> Removed = new();
+-
+-            public void ApplyToFullState(FixtureManagerComponentState state)
+-            {
+-                foreach (var id in Removed)
+-                    state.Fixtures.Remove(id);
+-                foreach (var (id, fixture) in Changed)
+-                    state.Fixtures[id] = fixture;
+-            }
+-
+-            public FixtureManagerComponentState CreateNewFullState(FixtureManagerComponentState state)
+-            {
+-                var copy = new FixtureManagerComponentState { Fixtures = new(state.Fixtures) };
+-                ApplyToFullState(copy);
+-                return copy;
+-            }
+-        }
+-        // Mono End
+-
+         [Serializable, NetSerializable]
+         private sealed class FixtureManagerComponentState : ComponentState
+         {
