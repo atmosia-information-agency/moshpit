@@ -19,6 +19,8 @@ public sealed class StructureRoom(Vector2i min, Vector2i max, Compartment type)
 /// <summary>Disposable blueprint. No entity lookups, map changes or global randomness during planning.</summary>
 public sealed class StructurePlan
 {
+    public StructureMethod Method { get; internal init; }
+    public double? HallwayWeight { get; internal init; }
     public readonly Dictionary<Vector2i, ProtoId<ContentTileDefinition>> Tiles = new();
     public readonly Dictionary<Vector2i, EntProtoId> Fixtures = new();
     public readonly Dictionary<Vector2i, Angle> Rotations = new();
@@ -28,6 +30,7 @@ public sealed class StructurePlan
     public readonly List<StructureRoom> Rooms = new();
     // Kept separate so neither furniture, guards nor cargo can be dealt into a hallway.
     public readonly HashSet<Vector2i> HallwayTiles = new();
+    // Disjoint straight runs. Several runs can form a single turning or branching passage.
     public readonly List<(Vector2i Min, Vector2i Max)> Hallways = new();
     // Free or replaceable furnishing positions that won't obstruct paths between entrances.
     public readonly HashSet<Vector2i> Alcoves = new();
@@ -45,27 +48,71 @@ public static partial class StructureGenerator
     }
 
     internal static StructurePlan GenerateHull(StructurePrototype preset, int seed, Compartment? primary,
-        ProtoId<ContentTileDefinition>? passage, int cargoSlots = 0)
+        ProtoId<ContentTileDefinition>? passage, int cargoSlots = 0, int looseSlots = 0)
     {
         var random = new Random(seed);
         var required = 2 * preset.Workshops + cargoSlots;
-        // Redraw before dealing cargo if growth stalls or doors leave too few alcoves.
-        // Keep a partitioned layout in reserve for exceptionally tight sites.
+        var method = PickMethod(preset, random);
+        // Sample once per graph, including retries. A capped Pareto tail gives half the
+        // graphs at most 2x odds of a long link and one in 64 the full 64x weight.
+        var weight = method == StructureMethod.Graph ? Math.Min(64, 1 / (1 - random.NextDouble())) : 1;
+        // Redraw cramped layouts before dealing any cargo. Keep partitioning in reserve.
         const int attempts = 8;
         for (var attempt = 0; attempt < attempts; attempt++)
         {
-            var plan = new Builder(preset, random, primary, passage ?? preset.Passage, required)
-                .Build(preset.AccretionRooms > 0 && attempt < attempts - 1);
-            if (plan != null && plan.Alcoves.Count >= required)
-                return plan;
+            var selected = attempt < attempts - 1 ? method : StructureMethod.Partition;
+            var plan = new Builder(preset, random, primary, passage ?? preset.Passage, required, selected, weight).Build();
+            if (plan == null || plan.Alcoves.Count < required)
+                continue;
+            // Some compact hulls have enough wall positions but very little remaining
+            // floor. Count only cells that will stay clear after every alcove fills.
+            if (looseSlots > 0)
+            {
+                var free = 0;
+                foreach (var room in plan.Rooms)
+                foreach (var cell in room.Cells)
+                {
+                    if (cell != Vector2i.Zero && !plan.Alcoves.Contains(cell) && !plan.Fixtures.ContainsKey(cell))
+                        free++;
+                }
+                if (free < looseSlots)
+                    continue;
+            }
+            return plan;
         }
         throw new InvalidOperationException($"No room for {required} cargo positions in {preset.ID}, seed {seed}.");
     }
 
-    private sealed partial class Builder(StructurePrototype preset, Random random, Compartment? primary,
-        ProtoId<ContentTileDefinition> passage, int requiredSlots)
+    private static StructureMethod PickMethod(StructurePrototype preset, Random random)
     {
-        private readonly StructurePlan _plan = new();
+        if (preset.LayoutWeights is not { } weights)
+            return StructureMethod.Partition;
+
+        var total = 0;
+        foreach (var (method, weight) in weights)
+        {
+            if (weight < 0 || method != StructureMethod.Partition && preset.TargetRooms < 1)
+                throw new ArgumentException($"Invalid layout weight or room target for {preset.ID}.");
+            total = checked(total + weight);
+        }
+        var roll = random.Next(total);
+        foreach (var (method, weight) in weights)
+        {
+            roll -= weight;
+            if (roll < 0)
+                return method;
+        }
+        throw new ArgumentException($"No positive layout weight for {preset.ID}.");
+    }
+
+    private sealed partial class Builder(StructurePrototype preset, Random random, Compartment? primary,
+        ProtoId<ContentTileDefinition> passage, int requiredSlots, StructureMethod method, double hallwayWeight)
+    {
+        private readonly StructurePlan _plan = new()
+        {
+            Method = method,
+            HallwayWeight = method == StructureMethod.Graph ? hallwayWeight : null,
+        };
         private readonly HashSet<Vector2i> _inside = new();
         private readonly HashSet<Vector2i> _doors = new();
         private readonly List<Vector2i> _walls = new();
@@ -73,28 +120,26 @@ public static partial class StructureGenerator
         private readonly int _x = preset.Size.X / 2;
         private readonly int _y = preset.Size.Y / 2;
 
-        public StructurePlan? Build(bool grow)
+        public StructurePlan? Build()
         {
             if (preset.MinRoom < 3 || preset.MaxRoom < preset.MinRoom || preset.Rooms.Length == 0 ||
                 preset.Size.X % 2 != 1 || preset.Size.Y % 2 != 1 || preset.Entrances < 1 ||
                 preset.Size.X < preset.MinRoom + 2 || preset.Size.Y < preset.MinRoom + 2 ||
-                preset.AccretionRooms < 0 || preset.Recess < 0 || preset.Impacts < 0 || preset.Workshops < 0 ||
+                preset.TargetRooms < 0 || preset.Recess < 0 || preset.Impacts < 0 || preset.Workshops < 0 ||
                 preset.AnnexChance is < 0 or > 1 ||
                 preset.DoorChance is < 0 or > 1 || preset.ThemeBias is < 0 or > 1 ||
                 preset.Workshops > 0 && preset.Stock == null)
                 throw new ArgumentException($"Invalid structure dimensions or room settings for {preset.ID}.");
 
-            if (grow)
-            {
-                if (!Accrete())
-                    return null;
-            }
-            else
+            if (_plan.Method == StructureMethod.Partition)
             {
                 Split(-_x + 1, -_y + 1, _x - 1, _y - 1);
                 AddEntrances();
                 AddAnnexes();
             }
+            else if (!BuildHull())
+                return null;
+
             // Construct a single shared wall wherever room interiors meet. Exterior setbacks leave
             // spaces between wings. Building from the room edges avoids filling those spaces.
             foreach (var cell in _inside)
@@ -328,7 +373,7 @@ public static partial class StructureGenerator
             FillRoom(new(left, bottom), new(right, top));
         }
 
-        private StructureRoom FillRoom(Vector2i min, Vector2i max, Box2i? cutout = null)
+        private StructureRoom NewRoom(Vector2i min, Vector2i max)
         {
             if (_deck.Count == 0)
             {
@@ -342,6 +387,12 @@ public static partial class StructureGenerator
                 _deck.RemoveAt(_deck.Count - 1);
             var room = new StructureRoom(min, max, type);
             _plan.Rooms.Add(room);
+            return room;
+        }
+
+        private StructureRoom FillRoom(Vector2i min, Vector2i max, Box2i? cutout = null)
+        {
+            var room = NewRoom(min, max);
             for (var y = min.Y; y <= max.Y; y++)
             for (var x = min.X; x <= max.X; x++)
             {
@@ -350,7 +401,7 @@ public static partial class StructureGenerator
                     continue;
                 room.Cells.Add(cell);
                 _inside.Add(cell);
-                _plan.Tiles.Add(cell, type.Floor);
+                _plan.Tiles.Add(cell, room.Type.Floor);
             }
             return room;
         }

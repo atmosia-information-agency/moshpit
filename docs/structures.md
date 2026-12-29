@@ -7,13 +7,16 @@ use the printed `tp` command to visit it. Return to the game map before using th
 
 The optional second argument selects a [layout](../Resources/Prototypes/_Moshpit/structures.yml).
 For example, `structurepreview 17 MoshpitWreckLarge` shows a damaged hull on the preview terrain.
-The preview uses the layout's own rooms. SpaceBlock adds its themed rooms, guards and cargo during a match.
+The console reports the selected method and, for graph layouts, the hallway weight. The preview uses the
+layout's own rooms. SpaceBlock adds its themed rooms, guards and cargo during a match.
 
 ## Using the generator in another mode
 
 1. Define a `structureLayout` prototype. Give it odd dimensions including the perimeter, minimum interior
-   room span of at least three, a preferred maximum span, and a list of compartments. Set `accretionRooms`
-   to grow a hull toward that room count. Leave it at zero to partition a fixed site.
+   room span of at least three, a preferred maximum span, and a list of compartments. Leave `layoutWeights`
+   unset to partition a fixed site. For mixed hulls, set `targetRooms` and give each method a relative
+   integer weight. A single positive weight selects one method. The wreck methods use a three-tile
+   minimum bay. `minRoom` and `maxRoom` control partitioning and accretion.
 2. Supply each compartment's `floor`, optional `trim` around its edges, `accent` under furniture,
    `layouts` and `fixtures`. Layouts rotate whole groups of furniture. Fixtures are individual pieces
    of furniture drawn without replacement along the walls. Keep loot and storage in `stock`.
@@ -39,7 +42,41 @@ and [preview command](../Content.Moshpit.Server/Structures/StructurePreviewComma
 A port can bring over the schema, generator and chosen layouts, then adapt placement to its engine version.
 Check local tile and entity IDs, particularly machinery and furniture, before enabling the presets.
 
-## Growing wrecks
+## Mixing wreck layouts
+
+The seed selects a method once per wreck using the weights on its preset. All methods use the same
+[builder](../Content.Moshpit.Server/Structures/StructureGenerator.Hulls.cs) for boarding approaches,
+walls, furnishing, damage and access checks. The three grid generators label room interiors with
+positive IDs, leave zeroes for hull or space and mark passages and doorways separately. Accretion
+adds rooms directly to the plan.
+
+| Preset | Target rooms | Graph | Accretion | WFC | Diffusion |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Compact | 4 | 70 | 15 | 10 | 5 |
+| Large | 10 | 50 | 22 | 18 | 10 |
+| Flagship | 20 | 45 | 25 | 18 | 12 |
+
+[Graph](../Content.Moshpit.Server/Structures/GraphLayout.cs) builds a network of cabins by adding
+leaves, forks and alternate paths around existing links. It folds that network onto a grid. Adjacent
+rooms share a doorway. A longer link reserves the intervening bay for a bridge, which can run parallel
+to other bridges. Some narrow bridges turn across the bay to reach an offset door.
+
+A graph hull draws a single hallway weight `min(64, 1 / (1 - U))` for uniform `U` in `[0, 1)`.
+This capped Pareto distribution has median 2 and gives one graph in 64 the maximum weight. It multiplies
+the odds of trying a longer link at each fold. A bridge still needs space. Shorter links can fit when
+a longer link would block another room. The choice of whether the ship has any halls emerges from these folds.
+
+[Wave function collapse](../Content.Moshpit.Server/Structures/WaveFunctionLayout.cs) picks a bay with
+the fewest possible patterns, then propagates the chosen openings to neighboring bays. Each occupied
+bay outside the core has a link toward the center. Passage bays can turn, branch or form loops and each
+connected group of passage tiles has at least two doors to rooms.
+
+[Diffusion](../Content.Moshpit.Server/Structures/DiffusionLayout.cs) smooths four noise fields together.
+One guides the width of the central spine and positions of side aisles, another shapes the hull, and
+the other two determine which bays merge. It prioritizes direct doors to passages. The spine always
+covers the scanner target. The [Python experiment](../Tools/_Moshpit/diffusion.py) remains available for
+geometry studies with NumPy via `python3 Tools/_Moshpit/diffusion.py 41 33 4`. The C# port uses a different
+noise sampler and fewer smoothing passes, so matching seeds produce different layouts.
 
 [Accretion](../Content.Moshpit.Server/Structures/StructureGenerator.Accretion.cs) starts with one cabin
 covering the scanner target. Each step picks an exposed wall and fits a new cabin through a doorway.
@@ -53,10 +90,15 @@ walls, and additional openings can connect branches where they meet. This gives 
 a target of four rooms few chances for a hall. Large wrecks and flagships aim for ten and twenty
 rooms respectively. Boarding entrances need a clear line out to space and favor distant approaches.
 
-The builder accepts a partial layout with at least two thirds of the target room count and at least
-12 cabin tiles per requested room. It checks safe storage positions after furnishing and fitting
-windows. If either check fails it redraws before dealing cargo. The eighth and last attempt uses
-partitioning so a cramped hull can still carry its full stock.
+Accretion can finish with at least two thirds of the target room count and 12 cabin tiles per requested
+room. Across the four methods, a passage can gain a perpendicular branch where the hull has room for a
+link to another passage or cabin. `HallwayTiles` describes the walkable network. `Hallways` records the
+straight runs that make it up. Each tile belongs to exactly one run.
+
+The builder checks storage positions after furnishing and fitting windows. SpaceBlock also reserves
+clear floor for loose supplies, cargo, guard posts and large bundles. A redraw keeps the chosen method
+and graph weight. The eighth and last attempt uses partitioning as a fallback. Equipment rolls, stock
+counts and paired starter loot are independent of method choice.
 
 ## Partitioning a site
 
@@ -81,7 +123,7 @@ small side room if both arms of the remaining L stay at least three tiles wide a
 existing doorways. A quarter of eligible oversized spans draw a higher split threshold from a Pareto
 distribution capped at 2.5 times `maxRoom`.
 
-## Furnishing both layouts
+## Furnishing the layout
 
 Use `room.Cells` for the actual floor area. The bounding rectangle can include walls, open space
 or a different room.
@@ -118,19 +160,12 @@ then uses `stock.preferences` to match items to room themes. `themeBias` control
 tries for a match. A machine needs a safe slot and preferably space for a store in the same room.
 If no matching room fits, the generator places the item elsewhere. Items can suit several departments.
 
-| Preset | Corner change per eligible room | Door per intact opening | Theme preference |
+| Preset | Accretion or partition corner change | Door per intact opening | Theme preference |
 | --- | ---: | ---: | ---: |
 | Compact | 50% | 55% | 20% |
 | Large | 35% | 70% | 60% |
 | Flagship | 30% | 85% | 90% |
 | Ground outpost | 30% | 80% | 85% |
-
-## Diffusion prototype
-
-For more regular ships, [diffusion.py](../Tools/_Moshpit/diffusion.py) smooths four noise fields and
-uses them to choose a spine, side aisles, hull edges and room boundaries. It needs Python and NumPy.
-It runs separately from the game and produces geometry only. Try `python3 Tools/_Moshpit/diffusion.py 41 33 4`.
-The arguments are width, height and seed. `#` marks walls, `.` rooms, `H` halls, `D` doorways and `E` entrances.
 
 ## SpaceBlock policy
 

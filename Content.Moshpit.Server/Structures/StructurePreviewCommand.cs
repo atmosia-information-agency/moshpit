@@ -60,7 +60,10 @@ public sealed partial class StructurePreviewCommand : LocalizedEntityCommands
                 return;
             }
 
-            shell.WriteLine(Loc.GetString("cmd-structurepreview-success", ("map", mapId.ToString())));
+            shell.WriteLine(Loc.GetString("cmd-structurepreview-success", ("map", mapId.ToString()),
+                ("method", plan.Method.ToString())));
+            if (plan.HallwayWeight is { } weight)
+                shell.WriteLine(Loc.GetString("cmd-structurepreview-hallways", ("weight", weight.ToString("0.##"))));
             success = true;
         }
         finally

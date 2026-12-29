@@ -407,10 +407,12 @@ Interior windows can be ordinary or reinforced. Bring a crowbar for unpowered ai
 Farther out, all seven types can appear, including signal boxes and checkpoints. Larger wrecks are more
 common near midfield.
 
-Wrecks grow outward from a cabin. Look for entrances tucked between wings. Hallways range from
-single-file passages to three tiles wide. Compact wrecks rarely have one. Larger wrecks can have several.
-Check around corners for side rooms. On the biggest
-wrecks the floor is a useful clue to the loot. Look for medical equipment in white wards, industrial
+Wrecks use a [mix of floor plans](../structures.md#mixing-wreck-layouts). Look for entrances tucked
+between wings. Some ships have a central corridor with side aisles. Others have parallel bridges
+between sections, so a defender covering one crossing may leave another open. Hallways can turn or
+branch and range from single file to three tiles wide. Compact wrecks rarely have one.
+
+On the biggest wrecks the floor is a useful clue to the loot. Look for medical equipment in white wards, industrial
 machines on diamond plate and electronics in blue-trimmed rooms. Compact wrecks mix equipment more freely.
 
 Bring a **wrench**. You can take home whole machines, including autolathes, rechargers, gyroscopes

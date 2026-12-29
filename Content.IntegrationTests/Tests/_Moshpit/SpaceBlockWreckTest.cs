@@ -362,6 +362,8 @@ public sealed class SpaceBlockWreckTest : GameTest
                 Assert.That(rooms.Count, Is.EqualTo(plan.Rooms.Sum(r => r.Cells.Count) + plan.HallwayTiles.Count), label);
                 // A one-tile route must stay passable even if every remaining cargo slot fills.
                 open.ExceptWith(plan.Alcoves);
+                if (preset.LayoutWeights != null)
+                    Assert.That(open.Contains(Vector2i.Zero), Is.True, $"Obstructed scanner target on {label}");
                 Assert.That(plan.HallwayTiles.All(open.Contains), Is.True, label);
                 Assert.That(plan.Hallways.Sum(h => (h.Max.X - h.Min.X + 1) * (h.Max.Y - h.Min.Y + 1)),
                     Is.EqualTo(plan.HallwayTiles.Count), label);
@@ -422,6 +424,10 @@ public sealed class SpaceBlockWreckTest : GameTest
             {
                 var preset = SProtoMan.Index<StructurePrototype>(id);
                 var stock = preset.Stock!;
+                var directions = new[] { Vector2i.Right, Vector2i.Up, -Vector2i.Right, -Vector2i.Up };
+                var methods = new Dictionary<StructureMethod, int>();
+                var turns = new HashSet<StructureMethod>();
+                var weights = new List<double>();
                 var withHalls = 0;
                 var localHalls = 0;
                 var narrow = 0;
@@ -429,10 +435,22 @@ public sealed class SpaceBlockWreckTest : GameTest
                 var irregular = 0;
                 var recessed = 0;
                 var matches = 0;
-                const int samples = 100;
+                const int samples = 200;
                 for (var seed = 0; seed < samples; seed++)
                 {
                     var plan = StructureGenerator.Generate(preset, seed);
+                    methods[plan.Method] = methods.GetValueOrDefault(plan.Method) + 1;
+                    if (plan.Method == StructureMethod.Graph)
+                        weights.Add(plan.HallwayWeight!.Value);
+                    // A missing diagonal distinguishes a real turn from a wide straight strip.
+                    var halls = plan.HallwayTiles;
+                    foreach (var cell in halls)
+                    foreach (var d in directions)
+                    {
+                        var side = new Vector2i(-d.Y, d.X);
+                        if (halls.Contains(cell + d) && halls.Contains(cell + side) && !halls.Contains(cell + d + side))
+                            turns.Add(plan.Method);
+                    }
                     // A small rectangle floating inside the preset also has a rectangular hull.
                     var cells = plan.Tiles.Keys;
                     var hullWidth = cells.Max(c => c.X) - cells.Min(c => c.X) + 1;
@@ -462,6 +480,13 @@ public sealed class SpaceBlockWreckTest : GameTest
                             stock.Machines.Contains(item) && stock.Preferences[room.Type.Theme].Contains(item));
                     }
                 }
+                Assert.That(methods.Keys, Is.EquivalentTo(preset.LayoutWeights!.Keys), id);
+                Assert.That(methods.MaxBy(pair => pair.Value).Key, Is.EqualTo(StructureMethod.Graph), id);
+                Assert.That(weights, Has.All.InRange(1d, 64d), id);
+                Assert.That(weights.Max(), Is.GreaterThan(8d), id);
+                Assert.That(weights.Count(w => w <= 2), Is.InRange(weights.Count / 3, 2 * weights.Count / 3), id);
+                if (id == "MoshpitWreckFlagship")
+                    Assert.That(turns, Is.EquivalentTo(preset.LayoutWeights.Keys), id);
                 Assert.That(recessed, Is.AtLeast(samples / 4), id);
                 var rate = matches / (double) (samples * preset.Workshops);
                 if (id == "MoshpitWreckCompact")

@@ -8,32 +8,16 @@ public static partial class StructureGenerator
 {
     private sealed partial class Builder
     {
-        private static readonly Vector2i[] Directions = [Vector2i.Up, Vector2i.Right, -Vector2i.Up, -Vector2i.Right];
-
-        private readonly record struct Face(Vector2i Cell, Vector2i Out)
-        {
-            public Vector2i Door => Cell + Out;
-            public Vector2i Across => new(-Out.Y, Out.X);
-            public Vector2i At(int depth, int offset = 0) => Cell + Out * (depth + 2) + Across * offset;
-        }
-
         private readonly record struct Extension(Face Face, int Left, int Right, int Depth)
         {
             public Box2i Bounds => Box2i.FromTwoPoints(Face.At(0, Left), Face.At(Depth - 1, Right));
-        }
-
-        private bool ClearJambs(Face face)
-        {
-            var a = face.Door + face.Across;
-            var b = face.Door - face.Across;
-            return !_inside.Contains(a) && !_inside.Contains(b) && !_doors.Contains(a) && !_doors.Contains(b);
         }
 
         // Grow from a cabin containing the scanner target. Every new piece attaches to
         // an existing floor through a single shared wall. Never backfill the outline.
         private bool Accrete()
         {
-            var target = preset.AccretionRooms;
+            var target = preset.TargetRooms;
             var min = preset.MinRoom;
             var max = preset.MaxRoom;
             var blocked = new bool[preset.Size.X, preset.Size.Y];
@@ -42,18 +26,10 @@ public static partial class StructureGenerator
 
             bool Free(Vector2i p) => Math.Abs(p.X) < _x && Math.Abs(p.Y) < _y && !blocked[p.X + _x, p.Y + _y];
 
-            void Reserve(Vector2i p)
-            {
-                // Leave a tile for the hull, including its diagonal corners.
-                for (var x = -1; x <= 1; x++)
-                for (var y = -1; y <= 1; y++)
-                    blocked[p.X + _x + x, p.Y + _y + y] = true;
-            }
-
             void Expose(List<Vector2i> cells, List<Face> faces)
             {
                 foreach (var cell in cells)
-                    Reserve(cell);
+                    Reserve(blocked, cell);
                 foreach (var cell in cells)
                 foreach (var dir in Directions)
                 {
@@ -97,7 +73,7 @@ public static partial class StructureGenerator
             void Connect(Face face)
             {
                 _doors.Add(face.Door);
-                Reserve(face.Door);
+                Reserve(blocked, face.Door);
             }
 
             void Cabin(Extension room)
@@ -195,7 +171,7 @@ public static partial class StructureGenerator
             if (_plan.Rooms.Count * 3 < target * 2 || _inside.Count - _plan.HallwayTiles.Count < target * 12)
                 return false;
             AddShortcuts();
-            return AddBoardingRoutes(blocked);
+            return true;
         }
 
         // A tree of compartments gives every dead end a single choke point. Where
@@ -231,48 +207,6 @@ public static partial class StructureGenerator
                 if (options.Count > 0 && random.NextDouble() < (hall ? 0.7 : 0.2))
                     _doors.Add(options[random.Next(options.Count)]);
             }
-        }
-
-        private bool AddBoardingRoutes(bool[,] blocked)
-        {
-            // Look out from the actual perimeter. A courtyard is not a boarding route.
-            var options = new List<Vector2i>();
-            foreach (var cell in _inside)
-            foreach (var dir in Directions)
-            {
-                var door = cell + dir;
-                if (_inside.Contains(door) || _doors.Contains(door) || !ClearJambs(new Face(cell, dir)))
-                    continue;
-                var outside = door + dir;
-                while (Math.Abs(outside.X) <= _x && Math.Abs(outside.Y) <= _y && !blocked[outside.X + _x, outside.Y + _y])
-                    outside += dir;
-                if (Math.Abs(outside.X) > _x || Math.Abs(outside.Y) > _y)
-                    options.Add(door);
-            }
-            for (var i = 0; i < preset.Entrances; i++)
-            {
-                var best = 0.0;
-                var chosen = Vector2i.Zero;
-                foreach (var cell in options)
-                {
-                    var distance = preset.Size.X + preset.Size.Y;
-                    foreach (var other in _plan.Entrances)
-                        distance = Math.Min(distance, Math.Abs(cell.X - other.X) + Math.Abs(cell.Y - other.Y));
-                    if (distance <= 1)
-                        continue;
-                    var score = distance * (0.8 + random.NextDouble() * 0.4);
-                    if (score > best)
-                    {
-                        best = score;
-                        chosen = cell;
-                    }
-                }
-                if (best == 0)
-                    return false;
-                _doors.Add(chosen);
-                _plan.Entrances.Add(chosen);
-            }
-            return true;
         }
     }
 }

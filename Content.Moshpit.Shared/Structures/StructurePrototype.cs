@@ -6,14 +6,17 @@ using Robust.Shared.Serialization.Manager.Attributes;
 
 namespace Content.Moshpit.Shared.Structures;
 
+public enum StructureMethod : byte { Partition, Graph, Accretion, Wfc, Diffusion }
+
 /// <summary>Dimensions include the perimeter. All positions are relative to the center tile.</summary>
 [Prototype("structureLayout")]
 public sealed partial class StructurePrototype : IPrototype
 {
     [IdDataField] public string ID { get; private set; } = default!;
     [DataField(required: true)] public Vector2i Size;
-    // A positive target grows a hull by attachment. Zero partitions a fixed footprint.
-    [DataField] public int AccretionRooms;
+    // With no weights the generator partitions a fixed footprint.
+    [DataField] public Dictionary<StructureMethod, int>? LayoutWeights;
+    [DataField] public int TargetRooms;
     [DataField] public int MinRoom = 4;
     [DataField] public int MaxRoom = 8;
     [DataField] public int Entrances = 2;

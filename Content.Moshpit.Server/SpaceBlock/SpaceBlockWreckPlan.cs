@@ -44,8 +44,10 @@ public sealed class SpaceBlockWreckPlan
         var random = new Random(seed);
         QuarterTurns = random.Next(4);
         var caches = size switch { WreckSize.Flagship => 7, WreckSize.Large => 4, _ => 2 };
-        // Each cache could be bulky. Also reserve a wall position for a gas canister.
-        var hull = StructureGenerator.GenerateHull(preset, random.Next(), profile.Room, profile.Stripe, caches + 1);
+        // Reserve wall space for bulky caches and a canister. Loose bundles contain
+        // up to three items. Leave floor for those, cargo, a bonus, guards and supplies.
+        var loose = 3 * caches + profile.Cargo.Length + 1 + profile.GuardCount(size) + 2 * preset.Workshops;
+        var hull = StructureGenerator.GenerateHull(preset, random.Next(), profile.Room, profile.Stripe, caches + 1, loose);
         foreach (var (cell, angle) in hull.Rotations)
             Rotations.Add(Center + cell, angle);
         foreach (var (cell, tile) in hull.Tiles)

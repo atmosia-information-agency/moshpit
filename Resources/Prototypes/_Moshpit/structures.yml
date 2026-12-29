@@ -100,7 +100,8 @@
 - type: structureLayout
   id: MoshpitWreckCompact
   hallwayTrim: FloorDarkPavement
-  accretionRooms: 4
+  targetRooms: 4
+  layoutWeights: { Graph: 70, Accretion: 15, Wfc: 10, Diffusion: 5 }
   doorChance: 0.55
   annexChance: 0.5
   themeBias: 0.2
@@ -149,7 +150,8 @@
 
 - type: structureLayout
   id: MoshpitWreckLarge
-  accretionRooms: 10
+  targetRooms: 10
+  layoutWeights: { Graph: 50, Accretion: 22, Wfc: 18, Diffusion: 10 }
   doorChance: 0.7
   hallwayTrim: FloorDarkPavement
   annexChance: 0.35
@@ -170,7 +172,8 @@
 
 - type: structureLayout
   id: MoshpitWreckFlagship
-  accretionRooms: 20
+  targetRooms: 20
+  layoutWeights: { Graph: 45, Accretion: 25, Wfc: 18, Diffusion: 12 }
   doorChance: 0.85
   hallwayTrim: FloorDarkPavement
   annexChance: 0.3
