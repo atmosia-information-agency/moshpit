@@ -21,7 +21,7 @@
   parent: [MoshpitSpaceBlockStarterMachine, Autolathe]
   id: MoshpitSpaceBlockToolLathe
   name: tool lathe
-  description: Makes tools and directional scanners. Salvage gold for a grappling gun or gold and silver for an advanced scanner.
+  description: Makes tools, directional scanners and free team paint sprayers. Salvage gold for a grappling gun or gold and silver for an advanced scanner.
   components:
   - type: Lathe
     producingSound: &FabricationSound
@@ -102,10 +102,18 @@
   - WeaponGrapplingGun
 
 - type: latheRecipePack
-  id: SpaceBlockScanners
+  id: SpaceBlockAutolathe
   recipes:
   - SpaceBlockScanner
   - SpaceBlockAdvancedScanner
+  - SpaceBlockPaintSprayer
+
+- type: latheRecipe
+  id: SpaceBlockPaintSprayer
+  result: MoshpitSpaceBlockPaintSprayer
+  categories: [Tools]
+  completetime: 2
+  materials: {}
 
 - type: latheRecipe
   id: SpaceBlockScanner

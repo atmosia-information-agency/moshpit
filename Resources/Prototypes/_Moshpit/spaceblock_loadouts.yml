@@ -1,8 +1,9 @@
-# Only single-slot equipment from these groups can be issued on spawn.
+# Keep the original role so saved single-outfit profiles still validate.
 - type: roleLoadout
   id: SpaceBlock
-  groups:
+  groups: &spaceBlockGroups
   - SpaceBlockUniform
+  - SpaceBlockOuter
   - SpaceBlockHead
   - SpaceBlockMask
   - SpaceBlockEyes
@@ -11,6 +12,39 @@
   - SpaceBlockShoes
   - SpaceBlockBack
   - SpaceBlockShade
+  - SpaceBlockPriority
+
+- type: roleLoadout
+  id: SpaceBlockRed
+  groups: *spaceBlockGroups
+
+- type: roleLoadout
+  id: SpaceBlockBlue
+  groups: *spaceBlockGroups
+
+# Save priorities with their respective outfits, outside the station job pool.
+- type: loadoutGroup
+  id: SpaceBlockPriority
+  name: spaceblock-priority
+  hidden: true
+  minLimit: 0
+  loadouts:
+  - SpaceBlockNever
+  - SpaceBlockLow
+  - SpaceBlockMedium
+  - SpaceBlockHigh
+
+- type: loadout
+  id: SpaceBlockNever
+
+- type: loadout
+  id: SpaceBlockLow
+
+- type: loadout
+  id: SpaceBlockMedium
+
+- type: loadout
+  id: SpaceBlockHigh
 
 - type: loadoutGroup
   id: SpaceBlockUniform
@@ -18,6 +52,8 @@
   loadouts:
   - SpaceBlockJumpsuit
   - SpaceBlockJumpskirt
+  - SpaceBlockCasual
+  - SpaceBlockCasualSkirt
 
 - type: loadout
   id: SpaceBlockJumpsuit
@@ -30,6 +66,16 @@
     jumpsuit: SpaceBlockJumpskirt
 
 - type: loadoutGroup
+  id: SpaceBlockOuter
+  name: spaceblock-loadout-outer
+  minLimit: 0
+  loadouts:
+  - SpaceBlockWinterCoat
+  - SpaceBlockHoodie
+  - SpaceBlockTrenchCoat
+  - SpaceBlockBomber
+
+- type: loadoutGroup
   id: SpaceBlockHead
   name: spaceblock-loadout-head
   minLimit: 0
@@ -37,6 +83,9 @@
   loadouts:
   - SpaceBlockHardhat
   - SpaceBlockCap
+  - SpaceBlockFlatCap
+  - SpaceBlockFedora
+  - SpaceBlockWinterHood
   - SpaceBlockBeret
   - SpaceBlockCowboy
   - SpaceBlockWeldingMask
@@ -50,12 +99,12 @@
 - type: loadout
   id: SpaceBlockCap
   equipment:
-    head: ClothingHeadHatGreysoft
+    head: SpaceBlockCap
 
 - type: loadout
   id: SpaceBlockBeret
   equipment:
-    head: ClothingHeadHatBeret
+    head: SpaceBlockBeret
 
 - type: loadout
   id: SpaceBlockCowboy
@@ -134,6 +183,7 @@
   loadouts:
   - SpaceBlockScarf
   - SpaceBlockZebraScarf
+  - SpaceBlockTeamScarf
   - SpaceBlockTie
 
 - type: loadout
@@ -199,7 +249,7 @@
   equipment:
     back: SpaceBlockOxygenTank
 
-# The two rows of swatches in the editor share one saved choice.
+# Each role stores its own shade. Only its team supplies the hue.
 - type: loadoutGroup
   id: SpaceBlockShade
   name: spaceblock-loadout-shade
@@ -225,6 +275,56 @@
 
 - type: loadout
   id: SpaceBlockLight
+
+- type: loadout
+  id: SpaceBlockCasual
+  equipment:
+    jumpsuit: SpaceBlockCasual
+
+- type: loadout
+  id: SpaceBlockCasualSkirt
+  equipment:
+    jumpsuit: SpaceBlockCasualSkirt
+
+- type: loadout
+  id: SpaceBlockWinterCoat
+  equipment:
+    outerClothing: SpaceBlockWinterCoat
+
+- type: loadout
+  id: SpaceBlockHoodie
+  equipment:
+    outerClothing: SpaceBlockHoodie
+
+- type: loadout
+  id: SpaceBlockTrenchCoat
+  equipment:
+    outerClothing: SpaceBlockTrenchCoat
+
+- type: loadout
+  id: SpaceBlockBomber
+  equipment:
+    outerClothing: SpaceBlockBomber
+
+- type: loadout
+  id: SpaceBlockFlatCap
+  equipment:
+    head: SpaceBlockFlatCap
+
+- type: loadout
+  id: SpaceBlockFedora
+  equipment:
+    head: SpaceBlockFedora
+
+- type: loadout
+  id: SpaceBlockWinterHood
+  equipment:
+    head: SpaceBlockWinterHood
+
+- type: loadout
+  id: SpaceBlockTeamScarf
+  equipment:
+    neck: SpaceBlockTeamScarf
 
 - type: entity
   parent: ClothingUniformJumpsuitColorWhite
@@ -286,3 +386,156 @@
     state: icon
   - type: Clothing
     slots: [Back]
+
+- type: entity
+  parent: ClothingHeadHatGreysoft
+  id: SpaceBlockCap
+  name: team baseball cap
+  description: A soft cap with a curved brim.
+  components:
+  - type: ItemTint
+    brighten: true
+
+- type: entity
+  parent: ClothingHeadHatGreyFlatcap
+  id: SpaceBlockFlatCap
+  name: team flat cap
+  description: A low wool cap.
+  components:
+  - type: ItemTint
+    brighten: true
+
+- type: entity
+  parent: ClothingHeadHatFedoraGrey
+  id: SpaceBlockFedora
+  name: team fedora
+  description: A felt hat with a pinched crown.
+  components:
+  - type: ItemTint
+    brighten: true
+
+- type: entity
+  parent: ClothingNeckScarfStripedZebra
+  id: SpaceBlockTeamScarf
+  name: team striped scarf
+  description: Alternating stripes in your team colors.
+  components:
+  - type: ItemTint
+    brighten: true
+
+- type: entity
+  parent: ClothingOuterHoodieGrey
+  id: SpaceBlockHoodie
+  name: team hoodie
+  description: A soft zip-up hoodie.
+  components:
+  - type: ItemTint
+    brighten: true
+
+- type: entity
+  parent: ClothingOuterBase
+  id: SpaceBlockTrenchCoat
+  name: team trench coat
+  description: A long, unarmored coat.
+  components:
+  - type: ItemTint
+    brighten: true
+  - type: Sprite
+    sprite: Clothing/OuterClothing/Coats/detective_grey.rsi
+  - type: Clothing
+    sprite: Clothing/OuterClothing/Coats/detective_grey.rsi
+
+- type: entity
+  parent: ClothingOuterBase
+  id: SpaceBlockBomber
+  name: team bomber jacket
+  description: A short jacket with a fleece collar.
+  components:
+  - type: ItemTint
+    brighten: true
+  - type: Sprite
+    sprite: Clothing/OuterClothing/Coats/bomber.rsi
+  - type: Clothing
+    sprite: Clothing/OuterClothing/Coats/bomber.rsi
+
+- type: entity
+  parent: ClothingUniformJumpsuitCasualRed
+  id: SpaceBlockCasual
+  name: team shirt and trousers
+  description: A loose team shirt paired with grey trousers.
+  components:
+  - type: ItemTint
+    layer: 1
+  - type: Sprite
+    layers:
+    - state: icon-jumpsuit
+    - state: icon-shirt
+
+- type: entity
+  parent: ClothingUniformJumpskirtCasualRed
+  id: SpaceBlockCasualSkirt
+  name: team shirt and skirt
+  description: A loose team shirt paired with grey skirt.
+  components:
+  - type: ItemTint
+    layer: 1
+  - type: Sprite
+    layers:
+    - state: icon-jumpskirt
+    - state: icon-shirt
+
+# Use just the two visual layers. The wardrobe does not issue armor or filled storage.
+- type: entity
+  parent: ClothingOuterBase
+  id: SpaceBlockWinterCoat
+  name: team winter coat
+  description: A thick coat with pale trim.
+  components:
+  - type: ItemTint
+  - type: Sprite
+    sprite: Clothing/OuterClothing/WinterCoats/coat.rsi
+    layers:
+    - state: coatybits-icon
+    - state: winterbits-icon
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: coatybits-inhand-left
+      - state: winterbits-inhand-left
+      right:
+      - state: coatybits-inhand-right
+      - state: winterbits-inhand-right
+  - type: Clothing
+    sprite: Clothing/OuterClothing/WinterCoats/coat.rsi
+    clothingVisuals:
+      outerClothing:
+      - state: coatybits-equipped-OUTERCLOTHING
+      - state: winterbits-equipped-OUTERCLOTHING
+
+- type: entity
+  parent: ClothingHeadBase
+  id: SpaceBlockWinterHood
+  name: team winter hood
+  description: A fur-lined hood to match a winter coat.
+  components:
+  - type: ItemTint
+  - type: Sprite
+    sprite: Clothing/Head/Hoods/Coat/hooddefault.rsi
+    layers:
+    - state: coatybits-icon
+    - state: winterbits-icon
+  - type: Clothing
+    sprite: Clothing/Head/Hoods/Coat/hooddefault.rsi
+    clothingVisuals:
+      head:
+      - state: coatybits-equipped-HELMET
+      - state: winterbits-equipped-HELMET
+
+- type: entity
+  parent: ClothingHeadHatBeret
+  id: SpaceBlockBeret
+  name: team beret
+  description: A soft round cap in your team colors.
+  components:
+  - type: ItemTint
+    brighten: true

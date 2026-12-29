@@ -12,6 +12,9 @@ namespace Content.Shared.GameTicking;
 [PublicAPI]
 public sealed class PlayerBeforeSpawnEvent : HandledEntityEventArgs
 {
+    /// <summary>A rule handled this request but no acceptable slot was available. Allow another join attempt.</summary>
+    public bool StayInLobby { get; set; }
+
     public ICommonSession Player { get; }
     public HumanoidCharacterProfile Profile { get; }
     public string? JobId { get; }

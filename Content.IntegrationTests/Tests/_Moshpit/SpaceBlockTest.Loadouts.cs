@@ -27,7 +27,7 @@ public sealed partial class SpaceBlockTest
         var outfits = Server.System<SpaceBlockLoadoutSystem>();
         var inventory = Server.System<InventorySystem>();
         var price = Server.System<PricingSystem>();
-        var colors = SpaceBlockLoadoutSystem.Palette["SpaceBlockDeep"];
+        var colors = (SpaceBlockLoadoutSystem.Palette["SpaceBlockDeep"].Red, SpaceBlockLoadoutSystem.Palette["SpaceBlockLight"].Blue);
         Color localColor = default;
         void Check(SpaceBlockMember member)
         {
@@ -36,13 +36,14 @@ public sealed partial class SpaceBlockTest
             foreach (var (slot, expected) in new[]
                      {
                          ("jumpsuit", "SpaceBlockJumpskirt"), ("head", "ClothingHeadHatWelding"),
+                         ("outerClothing", member.Team == SpaceBlockTeam.Red ? "SpaceBlockWinterCoat" : "SpaceBlockHoodie"),
                          ("mask", "ClothingMaskGas"), ("back", "SpaceBlockOxygenTank"), ("shoes", "SpaceBlockShoes"),
                      })
             {
                 Assert.That(inventory.TryGetSlotEntity(body, slot, out var item), Is.True, slot);
                 Assert.That(Prototype(item!.Value), Is.EqualTo(expected));
                 Assert.That(price.GetPrice(item.Value), Is.Zero);
-                if (slot is "jumpsuit" or "shoes")
+                if (slot is "jumpsuit" or "shoes" or "outerClothing")
                     Assert.That(SComp<ItemTintComponent>(item.Value).Color, Is.EqualTo(color));
             }
             Assert.That(inventory.TryGetSlotEntity(body, "pocket1", out _), Is.True);
@@ -57,14 +58,20 @@ public sealed partial class SpaceBlockTest
             foreach (var player in players)
             {
                 var profile = prefs.GetPreferences(player.UserId).SelectedCharacter.WithTeamPreference(TeamPreference.Red);
-                var outfit = outfits.GetOutfit(profile, player);
-                outfit.AddLoadout("SpaceBlockUniform", "SpaceBlockJumpskirt", SProtoMan);
-                outfit.AddLoadout("SpaceBlockHead", "SpaceBlockWeldingMask", SProtoMan);
-                outfit.AddLoadout("SpaceBlockMask", "SpaceBlockGasMask", SProtoMan);
-                outfit.AddLoadout("SpaceBlockBack", "SpaceBlockOxygenTank", SProtoMan);
-                outfit.AddLoadout("SpaceBlockShoes", "SpaceBlockShoes", SProtoMan);
-                outfit.AddLoadout(SpaceBlockLoadoutSystem.Shades, "SpaceBlockDeep", SProtoMan);
-                prefs.SetProfile(player.UserId, 0, profile.WithLoadout(outfit)).Wait();
+                foreach (var team in new[] { SpaceBlockTeam.Red, SpaceBlockTeam.Blue })
+                {
+                    var red = team == SpaceBlockTeam.Red;
+                    var outfit = outfits.GetOutfit(profile, player, team);
+                    outfit.AddLoadout("SpaceBlockOuter", red ? "SpaceBlockWinterCoat" : "SpaceBlockHoodie", SProtoMan);
+                    outfit.AddLoadout("SpaceBlockUniform", "SpaceBlockJumpskirt", SProtoMan);
+                    outfit.AddLoadout("SpaceBlockHead", "SpaceBlockWeldingMask", SProtoMan);
+                    outfit.AddLoadout("SpaceBlockMask", "SpaceBlockGasMask", SProtoMan);
+                    outfit.AddLoadout("SpaceBlockBack", "SpaceBlockOxygenTank", SProtoMan);
+                    outfit.AddLoadout("SpaceBlockShoes", "SpaceBlockShoes", SProtoMan);
+                    outfit.AddLoadout(SpaceBlockLoadoutSystem.Shades, red ? "SpaceBlockDeep" : "SpaceBlockLight", SProtoMan);
+                    profile = profile.WithLoadout(outfit);
+                }
+                prefs.SetProfile(player.UserId, 0, profile).Wait();
             }
 
             var ticker = Server.System<ServerGameTicker>();

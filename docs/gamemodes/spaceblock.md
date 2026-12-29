@@ -16,8 +16,11 @@ can play now. Later sections also cover planned features. **Playtest values** ar
 ## Local playtest
 
 [Start a local match](../../README.md#run-a-local-match) or [host for launcher users](../playtesting.md).
-In the lobby, open **Customize**, select a character and set **Preferred team** under the name. Choose
-**Red team**, **Blue team** or **No preference**, then click **Save** and ready up. Two players can start
+In the lobby, open **Customize → Jobs** and set the Red and Blue team priorities for your character.
+Use **Never**, **Low**, **Medium** or **High**. Setting one team to High drops the other from High to Medium.
+Choose **Stay in lobby** to exclude teams marked Never. You can change priorities and retry if no seat
+is available. **Join either team** lets the server fill the smaller side even if you marked it Never.
+Click **Save** and ready up. Two players can start
 a **1v1**. One player can explore the arena alone. The HUD shows your team, objective,
 damage to your hub and any active countdown. The lobby will get a mode vote when there are several full modes.
 
@@ -42,15 +45,23 @@ damage to your hub and any active countdown. The lobby will get a mode vote when
 
 ### Character loadout
 
-Open **Customize → Jobs → SpaceBlock loadout**. Choose a jumpsuit or jumpskirt, shoes and optional
-accessories. The default hard hat has a working light. You can swap it for a welding mask, wear a gas
-mask or add a replica oxygen tank on your back. The tank takes up the backpack slot. Neither breathing
-equipment nor a welding mask is required to survive.
+Open **Loadout** beside each SpaceBlock team in **Customize → Jobs**. Pick a shade, a uniform and
+shoes. Optional outerwear includes a winter coat, hoodie, trench coat and bomber jacket. Add a matching
+winter hood under Headwear or keep the hard hat for its working lamp. You can wear a welding mask,
+a gas mask or a replica oxygen tank. The tank takes up the backpack slot. Breathing equipment and
+welding masks are optional.
 
-Click a swatch to preview your outfit in red or blue. Each column saves one shade for both teams.
-Close the loadout window and click **Save**. Your character wears the assigned team's version on every
-life. Previewing a color leaves your preferred team and job priorities alone. The free clothing does
-not count toward the sudden-death tiebreaker.
+Close the window and click **Save**. Both team rows show their saved shades. Each life uses the
+outfit for your assigned team. The free clothing does not count toward the sudden-death tiebreaker.
+
+### Team paint
+
+Print a free **team paint sprayer** at the tool lathe or a player-built autolathe during SpaceBlock.
+Hold it in your active hand and click gear, a crate, a locker or a lathe within reach. You can also
+click an accessible inventory slot. Right-click the sprayer and open **Team paint** to choose a shade
+or **Remove paint**. Removing paint restores the original colors, including a previous owner's issued
+shade. The sprayer uses its current holder's team and never needs a refill. The hub and deck markings
+come in team colors at round start.
 
 ### Starting conditions
 
@@ -222,8 +233,8 @@ locations.
 
 ### Players, death and spectating
 
-- At round start, honor as many team preferences as possible while keeping team sizes within one player.
-  Draw lots when too many players want the same color. Late joiners fill the smaller roster. When teams are
+- At round start, balance teams within one player, honoring exclusive choices first and drawing lots
+  for tied priorities. Late joiners fill the smaller roster. When teams are
   equal, use the character's preference or pick randomly if they have none. The first hub loss closes both
   teams to new players. Reconnecting players keep their team and current body or camera.
 - Death or body destruction ends a life. A critical player can still be rescued, but cannot keep a team

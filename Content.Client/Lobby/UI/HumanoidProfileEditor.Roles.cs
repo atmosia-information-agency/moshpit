@@ -130,6 +130,28 @@ public sealed partial class HumanoidProfileEditor
         UpdateJobPriorities();
     }
 
+    public static (BoxContainer Row, RequirementsSelector Selector, Button Loadout) CreateRoleRow(
+        string name, string? description, Control icon, JobPrototype? job = null)
+    {
+        var selector = new RequirementsSelector { Margin = new Thickness(3f, 3f, 3f, 0f) };
+        selector.Setup([
+            ("humanoid-profile-editor-job-priority-never-button", (int)JobPriority.Never),
+            ("humanoid-profile-editor-job-priority-low-button", (int)JobPriority.Low),
+            ("humanoid-profile-editor-job-priority-medium-button", (int)JobPriority.Medium),
+            ("humanoid-profile-editor-job-priority-high-button", (int)JobPriority.High),
+        ], name, 200, description, guides: job?.Guides);
+        selector.AddChild(icon);
+        icon.SetPositionFirst();
+        var loadout = new Button
+        {
+            Text = Loc.GetString("loadout-window"),
+            HorizontalAlignment = HAlignment.Right,
+            VerticalAlignment = VAlignment.Center,
+            Margin = new Thickness(3f, 3f, 0f, 0f),
+        };
+        return (new BoxContainer { Children = { selector, loadout } }, selector, loadout);
+    }
+
     /// <summary>
     /// Refreshes all job selectors.
     /// </summary>
@@ -140,7 +162,7 @@ public sealed partial class HumanoidProfileEditor
         _jobPriorities.Clear();
         var ev = new PopulateRoleLoadoutsEvent(this, JobList);
         _entManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
-        var firstCategory = true;
+        var firstCategory = JobList.ChildCount == 0;
 
         // Get all displayed departments
         var departments = new List<DepartmentPrototype>();
@@ -153,14 +175,6 @@ public sealed partial class HumanoidProfileEditor
         }
 
         departments.Sort(DepartmentUIComparer.Instance);
-
-        var items = new[]
-        {
-                ("humanoid-profile-editor-job-priority-never-button", (int) JobPriority.Never),
-                ("humanoid-profile-editor-job-priority-low-button", (int) JobPriority.Low),
-                ("humanoid-profile-editor-job-priority-medium-button", (int) JobPriority.Medium),
-                ("humanoid-profile-editor-job-priority-high-button", (int) JobPriority.High),
-            };
 
         foreach (var department in departments)
         {
@@ -215,17 +229,6 @@ public sealed partial class HumanoidProfileEditor
 
             foreach (var job in jobs)
             {
-                var jobContainer = new BoxContainer()
-                {
-                    Orientation = LayoutOrientation.Horizontal,
-                };
-
-                var selector = new RequirementsSelector()
-                {
-                    Margin = new Thickness(3f, 3f, 3f, 0f),
-                };
-                selector.OnOpenGuidebook += OnOpenGuidebook;
-
                 var icon = new TextureRect
                 {
                     TextureScale = new Vector2(2, 2),
@@ -233,7 +236,8 @@ public sealed partial class HumanoidProfileEditor
                 };
                 var jobIcon = _prototypeManager.Index(job.Icon);
                 icon.Texture = _sprite.Frame0(jobIcon.Icon);
-                selector.Setup(items, job.LocalizedName, 200, job.LocalizedDescription, icon, job.Guides);
+                var (jobContainer, selector, loadoutWindowBtn) = CreateRoleRow(job.LocalizedName, job.LocalizedDescription, icon, job);
+                selector.OnOpenGuidebook += OnOpenGuidebook;
 
                 if (!_requirements.IsAllowed(job, (HumanoidCharacterProfile?)_preferencesManager.Preferences?.SelectedCharacter, out var reason))
                 {
@@ -273,14 +277,6 @@ public sealed partial class HumanoidProfileEditor
                     SetDirty();
                 };
 
-                var loadoutWindowBtn = new Button()
-                {
-                    Text = Loc.GetString("loadout-window"),
-                    HorizontalAlignment = HAlignment.Right,
-                    VerticalAlignment = VAlignment.Center,
-                    Margin = new Thickness(3f, 3f, 0f, 0f),
-                };
-
                 var collection = IoCManager.Instance!;
                 var protoManager = collection.Resolve<IPrototypeManager>();
 
@@ -311,8 +307,6 @@ public sealed partial class HumanoidProfileEditor
                 }
 
                 _jobPriorities.Add((job.ID, selector));
-                jobContainer.AddChild(selector);
-                jobContainer.AddChild(loadoutWindowBtn);
                 category.AddChild(jobContainer);
             }
         }

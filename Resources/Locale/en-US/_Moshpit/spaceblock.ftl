@@ -1,8 +1,10 @@
 spaceblock-title = SpaceBlock
 spaceblock-description = Follow your pinpointer and destroy the enemy hub. Eliminate the survivors or hold your own hub for two minutes.
-spaceblock-preferred-team = Preferred team
-spaceblock-preferred-team-tooltip = SpaceBlock tries to place this character on your preferred team while keeping team sizes balanced.
-spaceblock-no-preference = No preference
+spaceblock-join-either = Join either team if unavailable (other modes use { $overflowJob })
+spaceblock-team-unavailable = Your chosen teams are unavailable. Change priorities in Jobs or try joining again later.
+spaceblock-team-tooltip = Choose a team for SpaceBlock. Teams stay balanced. Select Stay in lobby to rule out teams marked Never.
+spaceblock-priority = Team priority
+spaceblock-loadout-outer = Outer clothing
 spaceblock-red = Red team
 spaceblock-blue = Blue team
 spaceblock-observer = Spectating
@@ -39,10 +41,6 @@ spaceblock-freighter = Long Haul freighter
 spaceblock-signal-box = Switchback signal box
 spaceblock-checkpoint = Deadbolt checkpoint
 
-spaceblock-loadout-button = SpaceBlock loadout
-spaceblock-loadout-shade-hint = Choose a shade below. Your assigned team determines which color you wear.
-spaceblock-loadout-preview-red = Preview red
-spaceblock-loadout-preview-blue = Preview blue
 spaceblock-loadout-uniform = Uniform
 spaceblock-loadout-head = Headwear
 spaceblock-loadout-mask = Masks
@@ -52,3 +50,12 @@ spaceblock-loadout-gloves = Gloves
 spaceblock-loadout-shoes = Shoes
 spaceblock-loadout-back = Back
 spaceblock-loadout-shade = Team shade
+
+spaceblock-paint-menu = Team paint
+spaceblock-paint-SpaceBlockClassic = Classic { $team }
+spaceblock-paint-SpaceBlockDeep = Deep { $team }
+spaceblock-paint-SpaceBlockBold = Bold { $team }
+spaceblock-paint-SpaceBlockBright = Bright { $team }
+spaceblock-paint-SpaceBlockLight = Light { $team }
+spaceblock-paint-strip = Remove paint
+spaceblock-paint-invalid = Aim at gear, a crate, a locker or a lathe.

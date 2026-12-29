@@ -1,0 +1,9 @@
+// Mix in linear light. Retain the material's own color and keep dark outlines
+// instead of replacing every pixel with the brightest channel of the texture.
+void fragment() {
+    highp vec4 pixel = zTexture(UV);
+    highp float value = dot(pixel.rgb, vec3(0.30, 0.55, 0.15));
+    highp float fabric = mix(value, sqrt(value), 0.55);
+    COLOR = vec4(mix(pixel.rgb, fabric * MODULATE.rgb, 0.82), pixel.a);
+    MODULATE.rgb = vec3(1.0);
+}

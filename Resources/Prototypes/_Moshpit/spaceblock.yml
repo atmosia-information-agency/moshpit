@@ -316,10 +316,13 @@
   id: MoshpitSpaceBlockHubRed
   name: red team hub
   components:
+  - type: ItemTint
+    brighten: true
+    color: '#ce655c'
   - type: SpaceBlockHub
     team: Red
   - type: PointLight
-    color: '#FF453A'
+    color: '#F3BAB4'
     radius: 5
     energy: 2
 
@@ -328,10 +331,13 @@
   id: MoshpitSpaceBlockHubBlue
   name: blue team hub
   components:
+  - type: ItemTint
+    brighten: true
+    color: '#639dcc'
   - type: SpaceBlockHub
     team: Blue
   - type: PointLight
-    color: '#409CFF'
+    color: '#B9D7F7'
     radius: 5
     energy: 2
 
@@ -349,13 +355,13 @@
   id: SpaceBlockRed
   parent: SpaceBlockDeck
   name: tiles-red-shuttle-floor
-  sprite: /Textures/Tiles/Shuttle/shuttle-red.png
+  sprite: /Textures/_Moshpit/Tiles/deck-red.png
 
 - type: tile
   id: SpaceBlockBlue
   parent: SpaceBlockDeck
   name: tiles-blue-shuttle-floor
-  sprite: /Textures/Tiles/Shuttle/shuttle-blue.png
+  sprite: /Textures/_Moshpit/Tiles/deck-blue.png
 
 - type: tile
   id: SpaceBlockTrim

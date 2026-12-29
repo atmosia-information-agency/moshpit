@@ -8,8 +8,12 @@ Break the enemy hub with a wielded sledgehammer to stop respawns. Finish the sur
 
 If both hubs fall, eliminate the other team or have more survivors after five minutes. Ties go to the higher total value of survivors and their gear, then a coin toss. Once eliminated, you can spectate freely.
 
-## Team preference
-In the lobby, open [bold]Customize[/bold] and set [bold]Preferred team[/bold] under the character's name. Save your choice for each character. Teams stay balanced, so your color isn't guaranteed. Late joiners fill the smaller team first.
+## Teams and outfits
+Open [bold]Customize → Jobs[/bold] in the lobby. Set Red and Blue priorities and open each team's [bold]Loadout[/bold] to pick an outfit and shade. Save before readying up. Each life uses the outfit for your assigned team.
+
+Teams stay within one player of each other. Late joiners fill the smaller team first. Choose [bold]Stay in lobby[/bold] to avoid teams marked Never, or [bold]Join either team[/bold] to play even when your choices are full.
+
+Print a free [bold]team paint sprayer[/bold] at the tool lathe or an autolathe. Hold it in your active hand and click gear, a crate, a locker or a lathe in reach. Right-click the sprayer and open [bold]Team paint[/bold] to choose a shade or remove paint. You can repaint captured gear.
 
 ## Team radio
 Start a message with [bold]:h[/bold] for your team or [bold];[/bold] for both teams on Common. Your headset works in vacuum and without base power. Anyone wearing a captured headset can hear and speak on its channel.

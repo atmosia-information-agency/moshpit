@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Content.Moshpit.Shared.Movement;
 using Content.Moshpit.Shared.SpaceBlock;
@@ -114,29 +115,66 @@ public sealed partial class SpaceBlockRuleSystem
         if (ActiveMatch() is not { } match)
             return;
 
-        // Stable ordering preserves the shuffle among players competing for the same seats.
-        // Split through the undecided group when possible. The odd player can choose either side.
+        // A balanced pair takes the strongest remaining preference at either end. Shuffle ties first.
         RobustRandom.Shuffle(args.PlayerPool);
-        var ordered = args.PlayerPool
-            .Select(session => (Session: session, Profile: args.Profiles[session.UserId]))
-            .OrderBy(player => player.Profile.TeamPreference switch
-            {
-                TeamPreference.Red => -1,
-                TeamPreference.Blue => 1,
-                _ => 0,
-            }).ToArray();
-        var redCount = ordered.Length / 2;
-        if (ordered.Length % 2 != 0 && PreferredTeam(ordered[redCount].Profile) == SpaceBlockTeam.Red)
-            redCount++;
-
-        for (var i = 0; i < ordered.Length; i++)
+        var queue = new List<(ICommonSession Player, HumanoidCharacterProfile Profile, TeamPreferences Preference)>();
+        foreach (var player in args.PlayerPool)
         {
-            var (session, profile) = ordered[i];
-            Join(match, session, profile, i < redCount ? SpaceBlockTeam.Red : SpaceBlockTeam.Blue);
-            GameTicker.PlayerJoinGame(session, silent: true);
+            var profile = args.Profiles[player.UserId];
+            var preference = Preferences(profile);
+            if (preference.Red || preference.Blue)
+                queue.Add((player, profile, preference));
+            else
+                Unavailable(player);
         }
+        var candidates = queue.OrderByDescending(candidate => candidate.Preference.Score).ToArray();
         args.PlayerPool.Clear();
+
+        void Assign(int index, SpaceBlockTeam team)
+        {
+            var (player, profile, _) = candidates[index];
+            Join(match, player, profile, team);
+            GameTicker.PlayerJoinGame(player, silent: true);
+        }
+
+        var first = 0;
+        var last = candidates.Length - 1;
+        while (first < last && candidates[first].Preference.Red && candidates[last].Preference.Blue)
+        {
+            Assign(first++, SpaceBlockTeam.Red);
+            Assign(last--, SpaceBlockTeam.Blue);
+        }
+
+        // One extra seat is legal. Any remaining players all require the same side.
+        if (first <= last)
+        {
+            if (PreferRed(candidates[first].Preference.Score))
+                Assign(first++, SpaceBlockTeam.Red);
+            else
+                Assign(last--, SpaceBlockTeam.Blue);
+        }
+        for (var i = first; i <= last; i++)
+            Unavailable(candidates[i].Player);
     }
+
+    private readonly record struct TeamPreferences(bool Red, bool Blue, int Score);
+
+    private TeamPreferences Preferences(HumanoidCharacterProfile profile)
+    {
+        var red = SpaceBlockLoadoutSystem.Priority(profile, SpaceBlockTeam.Red);
+        var blue = SpaceBlockLoadoutSystem.Priority(profile, SpaceBlockTeam.Blue);
+        var either = !_ticker.LobbyEnabled || profile.PreferenceUnavailable == PreferenceUnavailableMode.SpawnAsOverflow;
+        // Exclusive choices sort outside the full range of flexible preferences.
+        var score = (int)red - (int)blue;
+        if (!either && (red == JobPriority.Never || blue == JobPriority.Never))
+            score += Math.Sign(score) * ((int)JobPriority.High + 1);
+        return new TeamPreferences(either || red != JobPriority.Never, either || blue != JobPriority.Never, score);
+    }
+
+    private bool PreferRed(int score) => score > 0 || score == 0 && RobustRandom.Prob(0.5f);
+
+    private void Unavailable(ICommonSession player) =>
+        _chat.DispatchServerMessage(player, Loc.GetString("spaceblock-team-unavailable"));
 
     private void OnRefreshLateJoin(RefreshLateJoinAllowedEvent args)
     {
@@ -183,21 +221,23 @@ public sealed partial class SpaceBlockRuleSystem
         }
 
         // The ticker can randomize the late joiner's appearance before raising this event.
-        var team = (match.Red.Members - match.Blue.Members) switch
+        var selected = _ticker.GetPlayerProfile(args.Player);
+        var preference = Preferences(selected);
+        var red = match.Red.Members < match.Blue.Members ||
+            match.Red.Members == match.Blue.Members && PreferRed(preference.Score);
+        if (!(red ? preference.Red : preference.Blue))
         {
-            < 0 => SpaceBlockTeam.Red,
-            > 0 => SpaceBlockTeam.Blue,
-            _ => PreferredTeam(_ticker.GetPlayerProfile(args.Player)),
-        };
-        Join(match, args.Player, args.Profile, team);
-    }
+            args.StayInLobby = true;
+            Unavailable(args.Player);
+            return;
+        }
 
-    private SpaceBlockTeam PreferredTeam(HumanoidCharacterProfile profile) => profile.TeamPreference switch
-    {
-        TeamPreference.Red => SpaceBlockTeam.Red,
-        TeamPreference.Blue => SpaceBlockTeam.Blue,
-        _ => RobustRandom.Prob(0.5f) ? SpaceBlockTeam.Red : SpaceBlockTeam.Blue,
-    };
+        var team = red ? SpaceBlockTeam.Red : SpaceBlockTeam.Blue;
+        var profile = args.Profile;
+        if (profile != selected)
+            profile = profile.WithLoadout(_loadouts.GetOutfit(selected, args.Player, team));
+        Join(match, args.Player, profile, team);
+    }
 
     private void Join(SpaceBlockRuleComponent match, ICommonSession player, HumanoidCharacterProfile profile, SpaceBlockTeam team)
     {
@@ -225,7 +265,7 @@ public sealed partial class SpaceBlockRuleSystem
             temperature.ColdDamageThreshold = 0;
 
         _players.TryGetSessionById(id, out var session);
-        _loadouts.Equip(mob, _loadouts.GetOutfit(member.Profile, session), member.Team);
+        _loadouts.Equip(mob, _loadouts.GetOutfit(member.Profile, session, member.Team), member.Team);
         _spawning.EquipStartingGear(mob, member.Team == SpaceBlockTeam.Red ? "SpaceBlockRedGear" : "SpaceBlockBlueGear");
         if (_inventory.TryGetSlotEntity(mob, "pocket1", out var item) && TryComp<PinpointerComponent>(item, out var pin))
         {

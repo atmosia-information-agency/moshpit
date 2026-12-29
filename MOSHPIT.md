@@ -132,35 +132,47 @@ checks that the gameplay viewport uses the new body's eye.
 
 ## SpaceBlock team preferences
 
-The [character editor](Content.Client/Lobby/UI/MOSHPIT.md) saves a separate choice for each character.
-`Content.Shared/Preferences/HumanoidCharacterProfile.cs` includes `TeamPreference` in serialization,
-copying, randomization, validation and change detection. Keep its numeric values stable.
-`Content.Server.Database/Model.cs` and the SQLite and PostgreSQL `TeamPreference` migrations add
-`profile.team_preference` with zero for existing profiles. `ServerDbBase.ConvertProfiles` writes it and
-`ServerPreferencesManager.ConvertProfiles` reads it. `ServerDbSqliteTests.TeamPreferenceIsSavedPerCharacter`
-checks three slots on the same account.
+The [character editor](Content.Client/Lobby/UI/MOSHPIT.md) uses the same priority controls for teams
+and jobs. `SpaceBlockRed` and `SpaceBlockBlue` store their own priority in a hidden loadout group.
+This keeps the two teams out of the station job pool and lets each character save a High team and a
+High job. The existing preference-unavailable field controls whether Never excludes a team completely.
+With no lobby, players can join either team.
 
-`SpaceBlockRuleSystem.OnStartSpawning` shuffles the lobby and uses a stable sort to place Red requests
-first, undecided players in the middle and Blue requests last. Splitting this list evenly honors as many
-requests as possible. With an odd number of players the middle player's choice decides which team gets
-the extra seat. Late joins fill the smaller team. On a tie, use the selected character's preference
-even if the server randomizes appearances. Players without a preference break ties randomly. The roster
-keeps the assigned team through respawns and reconnects.
+Keep the original `SpaceBlock` role and `TeamPreference` field for existing profiles. An unsaved side
+starts from the old outfit. A legacy preference becomes High for that team and Low for the other.
+Characters with no preference start at Medium on both sides. `Content.Shared/Preferences/HumanoidCharacterProfile.cs`
+and the SQLite and PostgreSQL `profile.team_preference` columns still round-trip the legacy values.
 
-## SpaceBlock loadouts
+`SpaceBlockRuleSystem.OnStartSpawning` shuffles ties, sorts by the difference in priorities and pairs
+players from opposite ends. Exclusive choices sort beyond flexible ones. One extra player can join
+before the sides would differ by two. Late joins fill the smaller roster first. A player who refuses
+the available side can change priorities and retry. `Content.Shared/GameTicking/PlayerBeforeSpawnEvent.cs`
+carries `StayInLobby` to the [server ticker](Content.Server/GameTicking/MOSHPIT.md) for this case.
+The match roster keeps the assigned team through respawns and reconnects.
 
-The [character editor](Content.Client/Lobby/UI/MOSHPIT.md) opens a separate `SpaceBlock` role in Jobs.
-`spaceblock_loadouts.yml` lists single-slot choices and a hidden shade group. Each swatch pair maps to
-one normal loadout ID, so the existing profile database saves it per character. Keep those IDs stable.
-`SpaceBlockLoadoutSystem` checks selections against each group, supplies required defaults, and dresses
-both the preview and each spawned body. Only the match roster sets the team on the server. Team starting
-gear still supplies the radio and pocket tools independently of the wardrobe.
+## SpaceBlock loadouts and team paint
 
-`ItemTintComponent` stores a networked color and a prototype-defined layer index. On opt-in items the
-client applies the tint to that layer on the ground, in hand and on the wearer. This leaves details like
-shoe soles and helmet lights alone. Copy shared in-hand layers before coloring them. `SpaceBlockWardrobeComponent`
-excludes the granted items from appraisal so filling more slots cannot win a sudden-death tiebreaker.
-`SpaceBlockTest.Loadouts.cs` checks team balancing, respawn, appraisal, and the client's fabric and trim.
+`spaceblock_loadouts.yml` shares the wardrobe catalogue across roles. Each saves its own shade and
+single-slot choices. `SpaceBlockLoadoutSystem` validates choices against their groups, fills required
+defaults and dresses the preview and each spawned body. Cosmetic coats use plain clothing without
+armor, storage or supplies. The radio and pocket tools still come from starting gear. The wardrobe
+marker excludes free items from appraisal so filling more slots cannot win a sudden-death tiebreaker.
+
+The SpaceBlock autolathe pack offers a zero-material team paint sprayer only while the rule is active.
+`SpaceBlockPaintSystem` intercepts a reachable interaction before the target can accept the sprayer
+as cargo. The server checks the active hand and derives the color from the current holder's team.
+The sprayer stores a shade or removal mode. `ItemTintComponent` stores removable paint separately
+from an issued color. The client restores the original layer color on removal, copies shared hand
+layers before tinting and leaves other layers such as trim and lights intact. `paint.swsl` uses a
+weighted average of the sprite's linear RGB channels, lifts dark values and blends the tint with
+18% of the original color. This keeps materials recognizable under paint. Each team retains a
+vivid Bright shade alongside four softer choices.
+
+`Resources/Maps/_Moshpit/spaceblock.yml` frames both hubs and marks the entrances and corners with
+team tiles. Gray spawn tiles keep players visible. All these tiles inherit the same indestructible,
+wire-accessible deck. The two muted shuttle tile recolors in `Textures/_Moshpit/Tiles` keep these
+changes local to SpaceBlock. Each hub has a matching permanent tint and a softer light so nearby
+equipment keeps its own colors.
 
 ## SpaceBlock visibility
 

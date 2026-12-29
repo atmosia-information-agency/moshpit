@@ -27,14 +27,14 @@ public sealed partial class SpaceBlockLatheSystem : EntitySystem
     [Dependency] private SharedLatheSystem _lathes = default!;
 
     private static readonly ProtoId<LatheRecipePackPrototype> AutolatheTools = "ToolsStatic";
-    private static readonly ProtoId<LatheRecipePackPrototype> ScannerPack = "SpaceBlockScanners";
+    private static readonly ProtoId<LatheRecipePackPrototype> AutolathePack = "SpaceBlockAutolathe";
 
     public override void Initialize()
     {
         base.Initialize();
         SubscribeLocalEvent<SpaceBlockStarterMachineComponent, MapInitEvent>(SecureStarterMachine);
         SubscribeLocalEvent<SpaceBlockLatheComponent, LatheGetRecipesEvent>(UnlockRecipes);
-        SubscribeLocalEvent<LatheComponent, LatheGetRecipesEvent>(AddScannerRecipes);
+        SubscribeLocalEvent<LatheComponent, LatheGetRecipesEvent>(AddAutolatheRecipes);
     }
 
     private void SecureStarterMachine(Entity<SpaceBlockStarterMachineComponent> machine, ref MapInitEvent args)
@@ -62,9 +62,9 @@ public sealed partial class SpaceBlockLatheSystem : EntitySystem
     }
 
     // Include player-built autolathes without giving them the starter machine's research unlocks.
-    private void AddScannerRecipes(EntityUid uid, LatheComponent lathe, LatheGetRecipesEvent args)
+    private void AddAutolatheRecipes(EntityUid uid, LatheComponent lathe, LatheGetRecipesEvent args)
     {
         if (lathe.StaticPacks.Contains(AutolatheTools) && _ticker.IsGameRuleActive<SpaceBlockRuleComponent>())
-            args.Recipes.UnionWith(ProtoMan.Index(ScannerPack).Recipes);
+            args.Recipes.UnionWith(ProtoMan.Index(AutolathePack).Recipes);
     }
 }

@@ -2,10 +2,12 @@
 using System.Linq;
 using Content.Client.Lobby;
 using Content.Client.Lobby.UI;
+using Content.Client.Lobby.UI.Roles;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.GameTicking;
 using Content.Server.Preferences.Managers;
 using Content.Shared.CCVar;
+using Content.Shared.GameTicking;
 using Content.Shared.Preferences;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -82,13 +84,60 @@ public sealed partial class SpaceBlockTest
     }
 
     [Test]
+    public async Task NeverWaitsForBalancedSeatAndAllowsRetry()
+    {
+        var others = await Server.AddDummySessions(3);
+        await RunUntilSynced();
+        await Server.WaitAssertion(() =>
+        {
+            var prefs = Server.ResolveDependency<IServerPreferencesManager>();
+            var outfits = Server.System<SpaceBlockLoadoutSystem>();
+            void Set(ICommonSession player, JobPriority red, JobPriority blue, bool either = false)
+            {
+                var profile = prefs.GetPreferences(player.UserId).SelectedCharacter.WithPreferenceUnavailable(
+                    either ? PreferenceUnavailableMode.SpawnAsOverflow : PreferenceUnavailableMode.StayInLobby);
+                foreach (var team in new[] { SpaceBlockTeam.Red, SpaceBlockTeam.Blue })
+                {
+                    var outfit = outfits.GetOutfit(profile, player, team);
+                    SpaceBlockLoadoutSystem.SetPriority(outfit, team == SpaceBlockTeam.Red ? red : blue);
+                    profile = profile.WithLoadout(outfit);
+                }
+                prefs.SetProfile(player.UserId, 0, profile).Wait();
+            }
+
+            var player = Pair.Player!;
+            Set(player, JobPriority.Low, JobPriority.Never);
+            Set(others[0], JobPriority.High, JobPriority.Never);
+            Set(others[1], JobPriority.Never, JobPriority.Never);
+            Set(others[2], JobPriority.Never, JobPriority.Never, either: true);
+            var ticker = Server.System<ServerGameTicker>();
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReady(player, true);
+            ticker.ToggleReady(others[0], true);
+            ticker.ToggleReady(others[1], true);
+            ticker.StartRound();
+            Assert.That(Match.Members.Keys, Is.EquivalentTo(new[] { others[0].UserId }));
+            ticker.MakeJoinGame(player, EntityUid.Invalid);
+            Assert.That(ticker.PlayerGameStatuses[player.UserId], Is.Not.EqualTo(PlayerGameStatus.JoinedGame));
+            Assert.That(Match.Members, Has.Count.EqualTo(1));
+            Set(player, JobPriority.Low, JobPriority.High);
+            ticker.MakeJoinGame(player, EntityUid.Invalid);
+            Assert.That(Local.Team, Is.EqualTo(SpaceBlockTeam.Blue));
+            ticker.MakeJoinGame(others[2], EntityUid.Invalid);
+            Assert.That(Match.Members, Has.Count.EqualTo(3));
+        });
+    }
+
+    [Test]
     public async Task SaveTeamFromCharacterSetup()
     {
         var ui = Client.ResolveDependency<IUserInterfaceManager>();
         var preferences = Client.ResolveDependency<IClientPreferencesManager>();
         BoxContainer characters = default!;
         HumanoidProfileEditor editor = default!;
-        OptionButton choice = default!;
+        RequirementsSelector Selector(SpaceBlockTeam team) => editor.FindControl<BoxContainer>("JobList")
+            .Children.SelectMany(row => row.Children).OfType<RequirementsSelector>()
+            .Single(selector => selector.Name == $"SpaceBlock{team}Priority");
         await Client.WaitAssertion(() =>
         {
             var lobby = (LobbyGui)ui.ActiveScreen!;
@@ -96,8 +145,7 @@ public sealed partial class SpaceBlockTest
             var setup = ui.GetUIController<LobbyUIController>().ReloadCharacterSetup();
             characters = setup.FindControl<BoxContainer>("Characters");
             editor = setup.FindControl<BoxContainer>("CharEditor").Children.OfType<HumanoidProfileEditor>().Single();
-            choice = editor.FindControl<OptionButton>("TeamPreferenceButton");
-            Assert.That(choice.SelectedId, Is.EqualTo((int)TeamPreference.None));
+            Assert.That(Selector(SpaceBlockTeam.Red).Selected, Is.EqualTo((int)JobPriority.Medium));
         });
         await RunTicksSync(3);
 
@@ -113,44 +161,41 @@ public sealed partial class SpaceBlockTest
             }
         }
 
-        async Task Choose(TeamPreference team)
+        async Task Choose(SpaceBlockTeam team, JobPriority priority)
         {
-            await Click(choice);
-            var items = choice.OptionsScroll.Children.OfType<BoxContainer>().Single().Children.OfType<BoxContainer>().Single();
-            await Click(items.Children.OfType<Button>().ElementAt(choice.GetIdx((int)team)));
+            var options = Selector(team).FindControl<BoxContainer>("OptionsContainer").Children.OfType<RadioOptions<int>>().Single();
+            await Click(options.Children.Single().Children.OfType<Button>().ElementAt((int)priority));
         }
 
-        await Choose(TeamPreference.Red);
+        await Choose(SpaceBlockTeam.Red, JobPriority.High);
         await Click(editor.FindControl<Button>("ResetButton"));
-        Assert.That(choice.SelectedId, Is.EqualTo((int)TeamPreference.None));
-        await Choose(TeamPreference.Blue);
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(editor.IsDirty, Is.True);
-            Assert.That(editor.Profile!.TeamPreference, Is.EqualTo(TeamPreference.Blue));
-        });
+        Assert.That(Selector(SpaceBlockTeam.Red).Selected, Is.EqualTo((int)JobPriority.Medium));
+        await Choose(SpaceBlockTeam.Red, JobPriority.High);
+        await Choose(SpaceBlockTeam.Blue, JobPriority.High);
+        Assert.That(Selector(SpaceBlockTeam.Red).Selected, Is.EqualTo((int)JobPriority.Medium));
+        Assert.That(editor.IsDirty, Is.True);
         await Click(editor.FindControl<Button>("SaveButton"));
         await RunUntilSynced();
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(editor.IsDirty, Is.False);
-            Assert.That(choice.SelectedId, Is.EqualTo((int)TeamPreference.Blue));
-        });
+        Assert.That(editor.IsDirty, Is.False);
         await Client.WaitPost(() =>
         {
-            preferences.CreateCharacter(editor.Profile!.WithTeamPreference(TeamPreference.Red));
+            var copy = editor.Profile!.Clone();
+            var red = Client.System<SpaceBlockLoadoutSystem>().GetOutfit(copy, null, SpaceBlockTeam.Red);
+            SpaceBlockLoadoutSystem.SetPriority(red, JobPriority.Never);
+            preferences.CreateCharacter(copy.WithLoadout(red));
             ui.GetUIController<LobbyUIController>().ReloadCharacterSetup();
         });
         await RunTicksSync(3);
         await Click(characters.Children.OfType<CharacterPickerButton>().Last());
-        Assert.That(choice.SelectedId, Is.EqualTo((int)TeamPreference.Red));
+        Assert.That(Selector(SpaceBlockTeam.Red).Selected, Is.EqualTo((int)JobPriority.Never));
         await Click(characters.Children.OfType<CharacterPickerButton>().First());
-        Assert.That(choice.SelectedId, Is.EqualTo((int)TeamPreference.Blue));
+        Assert.That(Selector(SpaceBlockTeam.Red).Selected, Is.EqualTo((int)JobPriority.Medium));
         await RunUntilSynced();
         await Server.WaitAssertion(() =>
         {
             var ticker = Server.System<ServerGameTicker>();
-            Assert.That(ticker.GetPlayerProfile(Pair.Player!).TeamPreference, Is.EqualTo(TeamPreference.Blue));
+            var profile = ticker.GetPlayerProfile(Pair.Player!);
+            Assert.That(SpaceBlockLoadoutSystem.Priority(profile, SpaceBlockTeam.Blue), Is.EqualTo(JobPriority.High));
             ticker.SetGamePreset("MoshpitSpaceBlock");
             ticker.ToggleReadyAll(true);
             ticker.StartRound();

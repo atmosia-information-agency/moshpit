@@ -13,6 +13,8 @@ namespace Content.Moshpit.Client.Items;
 
 public sealed partial class ItemTintVisualizerSystem : EntitySystem
 {
+    private const string PaintShader = "MoshpitPaint";
+
     [Dependency] private SpriteSystem _sprites = default!;
     [Dependency] private ItemSystem _items = default!;
     [Dependency] private ISerializationManager _serialization = default!;
@@ -33,15 +35,38 @@ public sealed partial class ItemTintVisualizerSystem : EntitySystem
 
     private void Refresh(Entity<ItemTintComponent> item)
     {
-        if (_sprites.LayerExists(item.Owner, item.Comp.Layer))
-            _sprites.LayerSetColor(item.Owner, item.Comp.Layer, item.Comp.Color);
+        var tint = item.Comp;
+        if (TryComp<SpriteComponent>(item, out var sprite) &&
+            _sprites.TryGetLayer((item, sprite), tint.Layer, out var layer, false))
+        {
+            // Never replace a custom shader or a light. Only undo our own changes.
+            if (layer.ShaderPrototype?.Id == PaintShader)
+                sprite.LayerSetShader(tint.Layer, null, null);
+            if (layer.ShaderPrototype == null && layer.Shader == null)
+            {
+                tint.OriginalSpriteColor ??= layer.Color;
+                if (tint.UsePaintShader)
+                    sprite.LayerSetShader(tint.Layer, PaintShader);
+                _sprites.LayerSetColor(layer, tint.Paint ?? tint.Color ?? tint.OriginalSpriteColor.Value);
+            }
+        }
         _items.VisualsChanged(item.Owner);
+    }
+
+    private static void TintLayer(ItemTintComponent tint, PrototypeLayerData layer)
+    {
+        if (!string.IsNullOrEmpty(layer.Shader))
+            return;
+
+        if (tint.UsePaintShader)
+            layer.Shader = PaintShader;
+        layer.Color = tint.Paint ?? tint.Color ?? layer.Color;
     }
 
     private void OnWorn(Entity<ItemTintComponent> item, ref GetEquipmentVisualsEvent args)
     {
         if ((uint)item.Comp.Layer < args.Layers.Count)
-            args.Layers[item.Comp.Layer].Item2.Color = item.Comp.Color;
+            TintLayer(item.Comp, args.Layers[item.Comp.Layer].Item2);
     }
 
     private void OnHeld(EntityUid uid, ItemTintComponent item, GetInhandVisualsEvent args)
@@ -53,7 +78,7 @@ public sealed partial class ItemTintVisualizerSystem : EntitySystem
         // Unlike clothing, explicit in-hand layers can be shared with the item's prototype.
         var (key, layer) = args.Layers[index];
         var copy = _serialization.CreateCopy(layer, notNullableOverride: true);
-        copy.Color = item.Color;
+        TintLayer(item, copy);
         args.Layers[index] = (key, copy);
     }
 }

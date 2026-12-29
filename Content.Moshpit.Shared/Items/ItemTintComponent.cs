@@ -11,7 +11,15 @@ namespace Content.Moshpit.Shared.Items;
 public sealed partial class ItemTintComponent : Component
 {
     [DataField] public int Layer;
-    [DataField, AutoNetworkedField] public Color Color = Color.White;
+    [DataField] public bool Brighten;
+    public bool UsePaintShader => Paint != null || Brighten && Color != null;
+    [DataField, AutoNetworkedField] public Color? Color;
+
+    // Paint is a removable coat over an item's original tint, including its issued team shade.
+    [AutoNetworkedField] public Color? Paint;
+
+    // Client-only snapshot for restoring a sprite with a pre-colored base layer.
+    public Color? OriginalSpriteColor;
 }
 
 [ByRefEvent]
@@ -25,6 +33,28 @@ public sealed partial class ItemTintSystem : EntitySystem
             return;
 
         item.Comp.Color = color;
+        Changed(item);
+    }
+
+    public bool Paint(EntityUid uid, Color? color)
+    {
+        if (!TryComp<ItemTintComponent>(uid, out var tint))
+        {
+            if (color == null)
+                return false;
+            tint = AddComp<ItemTintComponent>(uid);
+        }
+
+        if (tint.Paint == color)
+            return false;
+
+        tint.Paint = color;
+        Changed((uid, tint));
+        return true;
+    }
+
+    private void Changed(Entity<ItemTintComponent> item)
+    {
         Dirty(item);
         var ev = new ItemTintChangedEvent();
         RaiseLocalEvent(item, ref ev);

@@ -17,12 +17,6 @@
                                 <Label Text="{Loc 'humanoid-profile-editor-name-label'}" />
                                 <LineEdit Name="NameEdit" MinSize="270 0" VerticalAlignment="Center" Margin="5 0 0 0" />
                             </BoxContainer>
-                            <BoxContainer Margin="0 6 0 0">
-                                <Label Text="{Loc 'spaceblock-preferred-team'}" />
-                                <Control HorizontalExpand="True" />
-                                <OptionButton Name="TeamPreferenceButton" MinWidth="145"
-                                              ToolTip="{Loc 'spaceblock-preferred-team-tooltip'}" />
-                            </BoxContainer>
                         </BoxContainer>
                     </ui:HighlightedContainer>
                 </BoxContainer>
