@@ -1,0 +1,68 @@
+# Any structureLayout can be inspected with `structurepreview <seed> <id>`.
+- type: structureLayout
+  id: MoshpitGroundOutpost
+  size: 43,33
+  minRoom: 6
+  maxRoom: 11
+  entrances: 4
+  recess: 2
+  passage: FloorSteelMono
+  rooms:
+  - floor: FloorWhite
+    fixtures: [Bed, Table, CrateMedical, MedkitFilled]
+    islands: [Bed, Table]
+  - floor: FloorMetalDiamond
+    fixtures: [Rack, CrateEngineering, Table, Welder, ToolboxMechanical]
+    islands: [Table, Rack]
+  - floor: FloorDark
+    fixtures: [TableReinforced, Rack, FlashlightSeclite, CrateGenericSteel]
+    islands: [TableReinforced, Rack]
+  - floor: FloorTechMaint2
+    fixtures: [Table, Rack, ComputerBroken, Multitool]
+    islands: [Table, Rack]
+  - floor: FloorSteel
+    fixtures: [CratePlastic, CrateGenericSteel, Rack, Table, MaterialWoodPlank10]
+    islands: [CratePlastic, Rack]
+
+# The wreck's own deck, stripes and fixtures alternate with these utility rooms.
+- type: structureLayout
+  id: MoshpitWreckCompact
+  size: 13,13
+  minRoom: 3
+  maxRoom: 7
+  wall: WallSolidRust
+  impacts: 3
+  recess: 1
+  entrances: 4
+  rooms: &utility
+  - floor: FloorSteelDamaged
+    fixtures: [ScrapAirlock1, Girder, ScrapIntercom]
+    islands: [Girder, Table]
+  - floor: FloorMetalDiamond
+    fixtures: [CrateGenericSteel, Rack, CratePlastic]
+    islands: [Rack, CrateGenericSteel]
+  - floor: FloorTechMaint2
+    fixtures: [ScrapCamera, ComputerBroken, ScrapGeneratorFrame]
+    islands: [Table, Rack]
+
+- type: structureLayout
+  id: MoshpitWreckLarge
+  size: 23,23
+  minRoom: 4
+  maxRoom: 9
+  wall: WallSolidRust
+  impacts: 6
+  recess: 1
+  entrances: 5
+  rooms: *utility
+
+- type: structureLayout
+  id: MoshpitWreckFlagship
+  size: 41,33
+  minRoom: 5
+  maxRoom: 10
+  wall: WallSolidRust
+  impacts: 11
+  recess: 2
+  entrances: 8
+  rooms: *utility

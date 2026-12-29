@@ -22,6 +22,10 @@
     suddenDeath: 300
   - type: SpaceBlockMusic
   - type: SpaceBlockWrecks
+    layouts:
+      Compact: MoshpitWreckCompact
+      Large: MoshpitWreckLarge
+      Flagship: MoshpitWreckFlagship
     restockInterval: 300
     renewableMaterials: [Gold, Silver, Plasteel, Plasma, Uranium, Diamond, Durathread]
     loot:
@@ -32,9 +36,11 @@
     wrecks:
       Drydock:
         name: spaceblock-drydock
-        deck: FloorMetalDiamond
         stripe: FloorSteel
-        fixtures: [Rack, CrateEngineering, ScrapGeneratorFrame, Girder, ScrapAirlock1]
+        room:
+          floor: FloorMetalDiamond
+          fixtures: [Rack, CrateEngineering, ScrapGeneratorFrame, Girder, ScrapAirlock1]
+          islands: [Rack, Girder]
         cargo:
         - { item: IngotGold1, min: 5, max: 8 }
         - { item: SheetPlasteel1, min: 8, max: 14 }
@@ -42,16 +48,17 @@
         - { item: MaterialDiamond1, min: 1, max: 3 }
         - { item: Welder }
         - { item: SheetSteel10 }
-        extras: [ClothingHeadHatWelding, ClothingShoesBootsMag, CableApcStack, PowerCellHigh, ToolboxMechanical,
-                 MaterialWoodPlank10, WelderIndustrial, ClothingEyesGlassesMeson, ClothingBeltUtilityFilled,
-                 RCDAmmo, SeismicCharge, Pickaxe]
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockDrydockExtras
         rare: [PowerDrill, JawsOfLife, WelderExperimental, MiningDrill, WeaponCrusher, RCD,
                ClothingOuterHardsuitEngineering]
       Clinic:
         name: spaceblock-clinic
-        deck: FloorWhite
         stripe: FloorGreenCircuit
-        fixtures: [Bed, CrateMedical, CryoPodDestroyed, Table, ScrapMedkit]
+        room:
+          floor: FloorWhite
+          fixtures: [Bed, CrateMedical, CryoPodDestroyed, Table, ScrapMedkit]
+          islands: [Bed, Table]
         cargo:
         - { item: IngotSilver1, min: 5, max: 9 }
         - { item: MaterialDurathread1, min: 5, max: 10 }
@@ -59,16 +66,18 @@
         - { item: MedicatedSuture }
         - { item: RegenerativeMesh }
         - { item: EmergencyMedipen }
-        extras: [Gauze, Brutepack, Bloodpack, HandheldHealthAnalyzer, RollerBed, EmergencyMedipen,
-                 ClothingEyesHudMedical, Ointment, Syringe, BodyBagFolded, MedkitBurnFilled, MedkitBruteFilled]
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockClinicExtras
         rare: [MedkitCombatFilled, CombatMedipen, ChemistryBottleOmnizine, DefibrillatorCompact,
                MedkitAdvancedFilled, Stimpack]
       Armory:
         name: spaceblock-armory
-        deck: FloorDark
         stripe: FloorRedCircuit
         guards: 2
-        fixtures: [TableReinforced, Rack, ScrapTarget, ComputerBroken, ScrapFirelock1]
+        room:
+          floor: FloorDark
+          fixtures: [TableReinforced, Rack, ScrapTarget, ComputerBroken, ScrapFirelock1]
+          islands: [TableReinforced, Rack]
         cargo:
         - { item: IngotGold1, min: 3, max: 6 }
         - { item: SheetUranium1, min: 20, max: 25 }
@@ -76,67 +85,71 @@
         - { item: BoxLethalshot }
         - { item: MoshpitWreckLauncher }
         - { item: ClothingOuterArmorBasic }
-        extras: [MagazinePistol, ClothingHeadHelmetBasic, ClothingHandsGlovesCombat, FlashlightSeclite,
-                 SheetPlasma1, BoxLethalshot, GrenadeFlashBang, CombatKnife, ClothingBeltMilitaryWebbing,
-                 BoxBeanbag, MagazineRifle, MagazinePistolSubMachineGun]
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockArmoryExtras
         rare: [WeaponRifleAk, WeaponRifleLecter, WeaponSubMachineGunC20r, WeaponSubMachineGunDrozd,
                WeaponLaserCarbine, WeaponRevolverPython, GrenadeShrapnel]
       Solar:
         name: spaceblock-solar
-        deck: FloorSteel
         stripe: FloorBlueCircuit
-        fixtures: [ComputerBroken, ScrapCamera, ScrapGeneratorFrame, ScrapGeneratorFuelTank]
+        room:
+          floor: FloorSteel
+          fixtures: [SolarPanel, SolarPanel, ComputerBroken, ScrapCamera, ScrapGeneratorFrame, ScrapGeneratorFuelTank]
+          islands: [SolarPanel]
         cargo:
         - { item: IngotGold1, min: 3, max: 7 }
         - { item: IngotSilver1, min: 3, max: 7 }
         - { item: PowerCellHigh }
         - { item: CableHVStack }
         - { item: CableMVStack }
-        extras: [PowerCellHigh, ToolboxElectrical, SolarAssembly, CableApcStack, SheetGlass10,
-                 FlashlightLantern, ClothingHandsGlovesColorYellow, PowerCellHyper, Multitool, CrowbarYellow,
-                 GasAnalyzer, CableHVStack]
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockSolarExtras
         rare: [PowerCellMicroreactor, PowerCellAntiqueProto, WeaponLaserCannon, WeaponAdvancedLaser,
                RiotLaserShield, ClothingOuterArmorReflective]
       Freighter:
         name: spaceblock-freighter
-        deck: FloorMetalDiamond
         stripe: FloorDark
-        fixtures: [CrateGenericSteel, CratePlastic, Rack, ScrapIntercom, ScrapCloset]
+        room:
+          floor: FloorMetalDiamond
+          fixtures: [CrateGenericSteel, CratePlastic, Rack, ScrapIntercom, ScrapCloset]
+          islands: [CrateGenericSteel, CratePlastic]
         cargo:
         - { item: SheetSteel10 }
         - { item: SheetPlasteel1, min: 6, max: 15 }
         - { item: SheetPlasma1, min: 4, max: 10 }
         - { item: MaterialWoodPlank10 }
-        extras: [SheetPlastic10, SheetGlass10, ToolboxMechanical, ClothingBackpackDuffel, FlashlightLantern,
-                 SheetSteel10, ClothingBeltSalvageWebbing, ClothingShoesBootsMag, Flare, CableMVStack,
-                 SheetPlasteel1, ClothingHandsGlovesCombat]
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockFreighterExtras
         rare: [WeaponGrapplingGun, ClothingOuterHardsuitSalvage, WeaponCrusherGlaive, SyndicateJawsOfLife,
                ClothingShoesBootsSpeed, WeaponShotgunKammerer]
       SignalBox:
         name: spaceblock-signal-box
-        deck: FloorTechMaint2
         stripe: FloorShuttlePurple
-        fixtures: [ScrapIntercom, ComputerBroken, ScrapCamera]
+        room:
+          floor: FloorTechMaint2
+          fixtures: [ScrapIntercom, ComputerBroken, ScrapCamera]
+          islands: [Rack, Table]
         cargo:
         - { item: Wirecutter }
         - { item: FlashlightSeclite }
         - { item: CableApcStack1, min: 4, max: 4 }
-        extras: [CrayonRed, CrayonBlue, RadioHandheld, Multitool, GasAnalyzer, PowerCellHigh, FlashlightLantern,
-                 ClothingHandsGlovesColorYellow, CableMVStack, RemoteSignaller, PowerCellHyper, Screwdriver]
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockSignalBoxExtras
         rare: [EmpGrenade, PowerCellMicroreactor, WeaponAntiqueLaser, WeaponDisablerSMG, WeaponGrapplingGun,
                PowerDrill]
       Checkpoint:
         name: spaceblock-checkpoint
-        deck: FloorSteelMono
         stripe: FloorShuttleOrange
-        fixtures: [ScrapFirelock1, Table, ScrapTarget]
+        room:
+          floor: FloorSteelMono
+          fixtures: [ScrapFirelock1, Table, ScrapTarget]
+          islands: [TableReinforced, Table]
         cargo:
         - { item: ClothingHeadHelmetBasic }
         - { item: Gauze }
         - { item: SheetGlass1, min: 3, max: 3 }
-        extras: [Flare, Screwdriver, CombatKnife, MagazinePistol, BoxLethalshot, FlashlightSeclite,
-                 ClothingOuterArmorBasic, ClothingHandsGlovesCombat, ClothingBeltMilitaryWebbing,
-                 EmergencyMedipen, Handcuffs, GrenadeFlashBang]
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockCheckpointExtras
         rare: [RiotBulletShield, RiotLaserShield, WeaponCrusherDagger, WeaponRevolverPython,
                WeaponShotgunKammerer, EnergySword]
 

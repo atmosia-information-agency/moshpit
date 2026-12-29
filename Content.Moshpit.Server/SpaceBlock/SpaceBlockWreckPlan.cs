@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Content.Moshpit.Server.Structures;
+using Content.Moshpit.Shared.Structures;
+using Content.Shared.EntityTable;
 using Content.Shared.Maps;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Serialization.Manager.Attributes;
 
 namespace Content.Moshpit.Server.SpaceBlock;
 
@@ -19,49 +21,9 @@ public enum WreckKind : byte
     Checkpoint,
 }
 
-[DataDefinition]
-public sealed partial class WreckProfile
-{
-    [DataField(required: true)] public string Name = string.Empty;
-    [DataField(required: true)] public ProtoId<ContentTileDefinition> Deck;
-    [DataField(required: true)] public ProtoId<ContentTileDefinition> Stripe;
-    [DataField(required: true)] public EntProtoId[] Fixtures = [];
-    [DataField(required: true)] public WreckCargo[] Cargo = [];
-    [DataField(required: true)] public EntProtoId[] Extras = [];
-    [DataField(required: true)] public EntProtoId[] Rare = [];
-    [DataField] public int Guards = 1;
-}
+public enum WreckSize : byte { Compact, Large, Flagship }
 
-[DataDefinition]
-public sealed partial class WreckCargo
-{
-    [DataField(required: true)] public EntProtoId Item;
-    [DataField] public int Min = 1;
-    [DataField] public int Max = 1;
-}
-
-[DataDefinition]
-public sealed partial class WreckLoot
-{
-    [DataField(required: true)] public EntProtoId[] Jackpots = [];
-    [DataField(required: true)] public EntProtoId[] Canisters = [];
-
-    public (EntProtoId? Bonus, EntProtoId? Canister) Roll(WreckProfile profile, int seed)
-    {
-        var random = new Random(seed);
-        var tier = random.Next(100);
-        EntProtoId? canister = random.Next(2) == 0 ? Canisters[random.Next(Canisters.Length)] : (EntProtoId?) null;
-        EntProtoId? bonus = tier switch
-        {
-            < 3 => Jackpots[random.Next(Jackpots.Length)],
-            < 28 => profile.Rare[random.Next(profile.Rare.Length)],
-            _ => (EntProtoId?) null,
-        };
-        return (bonus, canister);
-    }
-}
-
-/// <summary>One grid chunk per wreck. All random choices use the site's own seed.</summary>
+/// <summary>Apply SpaceBlock's salvage rules to a generated hull. Local origin stays fixed for towing.</summary>
 public sealed class SpaceBlockWreckPlan
 {
     public static readonly Vector2i Center = new(7, 7);
@@ -69,93 +31,76 @@ public sealed class SpaceBlockWreckPlan
     public readonly List<(Vector2i Cell, EntProtoId Item, int Count)> Contents = new();
     public readonly int QuarterTurns;
 
-    public SpaceBlockWreckPlan(WreckKind kind, WreckProfile profile, int seed,
-        (EntProtoId? Bonus, EntProtoId? Canister) loot)
+    public SpaceBlockWreckPlan(StructurePrototype preset, WreckSize size, WreckProfile profile, int seed,
+        WreckLoot loot, EntityTableSystem tables, int? starterLootSeed = null)
     {
         var random = new Random(seed);
         QuarterTurns = random.Next(4);
-        var length = random.Next(kind == WreckKind.Drydock ? 5 : 4, 7);
-        var beam = random.Next(4, 7);
-        var breach = random.Next(-length + 1, length);
-        var tornSide = random.Next(2) == 0 ? 1 : -1;
-        var slots = new List<Vector2i>();
-        var fittings = new List<Vector2i>();
+        var hull = StructureGenerator.Generate(preset, random.Next(), profile.Room, profile.Stripe);
+        foreach (var (cell, tile) in hull.Tiles)
+            Tiles.Add((Center + cell, tile));
 
-        // Each section overlaps the next along the spine (or the two continuous dock rails).
-        // Cut damage from the outside so a missing tile cannot split off an orphan grid.
-        for (var y = -length; y <= length; y++)
+        // The guard spawn and scanner target always have a clear landing, including on shared walls.
+        for (var i = 0; i < profile.Guards; i++)
         {
-            var row = Math.Abs(y);
-            var width = kind switch
-            {
-                WreckKind.Drydock => y > 0 ? beam : Math.Min(beam, 2 + length - row),
-                WreckKind.Clinic => row <= 1 ? beam : row == length ? 1 : 2,
-                WreckKind.Armory => Math.Min(beam, length - row + 2),
-                WreckKind.Solar => row is 2 or 3 ? beam : 2,
-                WreckKind.Freighter => y == length ? 1 : row % 3 == 2 ? 2 : beam,
-                WreckKind.SignalBox => row >= 2 ? beam : 2,
-                WreckKind.Checkpoint => row >= length - 2 ? beam : 1,
-                _ => throw new ArgumentOutOfRangeException(nameof(kind)),
-            };
-            var rails = kind == WreckKind.Drydock && y > 0;
-            var minimum = rails ? beam - 1 : 1;
-            int Edge(int side) => Math.Max(minimum, width - (side == tornSide && Math.Abs(y - breach) <= 1
-                ? random.Next(1, 3) : random.Next(5) == 0 ? 1 : 0));
-            // The signal box has offset wings on opposite sides of its central passage.
-            var left = kind == WreckKind.SignalBox && y >= 2 ? -1 : -Edge(-1);
-            var right = kind == WreckKind.SignalBox && y <= -2 ? 1 : Edge(1);
-            for (var x = left; x <= right; x++)
-            {
-                if (rails && Math.Abs(x) < beam - 2)
-                    continue;
-                var cell = Center + new Vector2i(x, y);
-                var edge = x == left || x == right;
-                var aisle = Math.Abs(x) == 1 && !rails;
-                var torn = edge && !aisle && Math.Sign(x) == tornSide && Math.Abs(y - breach) <= 1;
-                var stripe = x == 0 || y == 0 || rails && Math.Abs(x) == beam - 2;
-                ProtoId<ContentTileDefinition> tile = stripe ? profile.Stripe : profile.Deck;
-                if (torn)
-                    tile = random.Next(2) == 0 ? "Lattice" : "PlatingDamaged";
-                else if (!stripe && random.Next(7) == 0)
-                    tile = "FloorSteelDamaged";
-                Tiles.Add((cell, tile));
-
-                // Keep both axes and the inner edge of each dock rail clear for boarding.
-                if (stripe || torn)
-                    continue;
-                if (aisle)
-                    slots.Add(cell);
-                else if (kind == WreckKind.Solar && row is 2 or 3 && Math.Abs(x) > 2)
-                    Contents.Add((cell, "SolarPanel", 1));
-                else if (edge && random.Next(4) != 0)
-                {
-                    var wall = random.Next(6) switch { 0 => "GrilleBroken", 1 => "Window", _ => "WallSolidRust" };
-                    Contents.Add((cell, wall, 1));
-                }
-                else
-                    fittings.Add(cell);
-            }
+            var spawn = Vector2i.Right * i;
+            hull.Fixtures.Remove(spawn);
+            hull.Fixtures.Remove(spawn + Vector2i.Up);
+            hull.Fixtures.Remove(spawn - Vector2i.Up);
         }
 
-        // Aisles border the clear spine, so even the narrowest drydock has ten reachable
-        // cargo positions. Keep bulky machines and broken furniture in the outer bays.
-        random.Shuffle(CollectionsMarshal.AsSpan(fittings));
-        var fixtureCount = Math.Min(fittings.Count, random.Next(4, 8));
-        for (var i = 0; i < fixtureCount; i++)
-            Contents.Add((fittings[i], profile.Fixtures[i % profile.Fixtures.Length], 1));
+        // Deal each bundle into a different bay before reusing one. Single-item caches may
+        // contain large machinery, so give those and canisters a safe wall position first.
+        random.Shuffle(CollectionsMarshal.AsSpan(hull.Rooms));
+        foreach (var room in hull.Rooms)
+        {
+            room.RemoveAll(cell => Math.Abs(cell.Y) <= 1 && cell.X >= 0 && cell.X < profile.Guards);
+            random.Shuffle(CollectionsMarshal.AsSpan(room));
+        }
+        var next = 0;
+        List<Vector2i> PickRoom(int count, bool bulky)
+        {
+            for (var i = 0; i < hull.Rooms.Count; i++)
+            {
+                var room = hull.Rooms[next++ % hull.Rooms.Count];
+                if (bulky)
+                {
+                    var index = room.FindIndex(hull.Alcoves.Contains);
+                    if (index < 0)
+                        continue;
+                    (room[0], room[index]) = (room[index], room[0]);
+                    hull.Fixtures.Remove(room[0]);
+                    return room;
+                }
+                room.RemoveAll(hull.Fixtures.ContainsKey);
+                if (room.Count >= count)
+                    return room;
+            }
+            throw new InvalidOperationException($"No space for {profile.Name} cargo on {preset.ID} seed {seed}.");
+        }
 
-        random.Shuffle(CollectionsMarshal.AsSpan(slots));
-        var index = 0;
+        void Stow(List<Vector2i> room, EntProtoId item, int count = 1)
+        {
+            Contents.Add((Center + room[0], item, count));
+            room.RemoveAt(0);
+        }
+
+        var lootSeed = starterLootSeed ?? HashCode.Combine(seed, 1);
+        var (bonus, canister) = loot.Roll(profile, lootSeed);
+        if (canister is { } gas)
+            Stow(PickRoom(1, true), gas);
+        var caches = size switch { WreckSize.Flagship => 7, WreckSize.Large => 4, _ => 2 };
+        foreach (var bundle in WreckLoot.RollExtras(tables, profile, HashCode.Combine(lootSeed, 2), caches))
+        {
+            var room = PickRoom(bundle.Count, bundle.Count == 1);
+            foreach (var item in bundle)
+                Stow(room, item);
+        }
         foreach (var cargo in profile.Cargo)
-            Contents.Add((slots[index++], cargo.Item, random.Next(cargo.Min, cargo.Max + 1)));
-        if (loot.Bonus is { } bonus)
-            Contents.Add((slots[index++], bonus, 1));
-        if (loot.Canister is { } canister)
-            Contents.Add((slots[index++], canister, 1));
-        var extras = (EntProtoId[]) profile.Extras.Clone();
-        random.Shuffle(extras);
-        var extra = Math.Min(random.Next(2, 5), extras.Length);
-        for (var i = 0; i < extra && index < slots.Count; i++)
-            Contents.Add((slots[index++], extras[i], 1));
+            Stow(PickRoom(1, false), cargo.Item, random.Next(cargo.Min, cargo.Max + 1));
+        if (bonus is { } special)
+            Stow(PickRoom(1, false), special);
+        foreach (var (cell, item) in hull.Fixtures)
+            Contents.Add((Center + cell, item, 1));
     }
 }

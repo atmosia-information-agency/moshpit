@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Moshpit.Shared.Structures;
 using Content.Server.GameTicking;
 using Content.Server.Stack;
 using Content.Shared.Atmos.Piping.Unary.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.EntityTable;
 using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.GameTicking.Rules;
@@ -29,6 +31,7 @@ namespace Content.Moshpit.Server.SpaceBlock;
 public sealed partial class SpaceBlockWrecksComponent : Component
 {
     [DataField(required: true)] public Dictionary<WreckKind, WreckProfile> Wrecks = new();
+    [DataField(required: true)] public Dictionary<WreckSize, ProtoId<StructurePrototype>> Layouts = new();
     [DataField(required: true)] public WreckLoot Loot = default!;
     [DataField(required: true)] public HashSet<ProtoId<StackPrototype>> RenewableMaterials = new();
     [DataField(required: true)] public TimeSpan RestockInterval;
@@ -45,6 +48,7 @@ public sealed partial class SpaceBlockWreckResourcesComponent : Component
 
 public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWrecksComponent>
 {
+    [Dependency] private EntityTableSystem _tables = default!;
     [Dependency] private ServerGameTicker _ticker = default!;
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -61,16 +65,27 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
     {
         var axis = Vector2.Normalize(offset);
         var side = new Vector2(-axis.Y, axis.X);
+        int Width(WreckSize size)
+        {
+            var dimensions = ProtoMan.Index(sites.Layouts[size]).Size;
+            return Math.Max(dimensions.X, dimensions.Y);
+        }
+        sites.Field.CompactWidth = Width(WreckSize.Compact);
+        sites.Field.LargeWidth = Width(WreckSize.Large);
+        sites.Field.FlagshipWidth = Width(WreckSize.Flagship);
+        if (sites.Field.LargeWidth > SectorSize - 6 || sites.Field.CompactWidth > sites.Field.LargeWidth)
+            throw new InvalidOperationException("SpaceBlock exploration hulls must fit within a sector with a three-tile margin.");
         sites.Field.Seed = RobustRandom.Next();
         sites.Field.RedStart = center + offset;
         sites.Field.BlueStart = center - offset;
         // Reserve room for the four local wrecks even after crews tow them away.
-        sites.Field.StartRadius = Math.Max(58, layout.WreckDistance) + 24;
+        var clearance = (sites.Field.CompactWidth + sites.Field.LargeWidth) / MathF.Sqrt(2) + 4;
+        sites.Field.StartRadius = Math.Max(58, layout.WreckDistance) + clearance;
         PlaceFlanks(sites, layout, center + offset, axis, side);
         PlaceFlanks(sites, layout, center - offset, -axis, side);
 
-        // Both teams have the same distance to the armory. Leave the direct line between hubs clear.
-        sites.Field.Armory = center + side * (RobustRandom.Prob(0.5f) ? 1 : -1) * layout.WreckDistance * 0.55f;
+        // The contested armory doubles as a permanent, equidistant boarding target.
+        sites.Field.Armory = center;
         PlaceWreck(sites, WreckKind.Armory, sites.Field.Armory, RobustRandom.Next());
     }
 
@@ -122,7 +137,7 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
 
                 var center = Vector2.Transform(WreckCenter, _transform.GetWorldMatrix(wreck.Grid));
                 var distance = field.NearestSquared(center);
-                if (distance > VisitRadius * VisitRadius && distance <= UnloadRadius * UnloadRadius)
+                if (distance > wreck.Site.Approach * wreck.Site.Approach && distance <= UnloadRadius * UnloadRadius)
                     continue;
                 if (distance > UnloadRadius * UnloadRadius && Unchanged(wreck))
                 {
@@ -145,11 +160,11 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
         if (!field.Pending.TryDequeue(out var site, out _))
             return;
         var nearby = new List<Entity<MapGridComponent>>();
-        _map.FindGridsIntersecting(_ticker.DefaultMap, Box2.CenteredAround(site.Position, new Vector2(22)),
+        _map.FindGridsIntersecting(_ticker.DefaultMap, Box2.CenteredAround(site.Position, new Vector2(site.Width + 8)),
             ref nearby, includeMap: false);
         if (nearby.Count != 0)
             return;
-        var grid = PlaceWreck(sites, site.Kind, site.Position, site.Seed, out var objects);
+        var grid = PlaceWreck(sites, site.Kind, site.Position, site.Seed, site.Size, out var objects);
         var xform = Transform(grid);
         field.Loaded.Add(site.Sector, new UnvisitedWreck(grid, site, xform.LocalPosition, xform.LocalRotation,
             grid.Comp.LastTileModifiedTick, objects));
@@ -182,17 +197,17 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
     private void PlaceWreck(SpaceBlockWrecksComponent sites, WreckKind kind, Vector2 center, int seed)
     {
         // Pair special finds across the two starts, independently of hull shape and ordinary supplies.
-        var grid = PlaceWreck(sites, kind, center, seed, out _, HashCode.Combine(sites.Field.Seed, kind, 1));
+        var size = kind == WreckKind.Armory ? WreckSize.Flagship : WreckSize.Compact;
+        var grid = PlaceWreck(sites, kind, center, seed, size, out _, HashCode.Combine(sites.Field.Seed, kind, 1));
         if (sites.Field.StarterGuarded(kind))
             SpawnGuards(grid, sites.Wrecks[kind]);
     }
 
     private Entity<MapGridComponent> PlaceWreck(SpaceBlockWrecksComponent sites, WreckKind kind, Vector2 center, int seed,
-        out WreckObject[] objects, int? starterLootSeed = null)
+        WreckSize size, out WreckObject[] objects, int? starterLootSeed = null)
     {
         var profile = sites.Wrecks[kind];
-        var loot = sites.Loot.Roll(profile, starterLootSeed ?? HashCode.Combine(seed, 1));
-        var plan = new SpaceBlockWreckPlan(kind, profile, seed, loot);
+        var plan = new SpaceBlockWreckPlan(ProtoMan.Index(sites.Layouts[size]), size, profile, seed, sites.Loot, _tables, starterLootSeed);
         var rotation = Angle.FromDegrees(90 * plan.QuarterTurns);
         var grid = _map.CreateGridEntity(_ticker.DefaultMap);
         _transform.SetWorldPositionRotation(grid, center - rotation.RotateVec(WreckCenter), rotation);

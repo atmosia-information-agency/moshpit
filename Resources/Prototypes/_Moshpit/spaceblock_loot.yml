@@ -1,0 +1,325 @@
+# One weighted choice per cache. Keep bundles disjoint within each table: RollExtras
+# excludes each selected item on later draws. Use 1-3 items and only fixed container fills.
+- type: entityTable
+  id: MoshpitSpaceBlockDrydockExtras
+  table: !type:GroupSelector
+    children:
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: WelderIndustrial }, { id: ClothingHeadHatWelding }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: PartRodMetal10 }, { id: MaterialWoodPlank10 }, { id: Wirecutter }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: CableApcStack }, { id: DoorElectronics }, { id: Crowbar }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: ToolboxMechanical }, { id: Wrench }, { id: Screwdriver }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: Pickaxe }, { id: ClothingEyesGlassesMeson }, { id: SeismicCharge }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: ClothingShoesBootsMag }, { id: FireExtinguisher }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: InflatableWallStack5 }, { id: InflatableDoorStack1 }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: ClothingBeltUtilityFilled }, { id: Multitool }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: APCElectronics }, { id: PowerCellHigh }, { id: CableMVStack10 }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: Sledgehammer }, { id: ClothingHeadHatHardhatArmored }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: ShuttleConsoleCircuitboard }, { id: SheetGlass10 }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: ThrusterMachineCircuitboard }, { id: GyroscopeMachineCircuitboard }, { id: MicroManipulatorStockPart }]
+    - !type:AllSelector
+      weight: 2
+      children: [{ id: RCDEmpty }, { id: RCDAmmo }]
+    - id: ThrusterFlatpack
+    - id: PortableGeneratorPacman
+
+- type: entityTable
+  id: MoshpitSpaceBlockClinicExtras
+  table: !type:GroupSelector
+    children:
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: Gauze }, { id: Brutepack }, { id: Ointment }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: Bloodpack }, { id: SyringeSaline }, { id: SyringeTranexamicAcid }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: HandheldHealthAnalyzer }, { id: ClothingEyesHudMedical }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: RollerBed }, { id: BodyBagFolded }, { id: SyringeInaprovaline }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: ClothingBeltMedicalEMT }, { id: BruteAutoInjector }, { id: BurnAutoInjector }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: Syringe }, { id: ChemistryBottleEpinephrine }, { id: ChemistryBottleTricordrazine }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: SyringeBicaridine }, { id: SyringeDermaline }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: ChemBag }, { id: PillCanisterBicaridine }, { id: PillCanisterKelotane }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: MiniSyringe }, { id: ChemistryBottlePuncturase }, { id: ChemistryBottleLacerinol }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: PunctAutoInjector }, { id: PyraAutoInjector }]
+    - !type:AllSelector
+      weight: 2
+      children: [{ id: GeigerCounter }, { id: RadAutoInjector }, { id: AntiPoisonMedipen }]
+    - id: MedkitBruteFilled
+      weight: 3
+    - id: MedkitBurnFilled
+      weight: 3
+    - id: Defibrillator
+      weight: 2
+    - id: StasisBed
+
+- type: entityTable
+  id: MoshpitSpaceBlockArmoryExtras
+  table: !type:GroupSelector
+    children:
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: ClothingHeadHelmetBasic }, { id: ClothingHandsGlovesCombat }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: CombatKnife }, { id: ClothingShoesBootsJack }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: ClothingBeltBandolier }, { id: BoxShotgunSlug }, { id: BoxBeanbag }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: ClothingBeltMilitaryWebbing }, { id: MagazinePistolSubMachineGun }, { id: FlashlightSeclite }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: GrenadeBaton }, { id: GrenadeFlash }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: MagazineRifle }, { id: MagazineLightRifle }, { id: MagazineBoxPistol }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: ClothingEyesGlassesSunglasses }, { id: GrenadeFlashBang }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: WeaponPistolMk58 }, { id: MagazinePistol }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: ClothingBeltHolster }, { id: MagazinePistolIncendiary }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: WeaponLaserSvalinn }, { id: PowerCellHigh }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: WeaponRevolverInspector }, { id: SpeedLoaderMagnum }]
+    - !type:AllSelector
+      weight: 2
+      children: [{ id: GrenadeStinger }, { id: SmokeGrenade }]
+    - !type:AllSelector
+      weight: 2
+      children: [{ id: GrenadeBlast }, { id: GrenadeEMP }]
+    - id: ClothingOuterArmorBulletproof
+    - id: WeaponCapacitorRecharger
+
+- type: entityTable
+  id: MoshpitSpaceBlockSolarExtras
+  table: !type:GroupSelector
+    children:
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: CableApcStack }, { id: TRayScanner }, { id: Wirecutter }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: ToolboxElectrical }, { id: Multitool }, { id: Screwdriver }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: ClothingHandsGlovesColorYellow }, { id: CrowbarYellow }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: SolarAssembly }, { id: SheetGlass10 }, { id: Wrench }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: APCElectronics }, { id: PowerCellHyper }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: FlashlightLantern }, { id: GasAnalyzer }, { id: GeigerCounter }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: SolarAssemblyFlatpack }, { id: CableHVStack10 }, { id: SolarTrackerElectronics }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: SolarControlComputerCircuitboard }, { id: PowerComputerCircuitboard }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: SubstationMachineCircuitboard }, { id: MicroManipulatorStockPart }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: SMESMachineCircuitboard }, { id: PowerCellMedium }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: ClothingHeadHatHardhatYellow }, { id: ClothingShoesBootsMag }]
+    - !type:AllSelector
+      weight: 2
+      children: [{ id: ClothingEyesGlassesMeson }, { id: WelderIndustrialAdvanced }]
+    - id: PowerCellRecharger
+      weight: 2
+    - id: PortableRecharger
+    - id: WeaponForceGun
+
+- type: entityTable
+  id: MoshpitSpaceBlockFreighterExtras
+  table: !type:GroupSelector
+    children:
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: SheetPlastic10 }, { id: SheetGlass10 }, { id: MaterialCloth10 }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: PartRodMetal10 }, { id: Wirecutter }, { id: Wrench }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: ClothingBackpackDuffel }, { id: FlashlightLantern }, { id: CrowbarOrange }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: ClothingBeltSalvageWebbing }, { id: ClothingShoesBootsMag }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: ToolboxMechanical }, { id: WelderIndustrial }, { id: Screwdriver }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: CableMVStack }, { id: CableApcStack }, { id: CableHVStack10 }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: Flare }, { id: HandheldGPSBasic }, { id: RadioHandheld }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: ClothingHandsGlovesCombat }, { id: ClothingHeadHelmetMerc }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: InflatableWallStack5 }, { id: InflatableDoorStack }, { id: FireExtinguisher }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: AppraisalTool }, { id: HandLabeler }, { id: ClothingBeltStorageWaistbag }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: WeaponFlareGun }, { id: BoxShotgunFlare }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: AutolatheMachineCircuitboard }, { id: MicroManipulatorStockPart }]
+    - !type:AllSelector
+      weight: 2
+      children: [{ id: MedkitBruteFilled }, { id: EmergencyMedipen }]
+    - id: GyroscopeFlatpack
+    - id: WeaponTetherGun
+    - id: PortableGeneratorPacman
+
+- type: entityTable
+  id: MoshpitSpaceBlockSignalBoxExtras
+  table: !type:GroupSelector
+    children:
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: RemoteSignaller }, { id: SignalTrigger }, { id: Multitool }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: RadioHandheld }, { id: HandheldGPSBasic }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: ClothingHandsGlovesColorYellow }, { id: Screwdriver }, { id: CableMVStack }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: Binoculars }, { id: FlashlightLantern }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: CrayonRed }, { id: CrayonBlue }, { id: HandLabeler }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: TRayScanner }, { id: NetworkConfigurator }, { id: PowerCellHigh }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: GasAnalyzer }, { id: GeigerCounter }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: SignalTimerElectronics }, { id: VoiceTrigger }, { id: TimerTrigger }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: RemoteSignallerAdvanced }, { id: ProximitySensor }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: SprayPainter }, { id: SprayPainterAmmo }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: RadarConsoleCircuitboard }, { id: ShuttleConsoleCircuitboard }, { id: SheetGlass10 }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: HandHeldMassScanner }, { id: PowerCellHyper }]
+    - !type:AllSelector
+      weight: 2
+      children: [{ id: WeaponFlareGun }, { id: BoxShotgunFlare }]
+    - id: ComputerRadar
+      weight: 2
+    - id: HoloprojectorField
+
+- type: entityTable
+  id: MoshpitSpaceBlockCheckpointExtras
+  table: !type:GroupSelector
+    children:
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: CombatKnife }, { id: ClothingHandsGlovesCombat }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: FlashlightSeclite }, { id: Handcuffs }, { id: ClothingBeltSecurity }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: BoxLethalshot }, { id: ClothingBeltBandolier }]
+    - !type:AllSelector
+      weight: 5
+      children: [{ id: ClothingBeltMilitaryWebbing }, { id: EmergencyMedipen }, { id: Brutepack }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: Screwdriver }, { id: CrowbarRed }, { id: DoorElectronics }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: ClothingOuterArmorBasic }, { id: ClothingShoesBootsJack }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: Flare }, { id: Binoculars }, { id: RadioHandheld }]
+    - !type:AllSelector
+      weight: 4
+      children: [{ id: ClothingEyesGlassesSunglasses }, { id: GrenadeFlashBang }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: WeaponPistolMk58 }, { id: MagazinePistol }, { id: ClothingBeltHolster }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: HoloprojectorSecurity }, { id: InflatableWallStack5 }]
+    - !type:AllSelector
+      weight: 3
+      children: [{ id: Flash }, { id: ClothingEyesGlassesSecurity }]
+    - !type:AllSelector
+      weight: 2
+      children: [{ id: RiotShield }, { id: Stunbaton }]
+    - !type:AllSelector
+      weight: 2
+      children: [{ id: WeaponShotgunDoubleBarreledRubber }, { id: BoxBeanbag }]
+    - id: WeaponDisabler
+      weight: 2
+    - id: TelescopicShield
+    - id: WeaponCapacitorRecharger

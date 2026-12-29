@@ -398,13 +398,19 @@ and you can tow a wreck home to collect materials there. Full piles save no cred
 stays finite.
 
 Both teams start with a drydock and a clinic on opposite flanks. A freighter and solar relay sit on two more
-bearings away from the opposing hub. The first armory starts equidistant from both hubs, off the direct route.
-All nine sites have generated hulls, damage, fittings and supplies. Farther out, you can encounter all seven
-wreck types, including signal boxes and checkpoints.
+bearings away from the opposing hub. These compact wrecks fit in 13 × 13 tiles. **Breach Nine**, a 41 × 33
+armory wreck, starts directly halfway between the hubs. Follow the enemy pinpointer to intercept it.
+Both teams can board, fight for cover, strip the hull or tow it away.
 
-Each wreck carries its essential supplies plus two to four draws from a pool of twelve items specific to that
-site. Look for welding tools at drydocks, first aid kits in clinics and grenades in armories. The
-[loot tables](../../Resources/Prototypes/_Moshpit/spaceblock.yml) also give each wreck three independent rolls.
+Every hull has a different arrangement of rooms, equipment, windows and breaches. Check several compartments
+for supplies. A row of damaged plating and lattice can mark a shortcut through the bulkheads. Farther out,
+all seven types can appear, including signal boxes and checkpoints. Look for larger wrecks near midfield.
+
+Each wreck carries its essential cargo plus [weighted salvage bundles](../../Resources/Prototypes/_Moshpit/spaceblock_loot.yml).
+A bundle can be one machine or several related items, such as a drydock's empty RCD with ammunition or a signal
+box's remote signaller, trigger and multitool. Compact wrecks have two bundles, 23 × 23 wrecks have four and
+the central armory has seven. Salvaged machinery can require power, fuel or setup. The
+[wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml) also give each wreck three rolls.
 
 - **Bonus item** – 25% chance of a rare find tied to the site, 3% chance of a jackpot, 72% chance of neither.
   A drydock can yield a mining drill, a clinic a combat medkit and an armory a loaded rifle. Any wreck can
@@ -415,24 +421,24 @@ site. Look for welding tools at drydocks, first aid kits in clinics and grenades
   frezon are equally likely.
 - **Guards** – 75% chance of space carp, including at clinics and armories.
 
-Matching starter wrecks share their bonus item, gas and guard rolls. Hulls and ordinary supplies vary.
+Matching starter wrecks share their bundles, bonus item, gas and guard rolls. Hulls and material quantities vary.
 An outer site's rolls persist when its sector unloads and reloads.
 
 | Site | Recognition and salvage | Carp when guarded |
 | --- | --- | ---: |
-| Split Keel drydock | Forked dock rails, gold, plasteel, plasma, diamonds and engineering tools | 1 |
-| Lifeline trauma bay | White wards around a green cross, silver, gold, medical supplies and durathread | 1 |
+| Split Keel drydock | Diamond plate, gold, plasteel, plasma, diamonds and engineering tools | 1 |
+| Lifeline trauma bay | White wards with green markings, silver, gold, medical supplies and durathread | 1 |
 | Breach Nine armory | Dark hull with red markings, uranium, armor, shotgun, shells and empty grenade launcher | 2 |
-| Daybreak solar relay | Blue spine with solar wings, gold, silver, power cells and cable | 1 |
-| Long Haul freighter | Segmented cargo bays, steel, wood, plasteel and plasma | 1 |
-| Switchback signal box | Offset wings, purple stripe, wirecutters, flashlight, cable and a chance of signaling tools or crayons | 1 |
-| Deadbolt checkpoint | Orange hourglass with a narrow crossing, helmet, gauze, glass and a chance of security gear | 1 |
+| Daybreak solar relay | Blue markings, gold, silver, power cells and cable | 1 |
+| Long Haul freighter | Dark markings and cargo bays, steel, wood, plasteel and plasma | 1 |
+| Switchback signal box | Purple markings, wirecutters, flashlight, cable and a chance of signaling tools or crayons | 1 |
+| Deadbolt checkpoint | Orange markings, helmet, gauze, glass and a chance of security gear | 1 |
 
 Watch for space carp on approach. They can chase you across open gaps and swim back to their home grid.
 Use cover to break sight. You can strip, occupy or refit any wreck. Salvage brought home aboard a captured
 ship can include the guards.
 
-For a later trial, test larger derelicts with several hostile groups, industrial robots and research stations.
+For a later trial, test several hostile groups, industrial robots and research stations aboard the larger derelicts.
 Watch whether early salvage decides the match before adding artificial catch-up rules.
 
 When research arrives, use physical research point disks first. A scout must bring the disk back and apply it to a research
@@ -528,13 +534,16 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
   references. Review individual licenses, attribution, dependencies and maintenance costs before any direct
   port. Their licensing varies across contributions, and Moshpit aims to retain MIT licensing for original code.
 - **World generation.** [Sector selection](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckField.cs)
-  places one candidate wreck per 33 × 33 m sector outside the starting areas. A 9 m inset keeps
-  neighboring centers at least 19 m apart. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs)
-  uses the [wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml). The
+  places one candidate per 33 × 33 m sector outside the starting areas. A three-tile margin on every side
+  keeps neighbouring hulls at least six metres apart. The chance of a large candidate decreases linearly
+  from 60% at the midpoint to 6% at 160 m and stays there. The starting platforms, nearby wrecks and
+  flagship have their own exclusion zones. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs)
+  combines [structure layouts](../structures.md) with the [wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml). The
   [wreck system](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckSystem.cs) checks living crew positions
   every quarter second. It loads sites within 136 m, nearest first, at most one per tick. Untouched sites
   beyond 176 m unload and regenerate from the same seed. The nine starting sites stay loaded. Approaching
-  an outer site within 22 m activates its guards and keeps it for the round. Changed grids also stay loaded.
+  within 22 m of a compact site or 27 m of a large one activates its guards and keeps it for the round.
+  Changed grids also stay loaded.
   Long expeditions can therefore grow the number of persistent grids. Measure that growth alongside tick
   times, grid replication and the cost of active guards.
 

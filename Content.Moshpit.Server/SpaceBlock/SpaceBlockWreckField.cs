@@ -12,10 +12,12 @@ public sealed class SpaceBlockWreckField
 {
     private const float GuardChance = 0.75f;
     public const int SectorSize = 33;
-    private const int Inset = 9;
+    // The widest side bounds a hull in every quarter-turn rotation.
+    public int CompactWidth;
+    public int LargeWidth;
+    public int FlagshipWidth;
     public const int LoadRadius = 136;
     public const int UnloadRadius = 176;
-    public const int VisitRadius = 22;
     public int Seed;
     public Vector2 RedStart;
     public Vector2 BlueStart;
@@ -28,7 +30,11 @@ public sealed class SpaceBlockWreckField
     public readonly HashSet<Vector2i> Considered = new();
     public readonly PriorityQueue<WreckSite, float> Pending = new();
 
-    public readonly record struct WreckSite(Vector2i Sector, Vector2 Position, WreckKind Kind, int Seed, bool Guarded);
+    public readonly record struct WreckSite(Vector2i Sector, Vector2 Position, WreckKind Kind, int Seed, bool Guarded,
+        WreckSize Size, int Width)
+    {
+        public int Approach => 16 + Width / 2;
+    }
 
     public readonly record struct UnvisitedWreck(EntityUid Grid, WreckSite Site, Vector2 Origin, Angle Rotation,
         GameTick LastChange, WreckObject[] Objects);
@@ -42,14 +48,18 @@ public sealed class SpaceBlockWreckField
 
     public WreckSite SiteFor(Vector2i sector)
     {
-        // Independent random streams keep hulls, orientation and cargo stable across unloads and
-        // different exploration orders. The exclusive upper bound puts adjacent centers at least
-        // 2 * Inset + 1 metres apart, leaving a 6 m gap between even the widest 13 m hulls.
+        // A sector's size and clearance never depend on which neighbour loads first. Bias the
+        // central battle area toward larger targets and keep occasional large finds farther out.
         var random = new Random(HashCode.Combine(Seed, sector.X, sector.Y));
-        var position = (Vector2) sector * SectorSize +
-            new Vector2(random.Next(Inset, SectorSize - Inset), random.Next(Inset, SectorSize - Inset));
+        var origin = (Vector2) sector * SectorSize;
+        var distance = Vector2.Distance(origin + new Vector2(SectorSize / 2f), Armory);
+        var chance = 0.06f + 0.54f * Math.Clamp(1 - distance / 160f, 0, 1);
+        var large = random.NextSingle() < chance;
+        var width = large ? LargeWidth : CompactWidth;
+        var inset = width / 2 + 3;
+        var position = origin + new Vector2(random.Next(inset, SectorSize - inset), random.Next(inset, SectorSize - inset));
         return new WreckSite(sector, position, Kinds[random.Next(Kinds.Length)], random.Next(),
-            random.NextSingle() < GuardChance);
+            random.NextSingle() < GuardChance, large ? WreckSize.Large : WreckSize.Compact, width);
     }
 
     public void Survey()
@@ -69,10 +79,12 @@ public sealed class SpaceBlockWreckField
                     continue;
                 var site = SiteFor(sector);
                 var distance = NearestSquared(site.Position);
-                if (distance > LoadRadius * LoadRadius || distance < VisitRadius * VisitRadius ||
+                var delta = Vector2.Abs(site.Position - Armory);
+                var clearance = (FlagshipWidth + site.Width) / 2 + 6;
+                if (distance > LoadRadius * LoadRadius || distance < site.Approach * site.Approach ||
                     Vector2.DistanceSquared(site.Position, RedStart) < StartRadius * StartRadius ||
                     Vector2.DistanceSquared(site.Position, BlueStart) < StartRadius * StartRadius ||
-                    Vector2.DistanceSquared(site.Position, Armory) < 24 * 24)
+                    Math.Max(delta.X, delta.Y) < clearance)
                     continue;
                 Pending.Enqueue(site, distance);
             }

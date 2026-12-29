@@ -4,8 +4,11 @@ using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Moshpit.Server.SpaceBlock;
+using Content.Moshpit.Server.Structures;
+using Content.Moshpit.Shared.Structures;
 using Content.Server.GameTicking;
 using Content.Shared.Atmos.Piping.Unary.Components;
+using Content.Shared.EntityTable;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Lock;
 using Content.Shared.Stacks;
@@ -53,6 +56,11 @@ public sealed class SpaceBlockWreckTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var field = Sites.Field;
+            var midpoint = (field.RedStart + field.BlueStart) / 2;
+            var flagship = SEntMan.AllEntities<MapGridComponent>().Single(grid =>
+                Vector2.DistanceSquared(Server.System<SharedTransformSystem>().ToMapCoordinates(
+                    new EntityCoordinates(grid.Owner, 7.5f, 7.5f)).Position, midpoint) < 0.01f);
+            Assert.That(flagship.Comp.LocalAABB.Width, Is.GreaterThan(field.LargeWidth));
             var expected = Sites.Wrecks.Where(p => field.StarterGuarded(p.Key)).Sum(p => p.Key switch
             {
                 WreckKind.Armory => p.Value.Guards,
@@ -139,7 +147,7 @@ public sealed class SpaceBlockWreckTest : GameTest
             Assert.That(wrecks, Has.Length.EqualTo(9));
             Assert.That(wrecks.SelectMany(w => w.Comp.Spawns).Select(s => s.Material.Id).Distinct(),
                 Is.EquivalentTo(new[] { "Gold", "Silver", "Plasteel", "Plasma", "Uranium", "Diamond", "Durathread" }));
-            // Guarantee a duplicate material even if neither freighter rolled extra plasteel.
+            // Two spawn points for the same material should restock independently.
             var spawns = wrecks.First(w => w.Comp.Spawns.Any(s => s.Material.Id == "Plasteel")).Comp.Spawns;
             spawns.Add((SpaceBlockWreckPlan.Center, "Plasteel", 1));
             foreach (var wreck in wrecks)
@@ -250,45 +258,34 @@ public sealed class SpaceBlockWreckTest : GameTest
             foreach (var kind in Enum.GetValues<WreckKind>())
             {
                 var profile = Sites.Wrecks[kind];
-                Assert.That(tiles[profile.Deck].ID, Is.EqualTo(profile.Deck.Id));
+                Assert.That(tiles[profile.Room.Floor].ID, Is.EqualTo(profile.Room.Floor.Id));
                 Assert.That(tiles[profile.Stripe].ID, Is.EqualTo(profile.Stripe.Id));
-                Assert.That(profile.Extras, Has.Length.EqualTo(12));
-                Assert.That(profile.Extras, Is.Unique);
+                var tables = Server.System<EntityTableSystem>();
+                var extras = tables.ListSpawns(profile.Extras).Select(x => x.Item1).ToArray();
+                Assert.That(extras, Is.Unique, "Overlapping bundles break sampling without replacement");
                 Assert.That(profile.Rare, Is.Unique);
-                var items = profile.Cargo.Select(c => c.Item).Concat(profile.Extras).Concat(profile.Fixtures)
+                var items = profile.Cargo.Select(c => c.Item).Concat(extras).Concat(profile.Room.Fixtures)
                     .Concat(profile.Rare).Concat(Sites.Loot.Jackpots).Concat(Sites.Loot.Canisters);
                 Assert.That(items.Any(item => SProtoMan.Index(item).Components.ContainsKey("Jetpack")), Is.False);
                 var layouts = new HashSet<string>();
                 for (var seed = 0; seed < 100; seed++)
                 {
-                    var loot = Sites.Loot.Roll(profile, seed);
-                    var plan = new SpaceBlockWreckPlan(kind, profile, seed, loot);
+                    var size = seed % 11 == 0 ? WreckSize.Flagship : seed % 5 == 0 ? WreckSize.Large : WreckSize.Compact;
+                    var loot = Sites.Loot.Roll(profile, HashCode.Combine(seed, 1));
+                    var plan = new SpaceBlockWreckPlan(SProtoMan.Index(Sites.Layouts[size]), size, profile, seed, Sites.Loot, tables);
                     if (loot.Bonus is { } bonus)
                         Assert.That(plan.Contents.Count(item => item.Item == bonus), Is.EqualTo(1));
                     if (loot.Canister is { } canister)
                         Assert.That(plan.Contents.Count(item => item.Item == canister), Is.EqualTo(1));
-                    Assert.That(plan.Contents.Count(item => profile.Extras.Contains(item.Item)), Is.AtLeast(2));
+                    Assert.That(plan.Contents.Count(item => extras.Contains(item.Item)), Is.AtLeast(2));
                     var cells = plan.Tiles.Select(t => t.Cell).ToHashSet();
                     layouts.Add(string.Join(" ", cells));
                     Assert.That(cells.Count, Is.EqualTo(plan.Tiles.Count));
                     Assert.That(plan.Contents.All(item => cells.Contains(item.Cell)), Is.True);
                     Assert.That(plan.Contents.All(item => item.Cell != SpaceBlockWreckPlan.Center), Is.True);
                     Assert.That(plan.Contents.Select(o => o.Cell), Is.Unique);
-                    Assert.That(plan.Contents.Where(o => profile.Cargo.Any(c => c.Item == o.Item))
-                        .All(o => Math.Abs(o.Cell.X - SpaceBlockWreckPlan.Center.X) == 1), Is.True);
                     Assert.That(profile.Cargo.All(cargo => plan.Contents.Any(o => o.Item == cargo.Item)), Is.True);
-                    var pending = new Stack<Vector2i>();
-                    pending.Push(SpaceBlockWreckPlan.Center);
-                    while (pending.TryPop(out var cell))
-                    {
-                        if (!cells.Remove(cell))
-                            continue;
-                        pending.Push(cell + Vector2i.Up);
-                        pending.Push(cell - Vector2i.Up);
-                        pending.Push(cell + Vector2i.Right);
-                        pending.Push(cell - Vector2i.Right);
-                    }
-                    Assert.That(cells, Is.Empty, $"Detached tiles in {kind} seed {seed}");
+                    AssertConnected(cells, SpaceBlockWreckPlan.Center, $"Detached tiles in {kind} seed {seed}");
                 }
                 Assert.That(layouts.Count, Is.GreaterThan(80));
             }
@@ -296,18 +293,62 @@ public sealed class SpaceBlockWreckTest : GameTest
     }
 
     [Test]
+    public async Task CompartmentAccess()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            foreach (var preset in SProtoMan.EnumeratePrototypes<StructurePrototype>())
+            for (var seed = 0; seed < 100; seed++)
+            {
+                var plan = StructureGenerator.Generate(preset, seed);
+                var label = $"{preset.ID} seed {seed}";
+                Assert.That(plan.Rooms.Count, Is.GreaterThan(1), label);
+                Assert.That(plan.Entrances.Count, Is.EqualTo(preset.Entrances), label);
+                var open = plan.Tiles.Keys.Except(plan.Fixtures.Keys).ToHashSet();
+                AssertConnected(open, plan.Entrances[0], label);
+            }
+        });
+    }
+
+    private static void AssertConnected(HashSet<Vector2i> cells, Vector2i start, string message)
+    {
+        var pending = new Stack<Vector2i>();
+        pending.Push(start);
+        while (pending.TryPop(out var cell))
+        {
+            if (!cells.Remove(cell))
+                continue;
+            pending.Push(cell + Vector2i.Up);
+            pending.Push(cell - Vector2i.Up);
+            pending.Push(cell + Vector2i.Right);
+            pending.Push(cell - Vector2i.Right);
+        }
+        Assert.That(cells, Is.Empty, message);
+    }
+
+    [Test]
     public void ExplorationSpacing()
     {
-        var field = new SpaceBlockWreckField { Seed = 42 };
+        var field = new SpaceBlockWreckField { Seed = 42, CompactWidth = 13, LargeWidth = 23 };
+        var near = 0;
+        var far = 0;
+        for (var seed = 0; seed < 1000; seed++)
+        {
+            field.Seed = seed;
+            if (field.SiteFor(new Vector2i(0, 2)).Size == WreckSize.Large) near++;
+            if (field.SiteFor(new Vector2i(0, 20)).Size == WreckSize.Large) far++;
+        }
+        Assert.That(far, Is.Positive);
+        Assert.That(near, Is.GreaterThan(2 * far));
         for (var x = -16; x < 16; x++)
         for (var y = -16; y < 16; y++)
         {
             var sector = new Vector2i(x, y);
             var site = field.SiteFor(sector);
-            var offset = site.Position - (Vector2) sector * 33;
-            // Every 33 m square has one site, with room for a 13 m hull and the placement check.
-            Assert.That(offset.X, Is.InRange(9f, 23f));
-            Assert.That(offset.Y, Is.InRange(9f, 23f));
+            var offset = site.Position - (Vector2) sector * SectorSize;
+            var margin = site.Width / 2 + 3;
+            Assert.That(offset.X, Is.InRange((float) margin, SectorSize - margin - 1f));
+            Assert.That(offset.Y, Is.InRange((float) margin, SectorSize - margin - 1f));
         }
     }
 
@@ -318,11 +359,15 @@ public sealed class SpaceBlockWreckTest : GameTest
         var transform = Server.System<SharedTransformSystem>();
         var original = Vector2.Zero;
         UnvisitedWreck[] first = [];
+        var originalLoot = new Dictionary<Vector2i, string?[]>();
+        string?[] Items(UnvisitedWreck wreck) => wreck.Objects.Select(o => SComp<MetaDataComponent>(o.Uid).EntityPrototype?.ID).ToArray();
         await Server.WaitAssertion(() =>
         {
             original = transform.GetWorldPosition(Player);
             first = Sites.Field.Loaded.Values.OrderByDescending(w => w.Site.Guarded ? Sites.Wrecks[w.Site.Kind].Guards : 0).ToArray();
             Assert.That(first.Length, Is.GreaterThanOrEqualTo(2));
+            foreach (var wreck in first.Skip(1))
+                originalLoot.Add(wreck.Site.Sector, Items(wreck));
             // Remove an item at range, without triggering a visit in person.
             SEntMan.DeleteEntity(first[0].Objects[0].Uid);
             transform.SetWorldPosition(Player, new Vector2(2200, -1800));
@@ -354,6 +399,7 @@ public sealed class SpaceBlockWreckTest : GameTest
                 var rebuilt = field.Loaded[wreck.Site.Sector];
                 Assert.That(rebuilt.Site, Is.EqualTo(wreck.Site));
                 Assert.That(rebuilt.Rotation, Is.EqualTo(wreck.Rotation));
+                Assert.That(Items(rebuilt), Is.EqualTo(originalLoot[wreck.Site.Sector]));
                 Assert.That(rebuilt.Objects.Select(o => (o.Cell, o.Count)), Is.EqualTo(wreck.Objects.Select(o => (o.Cell, o.Count))));
             }
         });

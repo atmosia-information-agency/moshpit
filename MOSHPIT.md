@@ -191,16 +191,16 @@ For layered construction, one drag applies at most one layer to each tile it cro
 
 `Resources/Prototypes/_Moshpit/spaceblock.yml` sets hub separation to 80% of the original ranges
 for all three player counts. Keep the four local wreck positions per team and the shared armory.
-`SpaceBlockWreckField` halves both the exploration sector width and the placement inset to put four
-times as many candidate wrecks in the same area. Each 33 m sector has one seeded position. Adjacent
-centers are at least 19 m apart, enough for the 13 m hulls and the grid clearance check. Keep the
-one-grid-per-tick limit and allow the denser field to finish loading in travel tests.
+The armory is a guaranteed flagship at the midpoint. `SpaceBlockWreckField` rolls one candidate per
+33 m sector and favours larger wrecks near that midpoint. The rule reads hull sizes from the
+[structure layouts](docs/structures.md) and reserves a three-tile margin per side even after rotation.
+Keep the one-grid-per-tick limit and allow the field to finish loading in travel tests.
 
 ## SpaceBlock wreck materials
 
 `SpaceBlockWreckSystem.PlaceWreck` records the local tile, stack type and starting count of each
-`renewableMaterials` drop on the wreck's `SpaceBlockWreckResourcesComponent`. This includes eligible
-extras. Keeping the record on the grid lets a captured ship resupply its crew and lets deleting or
+`renewableMaterials` drop on the wreck's `SpaceBlockWreckResourcesComponent`. Keep renewable stacks
+out of optional bundles to avoid creating extra income. Keeping the record on the grid lets a captured ship resupply its crew and lets deleting or
 unloading the wreck discard its timer. The original sector still follows the normal exploration rules.
 
 The survey checks one deadline per wreck because its piles spawn together. Every `restockInterval`
