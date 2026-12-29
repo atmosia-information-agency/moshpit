@@ -7,8 +7,41 @@
   entrances: 4
   recess: 2
   passage: FloorSteelMono
+  interiorDoor: WoodDoor
+  doorChance: 0.8
+  hallwayTrim: FloorDarkPavement
+  hallwayChance: 0.65
+  annexChance: 0.3
+  themeBias: 0.85
   workshops: 10
   stock: &stock
+    # Hints for assigning already rolled items. Overlap between departments is intentional.
+    preferences:
+      Industrial: [Autolathe, Sheetifier, MachineFlatpacker, OreProcessor, Recycler, PortableGeneratorPacman,
+                   AutolatheMachineCircuitboard, FlatpackerMachineCircuitboard, OreProcessorMachineCircuitboard,
+                   PortableGeneratorPacmanMachineCircuitboard, RecyclerMachineCircuitboard, ThrusterMachineCircuitboard,
+                   SheetSteel, SheetSteel10, SheetSteel1, SheetGlass10, SheetPlasteel10, PartRodMetal10, SheetPlasma10,
+                   Coal10, MicroManipulatorStockPart, Screwdriver, Wirecutter, Wrench, Crowbar, Welder, Shovel, Pickaxe,
+                   Sledgehammer, AppraisalTool, GasAnalyzer, FireExtinguisher, ClothingHeadHatHardhatYellow, ClothingBeltUtility]
+      Medical: [MedicalScanner, ChemMaster, StasisBed, MachineCentrifuge, MachineElectrolysisUnit,
+                StasisBedMachineCircuitboard, ChemDispenserMachineCircuitboard, MaterialCloth10, MaterialDurathread1,
+                IngotSilver1, SheetGlass, HandheldHealthAnalyzer, Beaker, GeigerCounter, Gauze1, Ointment1, Brutepack1,
+                PillCanister, Syringe, TreasureSampleTube, Dropper, ClothingMaskBreath, Soap, SprayBottle]
+      Security: [WeaponCapacitorRecharger, PowerCellRecharger, SMESBasic, WeaponCapacitorRechargerCircuitboard,
+                 CellRechargerCircuitboard, RadarConsoleCircuitboard, SheetUranium1, SheetPlasteel10, PowerCellMedium,
+                 PowerCellSmall, Binoculars, RadioHandheld, FlashlightSeclite, Flare, FlashlightLantern, Handcuffs,
+                 ClothingMaskGas, ClothingEyesGlassesSunglasses, ClothingBeltHolster, ClothingBeltSecurity]
+      Electronics: [SMESBasic, SubstationBasic, PowerCellRecharger, Gyroscope, PortableGeneratorPacman,
+                    SMESMachineCircuitboard, SubstationMachineCircuitboard, GyroscopeMachineCircuitboard, ShuttleConsoleCircuitboard,
+                    SolarControlComputerCircuitboard, CellRechargerCircuitboard, CircuitImprinterMachineCircuitboard,
+                    RadarConsoleCircuitboard, ProtolatheMachineCircuitboard, IngotGold1, CableApcStack10, CableMVStack10,
+                    CableHVStack10, CableApcStack1, CableMVStack1, CableHVStack1, TRayScanner, NetworkConfigurator,
+                    Multitool, HandheldGPSBasic, RemoteSignaller, LightTube, LightBulb, PowerCellMedium, APCElectronics,
+                    DoorElectronics, SolarTrackerElectronics, TimerTrigger, SignalTimerElectronics, ProximitySensor, SignalTrigger]
+      Crew: [KitchenMicrowave, KitchenReagentGrinder, SeedExtractor, Sheetifier, MaterialWoodPlank10, MaterialCardboard10,
+             MaterialCloth10, SheetPlastic10, DrinkMugMetal, Pen, Paper, RubberStampApproved, CrayonBlue, HandLabeler, Lamp,
+             SprayPainter, d6Dice, FoodSnackChips, FoodSnackChocolate, FoodSnackSyndi, FoodSnackPistachios, FoodSnackEnergy,
+             DrinkWaterBottleFull, DrinkColaCan, DrinkCoffee, DrinkSpaceMountainWindCan, DrinkSpaceUpCan, KitchenKnife, Fork, Spoon]
     machines: [PowerCellRecharger, WeaponCapacitorRecharger, Autolathe, Sheetifier, SeedExtractor,
                SMESBasic, SubstationBasic, KitchenMicrowave, MachineFlatpacker, MedicalScanner, ChemMaster,
                StasisBed, OreProcessor, Recycler, Gyroscope, PortableGeneratorPacman, MachineCentrifuge,
@@ -33,27 +66,32 @@
               d6Dice, Paper, RadioHandheld, CrayonBlue, Flare, FoodSnackChips]
     crates: [CrateEngineering, CrateGenericSteel, CratePlastic, CrateMedical]
   rooms:
-  - floor: FloorWhite
+  - theme: Medical
+    floor: FloorWhite
     trim: FloorSteelLime
     accent: FloorWhiteMini
     layouts: [Ward, Triage, Waiting]
     fixtures: [Bed, PottedPlant19, TableGlass]
-  - floor: FloorSteel
+  - theme: Industrial
+    floor: FloorSteel
     trim: FloorDarkPavement
     accent: FloorMetalDiamond
     layouts: [Parts, Workshop, Sorting]
     fixtures: [Rack, TableReinforced, Stool]
-  - floor: FloorDark
+  - theme: Security
+    floor: FloorDark
     trim: FloorShuttleBlack
     accent: FloorShuttleGrey
     layouts: [Gallery, Armory, Dispatch]
     fixtures: [Rack, TableReinforced, ComputerBroken]
-  - floor: FloorTechMaint2
+  - theme: Electronics
+    floor: FloorTechMaint2
     trim: FloorBlue
     accent: FloorSteelMono
     layouts: [Console, Office, Dispatch]
     fixtures: [Table, ComputerBroken, PottedPlant5]
-  - floor: FloorSteel
+  - theme: Crew
+    floor: FloorSteel
     trim: FloorCarpetOffice
     accent: FloorWoodTile
     layouts: [Mess, Dining, Games, Booth]
@@ -62,6 +100,9 @@
 # The wreck's own deck, stripes and fixtures alternate with these utility rooms.
 - type: structureLayout
   id: MoshpitWreckCompact
+  doorChance: 0.55
+  annexChance: 0.5
+  themeBias: 0.2
   workshops: 2
   stock: *stock
   size: 13,13
@@ -74,27 +115,32 @@
   recess: 1
   entrances: 4
   rooms: &utility
-  - floor: FloorSteel
+  - theme: Crew
+    floor: FloorSteel
     trim: FloorWhite
     accent: FloorCarpetOffice
     layouts: [Waiting, Games, Triage, Booth]
     fixtures: [PottedPlant14, Girder, BenchComfy]
-  - floor: FloorMetalDiamond
+  - theme: Industrial
+    floor: FloorMetalDiamond
     trim: FloorDarkPavement
     accent: FloorDarkMini
     layouts: [Parts, Sorting, Workshop]
     fixtures: [Rack, TableWood, MachineFrameDestroyed]
-  - floor: FloorTechMaint2
+  - theme: Electronics
+    floor: FloorTechMaint2
     trim: FloorBlue
     accent: FloorSteelMono
     layouts: [Dispatch, Console, Office]
     fixtures: [ComputerFrame, ComputerBroken, ScrapGeneratorFrame]
-  - floor: FloorWhiteMini
+  - theme: Medical
+    floor: FloorWhiteMini
     trim: FloorSteelLime
     accent: FloorWhite
     layouts: [Ward, Triage, Waiting]
     fixtures: [Bed, CryoPodDestroyed, TableGlass]
-  - floor: FloorWood
+  - theme: Crew
+    floor: FloorWood
     trim: FloorCarpetOffice
     accent: FloorWoodTile
     layouts: [Dining, Games, Mess, Booth]
@@ -102,6 +148,11 @@
 
 - type: structureLayout
   id: MoshpitWreckLarge
+  doorChance: 0.7
+  hallwayTrim: FloorDarkPavement
+  hallwayChance: 0.45
+  annexChance: 0.35
+  themeBias: 0.6
   workshops: 5
   stock: *stock
   size: 23,23
@@ -118,6 +169,11 @@
 
 - type: structureLayout
   id: MoshpitWreckFlagship
+  doorChance: 0.85
+  hallwayTrim: FloorDarkPavement
+  hallwayChance: 0.7
+  annexChance: 0.3
+  themeBias: 0.9
   workshops: 10
   stock: *stock
   size: 41,33

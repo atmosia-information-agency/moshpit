@@ -56,39 +56,50 @@ public sealed class SpaceBlockWreckPlan
         random.Shuffle(CollectionsMarshal.AsSpan(hull.Rooms));
         foreach (var room in hull.Rooms)
         {
-            room.Remove(Vector2i.Zero);
-            random.Shuffle(CollectionsMarshal.AsSpan(room));
+            room.Cells.Remove(Vector2i.Zero);
+            random.Shuffle(CollectionsMarshal.AsSpan(room.Cells));
         }
 
         // Reserve bulky items before dealing loose cargo. Wall alcoves are safe to obstruct.
         var next = 0;
-        Vector2i? TakeAlcove()
+        List<Vector2i> PickRoom(int count, RoomTheme theme = RoomTheme.General, bool bulky = false,
+            EntProtoId? supply = null)
         {
+            var prefer = (supply != null || theme != RoomTheme.General) && random.NextDouble() < preset.ThemeBias;
+            for (var pass = 0; pass <= (prefer ? 1 : 0); pass++)
             for (var i = 0; i < hull.Rooms.Count; i++)
             {
                 var room = hull.Rooms[next++ % hull.Rooms.Count];
-                var index = room.FindIndex(hull.Alcoves.Contains);
-                if (index < 0)
+                if (prefer && pass == 0 && (supply is { } item
+                        ? !StructureGenerator.Fits(preset, room, item)
+                        : room.Type.Theme != theme))
                     continue;
-                var cell = room[index];
-                room.RemoveAt(index);
-                hull.Alcoves.Remove(cell);
-                hull.Fixtures.Remove(cell);
-                return Center + cell;
+                if (room.Cells.Count >= count && (!bulky || room.Cells.Exists(hull.Alcoves.Contains)))
+                    return room.Cells;
             }
-            return null;
+            throw new InvalidOperationException($"No space for {profile.Name} cargo on {preset.ID} seed {seed}.");
         }
 
-        InvalidOperationException Full() => new($"No space for {profile.Name} cargo on {preset.ID} seed {seed}.");
+        Vector2i TakeAlcove(RoomTheme theme)
+        {
+            var room = PickRoom(1, theme, true);
+            var index = room.FindIndex(hull.Alcoves.Contains);
+            var cell = room[index];
+            room.RemoveAt(index);
+            hull.Alcoves.Remove(cell);
+            hull.Fixtures.Remove(cell);
+            return Center + cell;
+        }
+
         var lootSeed = starterLootSeed ?? HashCode.Combine(seed, 1);
         var (bonus, canister) = loot.Roll(profile, lootSeed);
         if (canister is { } gas)
-            Contents.Add((TakeAlcove() ?? throw Full(), gas, 1));
+            Contents.Add((TakeAlcove(RoomTheme.Industrial), gas, 1));
         var bundles = WreckLoot.RollExtras(tables, profile, HashCode.Combine(lootSeed, 2), caches).ToArray();
         foreach (var bundle in bundles)
         {
             if (bundle.Count == 1)
-                Contents.Add((TakeAlcove() ?? throw Full(), bundle[0], 1));
+                Contents.Add((TakeAlcove(profile.Room.Theme), bundle[0], 1));
         }
 
         var used = profile.Cargo.Select(c => c.Item).Concat(bundles.SelectMany(bundle => bundle)).ToHashSet();
@@ -100,19 +111,19 @@ public sealed class SpaceBlockWreckPlan
         foreach (var (cell, item) in hull.Surface)
             Surface.Add(Center + cell, item);
 
-        // Clear out fixtures once, then deal bundles and guard posts around successive rooms.
-        foreach (var room in hull.Rooms)
-            room.RemoveAll(hull.Fixtures.ContainsKey);
-        List<Vector2i> PickRoom(int count)
+        var supplies = loot.RollSupplies(profile, HashCode.Combine(lootSeed, 3), preset.Workshops * 6, used);
+        var packed = 0;
+        foreach (var (cell, contents) in hull.Packed)
         {
-            for (var i = 0; i < hull.Rooms.Count; i++)
-            {
-                var room = hull.Rooms[next++ % hull.Rooms.Count];
-                if (room.Count >= count)
-                    return room;
-            }
-            throw Full();
+            var room = hull.Rooms.First(r => r.Cells.Contains(cell));
+            for (var i = 0; i < 4; i++)
+                StructureGenerator.Assign(preset, random, room, supplies, packed + i);
+            Packed.Add(Center + cell, [.. contents, .. supplies[packed..(packed + 4)]]);
+            packed += 4;
         }
+
+        foreach (var room in hull.Rooms)
+            room.Cells.RemoveAll(hull.Fixtures.ContainsKey);
 
         Vector2i Take(List<Vector2i> room)
         {
@@ -125,29 +136,22 @@ public sealed class SpaceBlockWreckPlan
         {
             if (bundle.Count <= 1)
                 continue;
-            var room = PickRoom(bundle.Count);
+            var room = PickRoom(bundle.Count, profile.Room.Theme);
             foreach (var item in bundle)
                 Contents.Add((Take(room), item, 1));
         }
         foreach (var cargo in profile.Cargo)
-            Contents.Add((Take(PickRoom(1)), cargo.Item, random.Next(cargo.Min, cargo.Max + 1)));
+            Contents.Add((Take(PickRoom(1, profile.Room.Theme)), cargo.Item, random.Next(cargo.Min, cargo.Max + 1)));
         if (bonus is { } special)
-            Contents.Add((Take(PickRoom(1)), special, 1));
+            Contents.Add((Take(PickRoom(1, profile.Room.Theme)), special, 1));
 
         Guards = new WreckGuardSpawn[profile.GuardCount(size)];
         var sharks = size switch { WreckSize.Flagship => 2, WreckSize.Large => random.Next(2), _ => 0 };
         for (var i = 0; i < Guards.Length; i++)
             Guards[i] = new WreckGuardSpawn(Take(PickRoom(1)), i < sharks ? "MoshpitWreckShark" : "MoshpitWreckGuard");
 
-        var supplies = loot.RollSupplies(profile, HashCode.Combine(lootSeed, 3), preset.Workshops * 6, used);
-        var packed = 0;
-        foreach (var (cell, contents) in hull.Packed)
-        {
-            Packed.Add(Center + cell, [.. contents, .. supplies[packed..(packed + 4)]]);
-            packed += 4;
-        }
         for (var i = packed; i < supplies.Length; i++)
-            Contents.Add((Take(PickRoom(1)), supplies[i], 1));
+            Contents.Add((Take(PickRoom(1, supply: supplies[i])), supplies[i], 1));
         foreach (var (cell, item) in hull.Fixtures)
             Contents.Add((Center + cell, item, 1));
     }

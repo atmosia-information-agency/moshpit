@@ -22,7 +22,7 @@ The preview uses the layout's own rooms. SpaceBlock adds its themed rooms, guard
    `recess` allows outside walls to step back. Keep `impacts` at zero for intact buildings or increase
    it to breach walls and damage the deck. `exteriorWall` replaces exposed walls, including recessed
    sections. `reinforcedWindow` applies to exterior windows and half the interior banks. `interiorDoor`
-   fits a door in some surviving internal openings. Entrances stay open.
+   uses `doorChance` at internal openings with two surviving jambs. Exterior entrances stay open.
 3. Call `StructureGenerator.Generate(preset, seed)` on the server. It returns a disposable plan with tile
    offsets relative to the center, fixtures, rotations, worktop items, container contents, room interiors
    and entrances. The same preset and seed reproduce the layout. Fixture prototypes run their own
@@ -41,11 +41,21 @@ Check local tile and entity IDs, particularly machinery and furniture, before en
 
 ## Room design
 
-The generator shuffles the supporting room types and prefers the least used arrangements in each room.
-One in eighteen furnished rooms draws a candidate from the whole catalogue. A quarter of eligible
+The [floor plan](../Content.Moshpit.Server/Structures/StructureGenerator.Wings.cs) can have a three-tile-wide
+hallway with an entrance at each end. `hallwayChance` applies once per building if both wings fit.
+Each suite has one doorway to the hall and can contain several connected rooms. `hallwayTrim` marks the
+outer lanes. The center uses the passage tile or the site's stripe. The hallway stays clear of furniture,
+cargo and guard spawns. Try `structurepreview 3` for an outpost with this layout.
+
+`annexChance` applies to each room at least seven tiles across in both directions. A corner can become a
+small side room if both arms of the remaining L stay at least three tiles wide and the partition misses
+existing doorways. Use `room.Cells` for the actual floor area. The bounding rectangle can include walls
+and a different room.
+
+The generator shuffles supporting room types and favors the least used arrangements. A room can borrow
+a candidate from the whole catalogue with probability `(1 - themeBias) / 2`. A quarter of eligible
 oversized spans draw a higher split threshold from a Pareto distribution capped at 2.5 times `maxRoom`.
-This occasionally leaves a big hall intact. When a hall outgrows its own furniture catalogue it can
-borrow additional groups from the layout's other room types. Door approaches and access checks always apply.
+Large rooms can borrow additional groups when they exhaust their own catalogue.
 
 The [arrangements](../Content.Moshpit.Server/Structures/StructureGenerator.Furniture.cs) include small
 extracts from [Snowy Labs](../Resources/Maps/Dungeon/snowy_labs.yml). The [room definitions](../Resources/Prototypes/Procedural/Themes/snowylabs.yml)
@@ -69,6 +79,20 @@ two-piece workstation. After impacts, each window bank needs two or three clear 
 posts. Its sightlines stay clear of bulky cargo. The [stock pass](../Content.Moshpit.Server/Structures/StructureGenerator.Stock.cs)
 pairs machines with unlocked storage, then puts tools and smaller finds on surviving tables and racks.
 Items without a free worktop go in storage. The preview includes this stock.
+
+Set `theme` alongside the compartment's floor and furniture. The stock pass draws all equipment first,
+then uses `stock.preferences` to match items to room themes. `themeBias` controls how often placement
+tries for a match. A machine needs a safe slot and preferably space for a store in the same room.
+If no matching room fits, the generator places the item elsewhere. Items can suit several departments.
+
+| Preset | Hallway | Annex per eligible room | Door per intact opening | Theme preference |
+| --- | ---: | ---: | ---: | ---: |
+| Compact | 0% | 50% | 55% | 20% |
+| Large | 45% | 35% | 70% | 60% |
+| Flagship | 70% | 30% | 85% | 90% |
+| Ground outpost | 65% | 30% | 80% | 85% |
+
+Few compact rooms have space for an annex. The higher chance lets some of the largest cabins split.
 
 ## SpaceBlock policy
 

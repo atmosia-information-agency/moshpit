@@ -55,6 +55,7 @@
         name: spaceblock-drydock
         stripe: FloorSteel
         room:
+          theme: Industrial
           floor: FloorMetalDiamond
           trim: FloorShuttleOrange
           accent: FloorSteelCheckerDark
@@ -77,6 +78,7 @@
         name: spaceblock-clinic
         stripe: FloorGreenCircuit
         room:
+          theme: Medical
           floor: FloorWhite
           trim: FloorSteelLime
           accent: FloorWhiteMini
@@ -100,6 +102,7 @@
         stripe: FloorRedCircuit
         guards: 2
         room:
+          theme: Security
           floor: FloorDark
           trim: FloorShuttleBlack
           accent: FloorDarkPavement
@@ -122,6 +125,7 @@
         name: spaceblock-solar
         stripe: FloorBlueCircuit
         room:
+          theme: Electronics
           floor: FloorSteel
           trim: FloorShuttleBlue
           accent: FloorShuttleWhite
@@ -143,6 +147,7 @@
         name: spaceblock-freighter
         stripe: FloorDark
         room:
+          theme: Industrial
           floor: FloorMetalDiamond
           trim: FloorDark
           accent: FloorWoodTile
@@ -163,6 +168,7 @@
         name: spaceblock-signal-box
         stripe: FloorShuttlePurple
         room:
+          theme: Electronics
           floor: FloorTechMaint2
           trim: FloorShuttlePurple
           accent: FloorBlue
@@ -182,6 +188,7 @@
         name: spaceblock-checkpoint
         stripe: FloorShuttleOrange
         room:
+          theme: Security
           floor: FloorSteelMono
           trim: FloorShuttleOrange
           accent: FloorSteelMini

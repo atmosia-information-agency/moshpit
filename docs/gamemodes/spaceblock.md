@@ -407,6 +407,11 @@ Interior windows can be ordinary or reinforced. Bring a crowbar for unpowered ai
 Farther out, all seven types can appear, including signal boxes and checkpoints. Larger wrecks are more
 common near midfield.
 
+Some larger wrecks have a three-tile-wide hallway running from one entrance to the other. Follow it
+between groups of rooms and check around corners for side rooms. On the biggest wrecks the floor is a
+useful clue to the loot. Look for medical equipment in white wards, industrial machines on diamond
+plate and electronics in blue-trimmed rooms. Compact wrecks mix equipment more freely.
+
 Bring a **wrench**. You can take home whole machines, including autolathes, rechargers, gyroscopes
 and ore processors. Some need power, fuel or setup. Each workshop adds a different machine, an unlocked
 locker or crate with a material stack and a spare circuit board, a tool and a smaller find. Check tables

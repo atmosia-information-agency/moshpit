@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Content.Shared.Maps;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
@@ -22,6 +23,11 @@ public sealed partial class StructurePrototype : IPrototype
     [DataField] public EntProtoId? ReinforcedWindow;
     [DataField] public EntProtoId? InteriorDoor;
     [DataField] public ProtoId<ContentTileDefinition> Passage = "FloorSteel";
+    [DataField] public float HallwayChance;
+    [DataField] public ProtoId<ContentTileDefinition>? HallwayTrim;
+    [DataField] public float AnnexChance;
+    [DataField] public float DoorChance = 0.4f;
+    [DataField] public float ThemeBias;
     [DataField] public int Workshops;
     [DataField] public WorkshopStock? Stock;
     [DataField(required: true)] public Compartment[] Rooms = [];
@@ -30,12 +36,15 @@ public sealed partial class StructurePrototype : IPrototype
 [DataDefinition]
 public sealed partial class Compartment
 {
+    [DataField] public RoomTheme Theme;
     [DataField(required: true)] public ProtoId<ContentTileDefinition> Floor;
     [DataField(required: true)] public EntProtoId[] Fixtures = [];
     [DataField] public ProtoId<ContentTileDefinition>? Trim;
     [DataField] public ProtoId<ContentTileDefinition>? Accent;
     [DataField] public RoomArrangement[] Layouts = [];
 }
+
+public enum RoomTheme : byte { General, Medical, Industrial, Security, Electronics, Crew }
 
 public enum RoomArrangement : byte
 {
@@ -46,6 +55,7 @@ public enum RoomArrangement : byte
 [DataDefinition]
 public sealed partial class WorkshopStock
 {
+    [DataField] public Dictionary<RoomTheme, HashSet<EntProtoId>> Preferences = new();
     [DataField(required: true)] public EntProtoId[] Machines = [];
     [DataField(required: true)] public EntProtoId[] Boards = [];
     [DataField(required: true)] public EntProtoId[] Tools = [];

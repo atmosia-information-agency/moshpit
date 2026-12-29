@@ -10,6 +10,21 @@ namespace Content.Moshpit.Server.Structures;
 
 public static partial class StructureGenerator
 {
+    internal static bool Fits(StructurePrototype preset, StructureRoom room, EntProtoId item) =>
+        preset.Stock != null && preset.Stock.Preferences.TryGetValue(room.Type.Theme, out var ids) && ids.Contains(item);
+
+    // Reorder only cards that have already been drawn. Never drop an off-theme item.
+    internal static EntProtoId Assign(StructurePrototype preset, Random random, StructureRoom room, EntProtoId[] deck, int index)
+    {
+        if (random.NextDouble() < preset.ThemeBias)
+        {
+            var match = Array.FindIndex(deck, index, item => Fits(preset, room, item));
+            if (match > index)
+                (deck[index], deck[match]) = (deck[match], deck[index]);
+        }
+        return deck[index];
+    }
+
     // Stock only after damage and mandatory bulky cargo. Keep equipment rolls independent of
     // geometry so paired starter sites get the same equipment in different compartments.
     internal static void Stock(StructurePlan plan, StructurePrototype preset, int seed, HashSet<EntProtoId> used)
@@ -36,52 +51,63 @@ public static partial class StructureGenerator
         var details = Deal(pool.Details, count);
         var rooms = plan.Rooms.ToArray();
         random.Shuffle(rooms);
-        var next = 0;
+        var slots = rooms.ToDictionary(room => room, room => room.Cells.Where(plan.Alcoves.Contains).ToList());
+        var occupied = new HashSet<StructureRoom>();
+        var stores = new (Vector2i Cell, StructureRoom Room)[count];
         for (var i = 0; i < count; i++)
         {
-            // Keep each machine and its stock together and visit every room before reusing one.
-            var room = rooms[next++ % rooms.Length];
-            for (var j = 1; j < rooms.Length && room.Count(plan.Alcoves.Contains) < 2; j++)
-                room = rooms[next++ % rooms.Length];
+            // Prefer a free pair of slots, then spread workshops between compartments.
+            // Lacking a matching room must never cost a ship one of its machines.
+            var themed = random.NextDouble() < preset.ThemeBias;
+            var room = rooms.MaxBy(r => (Math.Min(2, slots[r].Count),
+                !occupied.Contains(r), themed && Fits(preset, r, machines[i])))!;
+            occupied.Add(room);
 
-            Vector2i Slot(Vector2i? near = null)
+            Vector2i Slot(StructureRoom target, Vector2i? near = null)
             {
-                var candidates = room.Where(plan.Alcoves.Contains).ToArray();
-                if (candidates.Length == 0)
-                    candidates = plan.Alcoves.ToArray();
-                if (candidates.Length == 0)
-                    throw new InvalidOperationException($"No safe equipment slot in {preset.ID}, seed {seed}.");
-                random.Shuffle(candidates);
+                var candidates = slots[target];
+                random.Shuffle(CollectionsMarshal.AsSpan(candidates));
                 var cell = candidates.MinBy(c => (plan.Fixtures.ContainsKey(c),
                     near is { } pos ? Math.Abs(pos.X - c.X) + Math.Abs(pos.Y - c.Y) : 0));
+                candidates.Remove(cell);
                 plan.Alcoves.Remove(cell);
                 return cell;
             }
 
-            var machine = Slot();
+            var machine = Slot(room);
             plan.Fixtures[machine] = machines[i];
-            var storage = Slot(machine);
+            var storeRoom = slots[room].Count > 0 ? room : rooms.First(r => slots[r].Count > 0);
+            var storage = Slot(storeRoom, machine);
             plan.Fixtures[storage] = i % 2 == 0 ? "LockerSteel" : pool.Crates[random.Next(pool.Crates.Length)];
-            plan.Packed.Add(storage, [materials[i], boards[i]]);
+            stores[i] = (storage, storeRoom);
+            plan.Packed.Add(storage, [Assign(preset, random, storeRoom, materials, i),
+                Assign(preset, random, storeRoom, boards, i)]);
         }
 
         // Only use worktops that survived both the impacts and cargo placement.
-        var tops = plan.Fixtures.Where(pair => pair.Value.Id.StartsWith("Table", StringComparison.Ordinal) ||
-            pair.Value.Id == "Rack").Select(pair => pair.Key).ToList();
+        var tops = new List<(Vector2i Cell, StructureRoom Room)>();
+        foreach (var room in rooms)
+        foreach (var cell in room.Cells)
+        {
+            if (plan.Fixtures.TryGetValue(cell, out var id) &&
+                (id.Id.StartsWith("Table", StringComparison.Ordinal) || id.Id == "Rack"))
+                tops.Add((cell, room));
+        }
         random.Shuffle(CollectionsMarshal.AsSpan(tops));
-        var stores = plan.Packed.Keys.ToArray();
         for (var i = 0; i < count * 2; i++)
         {
-            var storage = stores[i % count];
+            var (storage, room) = stores[i % count];
             var item = i < count ? tools[i] : details[i - count];
             if (tops.Count == 0)
             {
                 plan.Packed[storage] = [.. plan.Packed[storage], item];
                 continue;
             }
-            var cell = tops.MinBy(c => Math.Abs(storage.X - c.X) + Math.Abs(storage.Y - c.Y));
-            plan.Surface.Add(cell, item);
-            tops.Remove(cell);
+            var themed = random.NextDouble() < preset.ThemeBias;
+            var top = tops.MinBy(t => (themed && !Fits(preset, t.Room, item), t.Room != room,
+                Math.Abs(storage.X - t.Cell.X) + Math.Abs(storage.Y - t.Cell.Y)));
+            plan.Surface.Add(top.Cell, item);
+            tops.Remove(top);
         }
     }
 }

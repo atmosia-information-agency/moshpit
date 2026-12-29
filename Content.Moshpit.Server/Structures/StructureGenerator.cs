@@ -8,6 +8,14 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Moshpit.Server.Structures;
 
+public sealed class StructureRoom(Vector2i min, Vector2i max, Compartment type)
+{
+    public readonly Vector2i Min = min;
+    public readonly Vector2i Max = max;
+    public readonly Compartment Type = type;
+    public readonly List<Vector2i> Cells = new();
+}
+
 /// <summary>Disposable blueprint. No entity lookups, map changes or global randomness during planning.</summary>
 public sealed class StructurePlan
 {
@@ -17,7 +25,9 @@ public sealed class StructurePlan
     public readonly Dictionary<Vector2i, EntProtoId[]> Packed = new();
     public readonly Dictionary<Vector2i, EntProtoId> Surface = new();
     public readonly List<Vector2i> Entrances = new();
-    public readonly List<List<Vector2i>> Rooms = new();
+    public readonly List<StructureRoom> Rooms = new();
+    // Kept separate so neither furniture, guards nor cargo can be dealt into a hallway.
+    public readonly HashSet<Vector2i> Hallway = new();
     // Free or replaceable furnishing positions that won't obstruct paths between entrances.
     public readonly HashSet<Vector2i> Alcoves = new();
 }
@@ -56,7 +66,6 @@ public static partial class StructureGenerator
         private readonly HashSet<Vector2i> _inside = new();
         private readonly HashSet<Vector2i> _doors = new();
         private readonly List<Vector2i> _walls = new();
-        private readonly List<Compartment> _themes = new();
         private readonly List<Compartment> _deck = new();
         private readonly int _x = preset.Size.X / 2;
         private readonly int _y = preset.Size.Y / 2;
@@ -67,15 +76,18 @@ public static partial class StructureGenerator
                 preset.Size.X % 2 != 1 || preset.Size.Y % 2 != 1 || preset.Entrances < 1 ||
                 preset.Size.X < preset.MinRoom + 2 || preset.Size.Y < preset.MinRoom + 2 ||
                 preset.Recess < 0 || preset.Impacts < 0 || preset.Workshops < 0 ||
+                preset.HallwayChance is < 0 or > 1 || preset.AnnexChance is < 0 or > 1 ||
+                preset.DoorChance is < 0 or > 1 || preset.ThemeBias is < 0 or > 1 ||
                 preset.Workshops > 0 && preset.Stock == null)
                 throw new ArgumentException($"Invalid structure dimensions or room settings for {preset.ID}.");
 
-            Split(-_x + 1, -_y + 1, _x - 1, _y - 1);
+            if (!TryHallway())
+                Split(-_x + 1, -_y + 1, _x - 1, _y - 1);
             AddEntrances();
+            AddAnnexes();
             // Construct a single shared wall wherever room interiors meet. Exterior setbacks leave
             // spaces between wings. Building from the room edges avoids filling those spaces.
-            foreach (var room in _plan.Rooms)
-            foreach (var cell in room)
+            foreach (var cell in _inside)
             {
                 Wall(cell + Vector2i.Up);
                 Wall(cell - Vector2i.Up);
@@ -83,8 +95,8 @@ public static partial class StructureGenerator
                 Wall(cell - Vector2i.Right);
             }
 
-            for (var i = 0; i < _plan.Rooms.Count; i++)
-                Furnish(_plan.Rooms[i], _themes[i]);
+            foreach (var room in _plan.Rooms)
+                Furnish(room);
 
             // Some vessels took a raking hit. Other impacts are independent blast sites.
             var rake = preset.Impacts >= 3 && random.Next(3) == 0;
@@ -98,15 +110,18 @@ public static partial class StructureGenerator
             }
             for (var i = run; i < preset.Impacts; i++)
             {
-                var room = _plan.Rooms[random.Next(_plan.Rooms.Count)];
+                var room = _plan.Rooms[random.Next(_plan.Rooms.Count)].Cells;
                 Impact(random.Next(2) == 0 ? room[0] : room[^1], random.Next(2, 5));
             }
             // Close the diagonal corners only after damage. A surviving cap must still have
             // both adjacent wall segments or it would split off as a separate grid.
             foreach (var room in _plan.Rooms)
+                CloseCorners(room.Min, room.Max);
+            if (_hallBounds is { } hall)
+                CloseCorners(hall.Min, hall.Max);
+
+            void CloseCorners(Vector2i min, Vector2i max)
             {
-                var min = room[0];
-                var max = room[^1];
                 Corner(min.X - 1, min.Y - 1, 1, 1);
                 Corner(min.X - 1, max.Y + 1, 1, -1);
                 Corner(max.X + 1, min.Y - 1, -1, 1);
@@ -118,12 +133,15 @@ public static partial class StructureGenerator
             {
                 foreach (var cell in _doors)
                 {
-                    if (_plan.Entrances.Contains(cell) || random.Next(5) >= 2)
+                    if (_plan.Entrances.Contains(cell) || random.NextDouble() >= preset.DoorChance)
                         continue;
                     var along = _inside.Contains(cell + Vector2i.Up) && _inside.Contains(cell - Vector2i.Up)
                         ? Vector2i.Right : Vector2i.Up;
-                    if (_plan.Fixtures.ContainsKey(cell - along) && _plan.Fixtures.ContainsKey(cell + along))
-                        _plan.Fixtures.Add(cell, door);
+                    if (!_plan.Fixtures.ContainsKey(cell - along) || !_plan.Fixtures.ContainsKey(cell + along))
+                        continue;
+                    _plan.Fixtures.Add(cell, door);
+                    if (along == Vector2i.Up)
+                        _plan.Rotations.Add(cell, Angle.FromDegrees(90));
                 }
             }
             foreach (var wall in _walls)
@@ -276,14 +294,13 @@ public static partial class StructureGenerator
                 type = primary;
             else
                 _deck.RemoveAt(_deck.Count - 1);
-            _themes.Add(type);
-            var room = new List<Vector2i>();
+            var room = new StructureRoom(new(left, bottom), new(right, top), type);
             _plan.Rooms.Add(room);
             for (var y = bottom; y <= top; y++)
             for (var x = left; x <= right; x++)
             {
                 var cell = new Vector2i(x, y);
-                room.Add(cell);
+                room.Cells.Add(cell);
                 _inside.Add(cell);
                 _plan.Tiles.Add(cell, type.Floor);
             }
@@ -292,7 +309,10 @@ public static partial class StructureGenerator
         private void AddEntrances()
         {
             var side = random.Next(4);
-            for (var i = 0; i < preset.Entrances; i++)
+            // The first two entrances already face opposite ends of the hallway.
+            if (_hallBounds is { } hall)
+                side = side / 2 * 2 + (hall.Max.X - hall.Min.X == 2 ? 0 : 1);
+            for (var i = _plan.Entrances.Count; i < preset.Entrances; i++)
             {
                 var dir = (side + i % 2 * 2 + i / 2) % 4;
                 var step = dir switch { 0 => Vector2i.Up, 1 => Vector2i.Right, 2 => -Vector2i.Up, _ => -Vector2i.Right };
@@ -305,6 +325,8 @@ public static partial class StructureGenerator
                     var cell = normal * offset + step * depth;
                     for (var k = 0; k <= preset.Recess; k++, cell -= step)
                     {
+                        if (_plan.Hallway.Contains(cell - step))
+                            break;
                         if (!_inside.Contains(cell - step))
                             continue;
                         if (_doors.Add(cell))

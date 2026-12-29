@@ -50,21 +50,30 @@ public static partial class StructureGenerator
     {
         private static readonly RoomArrangement[] AllLayouts = Enum.GetValues<RoomArrangement>();
         private readonly Dictionary<RoomArrangement, int> _uses = new();
+        private readonly HashSet<Vector2i> _footprint = new();
         private readonly HashSet<Vector2i> _approaches = new();
         private readonly HashSet<Vector2i> _seen = new();
         private readonly Stack<Vector2i> _pending = new();
 
-        private void Furnish(List<Vector2i> room, Compartment type)
+        private bool Edge(Vector2i cell) => !_footprint.Contains(cell + Vector2i.Up) ||
+            !_footprint.Contains(cell - Vector2i.Up) || !_footprint.Contains(cell + Vector2i.Right) ||
+            !_footprint.Contains(cell - Vector2i.Right);
+
+        private void Furnish(StructureRoom room)
         {
-            var min = room[0];
-            var max = room[^1];
+            var type = room.Type;
+            var min = room.Min;
+            var max = room.Max;
+            _footprint.Clear();
+            _footprint.UnionWith(room.Cells);
+            _approaches.Clear();
             var slots = new List<Vector2i>();
             var trim = random.Next(3) != 0;
-            foreach (var cell in room)
+            foreach (var cell in room.Cells)
             {
                 var dx = Math.Min(cell.X - min.X, max.X - cell.X);
                 var dy = Math.Min(cell.Y - min.Y, max.Y - cell.Y);
-                if (Math.Min(dx, dy) != 0)
+                if (!Edge(cell))
                     continue;
                 if (trim && type.Trim is { } edge)
                     _plan.Tiles[cell] = edge;
@@ -79,20 +88,27 @@ public static partial class StructureGenerator
             // would leave almost no room for a desk in the smaller compartments.
             random.Shuffle(CollectionsMarshal.AsSpan(slots));
             var share = (requiredSlots + _plan.Rooms.Count - 1) / _plan.Rooms.Count;
-            var reserved = Math.Min(slots.Count, Math.Max(2 + room.Count / 16, share));
+            var reserved = Math.Min(slots.Count, Math.Max(2 + room.Cells.Count / 16, share));
             for (var i = 0; i < reserved; i++)
                 _plan.Alcoves.Add(slots[i]);
+
+            // The tips of an L can be narrower than the bounding rectangle suggests.
+            if (room.Cells.Count != (max.X - min.X + 1) * (max.Y - min.Y + 1))
+            {
+                while (reserved > 0 && !Accessible(room))
+                    _plan.Alcoves.Remove(slots[--reserved]);
+            }
 
             var layouts = (RoomArrangement[]) type.Layouts.Clone();
             random.Shuffle(layouts);
             // Occasionally borrow an out-of-place group from a different department.
-            if (layouts.Length > 0 && random.Next(18) == 0)
+            if (layouts.Length > 0 && random.NextDouble() < (1 - preset.ThemeBias) * 0.5)
                 layouts[0] = AllLayouts[random.Next(AllLayouts.Length)];
-            var budget = 1 + room.Count / 34;
+            var budget = 1 + room.Cells.Count / 34;
             IEnumerable<RoomArrangement> candidates = layouts.OrderBy(l => _uses.GetValueOrDefault(l));
             // A hall can outgrow its department's catalogue. Give other departments a bay
             // each before repeating a group or leaving the rest of the hall empty.
-            if (room.Count > preset.MaxRoom * preset.MaxRoom && layouts.Length > 0 && budget > layouts.Length)
+            if (room.Cells.Count > preset.MaxRoom * preset.MaxRoom && layouts.Length > 0 && budget > layouts.Length)
             {
                 var extra = preset.Rooms.SelectMany(r => r.Layouts).Except(layouts).ToArray();
                 random.Shuffle(extra);
@@ -101,27 +117,27 @@ public static partial class StructureGenerator
             var placed = 0;
             foreach (var layout in candidates.Distinct())
             {
-                if (!TryArrange(room, Arrangements[layout], type))
+                if (!TryArrange(room, Arrangements[layout]))
                     continue;
                 _uses[layout] = _uses.GetValueOrDefault(layout) + 1;
                 if (++placed >= budget)
                     break;
             }
             if (placed == 0 && layouts.Length > 0)
-                TryArrange(room, Nooks[random.Next(Nooks.Length)], type);
+                TryArrange(room, Nooks[random.Next(Nooks.Length)]);
 
             // These are expendable fittings, never loose loot or empty storage.
             var fixtures = (EntProtoId[]) type.Fixtures.Clone();
             random.Shuffle(fixtures);
-            var count = Math.Min(fixtures.Length, Math.Min(reserved, 1 + room.Count / 16));
+            var count = Math.Min(fixtures.Length, Math.Min(reserved, 1 + room.Cells.Count / 16));
             for (var i = 0; i < count; i++)
                 _plan.Fixtures.Add(slots[i], fixtures[i]);
         }
 
-        private bool TryArrange(List<Vector2i> room, Prop[] group, Compartment type)
+        private bool TryArrange(StructureRoom room, Prop[] group)
         {
-            var min = room[0];
-            var max = room[^1];
+            var min = room.Min;
+            var max = room.Max;
             var width = 1;
             var height = 1;
             foreach (var prop in group)
@@ -154,7 +170,7 @@ public static partial class StructureGenerator
                         _ => new Vector2i(y, width - 1 - x),
                     };
                     cells[i] = origin + offset;
-                    if (cells[i] == Vector2i.Zero || _approaches.Contains(cells[i]) ||
+                    if (!_footprint.Contains(cells[i]) || cells[i] == Vector2i.Zero || _approaches.Contains(cells[i]) ||
                         _plan.Alcoves.Contains(cells[i]) || _plan.Fixtures.ContainsKey(cells[i]))
                     {
                         free = false;
@@ -175,13 +191,17 @@ public static partial class StructureGenerator
                 for (var i = 0; i < group.Length; i++)
                     _plan.Rotations.Add(cells[i], Angle.FromDegrees(90 * ((rotation + group[i].Facing) % 4)));
 
-                if (type.Accent is { } accent)
+                if (room.Type.Accent is { } accent)
                 {
                     // A work mat, including its aisle, ties separate machines and chairs together.
                     var border = random.Next(2);
                     for (var y = Math.Max(min.Y + 1, origin.Y - border); y <= Math.Min(max.Y - 1, origin.Y + h - 1 + border); y++)
                     for (var x = Math.Max(min.X + 1, origin.X - border); x <= Math.Min(max.X - 1, origin.X + w - 1 + border); x++)
-                        _plan.Tiles[new Vector2i(x, y)] = accent;
+                    {
+                        var cell = new Vector2i(x, y);
+                        if (_footprint.Contains(cell) && !Edge(cell))
+                            _plan.Tiles[cell] = accent;
+                    }
                 }
                 return true;
             }
@@ -190,15 +210,13 @@ public static partial class StructureGenerator
 
         // Treat every future cargo slot as occupied. All remaining floor must connect and each
         // fitting needs a reachable face even when every available alcove gets a bulky machine.
-        private bool Accessible(List<Vector2i> room)
+        private bool Accessible(StructureRoom room)
         {
-            var min = room[0];
-            var max = room[^1];
             _seen.Clear();
-            _pending.Push(room.Find(_approaches.Contains));
+            _pending.Push(room.Cells.Find(_approaches.Contains));
             while (_pending.TryPop(out var cell))
             {
-                if (cell.X < min.X || cell.Y < min.Y || cell.X > max.X || cell.Y > max.Y ||
+                if (!_footprint.Contains(cell) ||
                     _plan.Alcoves.Contains(cell) || _plan.Fixtures.ContainsKey(cell) || !_seen.Add(cell))
                     continue;
                 _pending.Push(cell + Vector2i.Up);
@@ -206,7 +224,7 @@ public static partial class StructureGenerator
                 _pending.Push(cell + Vector2i.Right);
                 _pending.Push(cell - Vector2i.Right);
             }
-            foreach (var cell in room)
+            foreach (var cell in room.Cells)
             {
                 if (_seen.Contains(cell))
                     continue;

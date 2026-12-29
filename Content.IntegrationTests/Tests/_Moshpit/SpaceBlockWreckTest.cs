@@ -311,6 +311,12 @@ public sealed class SpaceBlockWreckTest : GameTest
                     Assert.That(plan.Guards.All(g => cells.Contains(g.Cell)), Is.True);
                     var stock = preset.Stock!;
                     Assert.That(plan.Packed.Count, Is.EqualTo(preset.Workshops));
+                    // Each workshop adds four finds and six supplies. Two supplies stay loose
+                    // even if damage forces every worktop item into storage.
+                    Assert.That(plan.Surface.Count + plan.Packed.Values.Sum(items => items.Length),
+                        Is.EqualTo(8 * preset.Workshops));
+                    Assert.That(plan.Contents.Count(o => profile.Supplies.Contains(o.Item) || Sites.Loot.Common.Contains(o.Item)),
+                        Is.AtLeast(2 * preset.Workshops));
                     var machines = plan.Contents.Where(o => stock.Machines.Contains(o.Item)).Select(o => o.Item).ToArray();
                     Assert.That(machines.Length, Is.AtLeast(preset.Workshops));
                     Assert.That(machines, Is.Unique);
@@ -352,7 +358,18 @@ public sealed class SpaceBlockWreckTest : GameTest
                     item == preset.InteriorDoor).ToHashSet();
                 var damaged = plan.Tiles.Values.Count(t => t.Id is "PlatingDamaged" or "FloorSteelDamaged" or "Lattice");
                 Assert.That(damaged, Is.LessThan(plan.Tiles.Count / 4), label);
-                var rooms = plan.Rooms.SelectMany(room => room).ToHashSet();
+                var rooms = plan.Rooms.SelectMany(room => room.Cells).Concat(plan.Hallway).ToHashSet();
+                Assert.That(rooms.Count, Is.EqualTo(plan.Rooms.Sum(r => r.Cells.Count) + plan.Hallway.Count), label);
+                if (plan.Hallway.Count > 0)
+                {
+                    Assert.That(plan.Hallway.All(c => open.Contains(c) && !plan.Alcoves.Contains(c)), Is.True, label);
+                    AssertConnected(plan.Hallway.ToHashSet(), plan.Hallway.First(), label);
+                }
+                foreach (var room in plan.Rooms)
+                {
+                    var aisle = room.Cells.Where(c => open.Contains(c) && !plan.Alcoves.Contains(c)).ToHashSet();
+                    AssertConnected(aisle, aisle.First(), label);
+                }
                 bool Outside(Vector2i cell) => !plan.Tiles.ContainsKey(cell);
                 bool Clear(Vector2i cell) => !plan.Fixtures.ContainsKey(cell) && !plan.Alcoves.Contains(cell) &&
                     (rooms.Contains(cell) || Outside(cell));
@@ -373,6 +390,47 @@ public sealed class SpaceBlockWreckTest : GameTest
                         Clear(cell - Vector2i.Right) && Clear(cell + Vector2i.Right), Is.True, $"Blind window {cell} on {label}");
                 }
                 AssertConnected(open, plan.Entrances[0], label);
+            }
+        });
+    }
+
+    [Test]
+    public async Task WreckVariety()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            foreach (var id in new[] { "MoshpitWreckCompact", "MoshpitWreckLarge", "MoshpitWreckFlagship" })
+            {
+                var preset = SProtoMan.Index<StructurePrototype>(id);
+                var stock = preset.Stock!;
+                var halls = 0;
+                var irregular = 0;
+                var matches = 0;
+                const int samples = 100;
+                for (var seed = 0; seed < samples; seed++)
+                {
+                    var plan = StructureGenerator.Generate(preset, seed);
+                    if (plan.Hallway.Count > 0)
+                        halls++;
+                    foreach (var room in plan.Rooms)
+                    {
+                        var span = room.Max - room.Min;
+                        if (room.Cells.Count < (span.X + 1) * (span.Y + 1))
+                            irregular++;
+                        matches += room.Cells.Count(cell => plan.Fixtures.TryGetValue(cell, out var item) &&
+                            stock.Machines.Contains(item) && stock.Preferences[room.Type.Theme].Contains(item));
+                    }
+                }
+                var rate = matches / (double) (samples * preset.Workshops);
+                if (id == "MoshpitWreckCompact")
+                {
+                    Assert.That(halls, Is.Zero);
+                    Assert.That(rate, Is.LessThan(0.5));
+                    continue;
+                }
+                Assert.That(halls, Is.InRange(1, samples - 1), id);
+                Assert.That(irregular, Is.Positive, id);
+                Assert.That(rate, Is.GreaterThan(id == "MoshpitWreckFlagship" ? 0.7 : 0.5), id);
             }
         });
     }
