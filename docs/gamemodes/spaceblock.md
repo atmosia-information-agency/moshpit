@@ -40,6 +40,18 @@ damage to your hub and any active countdown. The lobby will get a mode vote when
    Wield a sledgehammer to break a hub. After the first hub falls, defend yours or hunt down the survivors.
    If you lost yours, destroy theirs before the timer expires.
 
+### Character loadout
+
+Open **Customize → Jobs → SpaceBlock loadout**. Choose a jumpsuit or jumpskirt, shoes and optional
+accessories. The default hard hat has a working light. You can swap it for a welding mask, wear a gas
+mask or add a replica oxygen tank on your back. The tank takes up the backpack slot. Neither breathing
+equipment nor a welding mask is required to survive.
+
+Click a swatch to preview your outfit in red or blue. Each column saves one shade for both teams.
+Close the loadout window and click **Save**. Your character wears the assigned team's version on every
+life. Previewing a color leaves your preferred team and job priorities alone. The free clothing does
+not count toward the sudden-death tiebreaker.
+
 ### Starting conditions
 
 The [round rule](../../Resources/Prototypes/_Moshpit/spaceblock.yml) counts ready players once. Late joins

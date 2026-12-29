@@ -227,9 +227,6 @@
 - type: startingGear
   id: SpaceBlockRedGear
   equipment:
-    jumpsuit: ClothingUniformJumpsuitColorRed
-    shoes: ClothingShoesColorBlack
-    head: ClothingHeadHatHardhatRed
     ears: MoshpitSpaceBlockRedHeadset
     pocket1: MoshpitSpaceBlockPinpointer
     pocket2: MoshpitSpaceBlockScanner
@@ -237,9 +234,6 @@
 - type: startingGear
   id: SpaceBlockBlueGear
   equipment:
-    jumpsuit: ClothingUniformJumpsuitColorBlue
-    shoes: ClothingShoesColorBlack
-    head: ClothingHeadHatHardhatBlue
     ears: MoshpitSpaceBlockBlueHeadset
     pocket1: MoshpitSpaceBlockPinpointer
     pocket2: MoshpitSpaceBlockScanner

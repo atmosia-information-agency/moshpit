@@ -352,12 +352,14 @@ namespace Content.Client.Lobby.UI
         /// <remarks>
         /// This is expensive so not recommended to run if you have a slider.
         /// </remarks>
-        private void ReloadPreview()
+        public void ReloadPreview()
         {
             if (Profile == null)
                 return;
 
-            SpriteView.LoadPreview(Profile, JobOverride, ShowClothes.Pressed);
+            SpriteView.LoadPreview(Profile, JobOverride, ShowClothes.Pressed && _loadoutPreview == null);
+            if (ShowClothes.Pressed)
+                _loadoutPreview?.Invoke(SpriteView.PreviewDummy);
 
             // Check and set the dirty flag to enable the save/reset buttons as appropriate.
             SetDirty();

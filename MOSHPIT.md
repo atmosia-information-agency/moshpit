@@ -147,6 +147,21 @@ the extra seat. Late joins fill the smaller team. On a tie, use the selected cha
 even if the server randomizes appearances. Players without a preference break ties randomly. The roster
 keeps the assigned team through respawns and reconnects.
 
+## SpaceBlock loadouts
+
+The [character editor](Content.Client/Lobby/UI/MOSHPIT.md) opens a separate `SpaceBlock` role in Jobs.
+`spaceblock_loadouts.yml` lists single-slot choices and a hidden shade group. Each swatch pair maps to
+one normal loadout ID, so the existing profile database saves it per character. Keep those IDs stable.
+`SpaceBlockLoadoutSystem` checks selections against each group, supplies required defaults, and dresses
+both the preview and each spawned body. Only the match roster sets the team on the server. Team starting
+gear still supplies the radio and pocket tools independently of the wardrobe.
+
+`ItemTintComponent` stores a networked color and a prototype-defined layer index. On opt-in items the
+client applies the tint to that layer on the ground, in hand and on the wearer. This leaves details like
+shoe soles and helmet lights alone. Copy shared in-hand layers before coloring them. `SpaceBlockWardrobeComponent`
+excludes the granted items from appraisal so filling more slots cannot win a sudden-death tiebreaker.
+`SpaceBlockTest.Loadouts.cs` checks team balancing, respawn, appraisal, and the client's fabric and trim.
+
 ## SpaceBlock visibility
 
 `SpaceBlockRuleSystem.SpawnMember` links the first pocket's pinpointer to the opposing hub and turns it

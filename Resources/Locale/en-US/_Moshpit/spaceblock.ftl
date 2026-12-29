@@ -38,3 +38,17 @@ spaceblock-solar = Daybreak solar relay
 spaceblock-freighter = Long Haul freighter
 spaceblock-signal-box = Switchback signal box
 spaceblock-checkpoint = Deadbolt checkpoint
+
+spaceblock-loadout-button = SpaceBlock loadout
+spaceblock-loadout-shade-hint = Choose a shade below. Your assigned team determines which color you wear.
+spaceblock-loadout-preview-red = Preview red
+spaceblock-loadout-preview-blue = Preview blue
+spaceblock-loadout-uniform = Uniform
+spaceblock-loadout-head = Headwear
+spaceblock-loadout-mask = Masks
+spaceblock-loadout-eyes = Eyewear
+spaceblock-loadout-neck = Neckwear
+spaceblock-loadout-gloves = Gloves
+spaceblock-loadout-shoes = Shoes
+spaceblock-loadout-back = Back
+spaceblock-loadout-shade = Team shade

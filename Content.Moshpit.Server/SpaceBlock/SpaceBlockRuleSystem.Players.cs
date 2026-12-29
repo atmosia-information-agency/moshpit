@@ -30,6 +30,7 @@ namespace Content.Moshpit.Server.SpaceBlock;
 
 public sealed partial class SpaceBlockRuleSystem
 {
+    [Dependency] private SpaceBlockLoadoutSystem _loadouts = default!;
     [Dependency] private SpaceBlockHubSystem _hubs = default!;
     [Dependency] private ISharedPlayerManager _players = default!;
     [Dependency] private SpaceBlockSpectatorSystem _spectators = default!;
@@ -223,6 +224,8 @@ public sealed partial class SpaceBlockRuleSystem
         if (TryComp<TemperatureDamageComponent>(mob, out var temperature))
             temperature.ColdDamageThreshold = 0;
 
+        _players.TryGetSessionById(id, out var session);
+        _loadouts.Equip(mob, _loadouts.GetOutfit(member.Profile, session), member.Team);
         _spawning.EquipStartingGear(mob, member.Team == SpaceBlockTeam.Red ? "SpaceBlockRedGear" : "SpaceBlockBlueGear");
         if (_inventory.TryGetSlotEntity(mob, "pocket1", out var item) && TryComp<PinpointerComponent>(item, out var pin))
         {

@@ -13,6 +13,10 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Client.Lobby.UI;
 
+/// <summary>Lets game modes add independent loadouts above the job priorities.</summary>
+[ByRefEvent]
+public readonly record struct PopulateRoleLoadoutsEvent(HumanoidProfileEditor Editor, BoxContainer List);
+
 public sealed partial class HumanoidProfileEditor
 {
 
@@ -23,6 +27,7 @@ public sealed partial class HumanoidProfileEditor
 
     // One at a time.
     private LoadoutWindow? _loadoutWindow;
+    private Action<EntityUid>? _loadoutPreview;
 
     private List<(string, RequirementsSelector)> _jobPriorities = new();
 
@@ -46,24 +51,36 @@ public sealed partial class HumanoidProfileEditor
     public void RefreshLoadouts()
     {
         _loadoutWindow?.Dispose();
+        _loadoutWindow = null;
+        _loadoutPreview = null;
+        JobOverride = null;
     }
 
-    private void OpenLoadout(JobPrototype? jobProto, RoleLoadout roleLoadout, RoleLoadoutPrototype roleLoadoutProto)
+    public void UpdateLoadout(RoleLoadout roleLoadout)
     {
-        _loadoutWindow?.Dispose();
-        _loadoutWindow = null;
+        Profile = Profile?.WithLoadout(roleLoadout);
+        ReloadPreview();
+    }
+
+    public void OpenLoadout(JobPrototype? jobProto, RoleLoadout roleLoadout, RoleLoadoutPrototype roleLoadoutProto,
+        string? roleName = null, Action<EntityUid>? preview = null, Control? header = null)
+    {
+        RefreshLoadouts();
         var collection = IoCManager.Instance;
 
         if (collection == null || _playerManager.LocalSession == null || Profile == null)
             return;
 
-        JobOverride = jobProto;
+        _loadoutPreview = preview;
         var session = _playerManager.LocalSession;
 
         _loadoutWindow = new LoadoutWindow(Profile, roleLoadout, roleLoadoutProto, _playerManager.LocalSession, collection)
         {
-            Title = Loc.GetString("loadout-window-title-loadout", ("job", $"{jobProto?.LocalizedName}")),
+            Title = Loc.GetString("loadout-window-title-loadout", ("job", roleName ?? jobProto?.LocalizedName ?? string.Empty)),
         };
+
+        if (header != null)
+            _loadoutWindow.ExtraControls.AddChild(header);
 
         // Refresh the buttons etc.
         _loadoutWindow.RefreshLoadouts(roleLoadout, session, collection);
@@ -80,16 +97,21 @@ public sealed partial class HumanoidProfileEditor
         {
             roleLoadout.AddLoadout(loadoutGroup, loadoutProto, _prototypeManager);
             _loadoutWindow.RefreshLoadouts(roleLoadout, session, collection);
-            Profile = Profile?.WithLoadout(roleLoadout);
-            ReloadPreview();
+            UpdateLoadout(roleLoadout);
         };
 
         _loadoutWindow.OnLoadoutUnpressed += (loadoutGroup, loadoutProto) =>
         {
+            // Standalone roles preview required equipment even before the profile is saved.
+            if (jobProto == null && roleLoadout.SelectedLoadouts[loadoutGroup].Count <= _prototypeManager.Index(loadoutGroup).MinLimit)
+            {
+                _loadoutWindow.RefreshLoadouts(roleLoadout, session, collection);
+                return;
+            }
+
             roleLoadout.RemoveLoadout(loadoutGroup, loadoutProto, _prototypeManager);
             _loadoutWindow.RefreshLoadouts(roleLoadout, session, collection);
-            Profile = Profile?.WithLoadout(roleLoadout);
-            ReloadPreview();
+            UpdateLoadout(roleLoadout);
         };
 
         JobOverride = jobProto;
@@ -97,6 +119,7 @@ public sealed partial class HumanoidProfileEditor
 
         _loadoutWindow.OnClose += () =>
         {
+            _loadoutPreview = null;
             JobOverride = null;
             ReloadPreview();
         };
@@ -115,6 +138,8 @@ public sealed partial class HumanoidProfileEditor
         JobList.RemoveAllChildren();
         _jobCategories.Clear();
         _jobPriorities.Clear();
+        var ev = new PopulateRoleLoadoutsEvent(this, JobList);
+        _entManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
         var firstCategory = true;
 
         // Get all displayed departments

@@ -1,0 +1,288 @@
+# Only single-slot equipment from these groups can be issued on spawn.
+- type: roleLoadout
+  id: SpaceBlock
+  groups:
+  - SpaceBlockUniform
+  - SpaceBlockHead
+  - SpaceBlockMask
+  - SpaceBlockEyes
+  - SpaceBlockNeck
+  - SpaceBlockGloves
+  - SpaceBlockShoes
+  - SpaceBlockBack
+  - SpaceBlockShade
+
+- type: loadoutGroup
+  id: SpaceBlockUniform
+  name: spaceblock-loadout-uniform
+  loadouts:
+  - SpaceBlockJumpsuit
+  - SpaceBlockJumpskirt
+
+- type: loadout
+  id: SpaceBlockJumpsuit
+  equipment:
+    jumpsuit: SpaceBlockJumpsuit
+
+- type: loadout
+  id: SpaceBlockJumpskirt
+  equipment:
+    jumpsuit: SpaceBlockJumpskirt
+
+- type: loadoutGroup
+  id: SpaceBlockHead
+  name: spaceblock-loadout-head
+  minLimit: 0
+  defaultSelected: 1
+  loadouts:
+  - SpaceBlockHardhat
+  - SpaceBlockCap
+  - SpaceBlockBeret
+  - SpaceBlockCowboy
+  - SpaceBlockWeldingMask
+  - SpaceBlockFlameWeldingMask
+
+- type: loadout
+  id: SpaceBlockHardhat
+  equipment:
+    head: SpaceBlockHardhat
+
+- type: loadout
+  id: SpaceBlockCap
+  equipment:
+    head: ClothingHeadHatGreysoft
+
+- type: loadout
+  id: SpaceBlockBeret
+  equipment:
+    head: ClothingHeadHatBeret
+
+- type: loadout
+  id: SpaceBlockCowboy
+  equipment:
+    head: SpaceBlockCowboy
+
+- type: loadout
+  id: SpaceBlockWeldingMask
+  equipment:
+    head: ClothingHeadHatWelding
+
+- type: loadout
+  id: SpaceBlockFlameWeldingMask
+  equipment:
+    head: ClothingHeadHatWeldingMaskFlame
+
+- type: loadoutGroup
+  id: SpaceBlockMask
+  name: spaceblock-loadout-mask
+  minLimit: 0
+  loadouts:
+  - SpaceBlockGasMask
+  - SpaceBlockBreathMask
+  - SpaceBlockSterileMask
+  - SpaceBlockBandana
+  - SpaceBlockSkullBandana
+
+- type: loadout
+  id: SpaceBlockGasMask
+  equipment:
+    mask: ClothingMaskGas
+
+- type: loadout
+  id: SpaceBlockBreathMask
+  equipment:
+    mask: ClothingMaskBreath
+
+- type: loadout
+  id: SpaceBlockSterileMask
+  equipment:
+    mask: ClothingMaskSterile
+
+- type: loadout
+  id: SpaceBlockBandana
+  equipment:
+    mask: ClothingMaskBandBlack
+
+- type: loadout
+  id: SpaceBlockSkullBandana
+  equipment:
+    mask: ClothingMaskBandSkull
+
+- type: loadoutGroup
+  id: SpaceBlockEyes
+  name: spaceblock-loadout-eyes
+  minLimit: 0
+  loadouts:
+  - Glasses
+  - SpaceBlockJamjar
+  - SpaceBlockSunglasses
+
+- type: loadout
+  id: SpaceBlockJamjar
+  equipment:
+    eyes: ClothingEyesGlassesJamjar
+
+- type: loadout
+  id: SpaceBlockSunglasses
+  equipment:
+    eyes: ClothingEyesGlassesCheapSunglasses
+
+- type: loadoutGroup
+  id: SpaceBlockNeck
+  name: spaceblock-loadout-neck
+  minLimit: 0
+  loadouts:
+  - SpaceBlockScarf
+  - SpaceBlockZebraScarf
+  - SpaceBlockTie
+
+- type: loadout
+  id: SpaceBlockScarf
+  equipment:
+    neck: ClothingNeckScarfStripedBlack
+
+- type: loadout
+  id: SpaceBlockZebraScarf
+  equipment:
+    neck: ClothingNeckScarfStripedZebra
+
+- type: loadout
+  id: SpaceBlockTie
+  equipment:
+    neck: ClothingNeckTieSerious
+
+- type: loadoutGroup
+  id: SpaceBlockGloves
+  name: spaceblock-loadout-gloves
+  minLimit: 0
+  loadouts:
+  - SpaceBlockGloves
+  - SpaceBlockBlackGloves
+
+- type: loadout
+  id: SpaceBlockGloves
+  equipment:
+    gloves: SpaceBlockGloves
+
+- type: loadout
+  id: SpaceBlockBlackGloves
+  equipment:
+    gloves: ClothingHandsGlovesColorBlack
+
+- type: loadoutGroup
+  id: SpaceBlockShoes
+  name: spaceblock-loadout-shoes
+  loadouts:
+  - BlackShoes
+  - SpaceBlockShoes
+  - SpaceBlockWhiteShoes
+
+- type: loadout
+  id: SpaceBlockShoes
+  equipment:
+    shoes: SpaceBlockShoes
+
+- type: loadout
+  id: SpaceBlockWhiteShoes
+  equipment:
+    shoes: ClothingShoesColorWhite
+
+- type: loadoutGroup
+  id: SpaceBlockBack
+  name: spaceblock-loadout-back
+  minLimit: 0
+  loadouts:
+  - SpaceBlockOxygenTank
+
+- type: loadout
+  id: SpaceBlockOxygenTank
+  equipment:
+    back: SpaceBlockOxygenTank
+
+# The two rows of swatches in the editor share one saved choice.
+- type: loadoutGroup
+  id: SpaceBlockShade
+  name: spaceblock-loadout-shade
+  hidden: true
+  loadouts:
+  - SpaceBlockClassic
+  - SpaceBlockDeep
+  - SpaceBlockBold
+  - SpaceBlockBright
+  - SpaceBlockLight
+
+- type: loadout
+  id: SpaceBlockClassic
+
+- type: loadout
+  id: SpaceBlockDeep
+
+- type: loadout
+  id: SpaceBlockBold
+
+- type: loadout
+  id: SpaceBlockBright
+
+- type: loadout
+  id: SpaceBlockLight
+
+- type: entity
+  parent: ClothingUniformJumpsuitColorWhite
+  id: SpaceBlockJumpsuit
+  name: team jumpsuit
+  description: A plain jumpsuit with room for two pocket tools.
+  components:
+  - type: ItemTint
+
+- type: entity
+  parent: ClothingUniformJumpskirtColorWhite
+  id: SpaceBlockJumpskirt
+  name: team jumpskirt
+  description: A pleated uniform in your team colors.
+  components:
+  - type: ItemTint
+
+- type: entity
+  parent: ClothingHeadHatHardhatWhite
+  id: SpaceBlockHardhat
+  name: team hard hat
+  description: A hard hat with a working headlamp.
+  components:
+  - type: ItemTint
+
+- type: entity
+  parent: ClothingHeadHatCowboyWhite
+  id: SpaceBlockCowboy
+  name: team cowboy hat
+  description: A wide brim for the open frontier.
+  components:
+  - type: ItemTint
+
+- type: entity
+  parent: ClothingHandsGlovesColorWhite
+  id: SpaceBlockGloves
+  name: team gloves
+  description: Light gloves without electrical insulation.
+  components:
+  - type: ItemTint
+
+- type: entity
+  parent: ClothingShoesColorWhite
+  id: SpaceBlockShoes
+  name: team shoes
+  description: A pair of shoes in your team colors.
+  components:
+  - type: ItemTint
+
+# A functioning tank could also be used as a pressure vessel or a weapon.
+- type: entity
+  parent: Clothing
+  id: SpaceBlockOxygenTank
+  name: replica oxygen tank
+  description: A hollow shell with a painted valve. Looks convincing from across a bridge.
+  components:
+  - type: Sprite
+    sprite: Objects/Tanks/oxygen.rsi
+    state: icon
+  - type: Clothing
+    slots: [Back]
