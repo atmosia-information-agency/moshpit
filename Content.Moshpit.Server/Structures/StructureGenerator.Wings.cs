@@ -8,31 +8,33 @@ public static partial class StructureGenerator
 {
     private sealed partial class Builder
     {
-        private readonly List<(Vector2i Min, Vector2i Max)> _hallBounds = new();
         private readonly HashSet<Vector2i> _hallEnds = new();
 
         // The hall replaces a divider in this part of the floor plan. Suites along
         // the same wall have separate front doors and no shared internal passages.
-        private void Hallway(bool vertical, int center, int left, int bottom, int right, int top)
+        private void Hallway(bool vertical, int laneStart, int lanes, int left, int bottom, int right, int top)
         {
             var first = vertical ? bottom : left;
             var last = vertical ? top : right;
             Vector2i At(int along, int across) => vertical ? new(across, along) : new(along, across);
-            _hallBounds.Add((At(first, center - 1), At(last, center + 1)));
-            _hallEnds.Add(At(first - 1, center));
-            _hallEnds.Add(At(last + 1, center));
+            var laneEnd = laneStart + lanes - 1;
+            // Align both end openings with the stripe. Either lane can carry it in a double-width hall.
+            var stripe = laneStart + (lanes == 2 ? random.Next(2) : lanes / 2);
+            _plan.Hallways.Add((At(first, laneStart), At(last, laneEnd)));
+            _hallEnds.Add(At(first - 1, stripe));
+            _hallEnds.Add(At(last + 1, stripe));
             for (var i = first; i <= last; i++)
-            for (var lane = -1; lane <= 1; lane++)
+            for (var lane = laneStart; lane <= laneEnd; lane++)
             {
-                var cell = At(i, center + lane);
-                _plan.Hallway.Add(cell);
+                var cell = At(i, lane);
+                _plan.HallwayTiles.Add(cell);
                 _inside.Add(cell);
-                _plan.Tiles.Add(cell, lane == 0 ? passage : preset.HallwayTrim ?? preset.Passage);
+                _plan.Tiles.Add(cell, lane == stripe ? passage : preset.HallwayTrim ?? preset.Passage);
             }
 
             for (var sign = -1; sign <= 1; sign += 2)
             {
-                var wall = center + sign * 2;
+                var wall = sign < 0 ? laneStart - 1 : laneEnd + 1;
                 var low = sign < 0 ? (vertical ? left : bottom) : wall + 1;
                 var high = sign < 0 ? wall - 1 : (vertical ? right : top);
                 var start = first;

@@ -358,13 +358,16 @@ public sealed class SpaceBlockWreckTest : GameTest
                     item == preset.InteriorDoor).ToHashSet();
                 var damaged = plan.Tiles.Values.Count(t => t.Id is "PlatingDamaged" or "FloorSteelDamaged" or "Lattice");
                 Assert.That(damaged, Is.LessThan(plan.Tiles.Count / 4), label);
-                var rooms = plan.Rooms.SelectMany(room => room.Cells).Concat(plan.Hallway).ToHashSet();
-                Assert.That(rooms.Count, Is.EqualTo(plan.Rooms.Sum(r => r.Cells.Count) + plan.Hallway.Count), label);
-                // Separate halls may connect through rooms or doors. Check all paths together below.
-                Assert.That(plan.Hallway.All(c => open.Contains(c) && !plan.Alcoves.Contains(c)), Is.True, label);
+                var rooms = plan.Rooms.SelectMany(room => room.Cells).Concat(plan.HallwayTiles).ToHashSet();
+                Assert.That(rooms.Count, Is.EqualTo(plan.Rooms.Sum(r => r.Cells.Count) + plan.HallwayTiles.Count), label);
+                // A one-tile route must stay passable even if every remaining cargo slot fills.
+                open.ExceptWith(plan.Alcoves);
+                Assert.That(plan.HallwayTiles.All(open.Contains), Is.True, label);
+                Assert.That(plan.Hallways.Sum(h => (h.Max.X - h.Min.X + 1) * (h.Max.Y - h.Min.Y + 1)),
+                    Is.EqualTo(plan.HallwayTiles.Count), label);
                 foreach (var room in plan.Rooms)
                 {
-                    var aisle = room.Cells.Where(c => open.Contains(c) && !plan.Alcoves.Contains(c)).ToHashSet();
+                    var aisle = room.Cells.Where(open.Contains).ToHashSet();
                     AssertConnected(aisle, aisle.First(), label);
                 }
                 bool Outside(Vector2i cell) => !plan.Tiles.ContainsKey(cell);
@@ -402,18 +405,28 @@ public sealed class SpaceBlockWreckTest : GameTest
                 var stock = preset.Stock!;
                 var withHalls = 0;
                 var localHalls = 0;
+                var narrow = 0;
+                var widths = new HashSet<int>();
                 var irregular = 0;
                 var matches = 0;
                 const int samples = 100;
                 for (var seed = 0; seed < samples; seed++)
                 {
                     var plan = StructureGenerator.Generate(preset, seed);
-                    if (plan.Hallway.Count > 0)
-                    {
+                    if (plan.Hallways.Count > 0)
                         withHalls++;
-                        if (plan.Hallway.Count < 3 * (Math.Min(preset.Size.X, preset.Size.Y) - 2))
+                    var hasNarrowHall = false;
+                    foreach (var (min, max) in plan.Hallways)
+                    {
+                        var span = max - min;
+                        var width = Math.Min(span.X, span.Y) + 1;
+                        widths.Add(width);
+                        hasNarrowHall |= width <= 2;
+                        if (span.X + 1 < preset.Size.X - 2 && span.Y + 1 < preset.Size.Y - 2)
                             localHalls++;
                     }
+                    if (hasNarrowHall)
+                        narrow++;
                     foreach (var room in plan.Rooms)
                     {
                         var span = room.Max - room.Min;
@@ -430,7 +443,9 @@ public sealed class SpaceBlockWreckTest : GameTest
                     Assert.That(rate, Is.LessThan(0.5));
                     continue;
                 }
-                Assert.That(withHalls, Is.InRange(samples / 5, samples - 1), id);
+                Assert.That(withHalls, Is.LessThan(samples), id);
+                Assert.That(widths, Is.EquivalentTo(new[] { 1, 2, 3 }), id);
+                Assert.That(narrow, Is.AtLeast(samples / 2), id);
                 Assert.That(localHalls, Is.Positive, id);
                 Assert.That(irregular, Is.Positive, id);
                 Assert.That(rate, Is.GreaterThan(id == "MoshpitWreckFlagship" ? 0.7 : 0.5), id);

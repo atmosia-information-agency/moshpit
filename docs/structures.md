@@ -43,15 +43,17 @@ Check local tile and entity IDs, particularly machinery and furniture, before en
 
 At each [split](../Content.Moshpit.Server/Structures/StructureGenerator.cs), the generator chooses among
 all the bulkhead and hallway positions that fit the section. Each ordinary wall position has weight
-three and each hallway position has weight one. A [hallway](../Content.Moshpit.Server/Structures/StructureGenerator.Wings.cs)
-uses five tiles across, including both walls, and needs space for at least two suites along each side.
-On an 11 × 11 compact interior, only a centered hallway fits across the full deck. Larger wrecks have
-more possible positions and can have several separate hallways, a short one in a single wing or none.
+three. Each [hallway](../Content.Moshpit.Server/Structures/StructureGenerator.Wings.cs) position has
+weight one for each width that fits, from one to three floor tiles plus two walls. Each side needs
+space for at least two suites along the hall and a depth of at least four tiles or `minRoom`, whichever
+is greater. On an 11 × 11 compact interior, only a centered single-file hallway fits. Larger wrecks
+can have several separate hallways, a short one in a single wing or none.
 
 Each suite has a doorway to its hall and can contain several connected rooms. Exposed hall ends get
 priority for entrances. Interior ends can open onto the next section when there is floor on both sides
-of the divider. `hallwayTrim` marks the outer lanes. The center uses the passage tile or the site's
-stripe. Hallways stay clear of furniture, cargo and guard spawns.
+of the divider. One lane carries the passage tile or the site's stripe and lines up with both end
+openings. In a two-tile hall either lane can carry the stripe. `hallwayTrim` covers the remaining
+lanes. Hallways stay clear of furniture, cargo and guard spawns.
 
 `annexChance` applies to each room at least seven tiles across in both directions. A corner can become a
 small side room if both arms of the remaining L stay at least three tiles wide and the partition misses

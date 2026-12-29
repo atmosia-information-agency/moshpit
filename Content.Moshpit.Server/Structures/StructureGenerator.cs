@@ -27,7 +27,8 @@ public sealed class StructurePlan
     public readonly List<Vector2i> Entrances = new();
     public readonly List<StructureRoom> Rooms = new();
     // Kept separate so neither furniture, guards nor cargo can be dealt into a hallway.
-    public readonly HashSet<Vector2i> Hallway = new();
+    public readonly HashSet<Vector2i> HallwayTiles = new();
+    public readonly List<(Vector2i Min, Vector2i Max)> Hallways = new();
     // Free or replaceable furnishing positions that won't obstruct paths between entrances.
     public readonly HashSet<Vector2i> Alcoves = new();
 }
@@ -116,7 +117,7 @@ public static partial class StructureGenerator
             // both adjacent wall segments or it would split off as a separate grid.
             foreach (var room in _plan.Rooms)
                 CloseCorners(room.Min, room.Max);
-            foreach (var hall in _hallBounds)
+            foreach (var hall in _plan.Hallways)
                 CloseCorners(hall.Min, hall.Max);
 
             void CloseCorners(Vector2i min, Vector2i max)
@@ -242,24 +243,28 @@ public static partial class StructureGenerator
                 return;
             }
 
-            // Sample a legal partition. A bulkhead costs one tile. A three-lane hall
-            // needs five including its walls, and room for two suites along each side.
+            // Sample wall and hall positions together. A hall needs a wall on each
+            // side, two suites along its length and enough depth for workshop stock.
             var start = vertical ? left : bottom;
             var span = Math.Min(width, height);
             var wallPositions = length - 2 * preset.MinRoom;
-            var hallPositions = span >= 2 * preset.MinRoom + 1 ? Math.Max(0, wallPositions - 4) : 0;
-            // Favor the narrower partition three to one to leave space for workshops.
-            // More spacious sections admit more hall positions and more splits.
+            var depth = Math.Max(4, preset.MinRoom);
+            var available = span >= 2 * preset.MinRoom + 1 ? length - 2 * depth - 2 : 0;
+            int Positions(int lanes) => Math.Max(0, available - lanes + 1);
             const int wallWeight = 3;
-            var partition = random.Next(hallPositions + wallWeight * wallPositions);
-            if (partition < hallPositions)
+            var partition = random.Next(wallWeight * wallPositions + Positions(1) + Positions(2) + Positions(3));
+            for (var lanes = 1; lanes <= 3; lanes++)
             {
-                var center = start + preset.MinRoom + 2 + partition;
-                Hallway(vertical, center, left, bottom, right, top);
-                return;
+                var positions = Positions(lanes);
+                if (partition < positions)
+                {
+                    Hallway(vertical, start + depth + 1 + partition, lanes, left, bottom, right, top);
+                    return;
+                }
+                partition -= positions;
             }
 
-            var cut = start + preset.MinRoom + (partition - hallPositions) / wallWeight;
+            var cut = start + preset.MinRoom + partition / wallWeight;
             var openings = new List<Vector2i>();
             if (vertical)
             {
@@ -354,7 +359,7 @@ public static partial class StructureGenerator
                     var cell = normal * offset + step * depth;
                     for (var k = 0; k <= preset.Recess; k++, cell -= step)
                     {
-                        if (_plan.Hallway.Contains(cell - step))
+                        if (_plan.HallwayTiles.Contains(cell - step))
                             break;
                         if (!_inside.Contains(cell - step))
                             continue;

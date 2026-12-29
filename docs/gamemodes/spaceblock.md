@@ -407,8 +407,8 @@ Interior windows can be ordinary or reinforced. Bring a crowbar for unpowered ai
 Farther out, all seven types can appear, including signal boxes and checkpoints. Larger wrecks are more
 common near midfield.
 
-A three-tile-wide hallway can run through a whole wreck or serve just a few rooms. Compact wrecks
-rarely have one. Larger wrecks can have several. Check around corners for side rooms. On the biggest
+Hallways range from single-file passages to three-tile-wide corridors. Compact wrecks rarely have
+one. Larger wrecks can have several. Check around corners for side rooms. On the biggest
 wrecks the floor is a useful clue to the loot. Look for medical equipment in white wards, industrial
 machines on diamond plate and electronics in blue-trimmed rooms. Compact wrecks mix equipment more freely.
 
