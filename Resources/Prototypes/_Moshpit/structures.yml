@@ -100,6 +100,7 @@
 - type: structureLayout
   id: MoshpitWreckCompact
   hallwayTrim: FloorDarkPavement
+  accretionRooms: 4
   doorChance: 0.55
   annexChance: 0.5
   themeBias: 0.2
@@ -148,6 +149,7 @@
 
 - type: structureLayout
   id: MoshpitWreckLarge
+  accretionRooms: 10
   doorChance: 0.7
   hallwayTrim: FloorDarkPavement
   annexChance: 0.35
@@ -155,8 +157,8 @@
   workshops: 5
   stock: *stock
   size: 23,23
-  minRoom: 4
-  maxRoom: 9
+  minRoom: 3
+  maxRoom: 8
   wall: WallSolidRust
   reinforcedWindow: ReinforcedWindow
   interiorDoor: Airlock
@@ -168,6 +170,7 @@
 
 - type: structureLayout
   id: MoshpitWreckFlagship
+  accretionRooms: 20
   doorChance: 0.85
   hallwayTrim: FloorDarkPavement
   annexChance: 0.3
@@ -175,8 +178,8 @@
   workshops: 10
   stock: *stock
   size: 41,33
-  minRoom: 5
-  maxRoom: 10
+  minRoom: 3
+  maxRoom: 8
   wall: WallSolidRust
   reinforcedWindow: ReinforcedWindow
   interiorDoor: Airlock

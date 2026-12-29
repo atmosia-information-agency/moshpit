@@ -12,6 +12,8 @@ public sealed partial class StructurePrototype : IPrototype
 {
     [IdDataField] public string ID { get; private set; } = default!;
     [DataField(required: true)] public Vector2i Size;
+    // A positive target grows a hull by attachment. Zero partitions a fixed footprint.
+    [DataField] public int AccretionRooms;
     [DataField] public int MinRoom = 4;
     [DataField] public int MaxRoom = 8;
     [DataField] public int Entrances = 2;

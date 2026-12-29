@@ -49,12 +49,14 @@ public static partial class StructureGenerator
     {
         var random = new Random(seed);
         var required = 2 * preset.Workshops + cargoSlots;
-        // A very small hull can lose too many corners to doorways. Redraw it before
-        // dealing any cargo, so the equipment roll and all access guarantees survive.
-        for (var attempt = 0; attempt < 8; attempt++)
+        // Redraw before dealing cargo if growth stalls or doors leave too few alcoves.
+        // Keep a partitioned layout in reserve for exceptionally tight sites.
+        const int attempts = 8;
+        for (var attempt = 0; attempt < attempts; attempt++)
         {
-            var plan = new Builder(preset, random, primary, passage ?? preset.Passage, required).Build();
-            if (plan.Alcoves.Count >= required)
+            var plan = new Builder(preset, random, primary, passage ?? preset.Passage, required)
+                .Build(preset.AccretionRooms > 0 && attempt < attempts - 1);
+            if (plan != null && plan.Alcoves.Count >= required)
                 return plan;
         }
         throw new InvalidOperationException($"No room for {required} cargo positions in {preset.ID}, seed {seed}.");
@@ -71,20 +73,28 @@ public static partial class StructureGenerator
         private readonly int _x = preset.Size.X / 2;
         private readonly int _y = preset.Size.Y / 2;
 
-        public StructurePlan Build()
+        public StructurePlan? Build(bool grow)
         {
             if (preset.MinRoom < 3 || preset.MaxRoom < preset.MinRoom || preset.Rooms.Length == 0 ||
                 preset.Size.X % 2 != 1 || preset.Size.Y % 2 != 1 || preset.Entrances < 1 ||
                 preset.Size.X < preset.MinRoom + 2 || preset.Size.Y < preset.MinRoom + 2 ||
-                preset.Recess < 0 || preset.Impacts < 0 || preset.Workshops < 0 ||
+                preset.AccretionRooms < 0 || preset.Recess < 0 || preset.Impacts < 0 || preset.Workshops < 0 ||
                 preset.AnnexChance is < 0 or > 1 ||
                 preset.DoorChance is < 0 or > 1 || preset.ThemeBias is < 0 or > 1 ||
                 preset.Workshops > 0 && preset.Stock == null)
                 throw new ArgumentException($"Invalid structure dimensions or room settings for {preset.ID}.");
 
-            Split(-_x + 1, -_y + 1, _x - 1, _y - 1);
-            AddEntrances();
-            AddAnnexes();
+            if (grow)
+            {
+                if (!Accrete())
+                    return null;
+            }
+            else
+            {
+                Split(-_x + 1, -_y + 1, _x - 1, _y - 1);
+                AddEntrances();
+                AddAnnexes();
+            }
             // Construct a single shared wall wherever room interiors meet. Exterior setbacks leave
             // spaces between wings. Building from the room edges avoids filling those spaces.
             foreach (var cell in _inside)
@@ -115,17 +125,21 @@ public static partial class StructureGenerator
             }
             // Close the diagonal corners only after damage. A surviving cap must still have
             // both adjacent wall segments or it would split off as a separate grid.
-            foreach (var room in _plan.Rooms)
-                CloseCorners(room.Min, room.Max);
-            foreach (var hall in _plan.Hallways)
-                CloseCorners(hall.Min, hall.Max);
-
-            void CloseCorners(Vector2i min, Vector2i max)
+            // Work from the floor outline so L-shaped rooms get caps on both arms.
+            foreach (var cell in _inside)
             {
-                Corner(min.X - 1, min.Y - 1, 1, 1);
-                Corner(min.X - 1, max.Y + 1, 1, -1);
-                Corner(max.X + 1, min.Y - 1, -1, 1);
-                Corner(max.X + 1, max.Y + 1, -1, -1);
+                if (!_inside.Contains(cell - Vector2i.Right))
+                    Cap(cell, -1);
+                if (!_inside.Contains(cell + Vector2i.Right))
+                    Cap(cell, 1);
+            }
+
+            void Cap(Vector2i cell, int dx)
+            {
+                if (!_inside.Contains(cell - Vector2i.Up))
+                    Corner(cell.X + dx, cell.Y - 1, -dx, 1);
+                if (!_inside.Contains(cell + Vector2i.Up))
+                    Corner(cell.X + dx, cell.Y + 1, -dx, -1);
             }
 
             // Leave exterior approaches open. Fit doors only where both jambs survived the blast.
@@ -311,6 +325,11 @@ public static partial class StructureGenerator
             if (right == _x - 1) right -= Inset(right - left + 1);
             if (top == _y - 1) top -= Inset(top - bottom + 1);
 
+            FillRoom(new(left, bottom), new(right, top));
+        }
+
+        private StructureRoom FillRoom(Vector2i min, Vector2i max, Box2i? cutout = null)
+        {
             if (_deck.Count == 0)
             {
                 _deck.AddRange(preset.Rooms);
@@ -321,16 +340,19 @@ public static partial class StructureGenerator
                 type = primary;
             else
                 _deck.RemoveAt(_deck.Count - 1);
-            var room = new StructureRoom(new(left, bottom), new(right, top), type);
+            var room = new StructureRoom(min, max, type);
             _plan.Rooms.Add(room);
-            for (var y = bottom; y <= top; y++)
-            for (var x = left; x <= right; x++)
+            for (var y = min.Y; y <= max.Y; y++)
+            for (var x = min.X; x <= max.X; x++)
             {
                 var cell = new Vector2i(x, y);
+                if (cutout?.Contains(cell) == true)
+                    continue;
                 room.Cells.Add(cell);
                 _inside.Add(cell);
                 _plan.Tiles.Add(cell, type.Floor);
             }
+            return room;
         }
 
         private void AddEntrances()

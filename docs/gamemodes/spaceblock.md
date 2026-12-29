@@ -398,8 +398,8 @@ and you can tow a wreck home to collect materials there. Full piles save no cred
 stays finite.
 
 Both teams start with a drydock and a clinic on opposite flanks. A freighter and solar relay sit on two more
-bearings away from the opposing hub. These compact wrecks fit in 13 × 13 tiles. **Breach Nine**, a 41 × 33
-armory wreck, starts directly halfway between the hubs. Follow the enemy pinpointer to intercept it.
+bearings away from the opposing hub. These compact wrecks fit in 13 × 13 tiles. **Breach Nine**, an armory wreck
+up to 41 × 33 tiles across, starts halfway between the hubs. Follow the enemy pinpointer to intercept it.
 Both teams can board, fight for cover, strip the hull or tow it away.
 
 Look for breaches in the reinforced outer walls of larger wrecks. Exterior windows use reinforced glass.
@@ -407,8 +407,9 @@ Interior windows can be ordinary or reinforced. Bring a crowbar for unpowered ai
 Farther out, all seven types can appear, including signal boxes and checkpoints. Larger wrecks are more
 common near midfield.
 
-Hallways range from single-file passages to three-tile-wide corridors. Compact wrecks rarely have
-one. Larger wrecks can have several. Check around corners for side rooms. On the biggest
+Wrecks grow outward from a cabin. Look for entrances tucked between wings. Hallways range from
+single-file passages to three tiles wide. Compact wrecks rarely have one. Larger wrecks can have several.
+Check around corners for side rooms. On the biggest
 wrecks the floor is a useful clue to the loot. Look for medical equipment in white wards, industrial
 machines on diamond plate and electronics in blue-trimmed rooms. Compact wrecks mix equipment more freely.
 
@@ -422,7 +423,7 @@ Each wreck also carries its site's cargo, everyday supplies and
 additional machine or several related items, such as a drydock's empty RCD with ammunition or a signal
 box's remote signaller, trigger and multitool.
 
-| Hull | Workshops | Extra supplies | Bundles | Guards |
+| Hull and maximum size | Workshops | Extra supplies | Bundles | Guards |
 | --- | ---: | ---: | ---: | --- |
 | Compact, 13 × 13 | 2 | 12 | 2 | 75% chance of one carp, or two at an armory |
 | Large, 23 × 23 | 5 | 30 | 4 | Three, or four at an armory. Half of large wrecks have a sharkminnow in place of one carp. |

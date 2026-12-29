@@ -303,7 +303,7 @@ public sealed class SpaceBlockWreckTest : GameTest
                         Assert.That(plan.Contents.Count(item => item.Item == canister), Is.EqualTo(1));
                     Assert.That(plan.Contents.Count(item => extras.Contains(item.Item)), Is.AtLeast(2));
                     var cells = plan.Tiles.Select(t => t.Cell).ToHashSet();
-                    layouts.Add(string.Join(" ", cells));
+                    layouts.Add(string.Join(" ", cells.OrderBy(c => c.Y).ThenBy(c => c.X)));
                     Assert.That(cells.Count, Is.EqualTo(plan.Tiles.Count));
                     Assert.That(plan.Contents.All(item => cells.Contains(item.Cell)), Is.True);
                     Assert.That(plan.Contents.All(item => item.Cell != SpaceBlockWreckPlan.Center), Is.True);
@@ -371,6 +371,25 @@ public sealed class SpaceBlockWreckTest : GameTest
                     AssertConnected(aisle, aisle.First(), label);
                 }
                 bool Outside(Vector2i cell) => !plan.Tiles.ContainsKey(cell);
+                // A void between two wings can look like an entrance from inside the room.
+                bool Approach(Vector2i cell, Vector2i direction)
+                {
+                    cell += direction;
+                    while (Math.Abs(cell.X) <= preset.Size.X / 2 && Math.Abs(cell.Y) <= preset.Size.Y / 2)
+                    {
+                        if (!Outside(cell))
+                            return false;
+                        cell += direction;
+                    }
+                    return true;
+                }
+                foreach (var entrance in plan.Entrances)
+                {
+                    Assert.That(Approach(entrance, Vector2i.Up) || Approach(entrance, -Vector2i.Up) ||
+                        Approach(entrance, Vector2i.Right) || Approach(entrance, -Vector2i.Right),
+                        Is.True, $"No clear approach to {entrance} on {label}");
+                }
+
                 bool Clear(Vector2i cell) => !plan.Fixtures.ContainsKey(cell) && !plan.Alcoves.Contains(cell) &&
                     (rooms.Contains(cell) || Outside(cell));
                 foreach (var (cell, item) in plan.Fixtures)
@@ -408,11 +427,18 @@ public sealed class SpaceBlockWreckTest : GameTest
                 var narrow = 0;
                 var widths = new HashSet<int>();
                 var irregular = 0;
+                var recessed = 0;
                 var matches = 0;
                 const int samples = 100;
                 for (var seed = 0; seed < samples; seed++)
                 {
                     var plan = StructureGenerator.Generate(preset, seed);
+                    // A small rectangle floating inside the preset also has a rectangular hull.
+                    var cells = plan.Tiles.Keys;
+                    var hullWidth = cells.Max(c => c.X) - cells.Min(c => c.X) + 1;
+                    var hullHeight = cells.Max(c => c.Y) - cells.Min(c => c.Y) + 1;
+                    if (cells.Count < 0.9 * hullWidth * hullHeight)
+                        recessed++;
                     if (plan.Hallways.Count > 0)
                         withHalls++;
                     var hasNarrowHall = false;
@@ -436,6 +462,7 @@ public sealed class SpaceBlockWreckTest : GameTest
                             stock.Machines.Contains(item) && stock.Preferences[room.Type.Theme].Contains(item));
                     }
                 }
+                Assert.That(recessed, Is.AtLeast(samples / 4), id);
                 var rate = matches / (double) (samples * preset.Workshops);
                 if (id == "MoshpitWreckCompact")
                 {

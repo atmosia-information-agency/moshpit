@@ -780,9 +780,19 @@ public sealed partial class SpaceBlockTest : GameTest
                     SProtoMan.Index(item).Components.ContainsKey("Jetpack")), Is.False);
             }
             var outer = Sites.Field.Loaded.Values.Select(w => w.Grid).ToHashSet();
+            // Workshops can also roll gold, including on freighters and inside lockers.
+            // Verify and spend only the loose cargo at the seven renewable gold spawns.
+            var spawns = SEntMan.AllEntities<SpaceBlockWreckResourcesComponent>()
+                .Where(w => !outer.Contains(w.Owner))
+                .SelectMany(w => w.Comp.Spawns.Where(s => s.Material.Id == "Gold").Select(s => (w.Owner, s.Cell)))
+                .ToHashSet();
+            Assert.That(spawns.Select(s => s.Owner).Distinct().Count(), Is.EqualTo(7));
+            var maps = Server.System<SharedMapSystem>();
             var gold = SEntMan.AllEntities<StackComponent>().Where(e => Prototype(e.Owner) == "IngotGold1" &&
-                !outer.Contains(SComp<TransformComponent>(e.Owner).ParentUid)).ToArray();
-            Assert.That(gold.Select(e => SComp<TransformComponent>(e.Owner).GridUid).Distinct().Count(), Is.EqualTo(7));
+                SComp<TransformComponent>(e.Owner) is { GridUid: { } wreck } pose && pose.ParentUid == wreck &&
+                spawns.Contains((wreck, maps.LocalToTile(wreck, SComp<MapGridComponent>(wreck), pose.Coordinates)))).ToArray();
+            Assert.That(gold.Select(e => SComp<TransformComponent>(e.Owner).ParentUid),
+                Is.EquivalentTo(spawns.Select(s => s.Owner)));
             var launcher = SEntMan.AllEntities<BallisticAmmoProviderComponent>()
                 .Single(e => Prototype(e.Owner) == "MoshpitWreckLauncher" && !outer.Contains(SComp<TransformComponent>(e.Owner).ParentUid));
             Assert.That(launcher.Comp.Count, Is.Zero);

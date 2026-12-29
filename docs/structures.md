@@ -12,14 +12,14 @@ The preview uses the layout's own rooms. SpaceBlock adds its themed rooms, guard
 ## Using the generator in another mode
 
 1. Define a `structureLayout` prototype. Give it odd dimensions including the perimeter, minimum interior
-   room span of at least three, a preferred maximum span, and a list of compartments. A split needs room
-   for two minimum spans and a one-tile wall. A room can exceed the preferred maximum if it cannot split.
+   room span of at least three, a preferred maximum span, and a list of compartments. Set `accretionRooms`
+   to grow a hull toward that room count. Leave it at zero to partition a fixed site.
 2. Supply each compartment's `floor`, optional `trim` around its edges, `accent` under furniture,
    `layouts` and `fixtures`. Layouts rotate whole groups of furniture. Fixtures are individual pieces
    of furniture drawn without replacement along the walls. Keep loot and storage in `stock`.
    Set `workshops` to the number of machines and stocked containers. Give each pool enough distinct
    entries to cover this count after accounting for the mode's other loot.
-   `recess` allows outside walls to step back. Keep `impacts` at zero for intact buildings or increase
+   `recess` allows outside walls on a partitioned site to step back. Keep `impacts` at zero for intact buildings or increase
    it to breach walls and damage the deck. `exteriorWall` replaces exposed walls, including recessed
    sections. `reinforcedWindow` applies to exterior windows and half the interior banks. `interiorDoor`
    uses `doorChance` at internal openings with two surviving jambs. Exterior entrances stay open.
@@ -39,15 +39,36 @@ and [preview command](../Content.Moshpit.Server/Structures/StructurePreviewComma
 A port can bring over the schema, generator and chosen layouts, then adapt placement to its engine version.
 Check local tile and entity IDs, particularly machinery and furniture, before enabling the presets.
 
-## Room design
+## Growing wrecks
+
+[Accretion](../Content.Moshpit.Server/Structures/StructureGenerator.Accretion.cs) starts with one cabin
+covering the scanner target. Each step picks an exposed wall and fits a new cabin through a doorway.
+The room can slide along the wall or shrink to `minRoom`. With probability `annexChance` a cabin with
+at least two tiles to spare along each axis loses a far corner. Both arms keep their minimum width.
+The size in the prototype bounds growth. Open space between wings can remain empty.
+
+While at least three more cabins are wanted, each eligible wall has a one-in-five chance to try a
+hallway. A passage must fit a cabin on one flank before either is built. Later growth favors hall
+walls, and additional openings can connect branches where they meet. This gives a compact wreck with
+a target of four rooms few chances for a hall. Large wrecks and flagships aim for ten and twenty
+rooms respectively. Boarding entrances need a clear line out to space and favor distant approaches.
+
+The builder accepts a partial layout with at least two thirds of the target room count and at least
+12 cabin tiles per requested room. It checks safe storage positions after furnishing and fitting
+windows. If either check fails it redraws before dealing cargo. The eighth and last attempt uses
+partitioning so a cramped hull can still carry its full stock.
+
+## Partitioning a site
+
+The ground outpost uses a fixed footprint. A split needs room for two minimum spans and a one-tile
+wall. A room can exceed the preferred maximum if it cannot split.
 
 At each [split](../Content.Moshpit.Server/Structures/StructureGenerator.cs), the generator chooses among
 all the bulkhead and hallway positions that fit the section. Each ordinary wall position has weight
 three. Each [hallway](../Content.Moshpit.Server/Structures/StructureGenerator.Wings.cs) position has
 weight one for each width that fits, from one to three floor tiles plus two walls. Each side needs
 space for at least two suites along the hall and a depth of at least four tiles or `minRoom`, whichever
-is greater. On an 11 × 11 compact interior, only a centered single-file hallway fits. Larger wrecks
-can have several separate hallways, a short one in a single wing or none.
+is greater.
 
 Each suite has a doorway to its hall and can contain several connected rooms. Exposed hall ends get
 priority for entrances. Interior ends can open onto the next section when there is floor on both sides
@@ -57,12 +78,16 @@ lanes. Hallways stay clear of furniture, cargo and guard spawns.
 
 `annexChance` applies to each room at least seven tiles across in both directions. A corner can become a
 small side room if both arms of the remaining L stay at least three tiles wide and the partition misses
-existing doorways. Use `room.Cells` for the actual floor area. The bounding rectangle can include walls
-and a different room.
+existing doorways. A quarter of eligible oversized spans draw a higher split threshold from a Pareto
+distribution capped at 2.5 times `maxRoom`.
+
+## Furnishing both layouts
+
+Use `room.Cells` for the actual floor area. The bounding rectangle can include walls, open space
+or a different room.
 
 The generator shuffles supporting room types and favors the least used arrangements. A room can borrow
-a candidate from the whole catalogue with probability `(1 - themeBias) / 2`. A quarter of eligible
-oversized spans draw a higher split threshold from a Pareto distribution capped at 2.5 times `maxRoom`.
+a candidate from the whole catalogue with probability `(1 - themeBias) / 2`.
 Large rooms can borrow additional groups when they exhaust their own catalogue.
 
 The [arrangements](../Content.Moshpit.Server/Structures/StructureGenerator.Furniture.cs) include small
@@ -93,14 +118,19 @@ then uses `stock.preferences` to match items to room themes. `themeBias` control
 tries for a match. A machine needs a safe slot and preferably space for a store in the same room.
 If no matching room fits, the generator places the item elsewhere. Items can suit several departments.
 
-| Preset | Annex per eligible room | Door per intact opening | Theme preference |
+| Preset | Corner change per eligible room | Door per intact opening | Theme preference |
 | --- | ---: | ---: | ---: |
 | Compact | 50% | 55% | 20% |
 | Large | 35% | 70% | 60% |
 | Flagship | 30% | 85% | 90% |
 | Ground outpost | 30% | 80% | 85% |
 
-Few compact rooms have space for an annex. The higher chance lets some of the largest cabins split.
+## Diffusion prototype
+
+For more regular ships, [diffusion.py](../Tools/_Moshpit/diffusion.py) smooths four noise fields and
+uses them to choose a spine, side aisles, hull edges and room boundaries. It needs Python and NumPy.
+It runs separately from the game and produces geometry only. Try `python3 Tools/_Moshpit/diffusion.py 41 33 4`.
+The arguments are width, height and seed. `#` marks walls, `.` rooms, `H` halls, `D` doorways and `E` entrances.
 
 ## SpaceBlock policy
 
