@@ -23,3 +23,6 @@ start and spawn assertions and the single CentCom expectation for the other pres
 `Tests/_Moshpit/SpaceBlockTest.cs` exercises the arena, body and camera transitions, destruction, deadlines,
 results and cleanup across successive rounds. It shortens timers and uses actual hub damage as well as forced
 deletions for simultaneous events.
+
+`Tests/_Moshpit/BulletPredictionTest.cs` drives client shooting requests through replay, acceptance and
+rejection. It also checks close impacts and Monolith's fast projectile sweep through a prone bystander.

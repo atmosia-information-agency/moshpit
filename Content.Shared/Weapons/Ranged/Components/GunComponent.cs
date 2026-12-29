@@ -60,8 +60,12 @@ public sealed partial class GunComponent : Component
     /// Last time the gun fired.
     /// Used for recoil purposes.
     /// </summary>
-    [DataField]
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField, AutoNetworkedField]
     public TimeSpan LastFire = TimeSpan.Zero;
+
+    /// <summary>Per-gun recoil stream, restored with the rest of the gun on prediction rollback.</summary>
+    [AutoNetworkedField]
+    public uint RecoilState;
 
     /// <summary>
     /// What the current spread is for shooting. This gets changed every time the gun fires.

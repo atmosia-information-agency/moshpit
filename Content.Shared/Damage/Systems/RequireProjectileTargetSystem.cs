@@ -20,29 +20,17 @@ public sealed partial class RequireProjectileTargetSystem : EntitySystem
 
     private void PreventCollide(Entity<RequireProjectileTargetComponent> ent, ref PreventCollideEvent args)
     {
-        if (args.Cancelled)
-          return;
+        if (!args.Cancelled && ent.Comp.Active && TryComp(args.OtherEntity, out ProjectileComponent? projectile))
+            args.Cancelled = ShouldPassThrough((args.OtherEntity, projectile), ent);
+    }
 
-        if (!ent.Comp.Active)
-            return;
-
-        var other = args.OtherEntity;
-        if (TryComp(other, out ProjectileComponent? projectile) &&
-            CompOrNull<TargetedProjectileComponent>(other)?.Target != ent)
-        {
-            // Prevents shooting out of while inside of crates
-            var shooter = projectile.Shooter;
-            if (!shooter.HasValue)
-                return;
-
-            // ProjectileGrenades delete the entity that's shooting the projectile,
-            // so it's impossible to check if the entity is in a container
-            if (TerminatingOrDeleted(shooter.Value))
-                return;
-
-            if (!_container.IsEntityOrParentInContainer(shooter.Value))
-               args.Cancelled = true;
-        }
+    /// <summary>Shared by discrete contacts and server projectile sweeps.</summary>
+    public bool ShouldPassThrough(Entity<ProjectileComponent> projectile, Entity<RequireProjectileTargetComponent> target)
+    {
+        // A contained shooter still has to hit the crate. Grenades can already have been deleted.
+        return target.Comp.Active && CompOrNull<TargetedProjectileComponent>(projectile)?.Target != target.Owner &&
+               projectile.Comp.Shooter is { } shooter && !TerminatingOrDeleted(shooter) &&
+               !_container.IsEntityOrParentInContainer(shooter);
     }
 
     private void SetActive(Entity<RequireProjectileTargetComponent> ent, bool value)

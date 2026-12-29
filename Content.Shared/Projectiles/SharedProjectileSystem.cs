@@ -224,8 +224,7 @@ public abstract partial class SharedProjectileSystem : EntitySystem
 
     private void PreventCollision(EntityUid uid, ProjectileComponent component, ref PreventCollideEvent args)
     {
-        if (_timing.CurTime < component.WhenToStopIgnoringShooter
-            && (args.OtherEntity == component.Shooter || args.OtherEntity == component.Weapon))
+        if (component.Ignores(args.OtherEntity, _timing.CurTime))
         {
             args.Cancelled = true;
         }

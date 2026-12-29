@@ -5,6 +5,7 @@
   name: bullet (.30 rifle)
   components:
   - type: Projectile
+    predictFlight: true
     damage:
       types:
         Piercing: 19
@@ -16,6 +17,7 @@
   name: bullet (.30 rifle practice)
   components:
   - type: Projectile
+    predictFlight: true
     damage:
       types:
         Blunt: 2

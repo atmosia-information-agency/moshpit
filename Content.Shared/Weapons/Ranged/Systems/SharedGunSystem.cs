@@ -154,7 +154,13 @@ public abstract partial class SharedGunSystem : EntitySystem
         if (gun.Owner != GetEntity(msg.Gun))
             return;
 
-        gun.Comp.ShootCoordinates = GetCoordinates(msg.Coordinates);
+        // The client sends shooter-relative aim. A zero-length direction cannot be normalized for
+        // either projectile velocity or recoil, so reject it before advancing fire or taking ammo.
+        var aim = GetCoordinates(msg.Coordinates);
+        if (aim.EntityId == user && aim.Position == Vector2.Zero)
+            return;
+
+        gun.Comp.ShootCoordinates = aim;
         gun.Comp.Target = GetEntity(msg.Target);
         AttemptShoot(user.Value, gun);
         if (msg.Continuous)

@@ -7,9 +7,15 @@ using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 namespace Content.Shared.Projectiles;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true), AutoGenerateComponentPause]
 public sealed partial class ProjectileComponent : Component
 {
+    /// <summary>
+    /// Straight, disposable rounds that can be simulated by their shooter without running gameplay on contact.
+    /// </summary>
+    [DataField]
+    public bool PredictFlight;
+
     /// <summary>
     ///     The angle of the fired projectile.
     /// </summary>
@@ -48,8 +54,11 @@ public sealed partial class ProjectileComponent : Component
     /// Time from which after the projectile can hit the shooter.
     /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer))]
-    [AutoPausedField]
+    [AutoPausedField, AutoNetworkedField]
     public TimeSpan? WhenToStopIgnoringShooter;
+
+    public bool Ignores(EntityUid other, TimeSpan now) =>
+        now < WhenToStopIgnoringShooter && (other == Shooter || other == Weapon);
 
     /// <summary>
     ///     The amount of damage the projectile will do.

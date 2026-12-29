@@ -461,3 +461,30 @@ action with the queue. Keep ordinary tool, access, anchoring and machine checks 
 `Content.Shared/Hands/EntitySystems/SharedHandsSystem.Pickup.cs` checks unequipping a slot against its wearer.
 Passing the item as the inventory owner denied pickup of pocket tools. The shared check lets `BuildInventorySystem`
 borrow and return a tool through ordinary hand events while respecting slot restrictions and occupied hands.
+
+## Ballistic prediction
+
+`ProjectileComponent.PredictFlight` opts straight, disposable rounds into local flight and Monolith server
+sweeps. The pistol, magnum, rifle, light rifle, heavy rifle, caseless rifle and shotgun YAML files in
+`Resources/Prototypes/Entities/Objects/Weapons/Guns/Projectiles/Bullets` set it on selected rounds.
+Check inherited projectiles when adding triggers, penetration or other behavior. Special ammunition,
+hitscan and thrown items retain their existing server launch paths.
+
+`SharedGunSystem.Flight` shares the launch frame, inherited velocity, recoil and pellet fan between the
+client and server `Weapons/Ranged/Systems/GunSystem` implementations. It draws once per eligible volley
+from a deterministic stream on `GunComponent`. Network the stream, last fire time and current angle together
+so rollback restores the next shot. `SharedGunSystem.OnShootRequest` rejects zero shooter-relative aim
+before taking ammo to avoid normalizing a zero vector. The server still validates fire and owns casing ejection, ammo events,
+impacts and damage. Keep the pellet fan centered on the original aim and apply the gun's spread modifier.
+
+The local shooter uses predicted spawns for unacknowledged volleys. Robust deletes them on prediction reset
+and replays pending requests. `Content.Moshpit.Client/Weapons/BulletPredictionSystem` advances the server's
+replacement on the same timeline and predicts removal on hard contact. Refresh prediction after network
+state changes, including reflection. `SharedProjectileSystem` and server sweeps share the shooter immunity
+check on `ProjectileComponent`. Network its deadline so confirmed rounds retain the same grace period.
+
+`Content.Moshpit.Server.csproj` includes `BulletSweepSystem` when the engine provides `SweptCollision<T>`.
+It clips fast rounds before the next discrete contact, leaving hit processing in the existing projectile
+system. `RequireProjectileTargetSystem.ShouldPassThrough` keeps untargeted prone bodies and similar blockers
+consistent between sweeps and contacts. Stock builds retain discrete collision. When updating Robust,
+recheck predicted spawn cleanup, event ordering, fixture filters and the sweep helper's availability.

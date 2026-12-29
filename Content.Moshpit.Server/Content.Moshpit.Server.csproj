@@ -8,6 +8,9 @@
     <ServerGarbageCollection>true</ServerGarbageCollection>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
+  <ItemGroup Condition="!Exists('../RobustToolbox/Robust.Server/Physics/SweptCollision.cs')">
+    <Compile Remove="Weapons/BulletSweepSystem.cs" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Content.Server/Content.Server.csproj" />
     <ProjectReference Include="../Content.Moshpit.Shared/Content.Moshpit.Shared.csproj" />

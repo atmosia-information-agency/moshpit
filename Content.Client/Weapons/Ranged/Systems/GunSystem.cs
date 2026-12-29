@@ -272,11 +272,12 @@ public sealed partial class GunSystem : SharedGunSystem
     {
         userImpulse = true;
 
-        // Rather than splitting client / server for every ammo provider it's easier
-        // to just delete the spawned entities. This is for programmer sanity despite the wasted perf.
-        // This also means any ammo specific stuff can be grabbed as necessary.
+        // The engine deletes predicted spawns on reset and replays unacknowledged requests.
+        // Only presentation effects should be guarded by IsFirstTimePredicted.
+        var predict = !throwItems && user != null && user == _player.LocalEntity && CanPredictVolley(ammo);
+        var shot = predict ? PrepareShot(gun, fromCoordinates, toCoordinates, true) : default;
         var direction = TransformSystem.ToMapCoordinates(fromCoordinates).Position - TransformSystem.ToMapCoordinates(toCoordinates).Position;
-        var worldAngle = direction.ToAngle().Opposite();
+        var worldAngle = predict && shot.Origin.EntityId.Valid ? shot.RecoilAngle : direction.ToAngle().Opposite();
 
         foreach (var (ent, shootable) in ammo)
         {
@@ -296,6 +297,12 @@ public sealed partial class GunSystem : SharedGunSystem
                 case CartridgeAmmoComponent cartridge:
                     if (!cartridge.Spent)
                     {
+                        if (predict && shot.Origin.EntityId.Valid && shot.Direction != Vector2.Zero)
+                        {
+                            var bullet = PredictedSpawnAttachedTo(cartridge.Prototype, shot.Origin);
+                            LaunchProjectiles(bullet, shot, gun, user);
+                        }
+
                         SetCartridgeSpent(ent!.Value, cartridge, true);
                         MuzzleFlash(gun, cartridge, worldAngle, user);
                         Audio.PlayPredicted(gun.Comp.SoundGunshotModified, gun, user);

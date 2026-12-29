@@ -5,6 +5,7 @@
   name: bullet (.10 rifle)
   components:
   - type: Projectile
+    predictFlight: true
     damage:
       types:
         Piercing: 19
