@@ -23,7 +23,6 @@ public sealed partial class StructurePrototype : IPrototype
     [DataField] public EntProtoId? ReinforcedWindow;
     [DataField] public EntProtoId? InteriorDoor;
     [DataField] public ProtoId<ContentTileDefinition> Passage = "FloorSteel";
-    [DataField] public float HallwayChance;
     [DataField] public ProtoId<ContentTileDefinition>? HallwayTrim;
     [DataField] public float AnnexChance;
     [DataField] public float DoorChance = 0.4f;

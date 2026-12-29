@@ -76,13 +76,12 @@ public static partial class StructureGenerator
                 preset.Size.X % 2 != 1 || preset.Size.Y % 2 != 1 || preset.Entrances < 1 ||
                 preset.Size.X < preset.MinRoom + 2 || preset.Size.Y < preset.MinRoom + 2 ||
                 preset.Recess < 0 || preset.Impacts < 0 || preset.Workshops < 0 ||
-                preset.HallwayChance is < 0 or > 1 || preset.AnnexChance is < 0 or > 1 ||
+                preset.AnnexChance is < 0 or > 1 ||
                 preset.DoorChance is < 0 or > 1 || preset.ThemeBias is < 0 or > 1 ||
                 preset.Workshops > 0 && preset.Stock == null)
                 throw new ArgumentException($"Invalid structure dimensions or room settings for {preset.ID}.");
 
-            if (!TryHallway())
-                Split(-_x + 1, -_y + 1, _x - 1, _y - 1);
+            Split(-_x + 1, -_y + 1, _x - 1, _y - 1);
             AddEntrances();
             AddAnnexes();
             // Construct a single shared wall wherever room interiors meet. Exterior setbacks leave
@@ -117,7 +116,7 @@ public static partial class StructureGenerator
             // both adjacent wall segments or it would split off as a separate grid.
             foreach (var room in _plan.Rooms)
                 CloseCorners(room.Min, room.Max);
-            if (_hallBounds is { } hall)
+            foreach (var hall in _hallBounds)
                 CloseCorners(hall.Min, hall.Max);
 
             void CloseCorners(Vector2i min, Vector2i max)
@@ -243,8 +242,24 @@ public static partial class StructureGenerator
                 return;
             }
 
+            // Sample a legal partition. A bulkhead costs one tile. A three-lane hall
+            // needs five including its walls, and room for two suites along each side.
             var start = vertical ? left : bottom;
-            var cut = start + random.Next(preset.MinRoom, length - preset.MinRoom);
+            var span = Math.Min(width, height);
+            var wallPositions = length - 2 * preset.MinRoom;
+            var hallPositions = span >= 2 * preset.MinRoom + 1 ? Math.Max(0, wallPositions - 4) : 0;
+            // Favor the narrower partition three to one to leave space for workshops.
+            // More spacious sections admit more hall positions and more splits.
+            const int wallWeight = 3;
+            var partition = random.Next(hallPositions + wallWeight * wallPositions);
+            if (partition < hallPositions)
+            {
+                var center = start + preset.MinRoom + 2 + partition;
+                Hallway(vertical, center, left, bottom, right, top);
+                return;
+            }
+
+            var cut = start + preset.MinRoom + (partition - hallPositions) / wallWeight;
             var openings = new List<Vector2i>();
             if (vertical)
             {
@@ -262,15 +277,22 @@ public static partial class StructureGenerator
                     if (_inside.Contains(new(x, cut - 1)) && _inside.Contains(new(x, cut + 1)))
                         openings.Add(new(x, cut));
             }
+            // Join local halls through the divider only where both sides have floor.
+            // Long walls get two separate routes, one near each end.
             if (openings.Count >= 7)
             {
-                // Long walls get two separate routes, one near each end.
                 var third = openings.Count / 3;
-                _doors.Add(openings[random.Next(third)]);
-                _doors.Add(openings[^(random.Next(third) + 1)]);
+                Open(0, third);
+                Open(openings.Count - third, third);
             }
             else
-                _doors.Add(openings[random.Next(openings.Count)]);
+                Open(0, openings.Count);
+
+            void Open(int index, int count)
+            {
+                var end = openings.FindIndex(index, count, _hallEnds.Contains);
+                _doors.Add(openings[end >= 0 ? end : index + random.Next(count)]);
+            }
         }
 
         private void Room(int left, int bottom, int right, int top)
@@ -309,10 +331,7 @@ public static partial class StructureGenerator
         private void AddEntrances()
         {
             var side = random.Next(4);
-            // The first two entrances already face opposite ends of the hallway.
-            if (_hallBounds is { } hall)
-                side = side / 2 * 2 + (hall.Max.X - hall.Min.X == 2 ? 0 : 1);
-            for (var i = _plan.Entrances.Count; i < preset.Entrances; i++)
+            for (var i = 0; i < preset.Entrances; i++)
             {
                 var dir = (side + i % 2 * 2 + i / 2) % 4;
                 var step = dir switch { 0 => Vector2i.Up, 1 => Vector2i.Right, 2 => -Vector2i.Up, _ => -Vector2i.Right };
@@ -320,7 +339,17 @@ public static partial class StructureGenerator
                 var half = step.X == 0 ? _x : _y;
                 var depth = step.X == 0 ? _y : _x;
                 var offset = random.Next(-half + 1, half);
-                for (var j = 0; j < half * 2 - 1; j++)
+                // Prefer an exposed end of a hall on this side. Other ends can stop
+                // at an internal partition or at a different side of the hull.
+                foreach (var end in _hallEnds)
+                {
+                    if (end.X * step.X + end.Y * step.Y == depth && _doors.Add(end))
+                    {
+                        _plan.Entrances.Add(end);
+                        break;
+                    }
+                }
+                for (var j = 0; _plan.Entrances.Count == i && j < half * 2 - 1; j++)
                 {
                     var cell = normal * offset + step * depth;
                     for (var k = 0; k <= preset.Recess; k++, cell -= step)
@@ -333,8 +362,6 @@ public static partial class StructureGenerator
                             _plan.Entrances.Add(cell);
                         break;
                     }
-                    if (_plan.Entrances.Count > i)
-                        break;
                     if (++offset >= half) offset = 1 - half;
                 }
             }

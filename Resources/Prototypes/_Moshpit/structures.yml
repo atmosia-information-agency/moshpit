@@ -10,7 +10,6 @@
   interiorDoor: WoodDoor
   doorChance: 0.8
   hallwayTrim: FloorDarkPavement
-  hallwayChance: 0.65
   annexChance: 0.3
   themeBias: 0.85
   workshops: 10
@@ -100,6 +99,7 @@
 # The wreck's own deck, stripes and fixtures alternate with these utility rooms.
 - type: structureLayout
   id: MoshpitWreckCompact
+  hallwayTrim: FloorDarkPavement
   doorChance: 0.55
   annexChance: 0.5
   themeBias: 0.2
@@ -150,7 +150,6 @@
   id: MoshpitWreckLarge
   doorChance: 0.7
   hallwayTrim: FloorDarkPavement
-  hallwayChance: 0.45
   annexChance: 0.35
   themeBias: 0.6
   workshops: 5
@@ -171,7 +170,6 @@
   id: MoshpitWreckFlagship
   doorChance: 0.85
   hallwayTrim: FloorDarkPavement
-  hallwayChance: 0.7
   annexChance: 0.3
   themeBias: 0.9
   workshops: 10

@@ -41,11 +41,17 @@ Check local tile and entity IDs, particularly machinery and furniture, before en
 
 ## Room design
 
-The [floor plan](../Content.Moshpit.Server/Structures/StructureGenerator.Wings.cs) can have a three-tile-wide
-hallway with an entrance at each end. `hallwayChance` applies once per building if both wings fit.
-Each suite has one doorway to the hall and can contain several connected rooms. `hallwayTrim` marks the
-outer lanes. The center uses the passage tile or the site's stripe. The hallway stays clear of furniture,
-cargo and guard spawns. Try `structurepreview 3` for an outpost with this layout.
+At each [split](../Content.Moshpit.Server/Structures/StructureGenerator.cs), the generator chooses among
+all the bulkhead and hallway positions that fit the section. Each ordinary wall position has weight
+three and each hallway position has weight one. A [hallway](../Content.Moshpit.Server/Structures/StructureGenerator.Wings.cs)
+uses five tiles across, including both walls, and needs space for at least two suites along each side.
+On an 11 × 11 compact interior, only a centered hallway fits across the full deck. Larger wrecks have
+more possible positions and can have several separate hallways, a short one in a single wing or none.
+
+Each suite has a doorway to its hall and can contain several connected rooms. Exposed hall ends get
+priority for entrances. Interior ends can open onto the next section when there is floor on both sides
+of the divider. `hallwayTrim` marks the outer lanes. The center uses the passage tile or the site's
+stripe. Hallways stay clear of furniture, cargo and guard spawns.
 
 `annexChance` applies to each room at least seven tiles across in both directions. A corner can become a
 small side room if both arms of the remaining L stay at least three tiles wide and the partition misses
@@ -85,12 +91,12 @@ then uses `stock.preferences` to match items to room themes. `themeBias` control
 tries for a match. A machine needs a safe slot and preferably space for a store in the same room.
 If no matching room fits, the generator places the item elsewhere. Items can suit several departments.
 
-| Preset | Hallway | Annex per eligible room | Door per intact opening | Theme preference |
-| --- | ---: | ---: | ---: | ---: |
-| Compact | 0% | 50% | 55% | 20% |
-| Large | 45% | 35% | 70% | 60% |
-| Flagship | 70% | 30% | 85% | 90% |
-| Ground outpost | 65% | 30% | 80% | 85% |
+| Preset | Annex per eligible room | Door per intact opening | Theme preference |
+| --- | ---: | ---: | ---: |
+| Compact | 50% | 55% | 20% |
+| Large | 35% | 70% | 60% |
+| Flagship | 30% | 85% | 90% |
+| Ground outpost | 30% | 80% | 85% |
 
 Few compact rooms have space for an annex. The higher chance lets some of the largest cabins split.
 

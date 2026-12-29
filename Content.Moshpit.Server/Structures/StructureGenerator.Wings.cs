@@ -8,32 +8,23 @@ public static partial class StructureGenerator
 {
     private sealed partial class Builder
     {
-        private (Vector2i Min, Vector2i Max)? _hallBounds;
+        private readonly List<(Vector2i Min, Vector2i Max)> _hallBounds = new();
+        private readonly HashSet<Vector2i> _hallEnds = new();
 
-        // Split each side into independent suites. Only the rooms within one suite share
-        // direct passages. Its single front door connects it to the common corridor.
-        private bool TryHallway()
+        // The hall replaces a divider in this part of the floor plan. Suites along
+        // the same wall have separate front doors and no shared internal passages.
+        private void Hallway(bool vertical, int center, int left, int bottom, int right, int top)
         {
-            if (preset.Entrances < 2 || Math.Min(_x, _y) < preset.MinRoom + 3 ||
-                random.NextDouble() >= preset.HallwayChance)
-                return false;
-
-            var horizontal = random.Next(2) == 0;
-            var length = (horizontal ? _x : _y) - 1;
-            var depth = (horizontal ? _y : _x) - 1;
-            var along = horizontal ? Vector2i.Right : Vector2i.Up;
-            var across = horizontal ? Vector2i.Up : Vector2i.Right;
-            // Vary the two wings' depths without putting a bulkhead over the scanner target.
-            var offset = depth - preset.MinRoom - 2;
-            var center = random.Next(-offset, offset + 1);
-            if (Math.Abs(center) == 2)
-                center = 0;
-
-            _hallBounds = (along * -length + across * (center - 1), along * length + across * (center + 1));
-            for (var i = -length; i <= length; i++)
+            var first = vertical ? bottom : left;
+            var last = vertical ? top : right;
+            Vector2i At(int along, int across) => vertical ? new(across, along) : new(along, across);
+            _hallBounds.Add((At(first, center - 1), At(last, center + 1)));
+            _hallEnds.Add(At(first - 1, center));
+            _hallEnds.Add(At(last + 1, center));
+            for (var i = first; i <= last; i++)
             for (var lane = -1; lane <= 1; lane++)
             {
-                var cell = along * i + across * (center + lane);
+                var cell = At(i, center + lane);
                 _plan.Hallway.Add(cell);
                 _inside.Add(cell);
                 _plan.Tiles.Add(cell, lane == 0 ? passage : preset.HallwayTrim ?? preset.Passage);
@@ -41,34 +32,31 @@ public static partial class StructureGenerator
 
             for (var sign = -1; sign <= 1; sign += 2)
             {
-                var end = along * (sign * (length + 1)) + across * center;
-                _doors.Add(end);
-                _plan.Entrances.Add(end);
                 var wall = center + sign * 2;
-                var start = -length;
-                while (start <= length)
+                var low = sign < 0 ? (vertical ? left : bottom) : wall + 1;
+                var high = sign < 0 ? wall - 1 : (vertical ? right : top);
+                var start = first;
+                while (start <= last)
                 {
-                    var last = length;
-                    if (length - start >= 2 * preset.MinRoom)
+                    var end = last;
+                    if (last - start >= 2 * preset.MinRoom)
                     {
-                        var largest = Math.Min(preset.MaxRoom + 2, length - start - preset.MinRoom);
-                        last = start + random.Next(preset.MinRoom, largest + 1) - 1;
+                        var largest = Math.Min(preset.MaxRoom + 2, last - start - preset.MinRoom);
+                        end = start + random.Next(preset.MinRoom, largest + 1) - 1;
                     }
-                    var min = along * start + across * (sign < 0 ? -depth : wall + 1);
-                    var max = along * last + across * (sign < 0 ? wall - 1 : depth);
+                    var min = At(start, low);
+                    var max = At(end, high);
                     Split(min.X, min.Y, max.X, max.Y);
                     var openings = new List<Vector2i>();
-                    for (var i = start; i <= last; i++)
+                    for (var i = start; i <= end; i++)
                     {
-                        var cell = along * i + across * wall;
-                        if (_inside.Contains(cell + across * sign))
-                            openings.Add(cell);
+                        if (_inside.Contains(At(i, wall + sign)))
+                            openings.Add(At(i, wall));
                     }
                     _doors.Add(openings[random.Next(openings.Count)]);
-                    start = last + 2;
+                    start = end + 2;
                 }
             }
-            return true;
         }
 
         // Partition a corner into a small side room. The original L-shaped room must

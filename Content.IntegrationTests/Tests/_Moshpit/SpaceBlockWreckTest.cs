@@ -360,11 +360,8 @@ public sealed class SpaceBlockWreckTest : GameTest
                 Assert.That(damaged, Is.LessThan(plan.Tiles.Count / 4), label);
                 var rooms = plan.Rooms.SelectMany(room => room.Cells).Concat(plan.Hallway).ToHashSet();
                 Assert.That(rooms.Count, Is.EqualTo(plan.Rooms.Sum(r => r.Cells.Count) + plan.Hallway.Count), label);
-                if (plan.Hallway.Count > 0)
-                {
-                    Assert.That(plan.Hallway.All(c => open.Contains(c) && !plan.Alcoves.Contains(c)), Is.True, label);
-                    AssertConnected(plan.Hallway.ToHashSet(), plan.Hallway.First(), label);
-                }
+                // Separate halls may connect through rooms or doors. Check all paths together below.
+                Assert.That(plan.Hallway.All(c => open.Contains(c) && !plan.Alcoves.Contains(c)), Is.True, label);
                 foreach (var room in plan.Rooms)
                 {
                     var aisle = room.Cells.Where(c => open.Contains(c) && !plan.Alcoves.Contains(c)).ToHashSet();
@@ -403,7 +400,8 @@ public sealed class SpaceBlockWreckTest : GameTest
             {
                 var preset = SProtoMan.Index<StructurePrototype>(id);
                 var stock = preset.Stock!;
-                var halls = 0;
+                var withHalls = 0;
+                var localHalls = 0;
                 var irregular = 0;
                 var matches = 0;
                 const int samples = 100;
@@ -411,7 +409,11 @@ public sealed class SpaceBlockWreckTest : GameTest
                 {
                     var plan = StructureGenerator.Generate(preset, seed);
                     if (plan.Hallway.Count > 0)
-                        halls++;
+                    {
+                        withHalls++;
+                        if (plan.Hallway.Count < 3 * (Math.Min(preset.Size.X, preset.Size.Y) - 2))
+                            localHalls++;
+                    }
                     foreach (var room in plan.Rooms)
                     {
                         var span = room.Max - room.Min;
@@ -424,11 +426,12 @@ public sealed class SpaceBlockWreckTest : GameTest
                 var rate = matches / (double) (samples * preset.Workshops);
                 if (id == "MoshpitWreckCompact")
                 {
-                    Assert.That(halls, Is.Zero);
+                    Assert.That(withHalls, Is.InRange(1, samples / 5));
                     Assert.That(rate, Is.LessThan(0.5));
                     continue;
                 }
-                Assert.That(halls, Is.InRange(1, samples - 1), id);
+                Assert.That(withHalls, Is.InRange(samples / 5, samples - 1), id);
+                Assert.That(localHalls, Is.Positive, id);
                 Assert.That(irregular, Is.Positive, id);
                 Assert.That(rate, Is.GreaterThan(id == "MoshpitWreckFlagship" ? 0.7 : 0.5), id);
             }
