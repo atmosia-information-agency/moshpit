@@ -1,4 +1,3 @@
-# The default headset shortcut (:h) selects the installed team's channel.
 - type: radioChannel
   id: SpaceBlockRedTeam
   name: spaceblock-red
@@ -14,59 +13,30 @@
   color: "#69baff"
 
 - type: entity
-  parent: EncryptionKey
-  id: MoshpitSpaceBlockRedKey
-  name: red team radio key
-  components:
-  - type: EncryptionKey
-    channels: [SpaceBlockRedTeam, Common]
-    defaultChannel: SpaceBlockRedTeam
-  - type: Sprite
-    state: crypt_red
-
-- type: entity
-  parent: EncryptionKey
-  id: MoshpitSpaceBlockBlueKey
-  name: blue team radio key
-  components:
-  - type: EncryptionKey
-    channels: [SpaceBlockBlueTeam, Common]
-    defaultChannel: SpaceBlockBlueTeam
-  - type: Sprite
-    state: crypt_blue
-
-- type: entity
   abstract: true
-  parent: ClothingHeadset
-  id: MoshpitSpaceBlockHeadset
-  description: Use :h for the team whose key is installed or ; for both teams. Works without a telecomms server.
+  parent: BaseSubdermalImplant
+  id: MoshpitSpaceBlockRadioImplant
+  description: Use :h for your team or ; for both teams. Works without a telecomms server.
   components:
-  - type: TelecomExempt
-  - type: EncryptionKeyHolder
-    keySlots: 1
+  - type: SubdermalImplant
+    permanent: true
+    implantComponents:
+    - type: TelecomExempt
 
 - type: entity
-  parent: MoshpitSpaceBlockHeadset
-  id: MoshpitSpaceBlockRedHeadset
-  name: red team headset
+  parent: MoshpitSpaceBlockRadioImplant
+  id: MoshpitSpaceBlockRedRadioImplant
+  name: red team radio implant
+  categories: [ HideSpawnMenu ]
   components:
-  - type: ContainerFill
-    containers:
-      key_slots: [MoshpitSpaceBlockRedKey]
-  - type: Sprite
-    sprite: Clothing/Ears/Headsets/security.rsi
-  - type: Clothing
-    sprite: Clothing/Ears/Headsets/security.rsi
+  - type: RadioImplant
+    radioChannels: [SpaceBlockRedTeam, Common]
 
 - type: entity
-  parent: MoshpitSpaceBlockHeadset
-  id: MoshpitSpaceBlockBlueHeadset
-  name: blue team headset
+  parent: MoshpitSpaceBlockRadioImplant
+  id: MoshpitSpaceBlockBlueRadioImplant
+  name: blue team radio implant
+  categories: [ HideSpawnMenu ]
   components:
-  - type: ContainerFill
-    containers:
-      key_slots: [MoshpitSpaceBlockBlueKey]
-  - type: Sprite
-    sprite: Clothing/Ears/Headsets/medical.rsi
-  - type: Clothing
-    sprite: Clothing/Ears/Headsets/medical.rsi
+  - type: RadioImplant
+    radioChannels: [SpaceBlockBlueTeam, Common]

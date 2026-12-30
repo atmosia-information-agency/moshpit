@@ -328,12 +328,10 @@ scanner away. They reveal no team, crew or cargo.
 
 ### Team radio
 
-Each life starts with a [headset](../../Resources/Prototypes/_Moshpit/spaceblock_radio.yml) tuned to your team.
-Type `:h Found a clinic` in local chat to call your teammates anywhere in the arena, including in vacuum.
-Use `; Hello` to broadcast on Common to both teams.
-The headset works without a powered telecomms server, even after the hub falls. Its single key determines
-which team channel you can hear and transmit on. An enemy wearing a captured headset can listen in and reply.
-Nearby players can still overhear you whispering into the microphone.
+Each life starts with a permanent [radio implant](../../Resources/Prototypes/_Moshpit/spaceblock_radio.yml).
+Type `:h Found a clinic` to call your teammates in vacuum or after the hub falls. Use `; Hello` to
+broadcast on Common to both teams. The implant works without a telecomms server. Enemies cannot steal
+it from a body. Nearby players can still overhear you speaking.
 
 **Candidates.** Team intercoms, scanner reports, distress beacons and jamming could give radios value even
 for teams using external voice chat. The hub could broadcast alerts for nearby enemies, damage and critical

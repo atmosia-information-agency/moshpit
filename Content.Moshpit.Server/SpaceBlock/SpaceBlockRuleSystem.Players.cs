@@ -6,6 +6,7 @@ using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
 using Content.Server.GameTicking;
+using Content.Server.Implants;
 using Content.Server.Mind;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.GameTicking;
@@ -35,6 +36,7 @@ public sealed partial class SpaceBlockRuleSystem
     [Dependency] private SpaceBlockHubSystem _hubs = default!;
     [Dependency] private ISharedPlayerManager _players = default!;
     [Dependency] private SpaceBlockSpectatorSystem _spectators = default!;
+    [Dependency] private SubdermalImplantSystem _implants = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedPinpointerSystem _pinpointers = default!;
     [Dependency] private MindSystem _mind = default!;
@@ -267,6 +269,9 @@ public sealed partial class SpaceBlockRuleSystem
         _players.TryGetSessionById(id, out var session);
         _loadouts.Equip(mob, _loadouts.GetOutfit(member.Profile, session, member.Team), member.Team);
         _spawning.EquipStartingGear(mob, member.Team == SpaceBlockTeam.Red ? "SpaceBlockRedGear" : "SpaceBlockBlueGear");
+        _implants.AddImplant(mob, member.Team == SpaceBlockTeam.Red
+            ? "MoshpitSpaceBlockRedRadioImplant"
+            : "MoshpitSpaceBlockBlueRadioImplant");
         if (_inventory.TryGetSlotEntity(mob, "pocket1", out var item) && TryComp<PinpointerComponent>(item, out var pin))
         {
             var enemy = member.Team == SpaceBlockTeam.Red ? match.Blue : match.Red;

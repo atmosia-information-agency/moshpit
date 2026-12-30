@@ -273,11 +273,11 @@ Rebuilding the door assigns team access through the normal construction events.
 
 ## SpaceBlock team radio
 
-The arena has no telecomms server. `spaceblock_radio.yml` gives the two starting headsets `TelecomExempt`
-so the stock radio system can deliver messages on the arena map without power. Each loadout equips one
-headset with one key granting its team channel (the `:h` default) and Common (`;`) for both teams.
-Channel access follows the equipment through capture and key changes. `TeamHeadsetsWorkWithoutTelecomms`
-checks private and shared delivery in both directions of a 2v2 match.
+`SpawnMember` installs a permanent team implant on each life. `spaceblock_radio.yml` gives the wearer
+`TelecomExempt` so team and Common messages work without base power or a telecomms server. Access stays
+with the body and cannot be looted. `SpaceBlockRadioSystem` selects the team for `:h` and prevents a
+second headset from swallowing or duplicating Common. `TeamRadioImplantsWorkWithoutTelecomms` checks
+both channels, optional equipment and respawn.
 
 ## SpaceBlock movement in vacuum
 

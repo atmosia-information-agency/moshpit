@@ -227,14 +227,12 @@
 - type: startingGear
   id: SpaceBlockRedGear
   equipment:
-    ears: MoshpitSpaceBlockRedHeadset
     pocket1: MoshpitSpaceBlockPinpointer
     pocket2: MoshpitSpaceBlockAdvancedScanner
 
 - type: startingGear
   id: SpaceBlockBlueGear
   equipment:
-    ears: MoshpitSpaceBlockBlueHeadset
     pocket1: MoshpitSpaceBlockPinpointer
     pocket2: MoshpitSpaceBlockAdvancedScanner
 
