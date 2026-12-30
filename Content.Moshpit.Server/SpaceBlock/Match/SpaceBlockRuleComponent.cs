@@ -59,7 +59,6 @@ public sealed partial class SpaceBlockLayout
     [DataField] public int MaxPlayers = int.MaxValue;
     [DataField(required: true)] public float MinSeparation;
     [DataField(required: true)] public float MaxSeparation;
-    [DataField(required: true)] public float WreckDistance;
     [DataField(required: true)] public int HubHealth;
     [DataField] public SpaceBlockSupply[] Supplies = [];
 }

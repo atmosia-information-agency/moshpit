@@ -27,10 +27,7 @@ public sealed partial class SpaceBlockTeamMarkerComponent : Component;
 
 /// <summary>Both bases are in place. Optional arena features share the original geometry.</summary>
 [ByRefEvent]
-public readonly record struct SpaceBlockArenaReadyEvent(SpaceBlockLayout Layout, Vector2 Center, Vector2 Offset)
-{
-    public float Radius => Offset.Length() * 2;
-}
+public readonly record struct SpaceBlockArenaReadyEvent(Vector2 Center, float Radius);
 
 public sealed partial class SpaceBlockArenaSystem : EntitySystem
 {
@@ -162,7 +159,7 @@ public sealed partial class SpaceBlockArenaSystem : EntitySystem
         var (center, offset) = RollHubPlacement(layout, _random, match.Placement);
         SetUpBase(match.Red, layout, center + offset);
         SetUpBase(match.Blue, layout, center - offset);
-        var readyEvent = new SpaceBlockArenaReadyEvent(layout, center, offset);
+        var readyEvent = new SpaceBlockArenaReadyEvent(center, offset.Length() * 2);
         RaiseLocalEvent(rule, ref readyEvent);
     }
 

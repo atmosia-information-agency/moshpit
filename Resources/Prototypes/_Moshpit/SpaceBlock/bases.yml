@@ -46,7 +46,6 @@
     capacity: 120
     products:
     - { item: PartRodMetal, count: 40, cost: 10 }
-    - { item: FloorTileItemSteel, count: 20, cost: 5 }
     - { item: SheetSteel1, count: 10, cost: 10 }
     - { item: SheetGlass1, count: 10, cost: 10 }
     - { item: SheetPlastic1, count: 10, cost: 10 }
@@ -55,8 +54,7 @@
     - { item: ClothingBeltUtilityFilled, cost: 8 }
     - { item: Sledgehammer, cost: 8 }
     - { item: WeaponPistolMk58, name: spaceblock-loaded-pistol, cost: 15 }
-    - { item: Gauze1, count: 5, cost: 3 }
-    - { item: Brutepack1, count: 5, cost: 4 }
+    - { item: MedkitAdvancedFilled, cost: 40 }
     - { item: Telecrystal1, name: spaceblock-shop-telecrystal, cost: 15 }
     - { item: BaseUplinkRadio, name: spaceblock-shop-uplink, cost: 10 }
   - type: Sprite

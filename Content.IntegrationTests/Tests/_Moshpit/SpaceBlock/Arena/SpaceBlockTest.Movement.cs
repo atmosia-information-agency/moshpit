@@ -146,9 +146,11 @@ public sealed partial class SpaceBlockTest
         });
     }
 
-    // An east-side flank wreck can offer a real landing or push the test lattice away.
+    // Random wrecks can offer a real landing or push the test lattice away.
     private void ClearJumpLane(EntityUid home)
     {
+        Sites.Field.NextSurvey = TimeSpan.MaxValue;
+        Sites.Field.Pending.Clear();
         var matrix = Server.System<SharedTransformSystem>().GetWorldMatrix(home);
         var start = Vector2.Transform(new Vector2(17, 7), matrix);
         var end = Vector2.Transform(new Vector2(37, 11), matrix);

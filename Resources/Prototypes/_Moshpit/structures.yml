@@ -198,17 +198,17 @@
 
 - type: structureLayout
   id: MoshpitWreckFlagship
-  targetRooms: 20
+  targetRooms: 40
   layoutWeights: { Graph: 45, Accretion: 25, Wfc: 18, Diffusion: 12 }
   doorChance: 0.85
   hallwayTrim: FloorDarkPavement
   annexChance: 0.3
   themeBias: 0.9
-  workshops: 10
+  workshops: 14
   borrowLayouts: *borrowLayouts
   nooks: *nooks
   stock: *stock
-  size: 41,33
+  size: 61,49
   minRoom: 3
   maxRoom: 8
   wall: WallSolidRust
@@ -221,5 +221,5 @@
   exteriorWall: WallReinforced
   impacts: 11
   recess: 2
-  entrances: 8
+  entrances: 12
   rooms: *utility

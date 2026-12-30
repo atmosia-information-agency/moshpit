@@ -31,11 +31,19 @@ public sealed partial class WreckProfile
 public sealed partial class WreckCargo
 {
     [DataField(required: true)] public EntProtoId Item;
+    [DataField] public float Chance = 1;
     [DataField] public int? Min;
     [DataField] public int? Max;
 
     // Omitting both bounds leaves the spawned prototype's count alone, even for stacks.
     public (int Min, int Max)? CountRange => Min == null && Max == null ? null : (Min ?? 1, Max ?? 1);
+
+    public void Validate(string owner)
+    {
+        if (Chance is not (>= 0 and <= 1) ||
+            CountRange is { } range && (range.Min < 1 || range.Max < range.Min || range.Max == int.MaxValue))
+            throw new InvalidOperationException($"Invalid {Item} cargo chance or range for {owner}.");
+    }
 }
 
 [DataDefinition]
@@ -65,16 +73,14 @@ public sealed partial class WreckLoot
             if (RarePercent > 0 && profile.Rare.Length == 0)
                 throw new InvalidOperationException($"Missing rare loot for {profile.Name}.");
             foreach (var cargo in profile.Cargo)
-            {
-                if (cargo.CountRange is { } range && (range.Min < 1 || range.Max < range.Min || range.Max == int.MaxValue))
-                    throw new InvalidOperationException($"Invalid {cargo.Item} cargo range for {profile.Name}.");
-            }
+                cargo.Validate(profile.Name.Id);
         }
     }
 
     public (EntProtoId? Bonus, EntProtoId? Canister) Roll(WreckProfile profile, int seed)
     {
-        var random = new Random(seed);
+        // Keep the bonus roll independent of the hull rotation drawn from the same site seed.
+        var random = new Random(HashCode.Combine(seed, 1));
         var tier = random.Next(100);
         EntProtoId? canister = random.Next(100) < CanisterPercent
             ? Canisters[random.Next(Canisters.Length)]

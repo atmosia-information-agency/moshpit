@@ -2,7 +2,6 @@
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
-using Content.Moshpit.Server.Scanning;
 using Content.Moshpit.Server.SpaceBlock;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Atmos.Components;
@@ -65,7 +64,6 @@ public sealed partial class SpaceBlockTest : GameTest
     private void CheckArena()
     {
         var layout = StartingLayout();
-        var starters = Sites.Starters.Flanks.Length + Sites.Starters.Outer.Length;
         var transform = Server.System<SharedTransformSystem>();
         var red = transform.GetMapCoordinates(Match.Red.Hub);
         var blue = transform.GetMapCoordinates(Match.Blue.Hub);
@@ -73,7 +71,7 @@ public sealed partial class SpaceBlockTest : GameTest
         Assert.That(direction.Length(), Is.InRange(layout.MinSeparation, layout.MaxSeparation));
         var grids = SEntMan.AllEntities<MapGridComponent>()
             .Where(e => transform.GetMapCoordinates(e.Owner).MapId == red.MapId).ToArray();
-        Assert.That(grids, Has.Length.EqualTo(3 + 2 * starters + Sites.Field.Loaded.Count));
+        Assert.That(grids, Has.Length.EqualTo(3 + Sites.Field.Loaded.Count));
         foreach (var home in new[] { Match.Red, Match.Blue })
         {
             Assert.That(DestructionThreshold(home.Hub), Is.EqualTo(layout.HubHealth));
@@ -87,26 +85,6 @@ public sealed partial class SpaceBlockTest : GameTest
                 Assert.That(index, Is.Not.Negative, $"Missing {supply.Item.Id} at {supply.Offset}");
                 items.RemoveAt(index);
             }
-
-            var start = transform.GetMapCoordinates(home.Hub);
-            var other = home == Match.Red ? blue : red;
-            var scanner = Server.System<DirectionalScannerSystem>();
-            var reach = Sites.Starters.Reach(layout.WreckDistance);
-            var nearby = 0;
-            foreach (var grid in grids)
-            {
-                if (grid.Owner == Match.Red.Grid || grid.Owner == Match.Blue.Grid)
-                    continue;
-                var center = transform.ToMapCoordinates(new EntityCoordinates(grid.Owner, (Vector2) SpaceBlockWreckPlan.Center + new Vector2(0.5f))).Position;
-                var aim = center - start.Position;
-                if (aim.Length() > reach + 0.01f || aim.LengthSquared() >= Vector2.DistanceSquared(center, other.Position) ||
-                    Vector2.DistanceSquared(center, Sites.Field.Armory) < 1)
-                    continue;
-                var hit = scanner.Scan(start, home.Grid, aim, reach + 1);
-                Assert.That(hit?.Distance, Is.InRange(aim.Length() - Sites.Field.CompactWidth, aim.Length() + 1));
-                nearby++;
-            }
-            Assert.That(nearby, Is.EqualTo(starters));
         }
     }
 
@@ -293,7 +271,8 @@ public sealed partial class SpaceBlockTest : GameTest
                     var body = member.Body!.Value;
                     var home = Match.Base(member.Team);
                     Assert.That(SComp<TransformComponent>(body).GridUid, Is.EqualTo(home.Grid));
-                    Assert.That(SComp<PhysicsComponent>(home.Grid).BodyType, Is.EqualTo(BodyType.Dynamic));
+                    var fixedBases = Server.CfgMan.GetCVar(SpaceBlockCVars.FixedBases);
+                    Assert.That(SComp<PhysicsComponent>(home.Grid).BodyType, Is.EqualTo(fixedBases ? BodyType.Static : BodyType.Dynamic));
                     Assert.That(SEntMan.HasComponent<RespiratorComponent>(body), Is.False);
                     Assert.That(SEntMan.HasComponent<BarotraumaComponent>(body), Is.False);
                     Assert.That(SEntMan.HasComponent<SatiationComponent>(body), Is.False);

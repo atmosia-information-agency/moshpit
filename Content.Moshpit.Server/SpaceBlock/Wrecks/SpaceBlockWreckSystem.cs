@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using Content.Server.GameTicking;
 using Content.Server.Stack;
@@ -32,7 +31,7 @@ namespace Content.Moshpit.Server.SpaceBlock;
 public sealed partial class SpaceBlockWrecksComponent : Component
 {
     [DataField(required: true)] public Dictionary<WreckKind, WreckProfile> Wrecks = new();
-    [DataField(required: true)] public WreckStarters Starters = default!;
+    [DataField(required: true)] public WreckKind Midpoint;
     [DataField(required: true)] public SpaceBlockWreckField Field = default!;
     [DataField(required: true)] public WreckLoot Loot = default!;
     [DataField(required: true)] public HashSet<ProtoId<StackPrototype>> RenewableMaterials = new();
@@ -40,10 +39,9 @@ public sealed partial class SpaceBlockWrecksComponent : Component
 
     public IEnumerable<WreckKind> KindsFor(WreckSize size) => size switch
     {
-        WreckSize.Compact => Starters.Flanks.Concat(Starters.Outer).Concat(
-            Field.CenterLargeChance < 1 || Field.OuterLargeChance < 1 ? Field.Kinds : []),
+        WreckSize.Compact => Field.Kinds,
         WreckSize.Large => Field.CenterLargeChance > 0 || Field.OuterLargeChance > 0 ? Field.Kinds : [],
-        WreckSize.Flagship => [Starters.Midpoint],
+        WreckSize.Flagship => [Midpoint],
         _ => throw new ArgumentOutOfRangeException(nameof(size)),
     };
 
@@ -58,6 +56,8 @@ public sealed partial class SpaceBlockWrecksComponent : Component
             if (hull.Caches < 0 || hull.ExtraGuards < 0 || hull.GuardChance is not (>= 0 and <= 1) ||
                 hull.ReplacementChance is not (>= 0 and <= 1))
                 throw new InvalidOperationException($"Invalid SpaceBlock cache count or guard encounter for {size}.");
+            foreach (var cargo in hull.ExtraCargo)
+                cargo.Validate(hull.Layout.Id);
             foreach (var kind in KindsFor(size))
             {
                 if (!Wrecks.TryGetValue(kind, out var profile))
@@ -100,9 +100,7 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
     private void OnArenaReady(Entity<SpaceBlockWrecksComponent> rule, ref SpaceBlockArenaReadyEvent args)
     {
         var sites = rule.Comp;
-        var (layout, center, offset) = args;
-        var axis = Vector2.Normalize(offset);
-        var side = new Vector2(-axis.Y, axis.X);
+        var (center, radius) = args;
         int Width(WreckSize size)
         {
             if (!sites.Field.Sizes.TryGetValue(size, out var hull))
@@ -116,69 +114,31 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
         sites.Validate();
         foreach (var profile in sites.Wrecks.Values)
         foreach (var cargo in profile.Cargo)
+            ValidateCapacity(cargo, profile.Name.Id);
+        foreach (var hull in sites.Field.Sizes.Values)
+        foreach (var cargo in hull.ExtraCargo)
+            ValidateCapacity(cargo, hull.Layout.Id);
+
+        void ValidateCapacity(WreckCargo cargo, string owner)
         {
             if (cargo.CountRange is not { } range)
-                continue;
+                return;
             if (!ProtoMan.Index(cargo.Item).TryComp<StackComponent>(out var stack, Factory) || stack.Unlimited ||
                 range.Max > _stacks.GetMaxCount(stack))
-                throw new InvalidOperationException($"{profile.Name} cargo {cargo.Item} needs a finite stack supporting {range.Max} units.");
+                throw new InvalidOperationException($"{owner} cargo {cargo.Item} needs a finite stack supporting {range.Max} units.");
         }
 
         sites.Field.Seed = RobustRandom.Next();
         sites.Field.Armory = center;
-        sites.Field.ArenaRadius = args.Radius;
-        sites.Field.RedStart = center + offset;
-        sites.Field.BlueStart = center - offset;
-        var clearance = (sites.Field.CompactWidth + sites.Field.LargeWidth) / MathF.Sqrt(2) + sites.Field.GridClearance;
-        sites.Field.StartRadius = sites.Starters.Reach(layout.WreckDistance) + clearance;
-        var maxOut = sites.Starters.OutwardLimit(sites.Field, layout.WreckDistance);
-        if (!IsSiteClear(center, sites.Field.FlagshipWidth))
-            throw new InvalidOperationException($"SpaceBlock midpoint wreck at {center} would overlap an existing grid.");
+        sites.Field.ArenaRadius = radius;
+        if (sites.Field.FlagshipWidth / MathF.Sqrt(2) > radius || !IsSiteClear(center, sites.Field.FlagshipWidth))
+            throw new InvalidOperationException($"No room for the SpaceBlock midpoint wreck at {center}.");
 
-        // Check both home platforms before creating any wrecks. OutwardLimit already separates the pairs.
-        var starts = new List<(WreckKind Kind, Vector2 Center)>();
-        PlanFlanks(sites, layout.WreckDistance, maxOut, center + offset, axis, side, starts);
-        PlanFlanks(sites, layout.WreckDistance, maxOut, center - offset, -axis, side, starts);
-        foreach (var (kind, position) in starts)
-            PlaceStarter(sites, kind, position, WreckSize.Compact);
-
-        // The contested flagship doubles as a permanent, equidistant boarding target.
-        PlaceStarter(sites, sites.Starters.Midpoint, center, WreckSize.Flagship);
-    }
-
-    private void PlanFlanks(SpaceBlockWrecksComponent sites, float distance, float maxOut,
-        Vector2 position, Vector2 axis, Vector2 side, List<(WreckKind Kind, Vector2 Center)> starts)
-    {
-        var starters = sites.Starters;
-        var flank = side * distance * (RobustRandom.Prob(0.5f) ? 1 : -1);
-        foreach (var kind in starters.Flanks)
-        {
-            Add(kind, () => position + flank + axis * RobustRandom.NextFloat(-starters.FlankJitter, starters.FlankJitter));
-            flank = -flank;
-        }
-
-        var across = RobustRandom.Prob(0.5f) ? side : -side;
-        foreach (var kind in starters.Outer)
-        {
-            Add(kind, () => position + axis * RobustRandom.NextFloat(starters.MinOut, maxOut) +
-                across * RobustRandom.NextFloat(starters.MinAcross, starters.MaxAcross));
-            across = -across;
-        }
-
-        void Add(WreckKind kind, Func<Vector2> roll)
-        {
-            const int attempts = 20;
-            for (var i = 0; i < attempts; i++)
-            {
-                var center = roll();
-                if (!IsSiteClear(center, sites.Field.CompactWidth))
-                    continue;
-                starts.Add((kind, center));
-                return;
-            }
-            throw new InvalidOperationException($"No clear SpaceBlock starter site for {kind} near {position} " +
-                $"within the configured bounds after {attempts} attempts.");
-        }
+        // The shared armory is the only permanent site at round start.
+        var guarded = RobustRandom.Prob(sites.Field.Sizes[WreckSize.Flagship].GuardChance);
+        var grid = PlaceWreck(sites, sites.Midpoint, center, RobustRandom.Next(), WreckSize.Flagship,
+            guarded, out _, out var guards);
+        SpawnGuards(grid, guards);
     }
 
     private bool IsSiteClear(Vector2 center, int width)
@@ -212,12 +172,12 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
             }
             field.Survey();
             var unloadSquared = field.UnloadRadius * field.UnloadRadius;
-            foreach (var (sector, wreck) in field.Loaded)
+            foreach (var (slot, wreck) in field.Loaded)
             {
                 if (Gone(wreck.Grid))
                 {
-                    field.Visited.Add(sector);
-                    field.Loaded.Remove(sector);
+                    field.Visited.Add(slot);
+                    field.Loaded.Remove(slot);
                     continue;
                 }
 
@@ -228,29 +188,32 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
                 if (distance > unloadSquared && Unchanged(wreck))
                 {
                     QueueDel(wreck.Grid);
-                    field.Loaded.Remove(sector);
+                    field.Loaded.Remove(slot);
                     continue;
                 }
 
                 // Shots and collisions can change a site before anyone boards. Keep those sites
-                // and all visited sites in the world, without ever refilling their original sector.
+                // and all visited sites in the world, without ever refilling their original slot.
                 // Activate guards in both cases so distant damage can't bypass them on return.
                 SpawnGuards(wreck.Grid, wreck.Guards);
-                field.Visited.Add(sector);
-                field.Loaded.Remove(sector);
+                field.Visited.Add(slot);
+                field.Loaded.Remove(slot);
             }
         }
 
-        // Limit construction to one grid per tick. The next survey replaces stale work after a turn.
-        if (!field.Pending.TryDequeue(out var site, out _))
-            return;
-        if (!IsSiteClear(site.Position, site.Width + 2 * field.GridClearance))
-            return;
-        var grid = PlaceWreck(sites, site.Kind, site.Position, site.Seed, site.Size, site.Guarded,
-            out var objects, out var guards);
-        var xform = Transform(grid);
-        field.Loaded.Add(site.Sector, new UnvisitedWreck(grid, site, xform.LocalPosition, xform.LocalRotation,
-            grid.Comp.LastTileModifiedTick, objects, guards));
+        // A base or bridge may occupy several nearby slots. Skip them without consuming the
+        // tick's one construction opportunity or starving farther sites on the next survey.
+        while (field.Pending.TryDequeue(out var site, out _))
+        {
+            if (!IsSiteClear(site.Position, site.Width + 2 * field.GridClearance))
+                continue;
+            var grid = PlaceWreck(sites, site.Kind, site.Position, site.Seed, site.Size, site.Guarded,
+                out var objects, out var guards);
+            var xform = Transform(grid);
+            field.Loaded.Add(site.Slot, new UnvisitedWreck(grid, site, xform.LocalPosition, xform.LocalRotation,
+                grid.Comp.LastTileModifiedTick, objects, guards));
+            break;
+        }
     }
 
     private bool Unchanged(UnvisitedWreck wreck)
@@ -277,22 +240,13 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
         return true;
     }
 
-    private void PlaceStarter(SpaceBlockWrecksComponent sites, WreckKind kind, Vector2 center, WreckSize size)
-    {
-        // Pair special finds across the two starts independently of hull shape.
-        var lootSeed = HashCode.Combine(sites.Field.Seed, kind, 1);
-        var guarded = sites.Field.StarterGuarded(kind, size);
-        var grid = PlaceWreck(sites, kind, center, RobustRandom.Next(), size, guarded, out _, out var guards, lootSeed);
-        SpawnGuards(grid, guards);
-    }
-
     private Entity<MapGridComponent> PlaceWreck(SpaceBlockWrecksComponent sites, WreckKind kind, Vector2 center, int seed,
-        WreckSize size, bool guarded, out WreckObject[] objects, out WreckGuardSpawn[] guards, int? starterLootSeed = null)
+        WreckSize size, bool guarded, out WreckObject[] objects, out WreckGuardSpawn[] guards)
     {
         var profile = sites.Wrecks[kind];
         var settings = sites.Field.Sizes[size];
         var preset = ProtoMan.Index(settings.Layout);
-        var plan = new SpaceBlockWreckPlan(preset, settings, profile, seed, sites.Loot, _tables, guarded, starterLootSeed);
+        var plan = new SpaceBlockWreckPlan(preset, settings, profile, seed, sites.Loot, _tables, guarded);
         guards = plan.Guards;
         var rotation = Angle.FromDegrees(90 * plan.QuarterTurns);
         var grid = _map.CreateGridEntity(_ticker.DefaultMap);

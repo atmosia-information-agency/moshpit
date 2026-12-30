@@ -26,7 +26,7 @@ public static partial class StructureGenerator
     }
 
     // Stock only after damage and mandatory bulky cargo. Keep equipment rolls independent of
-    // geometry so paired starter sites get the same equipment in different compartments.
+    // geometry so a layout retry cannot reroll the equipment.
     internal static void Stock(StructurePlan plan, StructurePrototype preset, int seed, HashSet<EntProtoId> used)
     {
         if (preset.Stock is not { } pool || preset.Workshops == 0)

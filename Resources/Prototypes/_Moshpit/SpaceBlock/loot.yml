@@ -95,47 +95,41 @@
 - type: entityTable
   id: MoshpitSpaceBlockArmoryExtras
   table: !type:GroupSelector
+    # Six guns with matching reloads, three vests and ten support bundles. Draw without replacement.
     children:
     - !type:AllSelector
-      weight: 5
-      children: [{ id: ClothingHeadHelmetBasic }, { id: ClothingHandsGlovesCombat }]
-    - !type:AllSelector
-      weight: 5
-      children: [{ id: CombatKnife }, { id: ClothingShoesBootsJack }]
-    - !type:AllSelector
-      weight: 5
-      children: [{ id: ClothingBeltBandolier }, { id: BoxShotgunSlug }, { id: BoxBeanbag }]
-    - !type:AllSelector
-      weight: 5
-      children: [{ id: ClothingBeltMilitaryWebbing }, { id: MagazinePistolSubMachineGun }, { id: FlashlightSeclite }]
-    - !type:AllSelector
-      weight: 4
-      children: [{ id: GrenadeBaton }, { id: GrenadeFlash }]
-    - !type:AllSelector
-      weight: 4
-      children: [{ id: MagazineRifle }, { id: MagazineLightRifle }, { id: MagazineBoxPistol }]
-    - !type:AllSelector
-      weight: 4
-      children: [{ id: ClothingEyesGlassesSunglasses }, { id: GrenadeFlashBang }]
-    - !type:AllSelector
-      weight: 4
       children: [{ id: WeaponPistolMk58 }, { id: MagazinePistol }]
     - !type:AllSelector
-      weight: 3
-      children: [{ id: ClothingBeltHolster }, { id: MagazinePistolIncendiary }]
-    - !type:AllSelector
-      weight: 3
       children: [{ id: WeaponLaserSvalinn }, { id: PowerCellHigh }]
     - !type:AllSelector
-      weight: 3
       children: [{ id: WeaponRevolverInspector }, { id: SpeedLoaderMagnum }]
     - !type:AllSelector
-      weight: 2
-      children: [{ id: GrenadeStinger }, { id: SmokeGrenade }]
+      children: [{ id: WeaponShotgunSawn }, { id: BoxLethalshot }]
     - !type:AllSelector
-      weight: 2
-      children: [{ id: GrenadeBlast }, { id: GrenadeEMP }]
+      children: [{ id: WeaponSubMachineGunWt550 }, { id: MagazinePistolSubMachineGunTopMounted }]
+    - !type:AllSelector
+      children: [{ id: MoshpitWreckLauncher }, { id: GrenadeBlast }, { id: GrenadeEMP }]
+    - id: ClothingOuterArmorBasic
     - id: ClothingOuterArmorBulletproof
+    - id: ClothingOuterArmorRiot
+    - !type:AllSelector
+      children: [{ id: ClothingHeadHelmetBasic }, { id: ClothingHandsGlovesCombat }]
+    - !type:AllSelector
+      children: [{ id: CombatKnife }, { id: ClothingShoesBootsJack }]
+    - !type:AllSelector
+      children: [{ id: ClothingBeltBandolier }, { id: BoxShotgunSlug }, { id: BoxBeanbag }]
+    - !type:AllSelector
+      children: [{ id: ClothingBeltMilitaryWebbing }, { id: MagazinePistolSubMachineGun }, { id: FlashlightSeclite }]
+    - !type:AllSelector
+      children: [{ id: GrenadeBaton }, { id: GrenadeFlash }]
+    - !type:AllSelector
+      children: [{ id: MagazineRifle }, { id: MagazineLightRifle }, { id: MagazineBoxPistol }]
+    - !type:AllSelector
+      children: [{ id: ClothingEyesGlassesSunglasses }, { id: GrenadeFlashBang }]
+    - !type:AllSelector
+      children: [{ id: ClothingBeltHolster }, { id: MagazinePistolIncendiary }]
+    - !type:AllSelector
+      children: [{ id: GrenadeStinger }, { id: SmokeGrenade }]
     - id: WeaponCapacitorRecharger
 
 - type: entityTable

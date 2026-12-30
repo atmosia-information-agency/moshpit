@@ -134,18 +134,9 @@ public sealed class SpaceBlockWreckTest : GameTest
           id: TestWreckSites
           components:
           - type: SpaceBlockWrecks
-            starters:
-              flanks: [SignalBox, SignalBox]
-              flankJitter: 0
-              outer: [SignalBox, SignalBox]
-              minOut: 40
-              maxOut: 45
-              minAcross: 20
-              maxAcross: 25
-              midpoint: SignalBox
+            midpoint: SignalBox
             field:
-              sectorSize: 31
-              sectorMargin: 2
+              sectorSize: 60
               gridClearance: 2
               loadRadius: 90
               unloadRadius: 120
@@ -203,24 +194,33 @@ public sealed class SpaceBlockWreckTest : GameTest
         Assert.That(guards, Is.EqualTo(site.Site.Guarded ? Sites.Wrecks[site.Site.Kind].GuardCount(size) : 0));
     }
 
-    private async Task Start(bool explore = false)
+    private async Task Start(bool explore = false, bool mobile = false)
     {
         var ticker = Server.System<ServerGameTicker>();
         await Server.WaitPost(() =>
         {
             ticker.SetGamePreset("MoshpitSpaceBlock");
             ticker.ToggleReadyAll(true);
-            ticker.StartRound();
+            var previous = Server.CfgMan.GetCVar(SpaceBlockCVars.FixedBases);
+            try
+            {
+                if (explore || mobile)
+                    Server.CfgMan.SetCVar(SpaceBlockCVars.FixedBases, false);
+                ticker.StartRound();
+            }
+            finally
+            {
+                Server.CfgMan.SetCVar(SpaceBlockCVars.FixedBases, previous);
+            }
             if (!explore)
                 return;
 
-            // Use a controlled sector size and survey radius before the first active tick. Fly far enough
-            // from both starts that the live arena's starter exclusion zones cannot mask the test sites.
+            // Survey a controlled field far from the live armory and the other team.
             var sites = Sites;
             var owner = SSpawn("TestWreckSites");
             var fixture = SComp<SpaceBlockWrecksComponent>(owner);
             sites.Wrecks = fixture.Wrecks;
-            sites.Starters = fixture.Starters;
+            sites.Midpoint = fixture.Midpoint;
             sites.Loot = fixture.Loot;
             sites.RenewableMaterials = fixture.RenewableMaterials;
             sites.RestockInterval = fixture.RestockInterval;
@@ -243,21 +243,20 @@ public sealed class SpaceBlockWreckTest : GameTest
     [Test]
     public async Task ArenaReturnsPlayersAndShips()
     {
-        await Start();
+        await Start(mobile: true);
         var transform = Server.System<SharedTransformSystem>();
         var physics = Server.System<SharedPhysicsSystem>();
         Vector2 direction = default;
         await Server.WaitAssertion(() =>
         {
             var field = Sites.Field;
-            Assert.That(field.ArenaRadius, Is.EqualTo(Vector2.Distance(field.RedStart, field.BlueStart)).Within(0.001f));
             var boundary = SEntMan.AllEntities<SpaceBlockBoundaryComponent>().Single().Comp;
             boundary.CheckInterval = TimeSpan.FromSeconds(0.05);
             boundary.NextCheck = TimeSpan.Zero;
             boundary.WarningDistance = 10;
             boundary.ReturnSpeed = 2;
             boundary.ReturnInset = 1;
-            direction = Vector2.Normalize(field.RedStart - field.Armory);
+            direction = Vector2.Normalize(transform.GetWorldPosition(Match.Red.Hub) - field.Armory);
             transform.SetWorldPosition(Player, field.Armory + direction * (field.ArenaRadius + 10));
             physics.SetLinearVelocity(Player, direction * 5);
         });
@@ -295,8 +294,7 @@ public sealed class SpaceBlockWreckTest : GameTest
             var transform = Server.System<SharedTransformSystem>();
             var red = transform.GetWorldPosition(Match.Red.Hub);
             var blue = transform.GetWorldPosition(Match.Blue.Hub);
-            Assert.That(Vector2.Distance(red, field.RedStart), Is.LessThan(0.01f));
-            Assert.That(Vector2.Distance(blue, field.BlueStart), Is.LessThan(0.01f));
+            Assert.That(field.ArenaRadius, Is.EqualTo(Vector2.Distance(red, blue)).Within(0.001f));
             Assert.That(Vector2.Distance((red + blue) / 2, field.Armory), Is.LessThan(0.01f));
         });
     }
@@ -343,11 +341,11 @@ public sealed class SpaceBlockWreckTest : GameTest
 
     private static readonly Vector2 WreckCenter = (Vector2) SpaceBlockWreckPlan.Center + new Vector2(0.5f);
 
-    // Exercise placement on an isolated set of starters without changing the preset or other rules.
-    private async Task<EntityUid[]> StartFixture()
+    // Place an isolated midpoint with controlled stock, guards and replenishment.
+    private async Task<EntityUid> StartFixture()
     {
         await Start();
-        EntityUid[] grids = [];
+        EntityUid grid = default;
         await Server.WaitAssertion(() =>
         {
             var live = Sites;
@@ -357,54 +355,31 @@ public sealed class SpaceBlockWreckTest : GameTest
             var fixture = SComp<SpaceBlockWrecksComponent>(owner);
             live.RestockInterval = fixture.RestockInterval;
             var center = live.Field.Armory + new Vector2(1000, 0);
-            var ready = new SpaceBlockArenaReadyEvent(new SpaceBlockLayout { WreckDistance = 32 }, center, new Vector2(100, 0));
+            var ready = new SpaceBlockArenaReadyEvent(center, 200);
             SEntMan.EventBus.RaiseLocalEvent(owner, ref ready);
             SEntMan.DeleteEntity(owner);
             var transform = Server.System<SharedTransformSystem>();
-            grids = SEntMan.AllEntities<MapGridComponent>().Select(g => g.Owner).Where(uid => !previous.Contains(uid))
-                .OrderBy(uid => Vector2.DistanceSquared(transform.ToMapCoordinates(new EntityCoordinates(uid, WreckCenter)).Position, center))
-                .ToArray();
-            Assert.That(grids, Has.Length.EqualTo(9));
-            var midpoint = transform.ToMapCoordinates(new EntityCoordinates(grids[0], WreckCenter)).Position;
+            grid = SEntMan.AllEntities<MapGridComponent>().Select(g => g.Owner).Single(uid => !previous.Contains(uid));
+            var midpoint = transform.ToMapCoordinates(new EntityCoordinates(grid, WreckCenter)).Position;
             Assert.That(Vector2.Distance(midpoint, center), Is.LessThan(0.01f));
         });
         await Pair.RunTicksSync(4);
-        return grids;
+        return grid;
     }
 
     [Test]
-    public async Task StarterPositionsRespectHomeDeckAndJitter()
+    public async Task MidpointRequiresClearDeck()
     {
         await Start();
         await Server.WaitAssertion(() =>
         {
-            var maps = Server.System<SharedMapSystem>();
-            var transform = Server.System<SharedTransformSystem>();
-            var center = Sites.Field.Armory + new Vector2(1000, 0);
-            var offset = new Vector2(100, 0);
-            var home = maps.CreateGridEntity(Server.System<ServerGameTicker>().DefaultMap);
-            transform.SetWorldPosition(home, center + offset - new Vector2(0.5f));
-            var tile = new Tile(Server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
-            maps.SetTiles(home, Enumerable.Range(-6, 13).Select(y => (new Vector2i(0, y), tile)).ToList());
-            var previous = SEntMan.AllEntities<MapGridComponent>().Select(g => g.Owner).ToHashSet();
             var owner = SSpawn("TestWreckSites");
-            var fixture = SComp<SpaceBlockWrecksComponent>(owner);
-            var ready = new SpaceBlockArenaReadyEvent(new SpaceBlockLayout { WreckDistance = 12 }, center, offset);
-
-            // Both 15-wide flanks overlap the narrow home deck without jitter. Don't move them farther out.
+            var center = Server.System<SharedTransformSystem>().GetWorldPosition(Match.Red.Hub);
+            var ready = new SpaceBlockArenaReadyEvent(center, 200);
+            var previous = SEntMan.AllEntities<MapGridComponent>().Select(g => g.Owner).ToHashSet();
             var error = Assert.Throws<InvalidOperationException>(() => SEntMan.EventBus.RaiseLocalEvent(owner, ref ready));
-            Assert.That(error!.Message, Does.Contain(nameof(WreckKind.SignalBox)));
+            Assert.That(error!.Message, Does.Contain("midpoint"));
             Assert.That(SEntMan.AllEntities<MapGridComponent>().Select(g => g.Owner), Is.EquivalentTo(previous));
-
-            fixture.Starters.FlankJitter = 18;
-            Server.ResolveDependency<IRobustRandom>().SetSeed(42);
-            SEntMan.EventBus.RaiseLocalEvent(owner, ref ready);
-            var flanks = SEntMan.AllEntities<MapGridComponent>().Where(g => !previous.Contains(g.Owner))
-                .Select(g => transform.ToMapCoordinates(new EntityCoordinates(g.Owner, WreckCenter)).Position - (center + offset))
-                .Where(delta => Math.Abs(delta.X) < fixture.Starters.MinOut).ToArray();
-            Assert.That(flanks.Select(delta => delta.Y).Order(), Is.EqualTo(new[] { -12f, 12f }).Within(0.001f));
-            foreach (var flank in flanks)
-                Assert.That(Math.Abs(flank.X), Is.InRange(8f, fixture.Starters.FlankJitter));
             SEntMan.DeleteEntity(owner);
         });
     }
@@ -422,7 +397,7 @@ public sealed class SpaceBlockWreckTest : GameTest
             flagship.ExtraGuards = 0;
             flagship.Replacements = ["TestWreckReplacement", "TestWreckReplacement"];
             sites.Wrecks[WreckKind.Clinic] = new WreckProfile { Guards = 2, Rare = ["TestWreckStack"] };
-            sites.Starters.Midpoint = WreckKind.Clinic;
+            sites.Midpoint = WreckKind.Clinic;
             sites.Validate();
 
             field.CenterLargeChance = field.OuterLargeChance = 0;
@@ -432,7 +407,7 @@ public sealed class SpaceBlockWreckTest : GameTest
             Assert.Throws<InvalidOperationException>(sites.Validate);
             field.OuterLargeChance = 0;
 
-            sites.Starters.Midpoint = WreckKind.SignalBox;
+            sites.Midpoint = WreckKind.SignalBox;
             var error = Assert.Throws<InvalidOperationException>(sites.Validate);
             Assert.That(error!.Message, Does.Contain(nameof(WreckKind.SignalBox)).And.Contain(nameof(WreckSize.Flagship)));
             SEntMan.DeleteEntity(owner);
@@ -442,17 +417,16 @@ public sealed class SpaceBlockWreckTest : GameTest
     [Test]
     public async Task GuardDistribution()
     {
-        var grids = await StartFixture();
+        var grid = await StartFixture();
         await Server.WaitAssertion(() =>
         {
-            var guards = SEntMan.AllEntities<WreckGuardComponent>().Where(e => grids.Contains(e.Comp.Home.EntityId)).ToArray();
+            var guards = SEntMan.AllEntities<WreckGuardComponent>().Where(e => e.Comp.Home.EntityId == grid).ToArray();
             Assert.That(guards, Has.Length.EqualTo(3));
-            Assert.That(guards.Select(e => e.Comp.Home.EntityId), Has.All.EqualTo(grids[0]));
             Assert.That(guards.Select(e => SComp<MetaDataComponent>(e.Owner).EntityPrototype!.ID),
                 Is.EquivalentTo(new[] { "TestWreckGuard", "TestWreckGuard", "TestWreckReplacement" }));
             Assert.That(guards.Select(e => e.Comp.Home), Is.Unique);
             var doors = SEntMan.AllEntities<AirlockComponent>()
-                .Where(e => SComp<TransformComponent>(e.Owner).GridUid == grids[0]).ToArray();
+                .Where(e => SComp<TransformComponent>(e.Owner).GridUid == grid).ToArray();
             Assert.That(doors, Is.Not.Empty);
             foreach (var door in doors)
             {
@@ -466,20 +440,18 @@ public sealed class SpaceBlockWreckTest : GameTest
     [Test]
     public async Task SalvageRolls()
     {
-        var grids = await StartFixture();
+        await Start(explore: true);
         await Server.WaitAssertion(() =>
         {
-            var owner = SSpawn("TestWreckSites");
-            var fixture = SComp<SpaceBlockWrecksComponent>(owner);
+            var fixture = Sites;
             var profile = fixture.Wrecks[WreckKind.SignalBox];
             var stock = SProtoMan.Index(fixture.Field.Sizes[WreckSize.Compact].Layout).Stock!;
             var extras = Server.System<EntityTableSystem>().ListSpawns(profile.Extras).Select(e => e.Item1).ToHashSet();
             var locks = Server.System<LockSystem>();
             var children = SEntMan.AllEntities<TransformComponent>().ToLookup(e => e.Comp.ParentUid, e => e.Owner);
             EntProtoId Id(EntityUid uid) => SComp<MetaDataComponent>(uid).EntityPrototype!.ID;
-            EntProtoId[]? first = null;
-            // Every compact site in this fixture uses one profile, so all share a single starter draw.
-            foreach (var grid in grids.Skip(1))
+            Assert.That(fixture.Field.Loaded, Is.Not.Empty);
+            foreach (var grid in fixture.Field.Loaded.Values.Select(w => w.Grid))
             {
                 var deck = children[grid].Where(uid => SComp<MetaDataComponent>(uid).EntityPrototype != null).ToArray();
                 var locker = deck.Single(uid => Id(uid) == stock.Locker);
@@ -497,11 +469,7 @@ public sealed class SpaceBlockWreckTest : GameTest
                 var finds = new[] { Id(gas), ids.Single(profile.Rare.Contains), ids.Single(extras.Contains),
                     ids.Single(stock.Machines.Contains), ids.Single(fixture.Loot.Common.Contains) }.Concat(packed).ToArray();
                 Assert.That(finds, Is.Unique);
-                if (first != null)
-                    Assert.That(finds, Is.EquivalentTo(first));
-                first = finds;
             }
-            SEntMan.DeleteEntity(owner);
         });
     }
 
@@ -510,13 +478,43 @@ public sealed class SpaceBlockWreckTest : GameTest
             SComp<TransformComponent>(s.Owner).ParentUid == grid);
 
     [Test]
+    public async Task HullCargoAddsToProfileBeforeStocking()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var owner = SSpawn("TestWreckSites");
+            var fixture = SComp<SpaceBlockWrecksComponent>(owner);
+            var profile = fixture.Wrecks[WreckKind.SignalBox];
+            var hull = fixture.Field.Sizes[WreckSize.Flagship];
+            // This item can also be drawn as a workshop supply. Reserve it for the loose pile.
+            var item = fixture.Loot.Common[0];
+            hull.ExtraCargo =
+            [
+                new WreckCargo { Item = item },
+                new WreckCargo { Item = "TestWreckUnlimited", Chance = 0 },
+            ];
+            var tables = Server.System<EntityTableSystem>();
+            for (var seed = 0; seed < 16; seed++)
+            {
+                var plan = new SpaceBlockWreckPlan(SProtoMan.Index(hull.Layout), hull, profile, seed,
+                    fixture.Loot, tables, guarded: true);
+                Assert.That(plan.Contents.Count(c => c.Item == item), Is.EqualTo(1), $"seed {seed}");
+                Assert.That(plan.Contents.Any(c => c.Item == "TestWreckUnlimited"), Is.False, $"seed {seed}");
+                Assert.That(plan.Packed.Values.SelectMany(p => p), Does.Not.Contain(item), $"seed {seed}");
+                Assert.That(plan.Contents.Count(c => c.Item == "TestWreckStack"), Is.EqualTo(2), $"seed {seed}");
+            }
+            SEntMan.DeleteEntity(owner);
+        });
+    }
+
+    [Test]
     public async Task CargoRequiresStackCapacity()
     {
         await Server.WaitAssertion(() =>
         {
             var owner = SSpawn("TestWreckSites");
             var profile = SComp<SpaceBlockWrecksComponent>(owner).Wrecks[WreckKind.SignalBox];
-            var ready = new SpaceBlockArenaReadyEvent(new SpaceBlockLayout { WreckDistance = 32 }, Vector2.Zero, new Vector2(100, 0));
+            var ready = new SpaceBlockArenaReadyEvent(Vector2.Zero, 200);
             void Reject(EntProtoId item, int? min, int? max)
             {
                 profile.Cargo = [new WreckCargo { Item = item, Min = min, Max = max }];
@@ -532,61 +530,59 @@ public sealed class SpaceBlockWreckTest : GameTest
             Reject("TestWreckStack", 1, 10);
             Reject("TestWreckSingle", 1, 8);
             Reject("TestWreckStack", 3, 2);
+            profile.Cargo = [];
+            var hull = SComp<SpaceBlockWrecksComponent>(owner).Field.Sizes[WreckSize.Flagship];
+            hull.ExtraCargo = [new WreckCargo { Item = "TestWreckStack", Min = 1, Max = 10 }];
+            var error = Assert.Throws<InvalidOperationException>(() => SEntMan.EventBus.RaiseLocalEvent(owner, ref ready));
+            Assert.That(error!.Message, Does.Contain("TestWreckStack").And.Contain(hull.Layout.Id));
+            hull.ExtraCargo = [new WreckCargo { Item = "TestWreckStack", Chance = 1.1f }];
+            Assert.Throws<InvalidOperationException>(() => SEntMan.EventBus.RaiseLocalEvent(owner, ref ready));
         });
     }
 
     [Test]
     public async Task OneUnitPerResourceSpawnPerInterval()
     {
-        var grids = await StartFixture();
+        var grid = await StartFixture();
         var maps = Server.System<SharedMapSystem>();
         await Server.WaitAssertion(() =>
         {
-            foreach (var grid in grids)
-            {
-                var resources = SComp<SpaceBlockWreckResourcesComponent>(grid);
-                var piles = LooseStacks(grid).ToArray();
-                // The prototype supplies six by default. An explicit one must reduce that same starting count.
-                Assert.That(piles.Select(s => (SComp<MetaDataComponent>(s.Owner).EntityPrototype!.ID, s.Comp.Count)),
-                    Is.EquivalentTo(new[] { ("TestWreckStack", 6), ("TestWreckSingle", 1), ("TestWreckStack", 4) }));
-                Assert.That(resources.Spawns.Select(s => s.Capacity), Is.EquivalentTo(new[] { 6, 1, 4 }));
-                Assert.That(resources.Spawns.Select(s => s.Cell), Is.Unique);
-                Assert.That((resources.NextRestock - SGameTiming.CurTime).TotalSeconds,
-                    Is.EqualTo(Sites.RestockInterval.TotalSeconds).Within(1));
-                foreach (var pile in piles)
-                    SEntMan.DeleteEntity(pile.Owner);
-            }
+            var resources = SComp<SpaceBlockWreckResourcesComponent>(grid);
+            var piles = LooseStacks(grid).ToArray();
+            // The prototype supplies six by default. An explicit one must reduce that same starting count.
+            Assert.That(piles.Select(s => (SComp<MetaDataComponent>(s.Owner).EntityPrototype!.ID, s.Comp.Count)),
+                Is.EquivalentTo(new[] { ("TestWreckStack", 6), ("TestWreckSingle", 1), ("TestWreckStack", 4) }));
+            Assert.That(resources.Spawns.Select(s => s.Capacity), Is.EquivalentTo(new[] { 6, 1, 4 }));
+            Assert.That(resources.Spawns.Select(s => s.Cell), Is.Unique);
+            Assert.That((resources.NextRestock - SGameTiming.CurTime).TotalSeconds,
+                Is.EqualTo(Sites.RestockInterval.TotalSeconds).Within(1));
+            foreach (var pile in piles)
+                SEntMan.DeleteEntity(pile.Owner);
         });
         await RunSeconds(0.5f);
         await Server.WaitAssertion(() =>
         {
-            foreach (var grid in grids)
-            {
-                Assert.That(LooseStacks(grid), Is.Empty);
-                SComp<SpaceBlockWreckResourcesComponent>(grid).NextRestock = SGameTiming.CurTime;
-            }
+            Assert.That(LooseStacks(grid), Is.Empty);
+            SComp<SpaceBlockWreckResourcesComponent>(grid).NextRestock = SGameTiming.CurTime;
         });
         await RunSeconds(0.5f);
         await Server.WaitAssertion(() =>
         {
-            foreach (var grid in grids)
-            {
-                var resources = SComp<SpaceBlockWreckResourcesComponent>(grid);
-                var hull = SComp<MapGridComponent>(grid);
-                var restored = LooseStacks(grid).Select(stack =>
-                    (maps.LocalToTile(grid, hull, SComp<TransformComponent>(stack.Owner).Coordinates),
-                        stack.Comp.StackTypeId, stack.Comp.Count));
-                Assert.That(restored, Is.EquivalentTo(resources.Spawns.Select(s => (s.Cell, s.Material, 1))));
-                Assert.That((resources.NextRestock - SGameTiming.CurTime).TotalSeconds,
-                    Is.EqualTo(Sites.RestockInterval.TotalSeconds).Within(1));
-            }
+            var resources = SComp<SpaceBlockWreckResourcesComponent>(grid);
+            var hull = SComp<MapGridComponent>(grid);
+            var restored = LooseStacks(grid).Select(stack =>
+                (maps.LocalToTile(grid, hull, SComp<TransformComponent>(stack.Owner).Coordinates),
+                    stack.Comp.StackTypeId, stack.Comp.Count));
+            Assert.That(restored, Is.EquivalentTo(resources.Spawns.Select(s => (s.Cell, s.Material, 1))));
+            Assert.That((resources.NextRestock - SGameTiming.CurTime).TotalSeconds,
+                Is.EqualTo(Sites.RestockInterval.TotalSeconds).Within(1));
         });
     }
 
     [Test]
     public async Task RestockRespectsOriginalTileAndCapacity()
     {
-        var grid = (await StartFixture())[1];
+        var grid = await StartFixture();
         var stacks = Server.System<SharedStackSystem>();
         var transform = Server.System<SharedTransformSystem>();
         var maps = Server.System<SharedMapSystem>();
@@ -747,8 +743,7 @@ public sealed class SpaceBlockWreckTest : GameTest
                 {
                     var label = $"{kind} {size} seed {seed}";
                     var guarded = settings.GuardChance > 0;
-                    var plan = new SpaceBlockWreckPlan(preset, settings, profile, seed, sites.Loot, tables,
-                        guarded, starterLootSeed: seed);
+                    var plan = new SpaceBlockWreckPlan(preset, settings, profile, seed, sites.Loot, tables, guarded);
                     Assert.That(plan.Guards, Has.Length.EqualTo(guarded ? profile.GuardCount(settings) : 0), label);
                     var guards = plan.Guards.Select(g => g.Mob).ToArray();
                     var regular = Enumerable.Repeat(settings.Guard, guards.Length).ToArray();
@@ -761,7 +756,7 @@ public sealed class SpaceBlockWreckTest : GameTest
                         Assert.That(items, Does.Contain(bonus), label);
                     if (loot.Canister is { } canister)
                         Assert.That(items, Does.Contain(canister), label);
-                    foreach (var cargo in profile.Cargo.GroupBy(c => c.Item))
+                    foreach (var cargo in profile.Cargo.Concat(settings.ExtraCargo).Where(c => c.Chance == 1).GroupBy(c => c.Item))
                         Assert.That(items.Count(item => item == cargo.Key), Is.AtLeast(cargo.Count()), label);
                     var cells = plan.Tiles.Where(t => tiles[t.Tile].TileId != Tile.Empty.TypeId).Select(t => t.Cell).ToHashSet();
                     Assert.That(cells.Count, Is.EqualTo(plan.Tiles.Count), label);
@@ -953,7 +948,7 @@ public sealed class SpaceBlockWreckTest : GameTest
     {
         var field = new SpaceBlockWreckField
         {
-            CompactWidth = 9, LargeWidth = 17, SectorSize = 27, SectorMargin = 4,
+            CompactWidth = 9, LargeWidth = 17, SectorSize = 32, ArenaRadius = 1000,
             LoadRadius = 96, UnloadRadius = 130, ApproachDistance = 10, GridClearance = 6,
             OuterLargeChance = 0.1f, CenterLargeChance = 0.95f, FalloffDistance = 200,
             Kinds = [WreckKind.Clinic],
@@ -969,23 +964,31 @@ public sealed class SpaceBlockWreckTest : GameTest
         for (var seed = 0; seed < 1000; seed++)
         {
             field.Seed = seed;
-            if (field.SiteFor(new Vector2i(0, 2)).Size == WreckSize.Large) near++;
-            if (field.SiteFor(new Vector2i(0, 20)).Size == WreckSize.Large) far++;
+            if (field.SitesFor(new Vector2i(0, 2)).First().Size == WreckSize.Large) near++;
+            if (field.SitesFor(new Vector2i(0, 20)).First().Size == WreckSize.Large) far++;
         }
         Assert.That(far, Is.Positive);
         Assert.That(near, Is.GreaterThan(2 * far));
-        for (var x = -16; x < 16; x++)
-        for (var y = -16; y < 16; y++)
+        var slots = new HashSet<Vector2i>();
+        for (var x = -6; x <= 6; x++)
+        for (var y = 2; y <= 8; y++)
         {
             var sector = new Vector2i(x, y);
-            var site = field.SiteFor(sector);
-            Assert.That(site.Kind, Is.EqualTo(WreckKind.Clinic));
-            Assert.That(site.Guarded, Is.EqualTo(site.Size == WreckSize.Large));
-            Assert.That(site.Approach, Is.EqualTo(site.Size == WreckSize.Large ? 18f : 14f));
-            var offset = site.Position - (Vector2) sector * field.SectorSize;
-            var margin = site.Width / 2 + field.SectorMargin;
-            Assert.That(offset.X, Is.InRange((float) margin, field.SectorSize - margin - 1f));
-            Assert.That(offset.Y, Is.InRange((float) margin, field.SectorSize - margin - 1f));
+            var sites = field.SitesFor(sector).ToArray();
+            Assert.That(sites, Has.Length.EqualTo(sites[0].Size == WreckSize.Large ? 1 : 4));
+            foreach (var site in sites)
+            {
+                Assert.That(slots.Add(site.Slot), Is.True);
+                Assert.That(site.Kind, Is.EqualTo(WreckKind.Clinic));
+                Assert.That(site.Guarded, Is.EqualTo(site.Size == WreckSize.Large));
+                Assert.That(site.Approach, Is.EqualTo(site.Size == WreckSize.Large ? 18f : 14f));
+                var side = site.Size == WreckSize.Large ? field.SectorSize : field.SectorSize / 2f;
+                var origin = site.Size == WreckSize.Large ? sector : site.Slot;
+                var offset = site.Position - (Vector2) origin * side;
+                var margin = (site.Width + field.GridClearance) / 2f;
+                Assert.That(offset.X, Is.InRange(margin, side - margin));
+                Assert.That(offset.Y, Is.InRange(margin, side - margin));
+            }
         }
         field.ArenaRadius = 100;
         field.Viewers.Add(new Vector2(70, 0));
@@ -1001,17 +1004,32 @@ public sealed class SpaceBlockWreckTest : GameTest
         field.UnloadRadius = 130;
 
         field.ApproachDistance = 0;
-        var target = field.SiteFor(new Vector2i(2, 0));
+        // Only the inner compact slot clears the rim, even when the roll always selects a large hull.
+        field.CenterLargeChance = field.OuterLargeChance = 1;
+        field.ArenaRadius = 48;
+        var edge = field.SitesFor(new Vector2i(1, 0)).Single();
+        Assert.That(edge.Size, Is.EqualTo(WreckSize.Compact));
+        Assert.That(edge.Slot, Is.EqualTo(new Vector2i(2, 0)));
+
+        field.ArenaRadius = 100;
+        field.CenterLargeChance = field.OuterLargeChance = 0;
+        var siblings = field.SitesFor(new Vector2i(1, 0)).ToArray();
+        var target = siblings[0];
         field.Viewers[0] = target.Position + new Vector2(target.Width / 2f - 0.1f);
         field.Survey();
-        Assert.That(field.Pending.UnorderedItems.Select(pair => pair.Element.Sector), Does.Not.Contain(target.Sector));
-        field.Viewers[0] = target.Position + new Vector2(20, 0);
+        Assert.That(field.Pending.UnorderedItems.Select(pair => pair.Element.Slot), Does.Not.Contain(target.Slot));
+        field.Viewers[0] = target.Position - new Vector2(20, 0);
         field.Survey();
-        Assert.That(field.Pending.UnorderedItems.Select(pair => pair.Element.Sector), Does.Contain(target.Sector));
+        Assert.That(field.Pending.UnorderedItems.Select(pair => pair.Element.Slot), Does.Contain(target.Slot));
+        field.Visited.Add(target.Slot);
+        field.Survey();
+        var pending = field.Pending.UnorderedItems.Select(pair => pair.Element.Slot).ToArray();
+        Assert.That(pending, Does.Not.Contain(target.Slot));
+        Assert.That(pending, Is.SupersetOf(siblings.Skip(1).Select(site => site.Slot)));
         field.LoadRadius = 11; // Inside a 17-wide hull's corner, even with no extra approach distance.
         Assert.Throws<InvalidOperationException>(field.Validate);
         field.LoadRadius = 96;
-        field.SectorSize = field.LargeWidth + 2 * field.SectorMargin - 1;
+        field.SectorSize = 2 * (field.CompactWidth + field.GridClearance) - 1;
         Assert.Throws<InvalidOperationException>(field.Validate);
     }
 
@@ -1068,7 +1086,7 @@ public sealed class SpaceBlockWreckTest : GameTest
             Assert.That(first[0].Site.Guarded, Is.True);
             Assert.That(first[0].Guards, Is.Not.Empty);
             foreach (var wreck in first.Skip(1))
-                originalLoot.Add(wreck.Site.Sector, Items(wreck));
+                originalLoot.Add(wreck.Site.Slot, Items(wreck));
             // Remove an item at range, without triggering a visit in person.
             SEntMan.DeleteEntity(first[0].Objects[0].Uid);
             transform.SetWorldPosition(Player, new Vector2(2200, -1800));
@@ -1078,7 +1096,7 @@ public sealed class SpaceBlockWreckTest : GameTest
         {
             var field = Sites.Field;
             Assert.That(SEntMan.Deleted(first[0].Grid), Is.False);
-            Assert.That(field.Visited, Does.Contain(first[0].Site.Sector));
+            Assert.That(field.Visited, Does.Contain(first[0].Site.Slot));
             AssertGuardCount(first[0]);
             foreach (var wreck in first.Skip(1))
             {
@@ -1086,22 +1104,22 @@ public sealed class SpaceBlockWreckTest : GameTest
                 Assert.That(wreck.Objects.All(o => SEntMan.Deleted(o.Uid)), Is.True);
             }
             Assert.That(field.Loaded, Is.Not.Empty);
-            Assert.That(field.Loaded.Values.All(w => w.Site.Sector.X > 0 && w.Site.Sector.Y < 0), Is.True);
+            Assert.That(field.Loaded.Values.All(w => w.Site.Slot.X > 0 && w.Site.Slot.Y < 0), Is.True);
             transform.SetWorldPosition(Player, original);
         });
         await Pair.RunTicksSync(96);
         await Server.WaitAssertion(() =>
         {
             var field = Sites.Field;
-            Assert.That(field.Loaded.ContainsKey(first[0].Site.Sector), Is.False);
+            Assert.That(field.Loaded.ContainsKey(first[0].Site.Slot), Is.False);
             Assert.That(field.Visited.Count, Is.EqualTo(1));
             foreach (var wreck in first.Skip(1))
             {
-                var rebuilt = field.Loaded[wreck.Site.Sector];
+                var rebuilt = field.Loaded[wreck.Site.Slot];
                 Assert.That(rebuilt.Site, Is.EqualTo(wreck.Site));
                 Assert.That(rebuilt.Rotation, Is.EqualTo(wreck.Rotation));
                 Assert.That(rebuilt.Guards, Is.EqualTo(wreck.Guards));
-                Assert.That(Items(rebuilt), Is.EqualTo(originalLoot[wreck.Site.Sector]));
+                Assert.That(Items(rebuilt), Is.EqualTo(originalLoot[wreck.Site.Slot]));
                 Assert.That(rebuilt.Objects.Select(o => (o.Cell, o.Count)), Is.EqualTo(wreck.Objects.Select(o => (o.Cell, o.Count))));
             }
         });
@@ -1142,13 +1160,13 @@ public sealed class SpaceBlockWreckTest : GameTest
                 var expected = 0;
                 for (var x = -reach; x <= reach; x++)
                 for (var y = -reach; y <= reach; y++)
+                foreach (var site in field.SitesFor(origin + new Vector2i(x, y)))
                 {
-                    var site = field.SiteFor(origin + new Vector2i(x, y));
                     var distance = Vector2.Distance(site.Position, viewer);
                     if (distance <= 36 || distance > field.LoadRadius)
                         continue;
                     expected++;
-                    Assert.That(field.Loaded.ContainsKey(site.Sector), Is.True, $"Missing wreck at {site.Position}");
+                    Assert.That(field.Loaded.ContainsKey(site.Slot), Is.True, $"Missing wreck at {site.Position}");
                 }
                 Assert.That(expected, Is.Positive);
                 Assert.That(field.Loaded.Values.All(w =>
@@ -1160,7 +1178,7 @@ public sealed class SpaceBlockWreckTest : GameTest
     }
 
     [Test]
-    public async Task ClaimedWreckLeavesItsSector()
+    public async Task ClaimedWreckLeavesItsSlot()
     {
         await Start(explore: true);
         var transform = Server.System<SharedTransformSystem>();
@@ -1179,9 +1197,9 @@ public sealed class SpaceBlockWreckTest : GameTest
         await Pair.RunTicksSync(16);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(Sites.Field.Visited, Does.Contain(site.Site.Sector));
+            Assert.That(Sites.Field.Visited, Does.Contain(site.Site.Slot));
             AssertGuardCount(site);
-            Assert.That(Sites.Field.Loaded.ContainsKey(site.Site.Sector), Is.False);
+            Assert.That(Sites.Field.Loaded.ContainsKey(site.Site.Slot), Is.False);
             transform.SetWorldPosition(site.Grid, new Vector2(-1900, 1300));
         });
         await Pair.RunTicksSync(32);
@@ -1196,7 +1214,7 @@ public sealed class SpaceBlockWreckTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.Deleted(site.Grid), Is.False);
-            Assert.That(Sites.Field.Loaded.ContainsKey(site.Site.Sector), Is.False);
+            Assert.That(Sites.Field.Loaded.ContainsKey(site.Site.Slot), Is.False);
         });
     }
 }

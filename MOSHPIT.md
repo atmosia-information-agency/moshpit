@@ -242,6 +242,12 @@ the shader applied by the tint. Refresh held and worn layers while the component
 
 ## SpaceBlock visibility
 
+SpaceBlock opts into `MoshpitDisableFov` so players can see past walls while lighting and cover still
+matter. `DisableFovRuleSystem` uses the stock `SharedEyeSystem.SetDrawFov` on player attachment and
+when the active rules or `moshpit.disable_fov` change. This server CVar defaults to `true`. Setting
+it to `false` restores the usual mask immediately. The override marker on each affected body restores
+its eye on detach or when the last override ends. Skip ghosts and eyes that already have FOV off.
+
 `SpaceBlockEquipmentSystem` configures pocket devices marked `HubPinpointer` in `SpaceBlock/gear.yml`.
 `targetHome` selects the friendly hub and `activate` turns the device on. The issued device tracks the opponent.
 A moving platform carries the signal with it. Once the hub is gone, replacement devices start without
@@ -300,8 +306,12 @@ setter. The server verifies the active hand, interaction and cooldown.
 
 `Resources/Prototypes/_Moshpit/SpaceBlock/preset.yml` selects the first `layouts` entry whose inclusive
 `maxPlayers` covers all connected players at setup, including people still in the lobby. The last entry
-has no limit. Each entry supplies separation, wreck distance, hub health and a list of items with offsets
+has no limit. Each entry supplies separation, hub health and a list of items with offsets
 from each hub.
+
+`spaceblock.fixed_bases` now defaults to `true` to keep both objectives where the arena put them.
+`SpaceBlockArenaSystem` disables the two starting shuttles during setup. Set the CVar to `false` before
+starting a round to allow mobile bases. Wrecks and newly built ships remain mobile in either case.
 
 Edit the fixed platforms in `Resources/Maps/_Moshpit/spaceblock.yml`. Place ordinary walls and sentries
 directly. For a team-specific fixture, place a prototype with `SpaceBlockTeamMarker` and add a `markers`
@@ -321,20 +331,28 @@ around the armory's center tile. Each hub sits at most two tiles off the bridge 
 straight across both gaps. Sample only lateral offsets with a whole-tile solution for the full distance.
 Reject an impossible aligned range before choosing between random and aligned placement.
 
-`SpaceBlockWrecks.starters` defines two pairs of local wrecks per team and the shared armory.
-`field` sets the sector geometry, load and unload radii, hull distribution and encounters by size.
-`loot` supplies the bonus rolls and workshop pools. Each wreck profile contributes themed stock.
-The boundary has its own check interval, warning distance and return settings. The armory is a guaranteed
-flagship at the midpoint. `SpaceBlockWreckField` rolls one candidate per
-33 m sector and favours larger wrecks near that midpoint. The rule reads hull sizes from the
-[structure layouts](docs/structures.md) and reserves a three-tile margin per side even after rotation.
+`SpaceBlockWrecks.midpoint` selects the shared armory, the only guaranteed wreck. The old paired
+starter wrecks reserved most of the space near the hubs, especially in duels. Both bases now draw
+from the same random field as the rest of the arena. `field` sets geometry, load and unload radii,
+hull distribution and encounters by size. `loot` supplies bonus rolls and workshop pools.
+
+`SpaceBlockWreckField.SitesFor` packs a 40 m square with one large hull or up to four compact ones.
+This roughly doubles the density of the original 33 m single-site sectors over the same usable area.
+Correct the large-sector probability for the four compact slots so the configured share describes
+wrecks. Try compact slots when a large hull would overlap the flagship or cross the arena rim. Inset each
+candidate by half its width plus half of `gridClearance` so adjacent hulls can load in either order.
+Roll the geometry from the round seed and sector coordinates before filtering by viewers, live grids
+or visited slots. A large hull occupies the whole sector even after it leaves. Each compact slot has
+its own history. Read hull dimensions from the [structure layouts](docs/structures.md).
 Keep the one-grid-per-tick limit and allow the field to finish loading in travel tests.
 
 `SpaceBlockArenaSystem` raises `SpaceBlockArenaReadyEvent` on the rule after positioning both bases.
 The wreck field and boundary independently take the original midpoint and hub separation as center and radius.
-`SpaceBlockWreckField.Survey` rejects sites with outlying corners. The approach circle covers the whole
-deck even at zero extra range. `PlanFlanks` retries occupied positions up to 20 times within the configured
-bounds and fails before creating starter grids if no site fits. The midpoint must be clear too.
+`SpaceBlockWreckField.SitesFor` rejects sites with outlying corners. The approach circle covers the whole
+deck even at zero extra range. At setup, check the midpoint fits in the arena and clears existing grids.
+During play, test the actual grids at each site. Skip blocked sites until the next survey so a bridge
+or base spanning several slots cannot stall construction elsewhere. The boundary has its own check
+interval, warning distance and return settings.
 `SpaceBlockBoundarySystem` checks physical grid centers and the roster ten times a second.
 Correct overshoot and redirect outward motion so holding thrust cannot
 escape. Only the warning flag goes to the attached player. Test long-distance sector unloading with
@@ -357,6 +375,10 @@ is counted only once. Adding or removing income also updates open shops, includi
 Validate each product on map initialization and again before charging. A positive cost must fit the hub
 capacity and any stack count must fit the item.
 
+The shared catalogue in `SpaceBlock/bases.yml` sells a filled advanced first aid kit for 40 points.
+Keep its count unset so the normal item spawn supplies the contents. Steel sheets remain available
+for construction. The medical techfab covers individual gauze and bruise packs.
+
 `Resources/Prototypes/Entities/Objects/Materials/materials.yml` adds `HubPointValue` to `MaterialDiamond`
 so its stack variants inherit the same 30 points per unit. To accept another item, give it this component
 and set `points`. `SpaceBlockHubSystem.OnDeposit` handles `InteractUsingEvent` on the hub and checks the
@@ -373,6 +395,17 @@ ingredients that also occur in ordinary spills.
 
 ## SpaceBlock wreck materials
 
+The 61 × 49 midpoint armory targets 40 rooms, 14 workshops, 12 caches and 15 guards. All armories
+draw combat gear from `MoshpitSpaceBlockArmoryExtras` without replacement. Six gun bundles and three
+vests among 19 options put the midpoint near four guns with bonus rolls and two vests. Smaller hulls
+use the same table with fewer draws. Keep the shared and profile supply lists large enough for 84
+distinct draws after excluding selected items.
+
+`WreckHull.extraCargo` adds material piles to the ordinary armory cargo only at the midpoint. Each
+`WreckCargo.chance` defaults to one. Roll it from the loot seed before reserving deck space or excluding
+items from workshop stock. The optional loose diamond pile can replenish if it spawns. A diamond in a
+container stays finite.
+
 Wreck `min` and `max` and shop `count` override stack size. Omission preserves the spawned prototype's
 quantity. Explicit one means one unit, including on a full-stack prototype. Reject overrides on non-stacks,
 unlimited resources and quantities above capacity. Roll loot bundles and guard presence before sizing a wreck.
@@ -382,7 +415,7 @@ wall alcoves. Keep loose bundle members together when they fit and distribute ov
 `SpaceBlockWreckSystem.PlaceWreck` records the local tile, stack type and starting count of each
 `renewableMaterials` drop on the wreck's `SpaceBlockWreckResourcesComponent`. Keep renewable stacks
 out of optional bundles to avoid creating extra income. Keeping the record on the grid lets a captured ship resupply its crew and lets deleting or
-unloading the wreck discard its timer. The original sector still follows the normal exploration rules.
+unloading the wreck discard its timer. The original slot still follows the normal exploration rules.
 
 The survey checks one deadline per wreck because its piles spawn together. Every `restockInterval`
 (300 seconds), `RestockPile` adds one unit to each depleted spawn so a crew can harvest several

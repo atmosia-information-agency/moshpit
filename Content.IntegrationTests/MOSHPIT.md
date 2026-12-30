@@ -23,7 +23,9 @@ start and spawn assertions and the single CentCom expectation for the other pres
 `Tests/_Moshpit` groups construction and interaction checks separately from SpaceBlock. Keep the fixture
 names stable so test filters survive moves. `RuleCompositionTest` starts and ends test-only recipe and cartridge
 rules independently. It checks pack eligibility, live material acceptance and menu filters, one cleanup
-budget per grid, and the client view of a cartridge after its rule ends.
+budget per grid, and the client view of a cartridge after its rule ends. `DisableFovRuleTest` checks
+server and client eyes across CVar changes, overlapping rules and transfers to another body. It also
+checks lighting and preserves eyes with FOV already disabled.
 
 `SpaceBlock/SpaceBlockTest.cs` and its Arena, Bases and Players partials exercise body and camera transitions, deadlines,
 results and cleanup across successive rounds. It shortens timers and uses actual hub damage as well as forced
@@ -35,11 +37,14 @@ substitutions and the connection of every mapped sentry. Firing tests add their 
 at the edge of a base so the map designer can move or remove any sentry.
 `SpaceBlockDefense` checks target acquisition separately from sustained fire. The turret starts on a
 variable planning cycle, so timing both from exposure could leave a healthy target at 98 damage.
-The edge guard tests use `ClearJumpLane` so a random flank wreck cannot change the measured gap.
+The edge guard tests use `ClearJumpLane` to pause field loading and clear the measured gap.
 `HubAcceptsOnlyWholeAffordableUnitsFromTeammates` exercises real item interactions, including a partial
 stack, an enemy, an unmarked item, a custom value, repeated use before deletion and a hub without income.
-The arena, wreck and furnishing checks exercise the configured population tiers, starter stock, encounter
-odds and room arrangements. `SavedSpaceBlockLoadoutIds` checks compatibility with saved character choices.
+The arena, wreck and furnishing checks exercise the configured population tiers, midpoint stock, encounter
+odds and room arrangements. `ExplorationSpacing` checks the hull clearance and individual slot history
+of packed sectors. Movement fixtures enable mobile bases for travel and boundary tests. Hull cargo tests
+exercise optional piles, supply exclusions and invalid stack capacities with controlled profiles.
+`SavedSpaceBlockLoadoutIds` checks compatibility with saved character choices.
 
 `Construction/RecentBuildsTest` checks eviction with a fixed test graph and one more recipe than the
 wheel can hold. It restores the history file before returning the client to the pool so that pinned slots

@@ -9,6 +9,7 @@
   - MoshpitLowDamageGrenades
   - MoshpitScannerRecipes
   - MoshpitDeckCleanup
+  - MoshpitDisableFov
   - MoshpitSpaceBlockRule
 
 - type: entity
@@ -27,7 +28,6 @@
     - maxPlayers: 2
       minSeparation: 116
       maxSeparation: 140
-      wreckDistance: 28
       hubHealth: 1200
       supplies:
       - { item: Sledgehammer, offset: "5,-1" }
@@ -37,7 +37,6 @@
     - maxPlayers: 4
       minSeparation: 144
       maxSeparation: 176
-      wreckDistance: 37
       hubHealth: 1800
       supplies:
       - { item: Sledgehammer, offset: "5,-2" }
@@ -50,7 +49,6 @@
       - { item: MagazinePistol, offset: "-1,5" }
     - minSeparation: 184
       maxSeparation: 212
-      wreckDistance: 48
       hubHealth: 2400
       supplies:
       - { item: Sledgehammer, offset: "5,-3" }
@@ -133,20 +131,11 @@
     nearbyQuietChance: 0.1
     distantQuietChance: 0.35
   - type: SpaceBlockWrecks
-    starters:
-      # Both teams get the same pairs. Randomize the side of each pair independently.
-      flanks: [Drydock, Clinic]
-      flankJitter: 8
-      outer: [Freighter, Solar]
-      minOut: 44
-      maxOut: 50
-      minAcross: 23
-      maxAcross: 29
-      midpoint: Armory
+    midpoint: Armory
     field:
-      sectorSize: 33
-      sectorMargin: 3
-      gridClearance: 4
+      # One large hull or up to four compact hulls per sector.
+      sectorSize: 40
+      gridClearance: 1
       loadRadius: 136
       unloadRadius: 176
       # Measured from the hull edge. Approaching a site activates its guards.
@@ -173,10 +162,28 @@
           replacementChance: 0.5
         Flagship:
           layout: MoshpitWreckFlagship
-          caches: 7
+          caches: 12
+          # Add to the armory's gold and uranium. A missed diamond roll leaves it in the workshop pool.
+          extraCargo:
+          - { item: SheetSteel1, min: 5, max: 15 }
+          - { item: SheetGlass1, min: 5, max: 15 }
+          - { item: SheetPlastic1, min: 5, max: 15 }
+          - { item: IngotSilver1, min: 3, max: 8 }
+          - { item: SheetPlasteel1, min: 6, max: 12 }
+          - { item: SheetPlasma1, min: 4, max: 8 }
+          - { item: MaterialDurathread1, min: 3, max: 8 }
+          - { item: MaterialDiamond1, min: 1, max: 2, chance: 0.25 }
+          - { item: PartRodMetal1, min: 5, max: 15 }
+          - { item: MaterialWoodPlank1, min: 3, max: 10 }
+          - { item: MaterialCloth1, min: 3, max: 10 }
+          - { item: MaterialCardboard1, min: 3, max: 10 }
+          - { item: Coal1, min: 3, max: 10 }
+          - { item: CableApcStack1, min: 4, max: 12 }
+          - { item: CableMVStack1, min: 4, max: 12 }
+          - { item: CableHVStack1, min: 4, max: 12 }
           guardChance: 1
           guard: MoshpitWreckGuard
-          extraGuards: 5
+          extraGuards: 13
           replacements: [MoshpitWreckShark, MoshpitWreckShark]
     restockInterval: 300
     renewableMaterials: [Gold, Silver, Plasteel, Plasma, Uranium, Diamond, Durathread]
@@ -203,6 +210,9 @@
                FoodSnackChips, FoodSnackChocolate, FoodSnackSyndi, FoodSnackPistachios, FoodSnackEnergy,
                DrinkWaterBottleFull, DrinkColaCan, DrinkCoffee, DrinkSpaceMountainWindCan, DrinkSpaceUpCan,
                RagItem, Soap, Bucket, SprayBottle, Matchbox, CigPackGreen, RadioHandheld, KitchenKnife,
+               GlowstickBlue, GlowstickYellow, ClothingHandsGlovesLeather, ClothingShoesColorBlack,
+               FoodSnackRaisins, FoodSnackBoritos, DrinkIcedTeaCan, DrinkLemonLimeCan,
+               CrayonBlack, CrayonWhite, d20Dice, ToyFigurineEngineer, ToyFigurineSecurity,
                Fork, Spoon, ToyMouse, ToyFigurinePassenger, PlushieCarp, BikeHorn, HarmonicaInstrument, ToyRubberDuck]
       jackpots: [WeaponPulsePistol, WeaponXrayCannon, WeaponTeslaGun, EnergySwordDouble,
                  EnergyShield, ClothingEyesGlassesThermal, ClothingBackpackHolding, RCDExperimental]
@@ -257,7 +267,10 @@
                MedkitAdvancedFilled, Stimpack]
       Armory:
         supplies: [ClothingBeltHolster, ClothingHeadHatBeretSecurity, ClothingMaskGas, CartridgePistol,
-                   ShellShotgunBeanbag, Handcuffs, FlashlightSeclite, ClothingEyesGlassesSunglasses]
+                   ShellShotgunBeanbag, Handcuffs, FlashlightSeclite, ClothingEyesGlassesSunglasses,
+                   CartridgeMagnum, CartridgeRifle, CartridgeLightRifle, ShellShotgun, Zipties, Whistle,
+                   ClothingHeadHatSecsoft, ClothingBackpackSecurity, ClothingBeltSecurity, ClothingShoesBootsCombat,
+                   ClothingMaskGasSecurity, ClothingHandsGlovesFingerless, ClothingHeadHelmetMerc]
         name: spaceblock-armory
         stripe: FloorRedCircuit
         guards: 2
@@ -271,10 +284,6 @@
         cargo:
         - { item: IngotGold1, min: 3, max: 6 }
         - { item: SheetUranium1, min: 20, max: 25 }
-        - { item: WeaponShotgunSawn }
-        - { item: BoxLethalshot }
-        - { item: MoshpitWreckLauncher }
-        - { item: ClothingOuterArmorBasic }
         extras: !type:NestedSelector
           tableId: MoshpitSpaceBlockArmoryExtras
         rare: [WeaponRifleAk, WeaponRifleLecter, WeaponSubMachineGunC20r, WeaponSubMachineGunDrozd,

@@ -58,7 +58,7 @@ adds rooms directly to the plan.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Compact | 4 | 70 | 15 | 10 | 5 |
 | Large | 10 | 50 | 22 | 18 | 10 |
-| Flagship | 20 | 45 | 25 | 18 | 12 |
+| Flagship | 40 | 45 | 25 | 18 | 12 |
 
 [Graph](../Content.Moshpit.Server/Structures/Layouts/GraphLayout.cs) builds a network of cabins by adding
 leaves, forks and alternate paths around existing links. It folds that network onto a grid. Adjacent
@@ -91,7 +91,7 @@ The size in the prototype bounds growth. Open space between wings can remain emp
 While at least three more cabins are wanted, each eligible wall has a one-in-five chance to try a
 hallway. A passage must fit a cabin on one flank before either is built. Later growth favors hall
 walls, and additional openings can connect branches where they meet. This gives a compact wreck with
-a target of four rooms few chances for a hall. Large wrecks and flagships aim for ten and twenty
+a target of four rooms few chances for a hall. Large wrecks and flagships aim for ten and forty
 rooms respectively. Boarding entrances need a clear line out to space and favor distant approaches.
 
 Accretion can finish with at least two thirds of the target room count and 12 cabin tiles per requested
@@ -101,8 +101,8 @@ straight runs that make it up. Each tile belongs to exactly one run.
 
 The builder checks storage positions after furnishing and fitting windows. SpaceBlock also reserves
 clear floor for loose supplies, cargo, large bundles and any guards that will actually spawn. A redraw keeps the chosen method
-and graph weight. The eighth and last attempt uses partitioning as a fallback. Equipment rolls, stock
-counts and paired starter loot are independent of method choice.
+and graph weight. The eighth and last attempt uses partitioning as a fallback. Equipment rolls and stock
+counts are independent of method choice.
 
 ## Partitioning a site
 
@@ -191,18 +191,19 @@ crowbar to work faster.
 Keep individual bundle contents disjoint within each site's weighted table. The entity table excludes
 items already drawn. Single items and bundle members with hard fixtures that block crew get wall positions.
 Damage may change the flooring but must leave a physical deck tile.
-Only guaranteed deck cargo should include renewing materials. Materials inside containers are finite.
+Set `chance` on a cargo entry to roll it before placing the hull. Hull `extraCargo` supplements the site
+profile. Only loose deck piles can renew. Materials inside containers are finite.
 
 The extra supply draw uses a shared pool and a shorter list for each profile. The selection draws on the
 [base salvage tables](../Resources/Prototypes/Entities/Markers/Spawners/Random/Salvage/tables_loot.yml),
 including emergency supplies seen in [Goob](https://github.com/Goob-Station/Goob-Station/blob/ba5f781d76b/Resources/Prototypes/Entities/Markers/Spawners/Random/Salvage/tables_loot.yml)
 and crayons seen in [Monolith](https://github.com/Monolith-Station/Monolith/blob/b6d3a1ad4b9/Resources/Prototypes/Entities/Markers/Spawners/Random/Salvage/tables_loot.yml).
-Use local item IDs and fixed fills so unvisited sectors can regenerate the same loot. Each group of six
+Use local item IDs and fixed fills so unvisited sites can regenerate the same loot. Each group of six
 supplies adds four items to a stocked locker or crate and two to the deck. Workshop draws exclude the
 site cargo, bundles and special finds. The supply draw then excludes all of those and the workshop
 items. This checks exact prototype IDs across the wreck. Variants and the contents of prefilled kits
 are separate. The rare, jackpot and gas rolls are independent of this draw.
 
-The game rule's `SpaceBlockWrecksComponent` owns sector state and layout selections. The grid's
+The game rule's `SpaceBlockWrecksComponent` owns per-site state and layout selections. The grid's
 `SpaceBlockWreckResourcesComponent` tracks renewable piles after placement. Geometry and actual items
 belong to the grid and its entities. The generator keeps no live registry of structures.

@@ -31,14 +31,14 @@ damage to your hub and any active countdown. The lobby will get a mode vote when
 2. Take the advanced scanner from your second pocket. Outside combat mode, **hold left click**.
    Each pulse shows arcs for grids within **90 m**, skipping your own grid and its bridges. Aim at an arc
    to identify the first surface and its distance. Brighter arcs are closer.
-3. Buy rods at the hub and [bridge](#building-a-bridge) to a wreck. Each base has four wrecks within 58 m.
+3. Buy rods at the hub and [bridge](#building-a-bridge) to a wreck you spotted.
    **Edge guard** starts on. Walk or sprint across a gap when your path reaches a tile within **12 m**.
    Toggle the green shield off to risk a longer jump. The game remembers your choice until the end of the
    round. Drifting causes no damage, but a missed jump can leave you stranded. Use `/ghost` or `/suicide`
    to give up your life and leave your gear behind. In critical condition, **Succumb** does the same.
    You respawn while your hub stands. Once it falls, death eliminates you.
 4. Check the floor for free gear or buy a **loaded Mk 58 pistol for 15 points** at the hub. Print spare
-   magazines at the weapons lathe. Take gold from a nearby drydock to print a grappling gun or grenades.
+   magazines at the weapons lathe. Salvage gold from a drydock to print a grappling gun or grenades.
    Wield a sledgehammer to break a hub. After the first hub falls, defend yours or hunt down the survivors.
    If you lost yours, destroy theirs before the timer expires.
 
@@ -76,11 +76,11 @@ Airlocks you build also work without grid power. The player who finishes the doo
 team, even with salvaged electronics. This includes glass and docking airlocks. RCD airlocks use the
 operator's team. Raiders can still bypass or dismantle them.
 
-| Connected players | Hub separation | Drydock and clinic offset | Hub health | Sledgehammers per team | Pistols per team |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 1–2 | 116–140 m | 28 m | 1,200 | 2 | 1 |
-| 3–4 | 144–176 m | 37 m | 1,800 | 4 | 2 |
-| 5+ | 184–212 m | 48 m | 2,400 | 7 | 4 |
+| Connected players | Hub separation | Hub health | Sledgehammers per team | Pistols per team |
+| ---: | ---: | ---: | ---: | ---: |
+| 1–2 | 116–140 m | 1,200 | 2 | 1 |
+| 3–4 | 144–176 m | 1,800 | 4 | 2 |
+| 5+ | 184–212 m | 2,400 | 7 | 4 |
 
 ### Uneven teams
 
@@ -107,16 +107,16 @@ Once the hub is gone, the team loses production and its remaining stock. Physica
 | Product | Points |
 | --- | ---: |
 | 40 metal rods | 10 |
-| 20 steel floor tiles | 5 |
 | 10 steel, glass or plastic sheets | 10 |
 | 10 cloth or wood planks | 5 |
 | Filled utility belt | 8 |
 | Sledgehammer | 8 |
 | Loaded Mk 58 pistol | 15 |
-| 5 gauze rolls | 3 |
-| 5 bruise packs | 4 |
+| Filled advanced first aid kit | 40 |
 | Telecrystal | 15 |
 | Empty Syndicate uplink | 10 |
+
+Print gauze and bruise packs at the medical techfab.
 
 Spend 30 points on three orders to carry 120 rods. Use telecrystals on the uplink, then activate it to shop.
 
@@ -265,8 +265,12 @@ platform to the other via the midpoint armory. Each hub sits at most two tiles o
 other **15%**, the enemy can start at any bearing.
 
 Both teams have equivalent layouts, starting materials, lathes and spawn access. The starting platforms
-can move. Their original floor tiles are indestructible. The starting production line is protected. The hub,
+are fixed by default. Their original floor tiles are indestructible. The starting production line is protected. The hub,
 sentry, perimeter walls, doors and player-built extensions can all be destroyed independently.
+
+You can see past walls on lit decks. Walls still block shots and enemy guards still need line of sight.
+Run `cvar moshpit.disable_fov false` in the server console to restore the usual visibility mask immediately.
+Set it back to `true` to enable the override in modes running `MoshpitDisableFov`.
 
 On both starting grids, loose spent cartridges disappear after about a minute. Picking one up resets its
 countdown. Blood evaporates at one unit per second per puddle, including species-specific blood. Other
@@ -279,7 +283,7 @@ players and ships inward without a damage penalty. Spectators remain free to mov
 ### Enemy hub pinpointer
 
 Both teams know the bearing to the opposing hub from the start. The pinpointer starts on and tracks the
-hub as the platform moves. Its signal disappears when the hub falls. Devices issued on later respawns
+hub even if the server allows moving bases. Its signal disappears when the hub falls. Devices issued on later respawns
 also show no signal. Use the directional scanner to look for other grids and plan a route.
 
 ### Vacuum, construction and travel
@@ -310,10 +314,10 @@ when laying long paths. Draw materials from inventory automatically. Aim for a t
 types, quick dismantling and material recovery. Candidates for later research include ranged construction and
 rapid deployment. Players should be able to cut bridges, salvage machines and turn wrecks into forward bases.
 
-**Shuttle trial.** Build a powered shuttle console, thrusters and a gyroscope to fly a new grid, a wreck or
-an entire starting base. Salvage gold for the console board and plasteel for thrusters. Respawn points move
-with the platform. To anchor just the two bases, run `cvar spaceblock.fixed_bases true` in the server console
-before the next round. Set it back to `false` for mobile bases. Arrivals and evacuation remain disabled.
+**Shuttles.** Build a powered shuttle console, thrusters and a gyroscope to fly a new grid or a wreck.
+Salvage gold for the console board and plasteel for thrusters. To allow both teams to fly their bases,
+run `cvar spaceblock.fixed_bases false` before the next round. Respawn points move with the platform.
+Set it back to `true` to anchor both bases at round start. Arrivals and evacuation remain disabled.
 
 Handheld mass scanners reach **60 m**. Shuttle consoles, including map pings and docking, reach **35 m**.
 Both measure to the nearest occupied tile, including lattice. Coordinates mark the center of the grid.
@@ -438,16 +442,17 @@ refill in the same interval. Splitting a stack creates no extra supply. Keep the
 and you can tow a wreck home to collect materials there. Full piles save no credit for later. Other loot
 stays finite.
 
-Both teams start with a drydock and a clinic on opposite flanks. A freighter and solar relay sit on two more
-bearings away from the opposing hub. These compact wrecks fit in 13 × 13 tiles. **Breach Nine**, an armory wreck
-up to 41 × 33 tiles across, starts halfway between the hubs. Follow the enemy pinpointer to intercept it.
+Any of the seven wreck types can appear near either base. Scan before choosing a route. The number,
+bearings and contents of nearby wrecks vary from round to round.
+
+**Breach Nine**, an armory wreck
+up to 61 × 49 tiles across, starts halfway between the hubs. Follow the enemy pinpointer to intercept it.
 Both teams can board, fight for cover, strip the hull or tow it away.
 
 Look for breaches in the reinforced outer walls of larger wrecks. Exterior windows use reinforced glass.
 Interior windows can be ordinary or reinforced. Click an unpowered airlock with an empty hand to pry it
 open in 15 seconds. A basic crowbar takes 1.5 seconds.
-Farther out, all seven types can appear, including signal boxes and checkpoints. Larger wrecks are more
-common near midfield.
+Larger wrecks are more common near midfield.
 
 Wrecks use a [mix of floor plans](../structures.md#mixing-wreck-layouts). Look for entrances tucked
 between wings. Some ships have a central corridor with side aisles. Others have parallel bridges
@@ -471,7 +476,15 @@ box's remote signaller, trigger and multitool.
 | --- | ---: | ---: | ---: | --- |
 | Compact, 13 × 13 | 2 | 12 | 2 | 75% chance of one carp, or two at an armory |
 | Large, 23 × 23 | 5 | 30 | 4 | Three, or four at an armory. Half of large wrecks have a sharkminnow in place of one carp. |
-| Midpoint armory, 41 × 33 | 10 | 60 | 7 | Five carp and two sharkminnows |
+| Midpoint armory, 61 × 49 | 14 | 84 | 12 | Thirteen carp and two sharkminnows |
+
+All armories draw from the same 19 bundles without replacement. Six contain a gun and ammunition or a
+power cell, three contain body armor and ten contain other supplies. The midpoint averages about four
+guns including bonus drops and two vests. Smaller armories draw fewer bundles.
+
+Midpoint cargo includes random quantities of steel, glass, plastic, plasteel, plasma, gold, silver,
+uranium, durathread, rods, wood, cloth, cardboard, coal and all three cable types. There is a 25% chance
+of a loose pile of one or two diamonds. If that roll misses, a workshop can still hold a diamond.
 
 The [wreck profiles](../../Resources/Prototypes/_Moshpit/SpaceBlock/preset.yml) also give each wreck two independent rolls.
 
@@ -483,14 +496,13 @@ The [wreck profiles](../../Resources/Prototypes/_Moshpit/SpaceBlock/preset.yml) 
   opening it. Air, oxygen, nitrogen, water vapor, carbon dioxide, plasma, tritium, ammonia, nitrous oxide and
   frezon are equally likely.
 
-Matching starter wrecks share workshop equipment, supplies, bundles, bonus item, gas and guard rolls. Hulls and material quantities vary.
-An outer site's rolls persist when its sector unloads and reloads.
+Each site rolls its own hull, salvage and guards. Those rolls persist when its grid unloads and reloads.
 
 | Site | Recognition and salvage |
 | --- | --- |
 | Split Keel drydock | Diamond plate, gold, plasteel, plasma, diamonds and engineering tools |
 | Lifeline trauma bay | White wards with green markings, silver, gold, medical supplies and durathread |
-| Breach Nine armory | Dark hull with red markings, uranium, armor, shotgun, shells and empty grenade launcher |
+| Breach Nine armory | Dark hull with red markings, gold, uranium and randomized combat gear |
 | Daybreak solar relay | Blue markings, gold, silver, power cells and cable |
 | Long Haul freighter | Dark markings and cargo bays, steel, wood, plasteel and plasma |
 | Switchback signal box | Purple markings, wirecutters, flashlight, cable and a chance of signaling tools or crayons |
@@ -511,7 +523,7 @@ discounts and exceptional blueprint rewards are later candidates.
 
 Compare **1v1** against **3v3 or 4v4**. Record time to first contact, rods spent per
 bridge, time to re-equip after a wipe and whether teams run out of steel. Check how often scouts return or
-get stranded. Record how often teams move their hubs and whether this prolongs the round.
+get stranded. Compare round lengths with fixed and mobile hubs.
 
 The longer-term target is **5v5** and **25–40 minutes**. There is no scheduled transition between stages. In a typical
 match, look for initial building and research in minutes 0–3, wreck expeditions and scouting around 3–8,
@@ -522,7 +534,7 @@ counterattack. The two-minute rule begins only on hub destruction.
 | --- | --- |
 | Starting platform per team | 17 × 17 tiles |
 | Hub-to-hub separation | [By connected player count](#starting-conditions) |
-| Nearby wrecks per team | 4 plus a contested armory |
+| Guaranteed wreck | One contested armory at the midpoint |
 | Starting advanced directional scanner | 90 m, 0.6 second cooldown |
 | Grappling gun | Standard SS14 behaviour |
 | Hub proximity warning | 12 tiles |
@@ -596,15 +608,15 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
   references. Review individual licenses, attribution, dependencies and maintenance costs before any direct
   port. Their licensing varies across contributions, and Moshpit aims to retain MIT licensing for original code.
 - **World generation.** [Sector selection](../../Content.Moshpit.Server/SpaceBlock/Wrecks/SpaceBlockWreckField.cs)
-  places one candidate per 33 × 33 m sector outside the starting areas. Skip sites whose hull could
-  cross the arena edge. A three-tile margin on every side
-  keeps neighbouring hulls at least six metres apart. The chance of a large candidate decreases linearly
-  from 60% at the midpoint to 6% at 160 m and stays there. The starting platforms, nearby wrecks and
-  flagship have their own exclusion zones. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/Wrecks/SpaceBlockWreckPlan.cs)
+  fits one large wreck or up to four compact wrecks in each 40 × 40 m sector. The target share of large
+  wrecks decreases linearly from 60% at the midpoint to 6% at 160 m and stays there. If a large hull
+  would cross the arena edge or encroach on the flagship, try compact sites instead. Wrecks can spawn
+  anywhere around a hub provided they clear actual grids and players.
+  Leave at least one metre between hulls. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/Wrecks/SpaceBlockWreckPlan.cs)
   combines [structure layouts](../structures.md) with the [wreck profiles](../../Resources/Prototypes/_Moshpit/SpaceBlock/preset.yml). The
   [wreck system](../../Content.Moshpit.Server/SpaceBlock/Wrecks/SpaceBlockWreckSystem.cs) checks living crew positions
   every quarter second. It loads sites within 136 m, nearest first, at most one per tick. Untouched sites
-  beyond 176 m unload and regenerate from the same seed. The nine starting sites stay loaded. Approaching
+  beyond 176 m unload and regenerate from the same seed. The midpoint armory stays loaded. Approaching
   within 22 m of a compact site or 27 m of a large one activates its guards and keeps it for the round.
   Changed grids also stay loaded.
   Long expeditions can therefore grow the number of persistent grids. Measure that growth alongside tick

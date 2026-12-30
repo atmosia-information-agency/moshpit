@@ -253,9 +253,7 @@ public sealed partial class SpaceBlockTest
             Assert.That(SComp<ShuttleComponent>(Match.Blue.Grid).Enabled, Is.EqualTo(!fixedBases));
             var wrecks = SEntMan.AllEntities<MapGridComponent>().Where(e => e.Owner != Match.Red.Grid && e.Owner != Match.Blue.Grid &&
                 transform.GetMapCoordinates(e.Owner).MapId == ticker.DefaultMap).ToArray();
-            var starters = Sites.Starters;
-            var perTeam = starters.Flanks.Length + starters.Outer.Length;
-            Assert.That(wrecks, Has.Length.EqualTo(2 * perTeam + 1 + Sites.Field.Loaded.Count));
+            Assert.That(wrecks, Has.Length.EqualTo(1 + Sites.Field.Loaded.Count));
             foreach (var wreck in wrecks)
             {
                 Assert.That(SComp<ShuttleComponent>(wreck.Owner).Enabled, Is.True);

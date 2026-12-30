@@ -40,6 +40,7 @@ public sealed partial class WreckHull
     [DataField(required: true)] public float GuardChance;
     [DataField(required: true)] public EntProtoId<WreckGuardComponent> Guard;
     [DataField] public int ExtraGuards;
+    [DataField] public WreckCargo[] ExtraCargo = [];
     [DataField] public EntProtoId<WreckGuardComponent>[] Replacements = [];
     [DataField] public float ReplacementChance = 1;
 }
@@ -59,12 +60,11 @@ public sealed class SpaceBlockWreckPlan
     public readonly int QuarterTurns;
 
     public SpaceBlockWreckPlan(StructurePrototype preset, WreckHull settings, WreckProfile profile, int seed,
-        WreckLoot loot, EntityTableSystem tables, bool guarded, int? starterLootSeed = null)
+        WreckLoot loot, EntityTableSystem tables, bool guarded)
     {
         var random = new Random(seed);
         QuarterTurns = random.Next(4);
-        var lootSeed = starterLootSeed ?? HashCode.Combine(seed, 1);
-        var (bonus, canister) = loot.Roll(profile, lootSeed);
+        var (bonus, canister) = loot.Roll(profile, seed);
         var prototypes = IoCManager.Resolve<IPrototypeManager>();
         var factory = IoCManager.Resolve<IComponentFactory>();
         bool BlocksCrew(EntProtoId item)
@@ -77,12 +77,15 @@ public sealed class SpaceBlockWreckPlan
             return (layer & (int) CollisionGroup.MobMask) != 0 || (mask & (int) CollisionGroup.MobLayer) != 0;
         }
 
+        var cargoRandom = new Random(HashCode.Combine(seed, 6));
+        var cargo = profile.Cargo.Concat(settings.ExtraCargo).Where(c => cargoRandom.NextDouble() < c.Chance).ToArray();
+        var used = cargo.Select(c => c.Item).ToHashSet();
+
         // Reserve wall space for singletons and anything that could obstruct an aisle. Keep the
         // rest of each draw together, even when removing a machine leaves just one loose item.
-        var used = profile.Cargo.Select(c => c.Item).ToHashSet();
         var wallItems = new List<EntProtoId>();
         var bundles = new List<List<EntProtoId>>();
-        foreach (var draw in WreckLoot.RollExtras(tables, profile, HashCode.Combine(lootSeed, 2), settings.Caches))
+        foreach (var draw in WreckLoot.RollExtras(tables, profile, HashCode.Combine(seed, 2), settings.Caches))
         {
             var floor = new List<EntProtoId>();
             foreach (var item in draw)
@@ -98,7 +101,7 @@ public sealed class SpaceBlockWreckPlan
         }
         var guardCount = guarded ? profile.GuardCount(settings) : 0;
         var alcoves = wallItems.Count + (canister == null ? 0 : 1);
-        var loose = checked(bundles.Sum(bundle => bundle.Count) + profile.Cargo.Length +
+        var loose = checked(bundles.Sum(bundle => bundle.Count) + cargo.Length +
             (bonus == null ? 0 : 1) + guardCount + loot.LoosePerWorkshop * preset.Workshops);
         var hull = StructureGenerator.GenerateHull(preset, random.Next(), profile.Room, profile.Stripe, alcoves, loose);
         foreach (var (cell, angle) in hull.Rotations)
@@ -158,12 +161,12 @@ public sealed class SpaceBlockWreckPlan
             used.Add(cylinder);
         if (bonus is { } rare)
             used.Add(rare);
-        StructureGenerator.Stock(hull, preset, HashCode.Combine(lootSeed, 4), used);
+        StructureGenerator.Stock(hull, preset, HashCode.Combine(seed, 4), used);
         foreach (var (cell, item) in hull.Surface)
             Surface.Add(Center + cell, item);
 
         var supplyCount = checked(preset.Workshops * (loot.PackedPerWorkshop + loot.LoosePerWorkshop));
-        var supplies = loot.RollSupplies(profile, HashCode.Combine(lootSeed, 3), supplyCount, used);
+        var supplies = loot.RollSupplies(profile, HashCode.Combine(seed, 3), supplyCount, used);
         var packed = 0;
         foreach (var (cell, contents) in hull.Packed)
         {
@@ -195,23 +198,18 @@ public sealed class SpaceBlockWreckPlan
                 Contents.Add((Take(room), item, null));
             }
         }
-        foreach (var cargo in profile.Cargo)
+        foreach (var pile in cargo)
         {
             var cell = Take(PickRoom(1, profile.Room.Theme));
-            Contents.Add((cell, cargo.Item, cargo.CountRange is { } range ? random.Next(range.Min, range.Max + 1) : null));
+            Contents.Add((cell, pile.Item, pile.CountRange is { } range ? random.Next(range.Min, range.Max + 1) : null));
         }
         if (bonus is { } special)
             Contents.Add((Take(PickRoom(1, profile.Room.Theme)), special, null));
 
         Guards = new WreckGuardSpawn[guardCount];
-        // Both teams roll the same encounter even if their hulls differ.
         var replacements = settings.Replacements;
-        if (guardCount > 0 && settings.ReplacementChance < 1)
-        {
-            var encounter = starterLootSeed == null ? random : new Random(HashCode.Combine(lootSeed, 5));
-            if (encounter.NextDouble() < 1.0 - settings.ReplacementChance)
-                replacements = [];
-        }
+        if (guardCount > 0 && settings.ReplacementChance < 1 && random.NextDouble() >= settings.ReplacementChance)
+            replacements = [];
         for (var i = 0; i < Guards.Length; i++)
             Guards[i] = new WreckGuardSpawn(Take(PickRoom(1)), i < replacements.Length ? replacements[i] : settings.Guard);
 

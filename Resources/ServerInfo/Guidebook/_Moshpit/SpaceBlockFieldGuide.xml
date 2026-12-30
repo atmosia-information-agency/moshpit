@@ -22,9 +22,9 @@ Start a message with [bold]:h[/bold] for your team or [bold];[/bold] for both te
 Walk through any team airlock to reach the outer walkway. Airlocks you build power themselves and grant access to the team that finishes construction, even with a salvaged board. Follow enemies inside or breach a reinforced wall and clear the girder. The laser sentry south of their hub can shoot through open doors and breaches. Stay behind cover until you destroy it. Losing the hub shuts it down.
 
 ## Find a target
-The pinpointer in your first pocket tracks the enemy hub as its platform moves. It starts on and loses the signal when the hub falls.
+The pinpointer in your first pocket tracks the enemy hub. It starts on and loses the signal when the hub falls.
 
-Take the advanced directional scanner from your second pocket. Outside combat mode, hold left click to scan up to 90 m in every direction. Your own grid is ignored. Wide arcs cover more of the horizon. Brighter arcs are closer. Aim at an arc to identify the first surface and its distance. Four wrecks start within 58 m of your hub.
+Take the advanced directional scanner from your second pocket. Outside combat mode, hold left click to scan up to 90 m in every direction. Your own grid is ignored. Wide arcs cover more of the horizon. Brighter arcs are closer. Aim at an arc to identify the first surface and its distance. Wrecks near your hub vary each round.
 
 The tool lathe prints a basic directional scanner for two steel sheets and one glass. It checks a single line. Add one gold and one silver to print a replacement with arcs.
 
@@ -38,7 +38,9 @@ Buy rods at your hub. Point ahead and hold left click while walking to bridge to
 ## Team shop
 Click the glowing hub at the center of your base with an empty hand. The SHOP arrow fades after your first 30 seconds. The shop stays open while the hub stands. Your team starts with 60 points and can save up to 120. Use refined diamonds on the hub to earn 30 points each. You keep any that would exceed the limit. Smaller teams earn points and respawn faster.
 
-A sledgehammer costs 8 points and a loaded Mk 58 pistol costs 15. To buy Syndicate gear, order an empty uplink for 10 points and telecrystals for 15 each. Use the crystals on the uplink, then activate it to shop.
+A sledgehammer costs 8 points, a loaded Mk 58 pistol costs 15 and a filled advanced first aid kit costs 40. Print gauze and bruise packs at the medical techfab.
+
+To buy Syndicate gear, order an empty uplink for 10 points and telecrystals for 15 each. Use the crystals on the uplink, then activate it to shop.
 
 ## Resupply
 Load the north silo to supply all eight machines. The silo and starting machines are fixed and indestructible. Search for "pistol" at the northeast weapons lathe to print guns and spare magazines. Tap G for construction or hold G for recent builds. Quickbuild uses carried supplies and loose items within reach. Leave a hand free for tools. Right-click a mech harness or unfinished project and choose [bold]Resume construction[/bold].
@@ -48,13 +50,15 @@ Your hub supplies 50 kW. Print LV cable at the tool lathe. Start beside the hub 
 To recycle scrap, print a [bold]recycler machine board[/bold] at the circuit imprinter. Fit it into a wired machine frame with four modular machine parts and one glass sheet. Finish with a screwdriver. Supply LV power and use a multitool to link a two-way lever to the recycler.
 
 ## Salvage
-Follow your enemy pinpointer to find the [bold]huge armory halfway between the hubs[/bold]. Both teams can reach it. Check different compartments for gear and use breached walls to flank opponents. There are seven equipment caches aboard, four on large wrecks and two on small ones. Larger wrecks are more common near midfield.
+Follow your enemy pinpointer to find the [bold]huge armory halfway between the hubs[/bold]. Both teams can reach it. Check different compartments for gear and use breached walls to flank opponents. There are twelve equipment caches aboard, four on large wrecks and two on small ones. Larger wrecks are more common near midfield.
+
+Every armory has a random mix of combat gear. Expect about four guns and two vests at the midpoint. Bring help to fight fifteen guards. Look for loose piles of every common wreck material and a chance of diamond.
 
 Click an unpowered airlock with an empty hand to pry it open. Stay still for 15 seconds, or use a crowbar to open it faster. Follow hallways to find side rooms. Larger wrecks can have several separate hallways. Look for medical gear in white wards and industrial machines on diamond plate. Small wrecks mix gear more freely.
 
-Bring a wrench to take machines home. Look on tables and racks for tools, and open the crates and unlocked lockers for spare boards and materials. Small wrecks have two machines and two stores, large wrecks have five of each, and the central armory has ten of each. Supplies inside containers are finite.
+Bring a wrench to take machines home. Look on tables and racks for tools, and open the crates and unlocked lockers for spare boards and materials. Small wrecks have two machines and two stores, large wrecks have five of each, and the central armory has fourteen of each. Supplies inside containers are finite.
 
-Nearby drydocks have gold for grappling guns and grenades, and plasteel for thrusters. Clinics have medicine and silver. About three in four wrecks have space carp. Farther out, look for signal boxes with tools and checkpoints with helmets. Each wreck has a 25% chance of rare gear or a 3% chance of a jackpot. Half carry a full gas canister. Check the label before opening the valve!
+Drydocks have gold for grappling guns and grenades, and plasteel for thrusters. Clinics have medicine and silver. About three in four wrecks have space carp. Look for signal boxes with tools and checkpoints with helmets. Each wreck has a 25% chance of rare gear or a 3% chance of a jackpot. Half carry a full gas canister. Check the label before opening the valve!
 
 Every five minutes, [bold]each depleted pile gains one unit[/bold] up to its starting amount. This applies to gold, silver, plasteel, plasma, uranium, diamond and durathread. Keep the original tiles intact and use a powered console and thrusters to fly the wreck home for a steady supply. Other loot runs out.
 </Document>

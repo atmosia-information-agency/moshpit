@@ -29,3 +29,9 @@
     evaporate: [Blood, CopperBlood, InsectBlood, AmmoniaBlood, SulfurBlood, ZombieBlood, Slime, Sap]
     # Gingerbread blood shares its reagents with ordinary food spills.
     evaporateWithDna: [Sugar, Butter]
+
+- type: entity
+  parent: BaseGameRule
+  id: MoshpitDisableFov
+  components:
+  - type: DisableFovRule

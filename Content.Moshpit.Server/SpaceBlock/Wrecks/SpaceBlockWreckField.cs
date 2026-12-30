@@ -8,49 +8,13 @@ using Robust.Shared.Timing;
 
 namespace Content.Moshpit.Server.SpaceBlock;
 
-[DataDefinition]
-public sealed partial class WreckStarters
-{
-    [DataField(required: true)] public WreckKind[] Flanks = [];
-    [DataField(required: true)] public float FlankJitter;
-    [DataField(required: true)] public WreckKind[] Outer = [];
-    [DataField(required: true)] public float MinOut;
-    [DataField(required: true)] public float MaxOut;
-    [DataField(required: true)] public float MinAcross;
-    [DataField(required: true)] public float MaxAcross;
-    [DataField(required: true)] public WreckKind Midpoint;
-
-    // Reserve room for all four starter sites even after crews tow them away.
-    public float Reach(float flankDistance) => MathF.Ceiling(MathF.Max(
-        new Vector2(flankDistance, FlankJitter).Length(), new Vector2(MaxOut, MaxAcross).Length()));
-
-    public float OutwardLimit(SpaceBlockWreckField field, float flankDistance)
-    {
-        // Separate each pair across the bridge axis, and the two pairs along it.
-        var radius = field.CompactWidth / MathF.Sqrt(2);
-        if (Flanks.Length != 2 || Outer.Length != 2 || !(FlankJitter >= 0 && flankDistance > radius &&
-            MinAcross > radius && MaxAcross >= MinAcross && MinOut > FlankJitter + 2 * radius && float.IsFinite(MaxOut)))
-            throw new InvalidOperationException("SpaceBlock needs two non-overlapping pairs of starter wrecks.");
-
-        // On the shortest duel rolls, leave room for the outer corner of each starter hull.
-        var limit = field.ArenaRadius - radius;
-        var hub = field.ArenaRadius / 2;
-        var maxOut = MathF.Min(MaxOut, MathF.Sqrt(limit * limit - MaxAcross * MaxAcross) - hub);
-        if (!(maxOut >= MinOut && hub - FlankJitter > radius + field.FlagshipWidth / MathF.Sqrt(2) &&
-            new Vector2(hub + FlankJitter, flankDistance).Length() <= limit))
-            throw new InvalidOperationException("SpaceBlock starter wrecks must clear the flagship and arena edge.");
-        return maxOut;
-    }
-}
-
-/// <summary>Owned by the round rule. An explored sector stays spent even if its ship leaves or is destroyed.</summary>
+/// <summary>Owned by the round rule. An explored site stays spent even if its ship leaves or is destroyed.</summary>
 [DataDefinition]
 public sealed partial class SpaceBlockWreckField
 {
     [DataField(required: true)] public Dictionary<WreckSize, WreckHull> Sizes = new();
     [DataField(required: true)] public WreckKind[] Kinds = [];
     [DataField(required: true)] public int SectorSize;
-    [DataField(required: true)] public int SectorMargin;
     [DataField(required: true)] public int GridClearance;
     [DataField(required: true)] public float LoadRadius;
     [DataField(required: true)] public float UnloadRadius;
@@ -64,11 +28,8 @@ public sealed partial class SpaceBlockWreckField
     public int LargeWidth;
     public int FlagshipWidth;
     public int Seed;
-    public Vector2 RedStart;
-    public Vector2 BlueStart;
     public Vector2 Armory;
     public float ArenaRadius;
-    public float StartRadius;
     public TimeSpan NextSurvey;
     public readonly Dictionary<Vector2i, UnvisitedWreck> Loaded = new();
     public readonly HashSet<Vector2i> Visited = new();
@@ -76,7 +37,7 @@ public sealed partial class SpaceBlockWreckField
     public readonly HashSet<Vector2i> Considered = new();
     public readonly PriorityQueue<WreckSite, float> Pending = new();
 
-    public readonly record struct WreckSite(Vector2i Sector, Vector2 Position, WreckKind Kind, int Seed, bool Guarded,
+    public readonly record struct WreckSite(Vector2i Slot, Vector2 Position, WreckKind Kind, int Seed, bool Guarded,
         WreckSize Size, int Width, float Approach);
 
     public readonly record struct UnvisitedWreck(EntityUid Grid, WreckSite Site, Vector2 Origin, Angle Rotation,
@@ -86,9 +47,10 @@ public sealed partial class SpaceBlockWreckField
 
     public void Validate()
     {
-        if (CompactWidth <= 0 || CompactWidth > LargeWidth || SectorMargin < 1 ||
-            LargeWidth + 2L * SectorMargin > SectorSize || GridClearance < 0 || GridClearance >= 2L * SectorMargin)
-            throw new InvalidOperationException("SpaceBlock wrecks need room for hulls and clearance between sectors.");
+        var clearance = (long) GridClearance;
+        if (CompactWidth <= 0 || CompactWidth > LargeWidth || clearance < 0 ||
+            2 * (CompactWidth + clearance) >= SectorSize || LargeWidth + clearance >= SectorSize)
+            throw new InvalidOperationException("SpaceBlock sectors need room for one large or four compact hulls with clearance.");
         if (!(ApproachDistance >= 0 && ApproachRadius(LargeWidth) < LoadRadius &&
             LoadRadius < UnloadRadius && float.IsFinite(UnloadRadius)))
             throw new InvalidOperationException("SpaceBlock wrecks need increasing approach, load and unload radii.");
@@ -100,25 +62,50 @@ public sealed partial class SpaceBlockWreckField
     // Measure from the outer row of tile centers, but never leave a deck corner outside the circle.
     private float ApproachRadius(int width) => MathF.Max(ApproachDistance + width / 2, width / MathF.Sqrt(2));
 
-    // Matching starter wrecks share the same roll even though their layouts differ.
-    public bool StarterGuarded(WreckKind kind, WreckSize size) =>
-        new Random(HashCode.Combine(Seed, kind)).NextSingle() < Sizes[size].GuardChance;
-
-    public WreckSite SiteFor(Vector2i sector)
+    // Decide the entire sector before considering viewers or live grids. Towing a large hull
+    // away must never reveal four new wrecks, and visiting one compact leaves its neighbours intact.
+    public IEnumerable<WreckSite> SitesFor(Vector2i sector)
     {
-        // A sector's size and clearance never depend on which neighbour loads first. Bias the
-        // central battle area toward larger targets and keep occasional large finds farther out.
         var random = new Random(HashCode.Combine(Seed, sector.X, sector.Y));
         var origin = (Vector2) sector * SectorSize;
         var distance = Vector2.Distance(origin + new Vector2(SectorSize / 2f), Armory);
         var proximity = Math.Clamp(1 - distance / FalloffDistance, 0, 1);
         var chance = OuterLargeChance + (CenterLargeChance - OuterLargeChance) * proximity;
-        var size = random.NextSingle() < chance ? WreckSize.Large : WreckSize.Compact;
-        var width = size == WreckSize.Large ? LargeWidth : CompactWidth;
-        var inset = width / 2 + SectorMargin;
-        var position = origin + new Vector2(random.Next(inset, SectorSize - inset), random.Next(inset, SectorSize - inset));
-        return new WreckSite(sector, position, Kinds[random.Next(Kinds.Length)], random.Next(),
-            random.NextSingle() < Sizes[size].GuardChance, size, width, ApproachRadius(width));
+        // For a large-sector probability p, p / (p + 4(1-p)) of the wrecks are large.
+        // Solve for p to preserve the configured chance when all slots fit.
+        var first = sector * 2;
+        if (random.NextSingle() < 4 * chance / (1 + 3 * chance) &&
+            Fit(first, origin, SectorSize, WreckSize.Large, LargeWidth) is { } large)
+        {
+            yield return large;
+            yield break;
+        }
+
+        // Near the flagship or the arena rim a compact hull may still fit.
+        var half = SectorSize / 2f;
+        for (var x = 0; x < 2; x++)
+        for (var y = 0; y < 2; y++)
+        {
+            var offset = new Vector2i(x, y);
+            if (Fit(first + offset, origin + (Vector2) offset * half, half, WreckSize.Compact, CompactWidth) is { } small)
+                yield return small;
+        }
+
+        WreckSite? Fit(Vector2i slot, Vector2 start, float side, WreckSize size, int width)
+        {
+            var inset = (width + GridClearance) / 2f;
+            var position = start + new Vector2(inset) +
+                new Vector2(random.NextSingle(), random.NextSingle()) * (side - 2 * inset);
+            var delta = Vector2.Abs(position - Armory);
+            // Quarter turns can put the widest side on either axis.
+            var corner = delta + new Vector2(width / 2f);
+            if (corner.LengthSquared() > ArenaRadius * ArenaRadius ||
+                Math.Max(delta.X, delta.Y) < (FlagshipWidth + width) / 2f + GridClearance)
+                return null;
+
+            return new WreckSite(slot, position, Kinds[random.Next(Kinds.Length)], random.Next(),
+                random.NextSingle() < Sizes[size].GuardChance, size, width, ApproachRadius(width));
+        }
     }
 
     public void Survey()
@@ -134,21 +121,16 @@ public sealed partial class SpaceBlockWreckField
             for (var j = y - reach; j <= y + reach; j++)
             {
                 var sector = new Vector2i(i, j);
-                if (Visited.Contains(sector) || Loaded.ContainsKey(sector) || !Considered.Add(sector))
+                if (!Considered.Add(sector))
                     continue;
-                var site = SiteFor(sector);
-                var distance = NearestSquared(site.Position);
-                var delta = Vector2.Abs(site.Position - Armory);
-                var clearance = (FlagshipWidth + site.Width) / 2 + 2 * SectorMargin;
-                // Hulls rotate in quarter turns. Their farthest possible corner must be playable.
-                var corner = delta + new Vector2(site.Width / 2f);
-                if (corner.LengthSquared() > ArenaRadius * ArenaRadius ||
-                    distance > LoadRadius * LoadRadius || distance <= site.Approach * site.Approach ||
-                    Vector2.DistanceSquared(site.Position, RedStart) < StartRadius * StartRadius ||
-                    Vector2.DistanceSquared(site.Position, BlueStart) < StartRadius * StartRadius ||
-                    Math.Max(delta.X, delta.Y) < clearance)
-                    continue;
-                Pending.Enqueue(site, distance);
+                foreach (var site in SitesFor(sector))
+                {
+                    if (Visited.Contains(site.Slot) || Loaded.ContainsKey(site.Slot))
+                        continue;
+                    var distance = NearestSquared(site.Position);
+                    if (distance <= LoadRadius * LoadRadius && distance > site.Approach * site.Approach)
+                        Pending.Enqueue(site, distance);
+                }
             }
         }
     }
