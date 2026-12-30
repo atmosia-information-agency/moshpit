@@ -1,6 +1,7 @@
 # Moshpit maintenance notes
 
 See the [README](README.md) for the project overview, game modes and local setup.
+The [coding guidelines](docs/coding-guidelines.md) cover implementation, testing and collaboration.
 
 ## Repository documentation
 
@@ -13,6 +14,10 @@ defaults in one place. Local commands pass it directly with loopback overrides. 
 access control local. When merging WizDen, check for changes to setup requirements, attribution and licensing.
 Keep the upstream credits and license notices current.
 
+`README.md` links the coding guidelines from Development and `AGENTS.md` directs agents to the same file.
+Keep project rules and the maintainer's workflow there so developers and subagents can work from a fresh
+checkout without access to another session's memory.
+
 The SpaceBlock objective in `README.md` follows the first hub loss countdown in the `MoshpitSpaceBlockRule`
 prototype. Keep it synchronized with `lastStand` when tuning the time defenders have to counterattack.
 
@@ -20,6 +25,14 @@ Keep mode-specific design, playtest values and verification steps in [docs/gamem
 Link each mode from the [game mode index](README.md#game-modes) and update its status as it becomes playable.
 
 ## Working with upstream
+
+[Make upstream changes visible](docs/coding-guidelines.md#make-upstream-changes-visible). Edit an existing
+prototype in place when changing it. Avoid partial prototypes and other overrides that can silently lose
+their target. A conflict gives us a chance to reconsider the integration when upstream changes it.
+
+Drive-by fixes are permitted for clear upstream correctness bugs encountered along the way. Check the
+contract or reproduce the failure, verify the fix and document it here or nearer the change. Preserve
+surprising behavior when the evidence leaves room for an intentional design choice.
 
 **Every downstream commit that changes an upstream file must add or update `MOSHPIT.md` in that file's directory
 or an ancestor directory.** Apply this to each affected path, including changes to prototypes and build files.
@@ -84,10 +97,54 @@ See the [packaging](Content.Packaging/MOSHPIT.md), [unit test](Content.Tests/MOS
 [integration test](Content.IntegrationTests/MOSHPIT.md) notes for hosts that list assemblies explicitly.
 
 Use existing events, component composition, and prototype inheritance where they fit. When a system lacks an
-extension point, prefer a small general-purpose hook with the behavior implemented downstream. A partial class
-can help when compiled into the same assembly. If adapting a subsystem would be harder to maintain than owning
+extension point, prefer a small general-purpose hook with the behavior implemented downstream. A C# `partial`
+class can help when compiled into the same assembly. If adapting a subsystem would be harder to maintain than owning
 a simpler replacement, give the mode its own system or prototype. Review upstream examples for correctness,
 performance, and lifecycle assumptions before reusing them.
+
+Keep behavior on the entity that supplies it. Choose [component boundaries](docs/coding-guidelines.md#let-content-choose-behavior)
+that minimize implementation and maintenance complexity. Configure values, prototype IDs and resources
+through the owning component's YAML or a typed prototype it references. Systems handle events, read the supplied
+data and perform the operation. Use CVars for operator or user settings. Keep implementation details such
+as numerical tolerances, work budgets and service state in code. Document any resource or gameplay value
+that genuinely needs to be fixed in a system, including the performance or ownership constraint.
+[Tests exercise behavior](docs/coding-guidelines.md#test-behavior-independently-of-content-choices) with
+controlled inputs. A valid change to a designer's choice of value, item or resource must leave them green.
+
+## Composing a preset
+
+The [SpaceBlock preset](Resources/Prototypes/_Moshpit/SpaceBlock/preset.yml) starts four game rules.
+Only `MoshpitSpaceBlockRule` requires two bases. Other presets can list any of the three
+[modifiers](Resources/Prototypes/_Moshpit/game_rules.yml) independently. Keep their settings on their own
+rule entities so ending one leaves the other rules alone.
+
+| Feature | How to opt in | Scope |
+| --- | --- | --- |
+| Reduced launcher damage | Add `MoshpitLowDamageGrenades` | `CartridgeProjectilesRule` substitutes the projectile once when a matching cartridge initializes. Ending the rule affects future cartridges. |
+| Directional scanners | Add `MoshpitScannerRecipes` or issue a `DirectionalScanner` item | `ExtraLatheRecipesRule` adds packs at recipe lookup on machines with the required static pack. The item controls range, cooldown, hit pitch and arc persistence. |
+| Deck cleanup | Add `MoshpitDeckCleanup` and mark each eligible grid `CleanupDeck` | Only loose items and spills on marked grids participate. |
+| Fixed machinery | Add `FixedStarterMachine` to a self-powered machine | Removes construction, anchoring, panel and extension cable interactions at map init. Power and damage settings stay on the prototype. |
+| Unlocked recipes | Add `UnlockedLathe` to a standard lathe | Requests unavailable recipes before `LatheSystem` handles `LatheGetRecipesEvent` and optionally supplies extra packs. Material costs still apply. |
+| Open-deck survival | Add any of `VacuumSurvival`, `ColdSurvival`, `NoHunger`, `SpawnSprintSpeed` and `EyeProtection` to a fresh body | The first four make one-time changes on map init. `SpawnSprintSpeed.speed` leaves walking speed alone. |
+| Guard AI | Use `WreckGuard` and its [HTN task](Resources/Prototypes/_Moshpit/wreck_guard.yml) | The guard sets its sight, leash, pursuit, melee and detour settings. Hostility follows NPC factions. A potential target can veto `WreckGuardTargetAttemptEvent`. |
+
+Within `Content.Moshpit.Server/SpaceBlock`, `Match` owns the roster and victory, `Arena` places bases
+and sets the boundary, `Bases` holds equipment attached to those grids, `Players` handles lives and
+observers, and `Wrecks` handles exploration. Keep both hub losses, respawns and the survivor count in
+one ordered update. A second loss on the deadline tick can change the result. Music needs that deadline
+and both rosters. Wrecks and the boundary need the original geometry and current player bodies. These
+systems run on components of the match rule. Team paint, access, radio, shop permissions and spectator
+cameras still depend on team or life state. The underlying item tint, camera, edge guard, grid gravity
+and structure generation systems are already available to other modes.
+
+`SpaceBlockRuleSystem` adds the preset's `playerComponents` on every life without replacing an existing
+component. It raises `SpaceBlockSpawnEvent` on the team member before transferring the mind. The equipment
+system reads starting gear and the optional implant from the same side's settings that supply the
+sentry faction, access and map replacements. The rule also supplies the `spectatorCamera` template and
+optional `guide` entry. Keep disconnected players' saved outfits usable without a session.
+
+Generated event subscriptions depend on the `Robust.Shared.Analyzers` global import and a private
+`JetBrains.Annotations` reference in the downstream projects. The generated source uses both namespaces.
 
 ## Round results
 
@@ -98,7 +155,7 @@ on each player attachment, so respawning or changing cameras leaves a manually o
 
 ## Spectator cameras
 
-`SpectatorCameraSystem.Watch` takes a mind and a server-selected position. Use a grid for a fixed
+`SpectatorCameraSystem.Watch` takes a camera prototype, a mind and a server-selected position. Use a grid for a fixed
 viewpoint or a body for a moving one. Calling it again moves the same camera. Transfer the mind to
 another entity to end spectating. `MindRemovedMessage` cleans up the camera. The hidden camera in
 `Resources/Prototypes/_Moshpit/spectator.yml` has an eye and a mind container. It blocks ghost attempts
@@ -113,7 +170,7 @@ This avoids a second registry of views that could go stale on disconnect or mind
 SpaceBlock treats `/ghost` like `/suicide` for players controlling their own body. Keep `PreventGhosting`
 off the mind so Succumb and Say Last Words can pass their eligibility check and issue `/ghost`.
 `Content.Server/Ghost/GhostSystem.cs` forwards `viaCommand` and `forced` to `GhostAttemptHandleEvent`
-so `SpaceBlockRuleSystem.OnGhostAttempt` can route player commands to `SuicideSystem`, block automatic
+so `SpaceBlockSpectatorSystem.OnGhostAttempt` can route player commands to `SuicideSystem`, block automatic
 attempts and leave forced admin commands alone. `OnGiveUp` handles `SuicideGhostEvent` before damage
 so the normal death rules decide between a respawn camera and a free ghost. The console help in
 `Resources/Locale/en-US/chat/commands/ghost-command.ftl` warns about this mode's lethal outcome
@@ -124,11 +181,14 @@ if everyone is down. Grid or map coordinates let the spectator fly freely and ch
 Refresh their match snapshot on attachment and hub changes. `SpaceBlockStatusSystem` publishes the same
 owner-only match information to bodies, locked cameras and ghosts.
 
-The admin `respawn` command wipes the player's mind. `SpaceBlockRuleSystem.OnJoinedLobby` removes the
-roster entry, cancelling any team respawn and updating the balance bonus. With the lobby disabled,
-`OnLateJoin` handles the wiped mind directly. Joining again uses normal team balancing. Ordinary
-reconnects keep the mind and team. `SpaceBlockTest.Observers.cs` exercises the console commands and
-checks that the gameplay viewport uses the new body's eye.
+The admin `respawn` command raises `PlayerRespawnResetEvent` after wiping the mind and before deciding
+where to send the player. Drop roster membership and any pending team respawn there. After a hub loss,
+a server without a lobby can send a player directly to observation. Ordinary reconnects keep the mind and
+team. Admin erase also removes membership, including for disconnected players. Ending a rule during play
+releases locked cameras, clears spectator restrictions, disables sentries and removes the match HUD. Existing
+bodies keep `SpaceBlockPlayer` so `GetAccessTagsEvent` still supplies the team tag to ordinary access readers.
+The match's ghost and suicide handling ends with the rule. Late joining still respects the operator setting.
+Restart already handles mind and entity cleanup. See the [ticker notes](Content.Server/GameTicking/MOSHPIT.md).
 
 ## SpaceBlock team preferences
 
@@ -152,7 +212,9 @@ The match roster keeps the assigned team through respawns and reconnects.
 
 ## SpaceBlock loadouts and team paint
 
-`spaceblock_loadouts.yml` shares the wardrobe catalogue across roles. Each saves its own shade and
+The single `spaceBlockLoadout` prototype in `SpaceBlock/loadouts.yml` maps team roles, legacy profiles,
+priority choices and paired shades by their saved IDs. The lobby needs this catalogue before a rule exists.
+The client and server invalidate their cached reference on prototype reload. Each role saves its own shade and
 single-slot choices. `SpaceBlockLoadoutSystem` validates choices against their groups, fills required
 defaults and dresses the preview and each spawned body. Cosmetic coats use plain clothing without
 armor, storage or supplies. Starting gear supplies the pinpointer and advanced scanner. The wardrobe
@@ -160,9 +222,10 @@ marker excludes free items from appraisal so filling more slots cannot win a sud
 
 The SpaceBlock autolathe pack offers a zero-material team paint sprayer only while the rule is active.
 `SpaceBlockPaintSystem` intercepts a reachable interaction before the target can accept the sprayer
-as cargo. The server checks the active hand and derives the color from the current holder's team.
-The sprayer stores a shade or removal mode. `ItemTintComponent` stores removable paint separately
-from an issued color. The client restores the original layer color on removal, copies shared hand
+as cargo. The sprayer's `whitelist` and `blacklist` in `SpaceBlock/paint.yml` select eligible targets,
+including crates and lathes, while excluding bodies even if they can be picked up. The server checks the active hand and derives the color from the current holder's team.
+The sprayer supplies the starting shade, shader, mist and cooldown. `ItemTintComponent` stores removable
+paint and its shader separately from an issued color and shader. The client restores the original layer color on removal, copies shared hand
 layers before tinting and leaves other layers such as trim and lights intact. `paint.swsl` uses a
 weighted average of the sprite's linear RGB channels, lifts dark values and blends the tint with
 18% of the original color. This keeps materials recognizable under paint. Each team retains a
@@ -174,10 +237,14 @@ wire-accessible deck. The two muted shuttle tile recolors in `Textures/_Moshpit/
 changes local to SpaceBlock. Each hub has a matching permanent tint and a softer light so nearby
 equipment keeps its own colors.
 
+Removing `ItemTintComponent` from a live item restores its original sprite layer color and removes only
+the shader applied by the tint. Refresh held and worn layers while the component is stopping.
+
 ## SpaceBlock visibility
 
-`SpaceBlockRuleSystem.SpawnMember` links the first pocket's pinpointer to the opposing hub and turns it
-on. A moving platform carries the signal with it. Once the hub is gone, replacement devices start without
+`SpaceBlockEquipmentSystem` configures pocket devices marked `HubPinpointer` in `SpaceBlock/gear.yml`.
+`targetHome` selects the friendly hub and `activate` turns the device on. The issued device tracks the opponent.
+A moving platform carries the signal with it. Once the hub is gone, replacement devices start without
 a target. `Content.Server/Pinpointer/PinpointerSystem.cs` routes a missing or deleted target through the
 normal distance-change check so the visualizer receives `Unknown` and clears the old arrow. Check both
 the distance state and the client appearance when merging upstream changes.
@@ -197,9 +264,11 @@ on range-limited maps so a single tile registers. Explicit IFF hiding still appl
 
 `RadarConsoleBoundUserInterface` passes the scanner entity through `RadarConsoleWindow` to
 `ShuttleNavControl`. A handheld scanner and a powered console can share a grid-relative origin.
-`GetRadarRange` uses the device to pick the map's optional `handheldRange` (60 m here) for cell-powered
-scanners and lift the cap on anchored, powered radar computers. Ghost and admin ghost viewers also use
-the stock range. Shuttle navigation, docking and pings retain the map's 35 m limit for players. Filter
+`ShuttleSystem.GetRadarRange` raises `GetRadarRangeEvent` on the viewer and then the device. This keeps
+power sources and ghost policy out of shuttle display code. `Content.Moshpit.Client/Scanning/RadarRangeSystem.cs`
+lets ghosts use stock range. It applies the map's optional `handheldRange` (60 m here) to cell-powered
+scanners. Setting `unlimitedPoweredConsoles` on the map exempts anchored,
+powered radar computers. Shuttle navigation, docking and pings retain the map's 35 m limit for players. Filter
 before drawing IFF edge labels and remove lost contacts as grids move. This limits the displays only.
 The engine still replicates grid terrain to clients.
 
@@ -217,26 +286,59 @@ Avoid requiring repeated clicks for routine actions across Moshpit modes. For co
 hold a control or select a quantity. Keep a single click precise and stop on release or item changes.
 For layered construction, one drag applies at most one layer to each tile it crosses.
 
+`HeldUseSystem` sends `HeldUseStartEvent` and `HeldUseRepeatEvent` to the active item. A handler
+requests another pulse by setting the delay. The normal interaction owns the first click. The input
+system owns release, hand swaps and prediction checks. `FloorDragInputSystem` remembers every attempted
+grid cell until the next press. An interaction can spend material even when the turf stays unchanged.
+The server still checks the original base tile for delayed samples. `DirectionalScanSystem` requests scans.
+Paused scanners and sprayers reject use so resuming cannot add the pause to a newly started cooldown.
+The edge guard popup timer also follows the entity's pause. Edge guard toggles and restoration use the same
+setter. The server verifies the active hand, interaction and cooldown.
+`SpaceBlockSpectatorSystem` vetoes `RepeatScanAttemptEvent` for watchers, so scanning needs no roster.
+
 ## SpaceBlock layout
 
-`Resources/Prototypes/_Moshpit/spaceblock.yml` sets hub separation to 80% of the original ranges
-for all three player counts. `SpaceBlockRuleSystem.RollHubPlacement` keeps the original random bearing
-in 15% of rounds. In the other 85%, pick one of four cardinal directions and mirror whole-tile offsets
-around the armory's center tile. Each hub sits at most two tiles off the bridge line so crews can build
-straight across both gaps. Account for that lateral offset when bounding the hub-to-hub distance.
+`Resources/Prototypes/_Moshpit/SpaceBlock/preset.yml` selects the first `layouts` entry whose inclusive
+`maxPlayers` covers all connected players at setup, including people still in the lobby. The last entry
+has no limit. Each entry supplies separation, wreck distance, hub health and a list of items with offsets
+from each hub.
 
-Keep the four local wreck positions per team and the shared armory. The armory is a guaranteed
+Edit the fixed platforms in `Resources/Maps/_Moshpit/spaceblock.yml`. Place ordinary walls and sentries
+directly. For a team-specific fixture, place a prototype with `SpaceBlockTeamMarker` and add a `markers`
+entry for it to each side of the preset. For a colored floor, paint the same accent tile on both grids
+and supply the replacement under `tiles`. Before collecting spawns, `SpaceBlockArenaSystem` applies the
+hub team's mappings once in grid coordinates. It preserves marker orientation and leaves ordinary mapped
+entities and their links intact. A marker without a replacement fails setup with the marker and hub names.
+
+`SpaceBlockSentrySystem` assigns every mapped sentry on a hub grid to that hub and its faction. The
+ordinary NPC aims and fires. Keep the shot-time checks for intervening allies, the mount and hub power.
+`Content.Server/NPC/NPCBlackboard.cs` exposes the range keys used by its defaults so acquisition and the
+beam check use the same configured range and a key rename reaches both callers.
+
+`placement` controls the center spread, alignment chance and maximum lateral offset.
+`SpaceBlockArenaSystem.RollHubPlacement` keeps the original random bearing in 15% of rounds. In the other 85%, pick one of four cardinal directions and mirror whole-tile offsets
+around the armory's center tile. Each hub sits at most two tiles off the bridge line so crews can build
+straight across both gaps. Sample only lateral offsets with a whole-tile solution for the full distance.
+Reject an impossible aligned range before choosing between random and aligned placement.
+
+`SpaceBlockWrecks.starters` defines two pairs of local wrecks per team and the shared armory.
+`field` sets the sector geometry, load and unload radii, hull distribution and encounters by size.
+`loot` supplies the bonus rolls and workshop pools. Each wreck profile contributes themed stock.
+The boundary has its own check interval, warning distance and return settings. The armory is a guaranteed
 flagship at the midpoint. `SpaceBlockWreckField` rolls one candidate per
 33 m sector and favours larger wrecks near that midpoint. The rule reads hull sizes from the
 [structure layouts](docs/structures.md) and reserves a three-tile margin per side even after rotation.
 Keep the one-grid-per-tick limit and allow the field to finish loading in travel tests.
 
-The wreck field stores the original midpoint and hub separation as the arena center and radius.
-`SpaceBlockWreckField.Survey` rejects sites with outlying corners. `PlaceFlanks` leaves room for the
-outer wrecks in short duels. `SpaceBlockRuleSystem.Boundary` checks physical grid centers and the
-roster ten times a second. Correct overshoot and redirect outward motion so holding thrust cannot
+`SpaceBlockArenaSystem` raises `SpaceBlockArenaReadyEvent` on the rule after positioning both bases.
+The wreck field and boundary independently take the original midpoint and hub separation as center and radius.
+`SpaceBlockWreckField.Survey` rejects sites with outlying corners. The approach circle covers the whole
+deck even at zero extra range. `PlanFlanks` retries occupied positions up to 20 times within the configured
+bounds and fails before creating starter grids if no site fits. The midpoint must be clear too.
+`SpaceBlockBoundarySystem` checks physical grid centers and the roster ten times a second.
+Correct overshoot and redirect outward motion so holding thrust cannot
 escape. Only the warning flag goes to the attached player. Test long-distance sector unloading with
-an enlarged radius while keeping normal rounds bounded.
+both radii enlarged. Geometry tests that only move ships can enlarge just the boundary.
 
 ## SpaceBlock hub and shop
 
@@ -245,16 +347,37 @@ deadline and its home hub through the owner-only `SpaceBlockStatusComponent`. Th
 a full 30 seconds without resetting on respawns or reconnects. `SpaceBlockHudSystem` reveals the hidden
 `shopSign` layer on that client, then fades it over two seconds. Its 22 px offset and 0.15 s pulse
 match the overhead KILL marker. Keep the RTG first for `ItemTint`.
-The shop displays points to distinguish the shared balance from physical steel sheets. The existing
-`Steel` field still holds that balance. `SpaceBlockHubSystem.OnDeposit` checks the same team, reach and
-match restrictions as purchases and spends only whole refined diamonds that fit at 30 points each.
+
+`SpaceBlockHub` owns `points`, `capacity` and the product list. Optional `HubIncome` grants one point per
+interval. `rosterGapCompensation` and `maxRosterBonus` adjust the smaller team's income and respawn rate
+while preserving progress toward the next grant and pending respawns. Use `SpaceBlockHubSystem.SetPoints`
+and `SetRate` to update open shop windows. `SetRate` rescales the remaining grant time and pausing the
+hub pauses its timer. Initialize and rescale grants against the hub's paused clock so lobby preload time
+is counted only once. Adding or removing income also updates open shops, including at capacity.
+Validate each product on map initialization and again before charging. A positive cost must fit the hub
+capacity and any stack count must fit the item.
+
+`Resources/Prototypes/Entities/Objects/Materials/materials.yml` adds `HubPointValue` to `MaterialDiamond`
+so its stack variants inherit the same 30 points per unit. To accept another item, give it this component
+and set `points`. `SpaceBlockHubSystem.OnDeposit` handles `InteractUsingEvent` on the hub and checks the
+active item, team, reach and match. It consumes only whole units that fit, counts a non-stackable item
+once and rejects unlimited stacks. The optional `depositExample` only supplies a shop hint. Its value
+comes from the advertised item.
 `Telecrystal1` and `BaseUplinkRadio` use the stock currency and empty store.
 
-`SpaceBlockRuleSystem.Cleanup` checks direct children of the two home grids every five seconds.
-A spent cartridge owns its expiry, reset on parent change. Removing only blood from solutions keeps
-mixed spills intact. Check `IsBlood` when adding species with a new blood reagent.
+`DeckCleanupRuleSystem` raises `DeckCleanupEvent` on direct children of the two marked grids every five
+seconds. A deck keeps its first cleanup owner until that rule ends so a second rule cannot reset deadlines
+or evaporate a spill twice. A spent cartridge owns its expiry, reset on parent or rule change. The puddle handler removes
+only configured reagents at the rule's `evaporationPerSecond` rate. Use `evaporateWithDna` for blood
+ingredients that also occur in ordinary spills.
 
 ## SpaceBlock wreck materials
+
+Wreck `min` and `max` and shop `count` override stack size. Omission preserves the spawned prototype's
+quantity. Explicit one means one unit, including on a full-stack prototype. Reject overrides on non-stacks,
+unlimited resources and quantities above capacity. Roll loot bundles and guard presence before sizing a wreck.
+Only guarded sites reserve guard positions. Singletons and items with hard fixtures that block crew use
+wall alcoves. Keep loose bundle members together when they fit and distribute overflow across rooms.
 
 `SpaceBlockWreckSystem.PlaceWreck` records the local tile, stack type and starting count of each
 `renewableMaterials` drop on the wreck's `SpaceBlockWreckResourcesComponent`. Keep renewable stacks
@@ -275,8 +398,12 @@ Team-built airlocks need the same power and access rules as the four starter doo
 RCDs spawn objects directly, so `Content.Shared/RCD/Systems/RCDSystem.cs` raises `RCDObjectBuiltEvent`
 from `Content.Shared/RCD/RCDEvents.cs` on the new object with the operator as its user.
 
-`SpaceBlockAirlockSystem` sets the APC load to zero, disables the grid power requirement and programs
-the installed reader once on completion. `Content.Shared/Access/Systems/AccessReaderSystem.cs` provides
+`ProgramBuiltAirlocks` on the builder identifies `finishingNodes` by graph. `SpaceBlockAirlockSystem`
+programs the installed reader once with the builder's assigned access on completion or RCD construction.
+With `selfPowered` it sets the APC load to zero and disables the grid power requirement independently
+of the reader or team assignment. The starting machines use `ApcPowerReceiver.needsPower: false` and
+`FixedStarterMachine` removes the extension cable receiver to prevent inherited load from drawing grid power.
+`Content.Shared/Access/Systems/AccessReaderSystem.cs` provides
 `SetInitialAccesses` to replace previous permissions and record the finishing player's team as the original
 access shown on examination. Otherwise a salvaged board could still show the enemy team. Later changes
 still use ordinary access checks, wiring and dismantling. Keep the final assembly steps in the Airlock and
@@ -289,10 +416,10 @@ Rebuilding the door assigns team access through the normal construction events.
 
 ## SpaceBlock team radio
 
-`SpawnMember` installs a permanent team implant on each life. `spaceblock_radio.yml` gives the wearer
+`SpaceBlockEquipmentSystem` installs a permanent team implant on each life. `SpaceBlock/radio.yml` gives the wearer
 `TelecomExempt` so team and Common messages work without base power or a telecomms server. Access stays
-with the body and cannot be looted. `SpaceBlockRadioSystem` selects the team for `:h` and prevents a
-second headset from swallowing or duplicating Common. `TeamRadioImplantsWorkWithoutTelecomms` checks
+with the body and cannot be looted. The implant supplies `PrimaryRadio.channel` for `:h`.
+`PrimaryRadioSystem` prevents a second headset from swallowing or duplicating Common. `TeamRadioImplantsWorkWithoutTelecomms` checks
 both channels, optional equipment and respawn.
 
 ## SpaceBlock movement in vacuum
@@ -305,7 +432,7 @@ prevent weightless jumps. `PlayerBuiltGridHasGravity` uses metal rods in open sp
 grid and checks the builder's weight on both server and client. `SplitBridgeKeepsGravity` cuts a lattice
 bridge under a player and checks both the fragment and the gap.
 
-`SpaceBlockRuleSystem.SpawnMember` removes `TemperatureSpeedComponent` on each life. Players cool down
+`ArenaSurvivalSystem` removes `TemperatureSpeedComponent` when `ColdSurvival` initializes. Players cool down
 on exposed decks, and setting the cold injury threshold to zero alone still lets cold slow them by 30%.
 Keep temperature simulation, heat damage and equipment modifiers active. Distance traveled in vacuum
 causes no injury. Drifting critical players can be rescued just like those on deck.
@@ -313,9 +440,9 @@ causes no injury. Drifting critical players can be rescued just like those on de
 
 ## Edge guard
 
-Add `EdgeGuardComponent` to a moving body to give it the guard and its toggle action. The component
-owns the enabled state, safe distance and popup cooldown. A zero distance requires continuous support.
-SpaceBlock sets a 12 m landing range in `SpawnMember` and remembers `EdgeGuardToggledEvent`
+Add `EdgeGuardComponent` to a moving body for a guard. Supply `toggleAction` to let the player turn it off.
+The component owns the enabled state, safe distance and popup cooldown. A zero distance requires continuous support.
+SpaceBlock sets `safeDistance` to 12 m, supplies `toggleAction` and remembers `EdgeGuardToggledEvent`
 for the next life. Other modes can set their own range without adding SpaceBlock components.
 
 `EdgeGuardSystem` runs after the mover on both simulation hosts. At an unsupported step it uses the
@@ -328,9 +455,12 @@ popup is on cooldown.
 
 ## NPC laser aim
 
-`Content.Server/NPC/Systems/NPCCombatSystem.Ranged.cs` checks the current battery or basic ammo prototype
-for `HitscanAmmoComponent` before leading a moving target. The SpaceBlock sentry uses the stock energy turret
-AI with instant red beams. Predicting projectile travel aimed those beams past moving players and outside
+`Content.Server/NPC/Systems/NPCCombatSystem.Ranged.cs` raises `GetAmmoPrototypeEvent` on the gun
+before leading a moving target. `SharedGunSystem.Battery.cs` and `SharedGunSystem.BasicEntity.cs` in
+`Content.Shared/Weapons/Ranged/Systems` answer without consuming ammunition. Battery takes precedence.
+This lets a provider describe its next shot without teaching the NPC about its components. Unknown
+providers keep the projectile fallback. A `HitscanAmmoComponent` on the returned prototype skips lead.
+The SpaceBlock sentry uses the stock energy turret AI with instant red beams. Predicting projectile travel aimed those beams past moving players and outside
 the checked line of fire. Travelling projectiles retain the upstream lead calculation.
 
 ## SpaceBlock guidebook
@@ -353,6 +483,10 @@ parent and points `Machine.board` back to the new board. This lets the standard 
 recover the machine's parts. Keep the industrial reagent grinder's own board override when merging.
 
 ## Lathe search
+
+`ExtraLatheRecipesRuleSystem` refreshes material filters and open lathe menus when a recipe rule starts or
+ends. Include paused machines and recompute from all active rules so overlapping packs stay available.
+See the [lathe UI notes](Content.Client/Lathe/UI/MOSHPIT.md) for selections after a category disappears.
 
 `Content.Shared/Research/Prototypes/LatheRecipePrototype.cs` provides an optional localized `searchAlias`.
 `Content.Client/Lathe/UI/LatheMenu.xaml.cs` matches it alongside the recipe name. The SpaceBlock weapons
@@ -422,9 +556,9 @@ The [sound audit](docs/sound-audit.md) records the source and license for the ad
 SpaceBlock's hub, scanner and starter machines use their own prototypes to control local ambience,
 private confirmations and fabrication sounds. Keep each lathe's inherited material filters and recipes.
 
-`Content.Client/Audio/AmbientSoundSystem.cs` raises `GetAmbientVolumeEvent` before starting a local
-loop and when applying slider changes. Only sources that request updates get the event on subsequent
-ambient checks. `Content.Moshpit.Client/Audio/AmbientFadeSystem.cs` uses it for the SpaceBlock hubs.
+`Content.Client/Audio/AmbientSoundSystem.cs` samples the preceding playback interval with
+`AmbientPlaybackSampleEvent` before asking for volume through the pure `GetAmbientVolumeEvent`.
+Sample the previous gain before applying slider changes and treat a gap in playback as silence. `Content.Moshpit.Client/Audio/AmbientFadeSystem.cs` uses it for the SpaceBlock hubs.
 Track listening time on each client's copy of the source. Reduce the fan volume over 20 seconds and
 recover over 30 seconds away or muted. Keep the regular distance falloff and purchase sound independent.
 
@@ -437,8 +571,10 @@ their specific drop sounds.
 
 Keep playback out of `Content.Client/Lathe/UI/LatheBoundUserInterface.cs` and
 `SpaceBlockHubBoundUserInterface`. The client can recreate a window several times while reconciling
-a predicted close. `Content.Moshpit.Server/Audio/MachineUiSoundSystem.cs` listens for confirmed
-hub and lathe opens and sends one `MachineUiOpenedEvent` to the opener. The client calls
+a predicted close. `Resources/Prototypes/Entities/Structures/Machines/lathe.yml` and
+`Resources/Prototypes/Entities/Mobs/Player/mothershipcore.yml` opt their lathe interfaces into the same
+`MachineUiSound` behavior as the SpaceBlock hub. `MachineUiSoundSystem` matches `key` on the confirmed
+open event and sends one `MachineUiOpenedEvent` to the opener. The client calls
 `UserInterfaceManager.ClickSound()` so it follows the same settings as menu buttons. This replaces
 the machine beep. The close button already plays the standard click.
 
@@ -450,11 +586,13 @@ clock on late arrival and stops on the scoreboard. A driver's initial playing fl
 be zero. `Content.Client/Audio/ContentAudioSystem.cs` uses the requested volume in `Params` for fades.
 Measure fades from their start on the game clock. First-time prediction can skip ticks, which made a
 ten-second fade take nearly forty seconds on a slow client. Moving the slider cancels the pending
-fade-in so mute takes effect immediately. `SpaceBlockMusic.Recording` converts measured amplitude
+fade-in so mute takes effect immediately. `SpaceBlockSongPrototype.Volume` converts measured amplitude
 decibels into Robust volume units before the client applies the slider. Recheck that conversion if
 `SharedAudioSystem.VolumeToGain` changes.
 
-`SpaceBlockMusicSystem` owns scheduling on a separate `SpaceBlockMusicComponent` on the rule entity.
+`SpaceBlock/music.yml` supplies each recording's path, level and fade. `SpaceBlockMusicComponent` on
+the rule supplies playlists, finale tracks, timing and distance-based probabilities. `SpaceBlockMusicSystem`
+schedules playback from these settings.
 Read the hub state and deadline after the rule resolves both losses. Synchronize attached listeners on a
 song change and send the current selection on status creation or reattachment, including returning ghosts.
 Sample opposing players only when choosing the next song. Keep distances, identities and the roll on the server. A single shared
@@ -464,14 +602,25 @@ absolute deadline. The second loss supersedes the first song even if it is alrea
 
 ## Automatic construction
 
+`Content.Shared/Construction/SharedConstructionSystem.cs` declares `construction.placement_range` and
+checks it for both `Content.Client/Construction/ConstructionSystem.cs` and the server. The default is 20
+tiles. Nonpositive values disable placement and the upper bound is the occlusion ray limit. The client
+checks visibility separately because the examine API interprets zero as unlimited range. Actual work
+still requires interaction range. The server limits each builder to
+`quickbuild.queue_limit` jobs including the active one (64 by default). `quickbuild.placement_wait_seconds`
+and `quickbuild.choice_timeout_seconds` default to 6 and 60. `BuildChoicePage` owns paging and its icons.
+
 All modes share the G catalogue, Quickbuild and the recent builds wheel. See the [menu notes](Content.Client/Construction/UI/MOSHPIT.md)
 for the controls. `Content.Client/Construction/ConstructionSystem.cs` forwards both key states, sends a request
 for each new placement or craft when Quickbuild is enabled and withdraws pending ghosts when erased. The
 messages in `Content.Shared/Construction/QuickBuildEvents.cs` carry the recipe and placement to the server
 and identify the builder's accepted recipes for local history. Load the wheel from client user data after
 warming the recipe cache in `ConstructionSystem.Initialize` so missing recipes can be skipped on join.
-The legacy `ConstructionSystem.Initial.cs` path still handles manual construction and sends recipe
-acknowledgements to the builder alone. Quickbuild records a structure when the first physical stage
+The [manual construction path](Content.Server/Construction/MOSHPIT.md) shares placement checks with Quickbuild and sends recipe
+acknowledgements to the builder alone. Validate again at completion so another player building on the
+tile during the delay cannot leave overlapping structures. Invalidate recipe metadata and guides when
+either the recipe or its construction graph reloads. See the [recipe cache notes](Content.Client/Construction/MOSHPIT.md).
+Quickbuild records a structure when the first physical stage
 replaces the ghost, so a partially built frame stays in the recent builds wheel after supplies run out.
 Items enter the wheel on completion.
 
@@ -514,9 +663,16 @@ validate the destination before removing an item from its source. Split only the
 stack and merge it back if the frame refuses it.
 `MachineFrameSystem.MissingParts` gives `Conditions/MachineFrameComplete.cs`, insertion and Quickbuild
 one source for remaining quantities and part matching. Examine now shows the remaining number of tagged
-and component parts after a partial fill. `ConstructionSystem.Graph.cs` previews the next edge without
-retargeting a project, including the board removal loop before dismantling a frame. Use the same query
-when committing after a delay. `SharedToolSystem.Welder.cs` accounts for ignition fuel before borrowing
+and component parts after a partial fill. `ConstructionSystem.Graph.cs` raises `GetNextConstructionEdgeEvent`
+on the target during preview. `MachineFrameSystem` supplies the board removal loop that shortest paths skip.
+The graph still rejects a different edge once work has started. Repeat the query when committing after a delay.
+`GetBuildPrerequisiteEvent` asks the target for one tool action or part insertion.
+`AutoBuildPrerequisiteSystem` handles anchor and wire panel conditions and starts their actions on
+`StartBuildPrerequisiteEvent`. The queue retains the tool loan and cancellation handle and rechecks
+the original condition before replanning. `AutoBuildMachineSystem` selects the next missing part and
+handles `InsertBuildPartEvent` on the frame. It rechecks the installed board before merging any stacks.
+`GetBuildPartChoiceEvent` lets each candidate specify a grouping key and request explicit confirmation.
+`SharedToolSystem.Welder.cs` accounts for ignition fuel before borrowing
 a welder. Actual use still goes through the tool system's normal checks.
 `AnchorableSystem.TryToggleAnchor` returns the started action ID so cancellation also stops wrench work.
 `Content.Shared/Wires/SharedWiresSystem.cs` shares the maintenance panel interaction and its cancellable
@@ -547,7 +703,16 @@ replacement on the same timeline and predicts removal on hard contact. Refresh p
 state changes, including reflection. `SharedProjectileSystem` and server sweeps share the shooter immunity
 check on `ProjectileComponent`. Network its deadline so confirmed rounds retain the same grace period.
 
-`Content.Moshpit.Server.csproj` includes `BulletSweepSystem` when the engine provides `SweptCollision<T>`.
+`Content.Shared/Weapons/Ranged/Components/AmmoComponent.cs` replicates the cartridge's resolved projectile.
+`CartridgeProjectilesRuleSystem` resolves each original projectile once per rule change. Higher `priority`
+wins, with lower rule network ID breaking ties. The public `CartridgeProjectilePredictionComponent` shares
+only that mapping, including with late joiners. Counted ammunition becomes a cartridge when drawn, so both
+hosts apply the mapping at that point. A physical cartridge keeps its resolved projectile through later rule
+changes. The arena grenade prototypes use fixed damage values. Upstream balance changes do not rescale them.
+
+`Content.Moshpit.Server.csproj` builds `BulletSweepSystem` against `SweptCollision<T>` by default.
+Pass `-p:MoshpitStockServer=true` explicitly to stock comparison builds and tests. Only that profile
+excludes the adapter and skips its integration test, so losing the Monolith API breaks the normal build.
 It clips fast rounds before the next discrete contact, leaving hit processing in the existing projectile
 system. `RequireProjectileTargetSystem.ShouldPassThrough` keeps untargeted prone bodies and similar blockers
 consistent between sweeps and contacts. Stock builds retain discrete collision. When updating Robust,

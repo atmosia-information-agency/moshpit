@@ -55,14 +55,7 @@ public sealed partial class ServerGameTicker
             true);
         Subs.CVar(Cfg, CCVars.GameDummyTicker, value => DummyTicker = value, true);
         Subs.CVar(Cfg, CCVars.GameLobbyDuration, value => LobbyDuration = TimeSpan.FromSeconds(value), true);
-        Subs.CVar(Cfg,
-            CCVars.GameDisallowLateJoins,
-            value =>
-            {
-                DisallowLateJoin = value;
-                UpdateLateJoinStatus();
-            },
-            true);
+        Subs.CVar(Cfg, CCVars.GameDisallowLateJoins, _ => RefreshLateJoinAllowed(), true);
         Subs.CVar(Cfg,
             CCVars.AdminLogsServerName,
             value =>

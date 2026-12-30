@@ -698,6 +698,7 @@ namespace Content.Client.Construction.UI
             system.FlipConstructionPrototype += SystemFlipConstructionPrototype;
             system.CraftingAvailabilityChanged += SystemCraftingAvailabilityChanged;
             system.ConstructionGuideAvailable += SystemGuideAvailable;
+            system.RecipesReloaded += OnRecipesReloaded;
             if (_uiManager.GetActiveUIWidgetOrNull<GameTopMenuBar>() != null)
             {
                 CraftingAvailable = system.CraftingEnabled;
@@ -717,6 +718,7 @@ namespace Content.Client.Construction.UI
             system.FlipConstructionPrototype -= SystemFlipConstructionPrototype;
             system.CraftingAvailabilityChanged -= SystemCraftingAvailabilityChanged;
             system.ConstructionGuideAvailable -= SystemGuideAvailable;
+            system.RecipesReloaded -= OnRecipesReloaded;
             _constructionSystem = null;
         }
 
@@ -743,6 +745,33 @@ namespace Content.Client.Construction.UI
             UpdateGhostPlacement();
         }
 
+        private void OnRecipesReloaded()
+        {
+            var brush = (_placementManager.Hijack as ConstructionPlacementHijack)?.CurrentPrototype;
+            var selected = brush?.ID ?? _selected?.ID;
+            SetFavorites(_preferencesManager.Preferences?.ConstructionFavorites ?? []);
+            _constructionView.RefreshRecipes();
+            OnRecentBuildsChanged();
+
+            // Repopulating the list may have dropped the old selection. Rebind by ID without
+            // adding a history entry. A flipped brush can already be hidden from the catalogue.
+            _selected = selected != null && _prototypeManager.TryIndex(selected, out ConstructionPrototype? recipe) &&
+                        (!recipe.Hide || brush?.Hide == true && recipe.Type == ConstructionType.Structure) &&
+                        CanUseRecipe(recipe) && _constructionSystem!.TryGetRecipePrototype(selected, out _)
+                ? recipe : null;
+            if (brush != null)
+            {
+                if (_selected == null)
+                    _placementManager.Clear();
+                else
+                    UpdateGhostPlacement();
+            }
+            if (_constructionView.IsOpen)
+                PopulateInfo(_selected);
+            else
+                _constructionView.ClearRecipeInfo();
+        }
+
         private void SystemGuideAvailable(object? sender, string e)
         {
             if (!CraftingAvailable)
@@ -751,7 +780,7 @@ namespace Content.Client.Construction.UI
             if (!_constructionView.IsOpen)
                 return;
 
-            if (_selected == null)
+            if (_selected?.ID != e)
                 return;
 
             PopulateInfo(_selected);

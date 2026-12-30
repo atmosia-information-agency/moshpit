@@ -1,4 +1,3 @@
-using Robust.Shared.Analyzers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Maths;
@@ -11,15 +10,17 @@ namespace Content.Moshpit.Shared.Items;
 public sealed partial class ItemTintComponent : Component
 {
     [DataField] public int Layer;
-    [DataField] public bool Brighten;
-    public bool UsePaintShader => Paint != null || Brighten && Color != null;
+    [DataField, AutoNetworkedField] public string? Shader;
     [DataField, AutoNetworkedField] public Color? Color;
 
     // Paint is a removable coat over an item's original tint, including its issued team shade.
     [AutoNetworkedField] public Color? Paint;
 
-    // Client-only snapshot for restoring a sprite with a pre-colored base layer.
-    public Color? OriginalSpriteColor;
+    [AutoNetworkedField] public string? PaintShader;
+    public string? ActiveShader => Paint != null ? PaintShader : Color != null ? Shader : null;
+
+    // Client-only snapshot. Other visualizers can replace either value while the item is tinted.
+    public (Color OriginalColor, Color AppliedColor, string? AppliedShader)? SpriteTint;
 }
 
 [ByRefEvent]
@@ -36,7 +37,7 @@ public sealed partial class ItemTintSystem : EntitySystem
         Changed(item);
     }
 
-    public bool Paint(EntityUid uid, Color? color)
+    public bool Paint(EntityUid uid, Color? color, string? shader)
     {
         if (!TryComp<ItemTintComponent>(uid, out var tint))
         {
@@ -45,10 +46,13 @@ public sealed partial class ItemTintSystem : EntitySystem
             tint = AddComp<ItemTintComponent>(uid);
         }
 
-        if (tint.Paint == color)
+        if (color == null)
+            shader = null;
+        if (tint.Paint == color && tint.PaintShader == shader)
             return false;
 
         tint.Paint = color;
+        tint.PaintShader = shader;
         Changed((uid, tint));
         return true;
     }

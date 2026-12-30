@@ -3,6 +3,7 @@
     <OutputPath>..\bin\Content.IntegrationTests\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <Nullable>disable</Nullable>
+    <DefineConstants Condition="'$(MoshpitStockServer)' == 'true'">$(DefineConstants);MOSHPIT_STOCK_SERVER</DefineConstants>
   </PropertyGroup>
   <Import Project="../MSBuild/Content.props" />
   <ItemGroup>

@@ -9,6 +9,7 @@ using JetBrains.Annotations;
 using Robust.Server.Player;
 using Robust.Shared.Audio;
 using Robust.Shared.Enums;
+using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
@@ -43,7 +44,8 @@ namespace Content.Server.GameTicking
             {
                 case SessionStatus.Connected:
                 {
-                    AddPlayerToDb(args.Session.UserId.UserId);
+                    if (RunLevel != GameRunLevel.PreRoundLobby)
+                        AddPlayerToDb(session);
 
                     // Always make sure the client has player data.
                     if (session.Data.ContentDataUncast == null)
@@ -172,14 +174,13 @@ namespace Content.Server.GameTicking
 
                 JoinAsObserver(session);
             }
+        }
 
-            async void AddPlayerToDb(Guid id)
-            {
-                if (RoundId != 0 && RunLevel != GameRunLevel.PreRoundLobby)
-                {
-                    await _db.AddRoundPlayers(RoundId, id);
-                }
-            }
+        private async void AddPlayerToDb(ICommonSession session)
+        {
+            // IncrementRoundNumber includes waiting players. Temporary guests have no player row to reference.
+            if (RoundId != 0 && session.AuthType.HasStaticUserId())
+                await _db.AddRoundPlayers(RoundId, session.UserId);
         }
 
         public HumanoidCharacterProfile GetPlayerProfile(ICommonSession p)
@@ -193,7 +194,7 @@ namespace Content.Server.GameTicking
                 _chatManager.DispatchServerMessage(session, Loc.GetString("game-ticker-player-join-game-message"));
 
             _playerGameStatuses[session.UserId] = PlayerGameStatus.JoinedGame;
-            _db.AddRoundPlayers(RoundId, session.UserId);
+            AddPlayerToDb(session);
 
             if (_adminManager.HasAdminFlag(session, AdminFlags.Admin))
             {
@@ -212,7 +213,7 @@ namespace Content.Server.GameTicking
         private void PlayerJoinLobby(ICommonSession session)
         {
             _playerGameStatuses[session.UserId] = LobbyEnabled ? PlayerGameStatus.NotReadyToPlay : PlayerGameStatus.ReadyToPlay;
-            _db.AddRoundPlayers(RoundId, session.UserId);
+            AddPlayerToDb(session);
 
             var client = session.Channel;
             RaiseNetworkEvent(new TickerJoinLobbyEvent(), client);

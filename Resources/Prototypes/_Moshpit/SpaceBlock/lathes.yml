@@ -1,0 +1,187 @@
+- type: entity
+  abstract: true
+  id: MoshpitSpaceBlockStarterMachine
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: Godmode
+  - type: FixedStarterMachine
+  - type: MaterialStorage
+    insertingSound:
+      path: /Audio/Machines/id_insert.ogg
+      params: { variation: 0.05 }
+
+- type: entity
+  parent: [MoshpitSpaceBlockStarterMachine, MachineMaterialSilo]
+  id: MoshpitSpaceBlockSilo
+  description: Load materials here to supply all eight starting machines on this platform.
+
+# Keep each machine's normal catalogue and add only recipes missing from its packs.
+- type: entity
+  parent: [MoshpitSpaceBlockStarterMachine, Autolathe]
+  id: MoshpitSpaceBlockToolLathe
+  name: tool lathe
+  description: Makes tools, directional scanners and free team paint sprayers. Salvage gold for a grappling gun or gold and silver for an advanced scanner.
+  components:
+  - type: Lathe
+    producingSound: &FabricationSound
+      path: /Audio/Items/drill_use.ogg
+      params: { volume: -10, variation: 0.08, maxDistance: 8 }
+  - type: UnlockedLathe
+    extraPacks: [SpaceBlockTools]
+
+- type: entity
+  parent: [MoshpitSpaceBlockStarterMachine, UniformPrinter]
+  id: MoshpitSpaceBlockOutfitter
+  name: field outfitter
+  description: Load cloth to sew backpacks, boots, gloves and uniforms.
+  components:
+  - type: UnlockedLathe
+    extraPacks: [SpaceBlockClothing]
+
+- type: entity
+  parent: [MoshpitSpaceBlockStarterMachine, SecurityTechFab]
+  id: MoshpitSpaceBlockArmory
+  name: weapons lathe
+  description: Prints Mk 58 pistols, magazines, grenades and advanced weapons.
+  components:
+  - type: Lathe
+    producingSound: *FabricationSound
+  - type: UnlockedLathe
+    extraPacks: [SpaceBlockArmory]
+
+- type: entity
+  parent: [MoshpitSpaceBlockStarterMachine, Protolathe]
+  id: MoshpitSpaceBlockProtolathe
+  name: protolathe
+  description: Prints advanced equipment from salvaged materials.
+  components:
+  - type: Lathe
+    producingSound: *FabricationSound
+  - type: UnlockedLathe
+
+- type: entity
+  parent: [MoshpitSpaceBlockStarterMachine, CircuitImprinter]
+  id: MoshpitSpaceBlockCircuitImprinter
+  name: circuit imprinter
+  description: Prints circuit boards for machines and computers.
+  components:
+  - type: UnlockedLathe
+
+- type: entity
+  parent: [MoshpitSpaceBlockStarterMachine, MedicalTechFab]
+  id: MoshpitSpaceBlockMedical
+  name: medical techfab
+  description: Prints medical equipment and supplies.
+  components:
+  - type: Lathe
+    producingSound: *FabricationSound
+  - type: UnlockedLathe
+
+- type: entity
+  parent: [MoshpitSpaceBlockStarterMachine, ExosuitFabricator]
+  id: MoshpitSpaceBlockExosuit
+  name: exosuit fabricator
+  description: Prints mech parts and robotics equipment.
+  components:
+  - type: Lathe
+    producingSound: *FabricationSound
+  - type: UnlockedLathe
+
+- type: entity
+  parent: [MoshpitSpaceBlockStarterMachine, CutterMachine]
+  id: MoshpitSpaceBlockCutter
+  name: tile cutter
+  description: Cuts materials into floor tiles.
+  components:
+  - type: UnlockedLathe
+
+- type: latheRecipePack
+  id: SpaceBlockTools
+  recipes:
+  - WeaponGrapplingGun
+
+- type: latheRecipePack
+  id: SpaceBlockPaint
+  recipes:
+  - SpaceBlockPaintSprayer
+
+- type: latheRecipe
+  id: SpaceBlockPaintSprayer
+  result: MoshpitSpaceBlockPaintSprayer
+  categories: [Tools]
+  completetime: 2
+  materials: {}
+
+- type: latheRecipePack
+  id: SpaceBlockClothing
+  recipes:
+  - SpaceBlockBackpack
+  - SpaceBlockSatchel
+  - SpaceBlockDuffel
+  - SpaceBlockGloves
+  - SpaceBlockBoots
+
+- type: latheRecipe
+  id: SpaceBlockBackpack
+  result: ClothingBackpack
+  categories: [Clothing]
+  completetime: 3
+  materials: { Cloth: 400 }
+
+- type: latheRecipe
+  id: SpaceBlockSatchel
+  result: ClothingBackpackSatchel
+  categories: [Clothing]
+  completetime: 3
+  materials: { Cloth: 400 }
+
+- type: latheRecipe
+  id: SpaceBlockDuffel
+  result: ClothingBackpackDuffel
+  categories: [Clothing]
+  completetime: 4
+  materials: { Cloth: 600 }
+
+- type: latheRecipe
+  id: SpaceBlockGloves
+  result: ClothingHandsGlovesColorBlack
+  categories: [Clothing]
+  completetime: 2
+  materials: { Cloth: 200 }
+
+- type: latheRecipe
+  id: SpaceBlockBoots
+  result: ClothingShoesBootsWork
+  categories: [Clothing]
+  completetime: 3
+  materials: { Cloth: 300 }
+
+- type: latheRecipePack
+  id: SpaceBlockArmory
+  recipes:
+  - SpaceBlockSledgehammer
+  - SpaceBlockMk58
+  - SpaceBlockShrapnelGrenade
+
+# The stock frag recipe prints a launcher cartridge. Offer a throwable at the same cost.
+- type: latheRecipe
+  parent: GrenadeFrag
+  id: SpaceBlockShrapnelGrenade
+  result: GrenadeShrapnel
+  ignoreArbitrage: true # Arena-only recipe. SpaceBlock has no cargo sales or buyback.
+
+# The stock ammunition pack already includes loaded pistol magazines.
+- type: latheRecipe
+  parent: BaseWeaponRecipeMelee
+  id: SpaceBlockSledgehammer
+  result: Sledgehammer
+  materials: { Steel: 800 }
+
+- type: latheRecipe
+  parent: BaseWeaponRecipeSidearm
+  id: SpaceBlockMk58
+  searchAlias: spaceblock-mk58-search
+  result: WeaponPistolMk58
+  ignoreArbitrage: true # Match the hub price in this arena without cargo.
+  materials: { Steel: 1500 }

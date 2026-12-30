@@ -1,5 +1,7 @@
 using System;
-using Robust.Shared.Analyzers;
+using Content.Shared.Access;
+using Content.Shared.Guidebook;
+using Robust.Shared.Prototypes;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Serialization;
@@ -18,6 +20,7 @@ public enum SpaceBlockTeam : byte
 public sealed partial class SpaceBlockPlayerComponent : Component
 {
     [AutoNetworkedField] public SpaceBlockTeam? Team;
+    [AutoNetworkedField] public ProtoId<AccessLevelPrototype>? Access;
     [AutoNetworkedField] public bool Watching;
 }
 
@@ -27,6 +30,7 @@ public sealed partial class SpaceBlockStatusComponent : Component
 {
     public override bool SendOnlyToOwner => true;
 
+    [AutoNetworkedField] public ProtoId<GuideEntryPrototype>? Guide;
     [AutoNetworkedField] public NetEntity? ShopHub;
     [AutoNetworkedField] public TimeSpan ShopSignFadeAt;
     [AutoNetworkedField] public int HomeIntegrity = 100;
@@ -34,6 +38,6 @@ public sealed partial class SpaceBlockStatusComponent : Component
     [AutoNetworkedField] public bool RedLost;
     [AutoNetworkedField] public bool BlueLost;
     [AutoNetworkedField] public TimeSpan? Deadline;
-    [AutoNetworkedField] public SpaceBlockMusic Music;
+    [AutoNetworkedField] public SpaceBlockMusic? Music;
     [AutoNetworkedField] public TimeSpan? RespawnAt;
 }

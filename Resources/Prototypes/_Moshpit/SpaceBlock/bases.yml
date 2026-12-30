@@ -1,0 +1,143 @@
+# At full size, 300 crowbar hits, 55 wielded sledgehammer hits or 600 standard pistol rounds.
+- type: damageModifierSet
+  id: SpaceBlockHubArmor
+  coefficients:
+    Piercing: 0.25
+    Structural: 2
+
+- type: entity
+  abstract: true
+  parent: BaseStructure
+  id: MoshpitSpaceBlockHub
+  description: Click with an empty hand to open the team shop. Use refined diamonds here for team points. You keep any that don't fit. Run LV cable from an adjacent tile for up to 50 kW. Destroy the enemy hub to stop their respawns.
+  components:
+  - type: MachineUiSound
+    key: enum.SpaceBlockHubUiKey.Key
+  - type: ActivatableUI
+    key: enum.SpaceBlockHubUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.SpaceBlockHubUiKey.Key:
+        type: SpaceBlockHubBoundUserInterface
+  - type: AmbientSound
+    range: 8
+    volume: -7
+    sound:
+      collection: ServerFans
+  - type: AmbientFade
+    reduction: 10
+    fadeSeconds: 20
+    recoverySeconds: 30
+  - type: NodeContainer
+    nodes:
+      output: !type:CableNode
+        nodeGroupID: Apc
+  - type: PowerSupplier
+    voltage: Apc
+    supplyRate: 50000
+    supplyRampTolerance: 50000
+  - type: HubIncome
+    interval: 3
+  - type: SpaceBlockHub
+    depositExample: MaterialDiamond
+    buySuccessSound:
+      path: /Audio/Effects/kaching.ogg
+    points: 60
+    capacity: 120
+    products:
+    - { item: PartRodMetal, count: 40, cost: 10 }
+    - { item: FloorTileItemSteel, count: 20, cost: 5 }
+    - { item: SheetSteel1, count: 10, cost: 10 }
+    - { item: SheetGlass1, count: 10, cost: 10 }
+    - { item: SheetPlastic1, count: 10, cost: 10 }
+    - { item: MaterialCloth1, count: 10, cost: 5 }
+    - { item: MaterialWoodPlank1, count: 10, cost: 5 }
+    - { item: ClothingBeltUtilityFilled, cost: 8 }
+    - { item: Sledgehammer, cost: 8 }
+    - { item: WeaponPistolMk58, name: spaceblock-loaded-pistol, cost: 15 }
+    - { item: Gauze1, count: 5, cost: 3 }
+    - { item: Brutepack1, count: 5, cost: 4 }
+    - { item: Telecrystal1, name: spaceblock-shop-telecrystal, cost: 15 }
+    - { item: BaseUplinkRadio, name: spaceblock-shop-uplink, cost: 10 }
+  - type: Sprite
+    sprite: Structures/Power/Generation/rtg.rsi
+    noRot: true
+    layers:
+    - state: rtg
+    - sprite: _Moshpit/shop.rsi
+      state: sign
+      map: ["shopSign"]
+      visible: false
+      # KillSignSystem places the marker half a sprite plus six pixels above the center.
+      offset: 0, 0.6875
+      shader: unshaded
+  - type: Damageable
+    damageModifierSet: SpaceBlockHubArmor
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible # Damage threshold is set from the starting population.
+
+- type: entity
+  parent: MoshpitSpaceBlockHub
+  id: MoshpitSpaceBlockHubRed
+  name: red team hub and shop
+  components:
+  - type: ItemTint
+    shader: MoshpitPaint
+    color: '#ce655c'
+  - type: SpaceBlockHub
+    team: Red
+  - type: PointLight
+    color: '#F3BAB4'
+    radius: 5
+    energy: 2
+
+- type: entity
+  parent: MoshpitSpaceBlockHub
+  id: MoshpitSpaceBlockHubBlue
+  name: blue team hub and shop
+  components:
+  - type: ItemTint
+    shader: MoshpitPaint
+    color: '#639dcc'
+  - type: SpaceBlockHub
+    team: Blue
+  - type: PointLight
+    color: '#B9D7F7'
+    radius: 5
+    energy: 2
+
+# Foundations have no removable layer. Extensions use normal destructible tiles.
+- type: tile
+  id: SpaceBlockDeck
+  name: tiles-grey-shuttle-floor
+  sprite: /Textures/Tiles/Shuttle/shuttle-gray.png
+  indestructible: true
+  isSubfloor: true # No removable cover. Keep wiring accessible to wirecutters.
+  footstepSounds:
+    collection: FootstepFloor
+
+# Paint the same accent on either starting grid. The hub's team supplies the final tile.
+- type: tile
+  id: SpaceBlockAccent
+  parent: SpaceBlockDeck
+  name: tiles-orange-shuttle-floor
+  sprite: /Textures/Tiles/Shuttle/shuttle-orange.png
+
+- type: tile
+  id: SpaceBlockRed
+  parent: SpaceBlockDeck
+  name: tiles-red-shuttle-floor
+  sprite: /Textures/_Moshpit/Tiles/deck-red.png
+
+- type: tile
+  id: SpaceBlockBlue
+  parent: SpaceBlockDeck
+  name: tiles-blue-shuttle-floor
+  sprite: /Textures/_Moshpit/Tiles/deck-blue.png
+
+- type: tile
+  id: SpaceBlockTrim
+  parent: SpaceBlockDeck
+  name: tiles-black-shuttle-floor
+  sprite: /Textures/Tiles/Shuttle/shuttle-black.png

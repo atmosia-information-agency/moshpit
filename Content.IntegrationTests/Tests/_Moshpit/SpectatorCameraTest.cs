@@ -35,7 +35,7 @@ public sealed class SpectatorCameraTest : GameTest
         {
             var mind = minds.GetOrCreateMind(player.UserId);
             mind.Comp.PreventGhosting = false;
-            camera = cameras.Watch(mind, new EntityCoordinates(body, Vector2.Zero));
+            camera = cameras.Watch(mind, new EntityCoordinates(body, Vector2.Zero), "MoshpitSpectatorCamera");
             Assert.That(player.AttachedEntity, Is.EqualTo(camera));
             Assert.That(ghosts.CanGhostWarp(player, out _), Is.False);
             Assert.That(ghosts.OnGhostAttempt(mind.Owner, false), Is.False);
@@ -46,9 +46,9 @@ public sealed class SpectatorCameraTest : GameTest
         {
             var mind = minds.GetOrCreateMind(player.UserId);
             var point = SComp<TransformComponent>(body).Coordinates;
-            Assert.That(cameras.Watch(mind, point), Is.EqualTo(camera));
+            Assert.That(cameras.Watch(mind, point, "MoshpitSpectatorCamera"), Is.EqualTo(camera));
             var moved = new EntityCoordinates(point.EntityId, point.Position + Vector2.UnitX);
-            Assert.That(cameras.Watch(mind, moved), Is.EqualTo(camera));
+            Assert.That(cameras.Watch(mind, moved, "MoshpitSpectatorCamera"), Is.EqualTo(camera));
             Assert.That(SComp<TransformComponent>(camera).Coordinates, Is.EqualTo(moved));
             minds.TransferTo(mind.Owner, body);
         });

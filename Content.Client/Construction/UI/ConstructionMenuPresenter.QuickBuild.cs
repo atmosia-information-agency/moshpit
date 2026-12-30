@@ -146,9 +146,11 @@ internal sealed partial class ConstructionMenuPresenter
             RefreshWheel();
     }
 
-    private bool CanShowRecipe(ConstructionPrototype recipe)
+    private bool CanShowRecipe(ConstructionPrototype recipe) => !recipe.Hide && CanUseRecipe(recipe);
+
+    private bool CanUseRecipe(ConstructionPrototype recipe)
     {
-        return !recipe.Hide && _playerManager.LocalSession != null && _playerManager.LocalEntity is { } user
+        return _playerManager.LocalSession != null && _playerManager.LocalEntity is { } user
             && !_whitelistSystem.IsWhitelistFail(recipe.EntityWhitelist, user);
     }
 

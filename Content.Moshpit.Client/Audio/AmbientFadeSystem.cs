@@ -10,27 +10,25 @@ public sealed partial class AmbientFadeSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<AmbientFadeComponent, GetAmbientVolumeEvent>(OnVolume);
-    }
-
-    private void OnVolume(Entity<AmbientFadeComponent> source, ref GetAmbientVolumeEvent args)
+    [SubscribeLocalEvent]
+    private void OnPlaybackSample(Entity<AmbientFadeComponent> source, ref AmbientPlaybackSampleEvent args)
     {
         var fade = source.Comp;
         var now = _timing.CurTime;
-        // On restart the gap since the last sample was spent away from this source.
-        if (fade.LastHeard is { } last && now > last)
+        if (fade.LastSample is { } last && now > last)
         {
             var elapsed = (float) (now - last).TotalSeconds;
-            var recovering = args.Starting || float.IsNegativeInfinity(args.Volume);
-            var change = recovering ? -elapsed / fade.RecoverySeconds : elapsed / fade.FadeSeconds;
+            var change = args.WasAudible ? elapsed / fade.FadeSeconds : -elapsed / fade.RecoverySeconds;
             fade.Exposure = Math.Clamp(fade.Exposure + change, 0f, 1f);
         }
 
-        fade.LastHeard = now;
-        args.Volume -= fade.Exposure * fade.Reduction;
+        fade.LastSample = now;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnVolume(Entity<AmbientFadeComponent> source, ref GetAmbientVolumeEvent args)
+    {
+        args.Volume -= source.Comp.Exposure * source.Comp.Reduction;
         args.Refresh = true;
     }
 }

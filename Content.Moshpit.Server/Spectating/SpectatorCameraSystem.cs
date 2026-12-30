@@ -5,6 +5,7 @@ using Content.Shared.Mind.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 
 namespace Content.Moshpit.Server.Spectating;
 
@@ -25,7 +26,10 @@ public sealed partial class SpectatorCameraSystem : EntitySystem
     }
 
     /// <summary>Attach to a moving target or a fixed position on a grid. Retarget without detaching the viewer.</summary>
-    public EntityUid Watch(Entity<MindComponent> viewer, EntityCoordinates position)
+    public EntityUid Watch(
+        Entity<MindComponent> viewer,
+        EntityCoordinates position,
+        EntProtoId<SpectatorCameraComponent> prototype)
     {
         if (viewer.Comp.OwnedEntity is { } current && HasComp<SpectatorCameraComponent>(current) &&
             !TerminatingOrDeleted(current) && !EntityManager.IsQueuedForDeletion(current))
@@ -35,7 +39,7 @@ public sealed partial class SpectatorCameraSystem : EntitySystem
             return current;
         }
 
-        var camera = SpawnAttachedTo("MoshpitSpectatorCamera", position);
+        var camera = SpawnAttachedTo(prototype, position);
         _minds.TransferTo(viewer.Owner, camera, mind: viewer.Comp);
         return camera;
     }

@@ -25,7 +25,7 @@ public sealed partial class CartridgeAmmoComponent : AmmoComponent
     /// <summary>
     /// Prototype of the ammo to be shot.
     /// </summary>
-    [DataField("proto", required: true)]
+    [DataField("proto", required: true), AutoNetworkedField]
     public EntProtoId Prototype;
 
     /// <summary>

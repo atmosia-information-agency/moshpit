@@ -13,12 +13,12 @@ using Content.Shared.Interaction;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
 using Content.Shared.Whitelist;
+using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
 using Robust.Shared.Enums;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
-using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
@@ -37,12 +37,12 @@ public sealed partial class InterruptedBuildComponent : Component
 /// <summary>One serial queue per builder. Only a ghost's recipe and placement come from the client.</summary>
 public sealed partial class AutoBuildSystem : EntitySystem
 {
+    [Dependency] private IConfigurationManager _config = default!;
     [Dependency] private ConstructionSystem _construction = default!;
     [Dependency] private BuildInventorySystem _inventory = default!;
     [Dependency] private SharedDoAfterSystem _delays = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
-    [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private EntityWhitelistSystem _whitelist = default!;
@@ -58,6 +58,7 @@ public sealed partial class AutoBuildSystem : EntitySystem
         SubscribeNetworkEvent<BuildSelectionEvent>(OnSelection);
         SubscribeNetworkEvent<BuildCancelEvent>(OnCancel);
         SubscribeNetworkEvent<WithdrawGhost>(OnWithdraw);
+        SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
         SubscribeLocalEvent<GetVerbsEvent<Verb>>(GetVerbs);
         SubscribeLocalEvent<InterruptedBuildComponent, AltInteractFallbackEvent>(OnAltResume);
         SubscribeLocalEvent<ConstructionChangeEntityEvent>(OnReplacement);
@@ -79,13 +80,11 @@ public sealed partial class AutoBuildSystem : EntitySystem
         var location = Transform(user).Coordinates;
         if (request.Ghost != null)
         {
-            if (!TryGetEntity(request.Location.NetEntity, out var parent) ||
-                !HasComp<MapGridComponent>(parent) && !HasComp<MapComponent>(parent) ||
+            if (!TryGetEntity(request.Location.NetEntity, out _) ||
                 !Enum.IsDefined(request.Direction) || request.Direction == Direction.Invalid)
                 return;
             location = GetCoordinates(request.Location);
-            if (!location.IsValid(EntityManager) || !location.TryDistance(EntityManager, Transform(user).Coordinates, out var distance) ||
-                !float.IsFinite(distance) || distance > 20f)
+            if (!_construction.IsValidPlacement(user, location))
                 return;
         }
 
@@ -98,8 +97,8 @@ public sealed partial class AutoBuildSystem : EntitySystem
             Direction = recipe.CanRotate ? request.Direction : Direction.South,
         };
         if (!TryComp<AutoBuildComponent>(user, out var build) || build.Current is not { } current)
-            Start(job);
-        else if (build.Pending.Count < 63 && (job.Ghost == null ||
+            TryStart(job);
+        else if (build.Pending.Count + 1 < QueueLimit && (job.Ghost == null ||
                  current.Ghost != job.Ghost && build.Pending.All(other => other.Ghost != job.Ghost)))
         {
             build.Pending.Add(job);
@@ -125,14 +124,14 @@ public sealed partial class AutoBuildSystem : EntitySystem
             !CanResume(project, comp, project.Comp.Goal))
             return;
 
-        Start(new Job(user, session, project.Comp.Goal, Name(project)) { Target = project });
-        args.Handled = true;
+        args.Handled = TryStart(new Job(user, session, project.Comp.Goal, Name(project)) { Target = project });
     }
 
     private void GetVerbs(GetVerbsEvent<Verb> args)
     {
         var uid = args.Target;
-        if (!TryComp<ConstructionComponent>(uid, out var comp) || !args.CanAccess || !args.CanInteract || args.Hands == null || !_players.TryGetSessionByEntity(args.User, out var session))
+        if (!TryComp<ConstructionComponent>(uid, out var comp) || QueueLimit <= 0 || !args.CanAccess ||
+            !args.CanInteract || args.Hands == null || !_players.TryGetSessionByEntity(args.User, out var session))
             return;
 
         void Offer(string goal, LocId text)
@@ -144,7 +143,7 @@ public sealed partial class AutoBuildSystem : EntitySystem
                 {
                     if (session.AttachedEntity == args.User && !HasComp<AutoBuildComponent>(args.User) &&
                         !TerminatingOrDeleted(uid) && (CanResume(uid, comp, goal) || comp.DeconstructionNode == goal))
-                        Start(new Job(args.User, session, goal, Name(uid)) { Target = uid });
+                        TryStart(new Job(args.User, session, goal, Name(uid)) { Target = uid });
                 },
             });
         }
@@ -167,7 +166,16 @@ public sealed partial class AutoBuildSystem : EntitySystem
         }
     }
 
-    private void Start(Job job) => EnsureComp<AutoBuildComponent>(job.User).Current = job;
+    private int QueueLimit => _config.GetCVar(AutoBuildCVars.QueueLimit);
+
+    private bool TryStart(Job job)
+    {
+        if (QueueLimit <= 0)
+            return false;
+
+        EnsureComp<AutoBuildComponent>(job.User).Current = job;
+        return true;
+    }
 
     private Job? Current(EntityUid user) => TryComp<AutoBuildComponent>(user, out var build) ? build.Current : null;
 
@@ -186,13 +194,28 @@ public sealed partial class AutoBuildSystem : EntitySystem
 
     private void OnWithdraw(WithdrawGhost ev, EntitySessionEventArgs args)
     {
-        if (args.SenderSession.AttachedEntity is not { } user || !TryComp<AutoBuildComponent>(user, out var build) ||
-            build.Current is not { } job)
+        if (args.SenderSession.AttachedEntity is { } user && TryComp<AutoBuildComponent>(user, out var build))
+            Withdraw(build, entry => entry.Ghost != null && (ev.Ghost == null || ev.Ghost == entry.Ghost));
+    }
+
+    private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+    {
+        if (!args.TryGetModified<ConstructionPrototype>(out var recipes))
             return;
 
-        bool Withdraw(Job entry) => entry.Ghost != null && (ev.Ghost == null || ev.Ghost == entry.Ghost);
-        var removed = build.Pending.RemoveAll(Withdraw);
-        if (Withdraw(job))
+        // Once the first stage exists, the physical project's graph owns its progress.
+        bool Obsolete(Job job) => job.Target == null && job.Recipe is { } recipe && recipes.Contains(recipe.ID);
+        foreach (var (_, build) in EntityManager.AllEntities<AutoBuildComponent>())
+            Withdraw(build, Obsolete);
+    }
+
+    private void Withdraw(AutoBuildComponent build, Predicate<Job> matches)
+    {
+        if (build.Current is not { } job)
+            return;
+
+        var removed = build.Pending.RemoveAll(matches);
+        if (matches(job))
             Stop(job, result: JobResult.Withdrawn);
         else if (removed > 0)
             Status(job);
@@ -259,7 +282,8 @@ public sealed partial class AutoBuildSystem : EntitySystem
             if (build.Current is not { } job)
                 continue;
             if (job.Session.AttachedEntity != user || job.Session.Status != SessionStatus.InGame ||
-                TerminatingOrDeleted(user) || !HasComp<HandsComponent>(user) || _containers.IsEntityInContainer(user) ||
+                TerminatingOrDeleted(user) || EntityManager.IsQueuedForDeletion(user) ||
+                !HasComp<HandsComponent>(user) || _containers.IsEntityInContainer(user) ||
                 job.Target is { } target && (TerminatingOrDeleted(target) || EntityManager.IsQueuedForDeletion(target)) ||
                 !_actions.CanInteract(user, job.Target))
             {

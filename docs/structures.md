@@ -5,6 +5,7 @@ ground outpost. The command creates a separate paused map with grass around the 
 use the printed `tp` command to visit it. Return to the game map before using the printed `rmmap` command.
 `zoom 2.8` is useful for an overview. Use `zoom 1` to reset it.
 
+The `structurePreview` prototype supplies the default layout, ground tile and margin.
 The optional second argument selects a [layout](../Resources/Prototypes/_Moshpit/structures.yml).
 For example, `structurepreview 17 MoshpitWreckLarge` shows a damaged hull on the preview terrain.
 The console reports the selected method and, for graph layouts, the hallway weight. The preview uses the
@@ -12,7 +13,8 @@ layout's own rooms. SpaceBlock adds its themed rooms, guards and cargo during a 
 
 ## Using the generator in another mode
 
-1. Define a `structureLayout` prototype. Give it odd dimensions including the perimeter, minimum interior
+1. Define a `structureLayout` prototype with a `wall`, `window` and `passage` tile.
+   Give it odd dimensions including the perimeter, minimum interior
    room span of at least three, a preferred maximum span, and a list of compartments. Leave `layoutWeights`
    unset to partition a fixed site. For mixed hulls, set `targetRooms` and give each method a relative
    integer weight. A single positive weight selects one method. The wreck methods use a three-tile
@@ -23,7 +25,8 @@ layout's own rooms. SpaceBlock adds its themed rooms, guards and cargo during a 
    Set `workshops` to the number of machines and stocked containers. Give each pool enough distinct
    entries to cover this count after accounting for the mode's other loot.
    `recess` allows outside walls on a partitioned site to step back. Keep `impacts` at zero for intact buildings or increase
-   it to breach walls and damage the deck. `exteriorWall` replaces exposed walls, including recessed
+   it to breach walls. `damageTileChance` controls how often a surviving tile in the blast area is replaced.
+   List replacements in `damagedTiles`, repeating a tile to give it more weight. `exteriorWall` replaces exposed walls, including recessed
    sections. `reinforcedWindow` applies to exterior windows and half the interior banks. `interiorDoor`
    uses `doorChance` at internal openings with two surviving jambs. Exterior entrances stay open.
 3. Call `StructureGenerator.Generate(preset, seed)` on the server. It returns a disposable plan with tile
@@ -35,9 +38,10 @@ layout's own rooms. SpaceBlock adds its themed rooms, guards and cargo during a 
    before applying floors and spawning fixtures. It leaves space outside the footprint untouched. Choose a
    different site if the check fails. For a new space grid, apply the plan directly, as SpaceBlock does.
 
-[StructurePrototype](../Content.Moshpit.Shared/Structures/StructurePrototype.cs) is shared so clients can
-read the YAML. [StructureGenerator](../Content.Moshpit.Server/Structures/StructureGenerator.cs) only needs
-that schema, tile and entity IDs, and integer coordinates. The [placement system](../Content.Moshpit.Server/Structures/StructurePlacementSystem.cs)
+[StructurePrototype](../Content.Moshpit.Shared/Structures/StructurePrototype.cs) and
+[RoomArrangementPrototype](../Content.Moshpit.Shared/Structures/RoomArrangementPrototype.cs) are shared so clients can
+read the YAML. [StructureGenerator](../Content.Moshpit.Server/Structures/StructureGenerator.cs) looks up furniture
+in the prototype manager without spawning entities. The [placement system](../Content.Moshpit.Server/Structures/StructurePlacementSystem.cs)
 and [preview command](../Content.Moshpit.Server/Structures/StructurePreviewCommand.cs) are separate adapters.
 A port can bring over the schema, generator and chosen layouts, then adapt placement to its engine version.
 Check local tile and entity IDs, particularly machinery and furniture, before enabling the presets.
@@ -56,7 +60,7 @@ adds rooms directly to the plan.
 | Large | 10 | 50 | 22 | 18 | 10 |
 | Flagship | 20 | 45 | 25 | 18 | 12 |
 
-[Graph](../Content.Moshpit.Server/Structures/GraphLayout.cs) builds a network of cabins by adding
+[Graph](../Content.Moshpit.Server/Structures/Layouts/GraphLayout.cs) builds a network of cabins by adding
 leaves, forks and alternate paths around existing links. It folds that network onto a grid. Adjacent
 rooms share a doorway. A longer link reserves the intervening bay for a bridge, which can run parallel
 to other bridges. Some narrow bridges turn across the bay to reach an offset door.
@@ -66,19 +70,19 @@ This capped Pareto distribution has median 2 and gives one graph in 64 the maxim
 the odds of trying a longer link at each fold. A bridge still needs space. Shorter links can fit when
 a longer link would block another room. The choice of whether the ship has any halls emerges from these folds.
 
-[Wave function collapse](../Content.Moshpit.Server/Structures/WaveFunctionLayout.cs) picks a bay with
+[Wave function collapse](../Content.Moshpit.Server/Structures/Layouts/WaveFunctionLayout.cs) picks a bay with
 the fewest possible patterns, then propagates the chosen openings to neighboring bays. Each occupied
 bay outside the core has a link toward the center. Passage bays can turn, branch or form loops and each
 connected group of passage tiles has at least two doors to rooms.
 
-[Diffusion](../Content.Moshpit.Server/Structures/DiffusionLayout.cs) smooths four noise fields together.
+[Diffusion](../Content.Moshpit.Server/Structures/Layouts/DiffusionLayout.cs) smooths four noise fields together.
 One guides the width of the central spine and positions of side aisles, another shapes the hull, and
 the other two determine which bays merge. It prioritizes direct doors to passages. The spine always
 covers the scanner target. The [Python experiment](../Tools/_Moshpit/diffusion.py) remains available for
 geometry studies with NumPy via `python3 Tools/_Moshpit/diffusion.py 41 33 4`. The C# port uses a different
 noise sampler and fewer smoothing passes, so matching seeds produce different layouts.
 
-[Accretion](../Content.Moshpit.Server/Structures/StructureGenerator.Accretion.cs) starts with one cabin
+[Accretion](../Content.Moshpit.Server/Structures/Layouts/StructureGenerator.Accretion.cs) starts with one cabin
 covering the scanner target. Each step picks an exposed wall and fits a new cabin through a doorway.
 The room can slide along the wall or shrink to `minRoom`. With probability `annexChance` a cabin with
 at least two tiles to spare along each axis loses a far corner. Both arms keep their minimum width.
@@ -96,7 +100,7 @@ link to another passage or cabin. `HallwayTiles` describes the walkable network.
 straight runs that make it up. Each tile belongs to exactly one run.
 
 The builder checks storage positions after furnishing and fitting windows. SpaceBlock also reserves
-clear floor for loose supplies, cargo, guard posts and large bundles. A redraw keeps the chosen method
+clear floor for loose supplies, cargo, large bundles and any guards that will actually spawn. A redraw keeps the chosen method
 and graph weight. The eighth and last attempt uses partitioning as a fallback. Equipment rolls, stock
 counts and paired starter loot are independent of method choice.
 
@@ -107,7 +111,7 @@ wall. A room can exceed the preferred maximum if it cannot split.
 
 At each [split](../Content.Moshpit.Server/Structures/StructureGenerator.cs), the generator chooses among
 all the bulkhead and hallway positions that fit the section. Each ordinary wall position has weight
-three. Each [hallway](../Content.Moshpit.Server/Structures/StructureGenerator.Wings.cs) position has
+three. Each [hallway](../Content.Moshpit.Server/Structures/Layouts/StructureGenerator.Wings.cs) position has
 weight one for each width that fits, from one to three floor tiles plus two walls. Each side needs
 space for at least two suites along the hall and a depth of at least four tiles or `minRoom`, whichever
 is greater.
@@ -128,14 +132,22 @@ distribution capped at 2.5 times `maxRoom`.
 Use `room.Cells` for the actual floor area. The bounding rectangle can include walls, open space
 or a different room.
 
-The generator shuffles supporting room types and favors the least used arrangements. A room can borrow
-a candidate from the whole catalogue with probability `(1 - themeBias) / 2`.
-Large rooms can borrow additional groups when they exhaust their own catalogue.
+Define a `roomArrangement` in [arrangements.yml](../Resources/Prototypes/_Moshpit/arrangements.yml) and
+add its ID to a compartment's `layouts`. Each entry in `props` specifies an `entity`, a unique nonnegative
+`offset` from the lower left and an optional `facing` in quarter turns from south (0–3). Prototype loading
+checks the group and computes its size. The [generator](../Content.Moshpit.Server/Structures/Furnishing/StructureGenerator.Furniture.cs)
+rotates the offsets and facings together.
 
-The [arrangements](../Content.Moshpit.Server/Structures/StructureGenerator.Furniture.cs) include small
-extracts from [Snowy Labs](../Resources/Maps/Dungeon/snowy_labs.yml). The [room definitions](../Resources/Prototypes/Procedural/Themes/snowylabs.yml)
-give the atlas coordinates. The generator stores relative offsets and quarter turns so it can use the
-furniture without loading the dungeon map, its spawners or its loot tables.
+The generator shuffles supporting room types and favors the least used arrangements. A room can borrow
+a candidate from the structure's `borrowLayouts` with probability `(1 - themeBias) / 2`.
+Large rooms can try additional groups from the supporting rooms. If no group fits, the generator tries
+one random arrangement from `nooks`. Leave either pool empty to skip that pass. Keep the order of both
+lists stable to reproduce existing seeds.
+
+Some arrangements come from [Snowy Labs](../Resources/Maps/Dungeon/snowy_labs.yml). The
+[room definitions](../Resources/Prototypes/Procedural/Themes/snowylabs.yml) give the atlas coordinates.
+The prototypes store only the furniture, so generation doesn't load the dungeon map, its spawners or its
+loot tables.
 
 | Arrangement | Source room | Contents |
 | --- | --- | --- |
@@ -149,11 +161,12 @@ furniture without loading the dungeon map, its spawners or its loot tables.
 | Waiting | `SnowyLab7x3a` | Two chairs flanking a fixed plant variant |
 
 Before accepting a group, the generator checks that the remaining floor connects and every fitting
-has a reachable side, counting reserved cargo positions as blocked. Small cabins can fall back to a
-two-piece workstation. After impacts, each window bank needs two or three clear views and solid end
-posts. Its sightlines stay clear of bulky cargo. The [stock pass](../Content.Moshpit.Server/Structures/StructureGenerator.Stock.cs)
-pairs machines with unlocked storage, then puts tools and smaller finds on surviving tables and racks.
-Items without a free worktop go in storage. The preview includes this stock.
+has a reachable side, counting reserved cargo positions as blocked. After impacts, each window bank
+needs two or three clear views and solid end posts. Its sightlines stay clear of bulky cargo.
+The [stock pass](../Content.Moshpit.Server/Structures/Furnishing/StructureGenerator.Stock.cs) pairs machines
+with unlocked storage, alternating `stock.locker` and a draw from `stock.crates`. List eligible table and
+rack entity IDs in `stock.worktops` for tools and smaller finds. Items without a free worktop go in
+storage. The preview includes this stock.
 
 Set `theme` alongside the compartment's floor and furniture. The stock pass draws all equipment first,
 then uses `stock.preferences` to match items to room themes. `themeBias` controls how often placement
@@ -169,14 +182,15 @@ If no matching room fits, the generator places the item elsewhere. Items can sui
 
 ## SpaceBlock policy
 
-[SpaceBlockWreckPlan](../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs) alternates each site's
+[SpaceBlockWreckPlan](../Content.Moshpit.Server/SpaceBlock/Wrecks/SpaceBlockWreckPlan.cs) alternates each site's
 primary room with utility rooms. Keep the scanner target clear and reserve safe wall positions for
 bulky cargo before dealing loose equipment and guard posts around successive rooms. Treat doors as
 passable for connectivity checks. Salvagers can pry unpowered wreck airlocks open by hand or use a
 crowbar to work faster.
 
 Keep individual bundle contents disjoint within each site's weighted table. The entity table excludes
-items already drawn. Keep bulky machines in single-item entries so they receive a wall position.
+items already drawn. Single items and bundle members with hard fixtures that block crew get wall positions.
+Damage may change the flooring but must leave a physical deck tile.
 Only guaranteed deck cargo should include renewing materials. Materials inside containers are finite.
 
 The extra supply draw uses a shared pool and a shorter list for each profile. The selection draws on the

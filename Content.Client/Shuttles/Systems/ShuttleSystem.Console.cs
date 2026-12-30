@@ -1,9 +1,6 @@
 using System.Numerics;
-using Content.Client.Power.Components;
 using Content.Client.Resources;
 using Content.Client.Shuttles.UI;
-using Content.Shared.Ghost.Components;
-using Content.Shared.PowerCell.Components;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Shuttles.UI.MapObjects;
 using Robust.Client.Graphics;
@@ -15,6 +12,10 @@ using Robust.Shared.Physics.Components;
 
 namespace Content.Client.Shuttles.Systems;
 
+/// <summary>Raised on the viewer and then the mass scanner. Null means unrestricted range.</summary>
+[ByRefEvent]
+public record struct GetRadarRangeEvent(RadarRangeLimitComponent Limit, float? Radius, bool IsViewer);
+
 public sealed partial class ShuttleSystem
 {
     [Dependency] private IResourceCache _resource = default!;
@@ -25,21 +26,21 @@ public sealed partial class ShuttleSystem
     public RadarRange? GetRadarRange(EntityCoordinates? origin, EntityUid? massScanner = null)
     {
         if (origin is not { } coords || !TryComp(coords.EntityId, out TransformComponent? source) ||
-            !TryComp<RadarRangeLimitComponent>(source.MapUid, out var limit) ||
-            HasComp<GhostComponent>(_players.LocalEntity))
+            !TryComp<RadarRangeLimitComponent>(source.MapUid, out var limit))
             return null;
 
-        var radius = limit.Range;
-        if (massScanner is { } scanner)
+        var ev = new GetRadarRangeEvent(limit, limit.Range, true);
+        if (_players.LocalEntity is { } viewer)
+            RaiseLocalEvent(viewer, ref ev);
+        if (ev.Radius != null && massScanner is { } scanner)
         {
-            if (TryComp<ApcPowerReceiverComponent>(scanner, out var receiver) && receiver.Powered && Transform(scanner).Anchored)
-                return null;
-
-            if (HasComp<PowerCellDrawComponent>(scanner))
-                radius = limit.HandheldRange ?? radius;
+            ev.IsViewer = false;
+            RaiseLocalEvent(scanner, ref ev);
         }
 
-        return new RadarRange(XformSystem.ToMapCoordinates(coords), source.GridUid, radius);
+        return ev.Radius is { } radius
+            ? new RadarRange(XformSystem.ToMapCoordinates(coords), source.GridUid, radius)
+            : null;
     }
 
     public bool CanDetectGrid(RadarRange? range, EntityUid grid) => CanDetectGrid(range, grid, out _);

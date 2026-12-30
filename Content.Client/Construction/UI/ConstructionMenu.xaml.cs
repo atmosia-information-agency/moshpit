@@ -51,6 +51,7 @@ namespace Content.Client.Construction.UI
         void SetRecipeInfo(string name, string description, EntityPrototype? targetPrototype, bool isItem, bool isFavorite);
         void ResetPlacement();
         void TrySelectCategory(int categoryId);
+        void RefreshRecipes();
         void ResetRecipeFilters();
         bool TrySelectListViewButton(ProtoId<ConstructionPrototype> constructionProtoId);
         void TrySelectGridViewButton(ContainerButton button, ContainerButton? previousButton);
@@ -137,8 +138,7 @@ namespace Content.Client.Construction.UI
             };
 
             SearchBar.OnTextEntered += _ => SearchBar.ReleaseKeyboardFocus();
-            SearchBar.OnTextChanged += _ =>
-                PopulateRecipes?.Invoke(this, (SearchBar.Text, Categories[OptionCategories.SelectedId]));
+            SearchBar.OnTextChanged += _ => RefreshRecipes();
             OptionCategories.OnItemSelected += obj => OnCategorySelected(obj.Id);
 
             BuildButton.Text = Loc.GetString("moshpit-construction-brush");
@@ -153,8 +153,7 @@ namespace Content.Client.Construction.UI
 
             FavoriteButton.OnPressed += args => RecipeFavorited?.Invoke(this, EventArgs.Empty);
 
-            MenuGridViewButton.OnPressed += _ =>
-                PopulateRecipes?.Invoke(this, (SearchBar.Text, Categories[OptionCategories.SelectedId]));
+            MenuGridViewButton.OnPressed += _ => RefreshRecipes();
         }
 
         public event EventHandler? ClearAllGhosts;
@@ -226,6 +225,8 @@ namespace Content.Client.Construction.UI
 
             OnCategorySelected(categoryId);
         }
+
+        public void RefreshRecipes() => PopulateRecipes?.Invoke(this, (SearchBar.Text, Categories[OptionCategories.SelectedId]));
 
         public void ResetRecipeFilters() => OnCategorySelected(0);
 

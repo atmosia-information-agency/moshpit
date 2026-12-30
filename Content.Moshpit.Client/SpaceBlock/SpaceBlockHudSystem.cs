@@ -66,10 +66,10 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
         _nextUpdate = _timing.CurTime + TimeSpan.FromSeconds(0.2);
 
         // The local body can arrive before the gameplay Guidebook window has been created.
-        if (player.Team != null && !player.Watching && _state.CurrentState is GameplayState &&
+        if (status.Guide is { } guide && player.Team != null && !player.Watching && _state.CurrentState is GameplayState &&
             !_config.GetCVar(SpaceBlockClientCVars.GuideSeen))
         {
-            _ui.GetUIController<GuidebookUIController>().OpenGuidebook(selected: "SpaceBlock");
+            _ui.GetUIController<GuidebookUIController>().OpenGuidebook(selected: guide.Id);
             _config.SetCVar(SpaceBlockClientCVars.GuideSeen, true);
             _config.SaveToFile();
         }

@@ -13,4 +13,7 @@ public sealed partial class RadarRangeLimitComponent : Component
 
     [DataField, AutoNetworkedField]
     public float? HandheldRange;
+
+    [DataField, AutoNetworkedField]
+    public bool UnlimitedPoweredConsoles;
 }

@@ -30,10 +30,10 @@ public sealed partial class NPCBlackboard : IEnumerable<KeyValuePair<string, obj
         {"MinimumIdleTime", 2f},
         {"MovementRangeClose", 0.2f},
         {"MovementRange", 1.5f},
-        {"RangedRange", 10f},
+        {RangedRange, 10f},
         {"RotateSpeed", float.MaxValue},
-        {"VisionRadius", 10f},
-        {"AggroVisionRadius", 10f},
+        {VisionRadius, 10f},
+        {AggroVisionRadius, 10f},
     };
 
     /// <summary>
@@ -327,8 +327,9 @@ public sealed partial class NPCBlackboard : IEnumerable<KeyValuePair<string, obj
     public const string RotateSpeed = "RotateSpeed";
     public const string UtilityTarget = "UtilityTarget";
 
-    private const string VisionRadius = "VisionRadius";
-    private const string AggroVisionRadius = "AggroVisionRadius";
+    public const string RangedRange = "RangedRange";
+    public const string VisionRadius = "VisionRadius";
+    public const string AggroVisionRadius = "AggroVisionRadius";
 
     /// <summary>
     /// A configurable "order" enum that can be given to an NPC from an external source.

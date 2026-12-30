@@ -8,6 +8,15 @@ namespace Content.Moshpit.Shared.Structures;
 
 public enum StructureMethod : byte { Partition, Graph, Accretion, Wfc, Diffusion }
 
+[Prototype]
+public sealed partial class StructurePreviewPrototype : IPrototype
+{
+    [IdDataField] public string ID { get; private set; } = default!;
+    [DataField(required: true)] public ProtoId<StructurePrototype> DefaultLayout;
+    [DataField(required: true)] public ProtoId<ContentTileDefinition> Ground;
+    [DataField(required: true)] public int Margin;
+}
+
 /// <summary>Dimensions include the perimeter. All positions are relative to the center tile.</summary>
 [Prototype("structureLayout")]
 public sealed partial class StructurePrototype : IPrototype
@@ -21,19 +30,23 @@ public sealed partial class StructurePrototype : IPrototype
     [DataField] public int MaxRoom = 8;
     [DataField] public int Entrances = 2;
     [DataField] public int Impacts;
+    [DataField] public float DamageTileChance;
+    [DataField] public ProtoId<ContentTileDefinition>[] DamagedTiles = [];
     [DataField] public int Recess;
-    [DataField] public EntProtoId Wall = "WallSolid";
-    [DataField] public EntProtoId Window = "Window";
+    [DataField(required: true)] public EntProtoId Wall;
+    [DataField(required: true)] public EntProtoId Window;
     [DataField] public EntProtoId? ExteriorWall;
     [DataField] public EntProtoId? ReinforcedWindow;
     [DataField] public EntProtoId? InteriorDoor;
-    [DataField] public ProtoId<ContentTileDefinition> Passage = "FloorSteel";
+    [DataField(required: true)] public ProtoId<ContentTileDefinition> Passage;
     [DataField] public ProtoId<ContentTileDefinition>? HallwayTrim;
     [DataField] public float AnnexChance;
     [DataField] public float DoorChance = 0.4f;
     [DataField] public float ThemeBias;
     [DataField] public int Workshops;
     [DataField] public WorkshopStock? Stock;
+    [DataField] public ProtoId<RoomArrangementPrototype>[] BorrowLayouts = [];
+    [DataField] public ProtoId<RoomArrangementPrototype>[] Nooks = [];
     [DataField(required: true)] public Compartment[] Rooms = [];
 }
 
@@ -45,16 +58,10 @@ public sealed partial class Compartment
     [DataField(required: true)] public EntProtoId[] Fixtures = [];
     [DataField] public ProtoId<ContentTileDefinition>? Trim;
     [DataField] public ProtoId<ContentTileDefinition>? Accent;
-    [DataField] public RoomArrangement[] Layouts = [];
+    [DataField] public ProtoId<RoomArrangementPrototype>[] Layouts = [];
 }
 
 public enum RoomTheme : byte { General, Medical, Industrial, Security, Electronics, Crew }
-
-public enum RoomArrangement : byte
-{
-    Mess, Games, Dispatch, Booth, Console, Waiting, Parts, Sorting,
-    Ward, Triage, Armory, Workshop, Office, Solar, Gallery, Dining,
-}
 
 [DataDefinition]
 public sealed partial class WorkshopStock
@@ -65,5 +72,7 @@ public sealed partial class WorkshopStock
     [DataField(required: true)] public EntProtoId[] Tools = [];
     [DataField(required: true)] public EntProtoId[] Materials = [];
     [DataField(required: true)] public EntProtoId[] Details = [];
+    [DataField(required: true)] public EntProtoId Locker;
     [DataField(required: true)] public EntProtoId[] Crates = [];
+    [DataField(required: true)] public HashSet<EntProtoId> Worktops = new();
 }

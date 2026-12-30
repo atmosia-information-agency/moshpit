@@ -1,0 +1,22 @@
+- type: startingGear
+  id: SpaceBlockRedGear
+  equipment:
+    pocket1: MoshpitSpaceBlockPinpointer
+    pocket2: MoshpitSpaceBlockAdvancedScanner
+
+- type: startingGear
+  id: SpaceBlockBlueGear
+  equipment:
+    pocket1: MoshpitSpaceBlockPinpointer
+    pocket2: MoshpitSpaceBlockAdvancedScanner
+
+- type: entity
+  parent: PinpointerBase
+  id: MoshpitSpaceBlockPinpointer
+  name: enemy hub pinpointer
+  description: Tracks the opposing hub, even when the platform moves. The signal disappears when the hub falls.
+  components:
+  - type: HubPinpointer
+    activate: true
+  - type: Pinpointer
+    updateTargetName: true

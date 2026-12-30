@@ -1,7 +1,5 @@
 using System.Linq;
 using Content.Server.Administration;
-using Content.Server.Mind;
-using Content.Shared.Players;
 using Robust.Server.Player;
 using Robust.Shared.Console;
 using Robust.Shared.Network;
@@ -13,7 +11,6 @@ namespace Content.Server.GameTicking.Commands
         [Dependency] private IPlayerManager _player = default!;
         [Dependency] private IPlayerLocator _locator = default!;
         [Dependency] private ServerGameTicker _gameTicker = default!;
-        [Dependency] private MindSystem _mind = default!;
 
         public override string Command => "respawn";
 
@@ -52,13 +49,13 @@ namespace Content.Server.GameTicking.Commands
 
             if (!_player.TryGetSessionById(userId, out var targetPlayer))
             {
-                if (!_player.TryGetPlayerData(userId, out var data))
+                if (!_player.TryGetPlayerData(userId, out _))
                 {
                     shell.WriteError(Loc.GetString("cmd-respawn-unknown-player"));
                     return;
                 }
 
-                _mind.WipeMind(data.ContentData()?.Mind);
+                _gameTicker.ResetPlayerForRespawn(userId);
                 shell.WriteError(Loc.GetString("cmd-respawn-player-not-online"));
                 return;
             }

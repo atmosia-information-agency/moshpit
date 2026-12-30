@@ -5,11 +5,9 @@ using Content.Server.Administration.Logs;
 using Content.Server.Construction.Components;
 using Content.Server.Stack;
 using Content.Shared.Construction;
-using Content.Shared.Construction.Components;
 using Content.Shared.Construction.Prototypes;
 using Content.Shared.Database;
 using Content.Shared.DoAfter;
-using Content.Shared.Stacks;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
@@ -25,20 +23,12 @@ public sealed partial class AutoBuildSystem
     [Dependency] private StackSystem _stacks = default!;
     [Dependency] private IAdminLogManager _log = default!;
 
-    private Input StackInput(ProtoId<StackPrototype> type, int count, string store)
+    private GetBuildPartChoiceEvent ChoiceFor(EntityUid item)
     {
-        var name = Loc.GetString(_protos.Index(type).Name, ("amount", count));
-        return new Input($"{count} × {name}", uid => TryComp<StackComponent>(uid, out var stack) &&
-            stack.StackTypeId == type && stack.Count >= count, store) { Material = type, Count = count };
+        var ev = new GetBuildPartChoiceEvent(new PartChoice(item));
+        RaiseLocalEvent(item, ref ev);
+        return ev;
     }
-
-    // Circuit boards can turn an otherwise identical frame into entirely different machines.
-    private bool RequiresConfirmation(EntityUid item) => HasComp<CircuitboardComponent>(item);
-
-    private PartChoice ChoiceFor(EntityUid item) =>
-        TryComp<MachineBoardComponent>(item, out var board) && MetaData(item).EntityPrototype is { } prototype
-            ? new PartChoice(null, prototype.ID, Name(item), board.Prototype)
-            : new PartChoice(item);
 
     private void ResolveInputs(Job job, Work work)
     {
@@ -67,16 +57,16 @@ public sealed partial class AutoBuildSystem
                 Stop(job, Loc.GetString("quick-build-missing", ("item", input.Name)));
                 return;
             }
-            if (options.Length == 1 && !RequiresConfirmation(options[0]))
+            if (options.Length == 1 && !ChoiceFor(options[0]).Confirm)
             {
                 input.Item = options[0];
                 continue;
             }
             // The first copy supplies the icon. Keep the original group so a moved board can
             // be replaced by another offered copy without accepting a new item from the client.
-            work.Options = options.GroupBy(ChoiceFor).ToDictionary(group => GetNetEntity(group.First()));
+            work.Options = options.GroupBy(item => ChoiceFor(item).Choice).ToDictionary(group => GetNetEntity(group.First()));
             var displayed = work.Options.Values.Select(group => group.First()).ToArray();
-            work.Expires = _time.CurTime + TimeSpan.FromSeconds(60);
+            work.Expires = _time.CurTime + TimeSpan.FromSeconds(Math.Max(0, _config.GetCVar(AutoBuildCVars.ChoiceTimeout)));
             job.Token = Guid.NewGuid();
             Status(job);
             RaiseNetworkEvent(new BuildChoiceEvent(job.Token, displayed.Select(item => GetNetEntity(item)).ToArray(),
@@ -84,7 +74,7 @@ public sealed partial class AutoBuildSystem
                 displayed.Select(item => MetaData(item).EntityPrototype?.ID ?? string.Empty).ToArray()), job.Session.Channel);
             return;
         }
-        var seconds = work.MachinePart ? 0f : job.Target == null
+        var seconds = work.Insertion != null ? 0f : job.Target == null
             ? work.Edge.Steps.Sum(step => step.DoAfter) : work.Edge.Steps[work.Index].DoAfter;
         if (seconds == 0)
         {
@@ -114,7 +104,7 @@ public sealed partial class AutoBuildSystem
         {
             foreach (var item in group)
             {
-                if (!_inventory.CanSource(user, item) || !input.Matches(item) || ChoiceFor(item) != group.Key)
+                if (!_inventory.CanSource(user, item) || !input.Matches(item) || ChoiceFor(item).Choice != group.Key)
                     continue;
                 work.Options = null;
                 input.Item = item;
@@ -151,12 +141,12 @@ public sealed partial class AutoBuildSystem
             Stop(job, Loc.GetString("quick-build-interrupted"));
             return;
         }
-        if (work.MachinePart)
+        if (work.Insertion is { } insertion)
         {
-            var item = work.Inputs[0].Item!.Value;
-            if (!TryComp<MachineFrameComponent>(target, out var frame) || !Transform(target).Anchored ||
-                frame.HasBoard != work.Board.HasValue || frame.HasBoard && frame.BoardContainer.ContainedEntities[0] != work.Board ||
-                !Consolidate(job, work) || !_frames.TryInsertPart((target, frame), item))
+            var stacks = insertion.Input.Material is { } material ? work.Stacks[material] : null;
+            var ev = new InsertBuildPartEvent(insertion, job.User, stacks);
+            RaiseLocalEvent(target, ref ev);
+            if (!ev.Inserted)
                 Stop(job, Loc.GetString("quick-build-interrupted"));
             else
                 job.Step = null;
@@ -181,16 +171,18 @@ public sealed partial class AutoBuildSystem
     private void Create(Job job, Work work)
     {
         var recipe = job.Recipe!;
-        var graph = _protos.Index(recipe.Graph);
-        if (!CanPlace(job) || graph.Edge(recipe.StartNode, work.Edge.Target) != work.Edge ||
-            graph.Nodes[work.Edge.Target].Entity.GetId(null, job.User, new(EntityManager)) is not { } prototype)
+        if (!_construction.CanPlaceConstruction(job.User, recipe, job.Location, job.Direction) ||
+            !_protos.Resolve(recipe.Graph, out var graph) || _construction.GetInitialEdge(recipe, graph) != work.Edge ||
+            graph.Nodes[work.Edge.Target].Entity.GetId(null, job.User, new(EntityManager)) is not { } prototype ||
+            !_protos.HasIndex<EntityPrototype>(prototype))
         {
             Stop(job, Loc.GetString("quick-build-location"));
             return;
         }
         var uid = SpawnAttachedTo(prototype, job.Location, rotation: job.Direction.ToAngle());
         if (!TryComp<ConstructionComponent>(uid, out var comp) ||
-            !_construction.SetPathfindingTarget(uid, job.Goal, comp) || !Consume(job, work, (uid, comp)))
+            work.Edge.Target != job.Goal && !_construction.SetPathfindingTarget(uid, job.Goal, comp) ||
+            !Consume(job, work, (uid, comp)))
         {
             QueueDel(uid);
             StopForManualWork(job);

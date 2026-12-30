@@ -14,6 +14,6 @@ public sealed partial class AmbientFadeComponent : Component
     [DataField(required: true)] public float RecoverySeconds;
 
     // Local to the listener. Only the prototype settings are shared.
-    public TimeSpan? LastHeard;
+    public TimeSpan? LastSample;
     public float Exposure;
 }

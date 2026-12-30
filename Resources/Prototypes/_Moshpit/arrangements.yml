@@ -1,0 +1,153 @@
+# Offsets are relative to the lower left. Facing is in quarter turns from south.
+# The first eight groups adapt Snowy Labs rooms; see docs/structures.md for sources.
+- type: roomArrangement
+  id: Mess
+  props:
+  - { entity: Chair, offset: "0,0", facing: 1 }
+  - { entity: Table, offset: "1,0" }
+  - { entity: Chair, offset: "2,0", facing: 3 }
+  - { entity: Chair, offset: "1,1" }
+
+- type: roomArrangement
+  id: Games
+  props:
+  - { entity: TableGlass, offset: "0,1" }
+  - { entity: ChairFolding, offset: "1,1", facing: 3 }
+  - { entity: ChairFolding, offset: "0,0", facing: 2 }
+
+- type: roomArrangement
+  id: Dispatch
+  props:
+  - { entity: Table, offset: "0,1" }
+  - { entity: Table, offset: "1,1" }
+  - { entity: Table, offset: "2,1" }
+  - { entity: Table, offset: "1,0" }
+  - { entity: ChairOfficeDark, offset: "0,0", facing: 2 }
+  - { entity: ChairOfficeDark, offset: "2,0", facing: 2 }
+
+- type: roomArrangement
+  id: Booth
+  props:
+  - { entity: ComfyChair, offset: "0,0", facing: 1 }
+  - { entity: TableCarpet, offset: "1,0" }
+  - { entity: ComfyChair, offset: "2,0", facing: 3 }
+
+- type: roomArrangement
+  id: Console
+  props:
+  - { entity: Table, offset: "0,0" }
+  - { entity: Table, offset: "1,0" }
+  - { entity: Table, offset: "2,0" }
+  - { entity: Table, offset: "0,1" }
+  - { entity: ChairOfficeLight, offset: "1,1" }
+  - { entity: Table, offset: "2,1" }
+
+- type: roomArrangement
+  id: Waiting
+  props:
+  - { entity: Chair, offset: "0,0" }
+  - { entity: PottedPlant19, offset: "1,0" }
+  - { entity: Chair, offset: "2,0" }
+
+- type: roomArrangement
+  id: Parts
+  props:
+  - { entity: Table, offset: "0,0" }
+  - { entity: Rack, offset: "0,1" }
+  - { entity: TableReinforced, offset: "0,3" }
+  - { entity: Rack, offset: "0,4" }
+  - { entity: Rack, offset: "2,0" }
+  - { entity: TableReinforced, offset: "2,1" }
+  - { entity: Rack, offset: "2,3" }
+  - { entity: Table, offset: "2,4" }
+
+- type: roomArrangement
+  id: Sorting
+  props:
+  - { entity: TableWood, offset: "0,0" }
+  - { entity: TableWood, offset: "1,0" }
+  - { entity: Rack, offset: "0,2" }
+  - { entity: Rack, offset: "1,2" }
+
+- type: roomArrangement
+  id: Ward
+  props:
+  - { entity: Bed, offset: "0,0" }
+  - { entity: Bed, offset: "2,0" }
+  - { entity: TableGlass, offset: "1,1" }
+  - { entity: Stool, offset: "1,2" }
+
+- type: roomArrangement
+  id: Triage
+  props:
+  - { entity: Bed, offset: "0,0" }
+  - { entity: Table, offset: "0,1" }
+  - { entity: ChairOfficeLight, offset: "1,1", facing: 3 }
+
+- type: roomArrangement
+  id: Armory
+  props:
+  - { entity: Rack, offset: "0,0" }
+  - { entity: TableReinforced, offset: "1,0" }
+  - { entity: TableReinforced, offset: "2,0" }
+  - { entity: Rack, offset: "0,1" }
+
+- type: roomArrangement
+  id: Workshop
+  props:
+  - { entity: Rack, offset: "0,0" }
+  - { entity: Table, offset: "1,0" }
+  - { entity: Table, offset: "2,0" }
+  - { entity: Stool, offset: "2,1" }
+
+- type: roomArrangement
+  id: Office
+  props:
+  - { entity: ChairOfficeDark, offset: "0,0", facing: 2 }
+  - { entity: TableWood, offset: "0,1" }
+  - { entity: TableWood, offset: "1,1" }
+  - { entity: PottedPlant19, offset: "1,2" }
+
+- type: roomArrangement
+  id: Solar
+  props:
+  - { entity: SolarPanel, offset: "0,0" }
+  - { entity: SolarPanel, offset: "1,0" }
+  - { entity: SolarPanel, offset: "3,0" }
+  - { entity: SolarPanel, offset: "4,0" }
+
+- type: roomArrangement
+  id: Gallery
+  props:
+  - { entity: TableReinforced, offset: "0,0" }
+  - { entity: TableReinforced, offset: "1,0" }
+  - { entity: TargetHuman, offset: "0,3" }
+
+- type: roomArrangement
+  id: Dining
+  props:
+  - { entity: ChairWood, offset: "0,0", facing: 1 }
+  - { entity: TableWood, offset: "1,0" }
+  - { entity: ChairWood, offset: "2,0", facing: 3 }
+  - { entity: ChairWood, offset: "0,1", facing: 1 }
+  - { entity: TableWood, offset: "1,1" }
+  - { entity: ChairWood, offset: "2,1", facing: 3 }
+
+# Fallback workstations for narrow cabins.
+- type: roomArrangement
+  id: RackNook
+  props:
+  - { entity: Table, offset: "0,0" }
+  - { entity: Rack, offset: "1,0" }
+
+- type: roomArrangement
+  id: OfficeNook
+  props:
+  - { entity: ChairOfficeLight, offset: "0,0", facing: 1 }
+  - { entity: TableWood, offset: "1,0" }
+
+- type: roomArrangement
+  id: GlassNook
+  props:
+  - { entity: TableGlass, offset: "0,0" }
+  - { entity: Stool, offset: "1,0" }

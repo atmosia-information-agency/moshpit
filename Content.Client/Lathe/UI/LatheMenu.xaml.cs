@@ -247,7 +247,7 @@ public sealed partial class LatheMenu : FancyWindow
             }
         }
 
-        if (Categories != null && (Categories.Count == currentCategories.Count || !Categories.All(currentCategories.Contains)))
+        if (Categories != null && Categories.Count == currentCategories.Count && Categories.All(currentCategories.Contains))
             return;
 
         Categories = currentCategories;
@@ -263,7 +263,10 @@ public sealed partial class LatheMenu : FancyWindow
             FilterOption.AddItem(Loc.GetString(category.Name), Categories.IndexOf(category.ID));
         }
 
-        FilterOption.SelectId(-1);
+        var selected = CurrentCategory is { } id ? Categories.IndexOf(id) : -1;
+        if (selected == -1)
+            CurrentCategory = null;
+        FilterOption.SelectId(selected);
     }
 
     /// <summary>

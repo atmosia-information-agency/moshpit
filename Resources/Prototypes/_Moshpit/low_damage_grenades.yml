@@ -1,0 +1,84 @@
+# Arena damage values are fixed independently of Clake and Default. Keep the same
+# radius, floor damage, temperature and visuals. Explosion prototypes cannot inherit.
+- type: explosion
+  id: SpaceBlockBlast
+  damagePerIntensity:
+    types: { Heat: 0.4, Blunt: 0.4, Piercing: 0.6, Structural: 13 }
+  tileBreakChance: [ 0, 0.5, 1 ]
+  tileBreakIntensity: [ 0, 50, 75 ]
+  tileBreakRerollReduction: 25
+  fireColor: Red
+  texturePath: /Textures/Effects/fire_greyscale.rsi
+  temperature: 800
+
+- type: explosion
+  id: SpaceBlockFrag
+  damagePerIntensity:
+    types: { Heat: 1, Blunt: 1, Piercing: 1 }
+  tileBreakChance: [ 0, 0.5, 1 ]
+  tileBreakIntensity: [ 0, 50, 75 ]
+  tileBreakRerollReduction: 25
+  temperature: 800
+
+# BaseBulletTrigger also deals 7 blunt damage on direct impact.
+- type: entity
+  parent: BulletGrenadeBlast
+  id: SpaceBlockGrenadeBlast
+  components:
+  - type: Projectile
+    damage: &grenadeImpact
+      types: { Blunt: 1.4 }
+  - type: Explosive
+    explosionType: SpaceBlockBlast
+
+- type: entity
+  parent: BulletGrenadeFrag
+  id: SpaceBlockGrenadeFrag
+  components:
+  - type: Projectile
+    damage: *grenadeImpact
+  - type: Explosive
+    explosionType: SpaceBlockFrag
+  - type: ProjectileGrenade
+    fillPrototype: SpaceBlockGrenadePellet
+
+- type: entity
+  parent: PelletClusterLessLethal
+  id: SpaceBlockGrenadePellet
+  components:
+  - type: Projectile
+    damage:
+      types: { Piercing: 1 }
+
+- type: entity
+  parent: BulletGrenadeBaton
+  id: SpaceBlockGrenadeBaton
+  components:
+  - type: Projectile
+    damage:
+      types: { Blunt: 0.2 }
+  - type: StaminaDamageOnCollide
+    damage: 16
+
+- type: entity
+  parent: BulletGrenadeFlash
+  id: SpaceBlockGrenadeFlash
+  components:
+  - type: Projectile
+    damage: *grenadeImpact
+
+- type: entity
+  parent: BulletGrenadeEMP
+  id: SpaceBlockGrenadeEMP
+  components:
+  - type: Projectile
+    damage: *grenadeImpact
+
+- type: entity
+  parent: BulletGrenadeCleanade
+  id: SpaceBlockGrenadeCleanade
+  components:
+  - type: Projectile
+    damage: *grenadeImpact
+  - type: Explosive
+    explosionType: SpaceBlockFrag

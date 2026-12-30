@@ -1,0 +1,31 @@
+- type: entity
+  parent: BaseGameRule
+  id: MoshpitLowDamageGrenades
+  components:
+  - type: CartridgeProjectilesRule
+    replacements:
+      BulletGrenadeBlast: SpaceBlockGrenadeBlast
+      BulletGrenadeFrag: SpaceBlockGrenadeFrag
+      BulletGrenadeBaton: SpaceBlockGrenadeBaton
+      BulletGrenadeFlash: SpaceBlockGrenadeFlash
+      BulletGrenadeEMP: SpaceBlockGrenadeEMP
+      BulletGrenadeCleanade: SpaceBlockGrenadeCleanade
+
+- type: entity
+  parent: BaseGameRule
+  id: MoshpitScannerRecipes
+  components:
+  - type: ExtraLatheRecipesRule
+    requiredPack: ToolsStatic
+    extraPacks: [MoshpitDirectionalScanners]
+
+- type: entity
+  parent: BaseGameRule
+  id: MoshpitDeckCleanup
+  components:
+  - type: DeckCleanupRule
+    casingLifetime: 60
+    evaporationPerSecond: 1
+    evaporate: [Blood, CopperBlood, InsectBlood, AmmoniaBlood, SulfurBlood, ZombieBlood, Slime, Sap]
+    # Gingerbread blood shares its reagents with ordinary food spills.
+    evaporateWithDna: [Sugar, Butter]

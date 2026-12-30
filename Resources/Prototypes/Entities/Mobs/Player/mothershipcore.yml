@@ -99,6 +99,8 @@
   - type: WirelessNetwork
     range: 10000 # mothership can see them from very far
   - type: WiresPanel
+  - type: MachineUiSound
+    key: enum.LatheUiKey.Key
   - type: ActivatableUI
     key: enum.LatheUiKey.Key
   - type: ActivatableUIRequiresPower

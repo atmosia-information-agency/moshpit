@@ -29,6 +29,8 @@
         sound:
           collection: MetalBreak
   - type: WiresPanel
+  - type: MachineUiSound
+    key: enum.LatheUiKey.Key
   - type: ActivatableUI
     key: enum.LatheUiKey.Key
   - type: ActivatableUIRequiresPower

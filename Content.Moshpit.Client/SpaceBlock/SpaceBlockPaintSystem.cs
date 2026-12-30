@@ -15,7 +15,8 @@ public sealed partial class SpaceBlockPaintSystem : EntitySystem
     // The server applies the paint. Don't predict inserting the sprayer into the target.
     private void OnSpray(EntityUid uid, SpaceBlockPaintSprayerComponent sprayer, BeforeRangedInteractEvent args)
     {
-        if (args.CanReach && args.Target != null && TryComp<SpaceBlockPlayerComponent>(args.User, out var player) && !player.Watching)
+        if (args.CanReach && args.Target != null && HasComp<SpaceBlockStatusComponent>(args.User) &&
+            TryComp<SpaceBlockPlayerComponent>(args.User, out var player) && !player.Watching)
             args.Handled = true;
     }
 }

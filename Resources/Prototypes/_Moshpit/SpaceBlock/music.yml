@@ -1,0 +1,42 @@
+# Amplitude adjustments target about -26 LUFS, with countdowns about 3 dB louder.
+- type: spaceBlockSong
+  id: EndlessSpace
+  path: /Audio/Lobby/endless_space.ogg
+  decibels: -7
+  fadeIn: 10
+
+- type: spaceBlockSong
+  id: VoyageNeverending
+  path: /Audio/Ambience/voyage_neverending.ogg
+  decibels: -11
+  fadeIn: 10
+
+- type: spaceBlockSong
+  id: Starlight
+  path: /Audio/Ambience/starlight.ogg
+  decibels: -9
+  fadeIn: 10
+
+- type: spaceBlockSong
+  id: Drifting
+  path: /Audio/Ambience/drifting.ogg
+  decibels: -10
+  fadeIn: 10
+
+- type: spaceBlockSong
+  id: Constellations
+  path: /Audio/Ambience/constellations.ogg
+  decibels: -12
+  fadeIn: 10
+
+- type: spaceBlockSong
+  id: SoundStation14
+  path: /Audio/StationEvents/sound_station_14.ogg
+  decibels: -13
+  fadeIn: 1
+
+- type: spaceBlockSong
+  id: BlatantlyNuclear
+  path: /Audio/StationEvents/blatantly_nuclear.ogg
+  decibels: -11
+  fadeIn: 1

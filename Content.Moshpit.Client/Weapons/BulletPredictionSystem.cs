@@ -1,7 +1,8 @@
+using Content.Moshpit.Shared.GameRules;
 using Content.Shared.Projectiles;
+using Content.Shared.Weapons.Ranged.Components;
 using Robust.Client.Physics;
 using Robust.Client.Player;
-using Robust.Shared.Analyzers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Physics.Events;
@@ -22,12 +23,21 @@ public sealed partial class BulletPredictionSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<CartridgeAmmoComponent, MapInitEvent>(OnCartridgeInit);
         SubscribeLocalEvent<ProjectileComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<ProjectileComponent, AfterAutoHandleStateEvent>(OnState);
         SubscribeLocalEvent<ProjectileComponent, UpdateIsPredictedEvent>(OnPredict);
         SubscribeLocalEvent<ProjectileComponent, StartCollideEvent>(OnContact);
         SubscribeLocalEvent<LocalPlayerAttachedEvent>(ev => Refresh(ev.Entity));
         SubscribeLocalEvent<LocalPlayerDetachedEvent>(ev => Refresh(ev.Entity));
+    }
+
+    private void OnCartridgeInit(Entity<CartridgeAmmoComponent> cartridge, ref MapInitEvent args)
+    {
+        // Counted ammo materializes here on each replay. Physical cartridges already carry the server's choice.
+        if (IsClientSide(cartridge) && TrySingle<CartridgeProjectilePredictionComponent>(out var prediction) &&
+            prediction.Value.Comp.Replacements.TryGetValue(cartridge.Comp.Prototype, out var projectile))
+            cartridge.Comp.Prototype = projectile;
     }
 
     private void Refresh(EntityUid shooter)

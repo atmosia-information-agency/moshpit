@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Content.Moshpit.Shared.Items;
 using Content.Shared.Cargo;
 using Content.Shared.Inventory;
@@ -22,28 +23,15 @@ public sealed partial class SpaceBlockLoadoutSystem : EntitySystem
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private ItemTintSystem _tint = default!;
 
-    public static ProtoId<RoleLoadoutPrototype> Role(SpaceBlockTeam team) =>
-        team == SpaceBlockTeam.Red ? "SpaceBlockRed" : "SpaceBlockBlue";
-
-    private static readonly ProtoId<LoadoutGroupPrototype> PriorityGroup = "SpaceBlockPriority";
-    private static readonly ProtoId<LoadoutPrototype>[] PriorityIds =
-        ["SpaceBlockNever", "SpaceBlockLow", "SpaceBlockMedium", "SpaceBlockHigh"];
-    public static readonly ProtoId<LoadoutGroupPrototype> Shades = "SpaceBlockShade";
-
-    // Only the shade ID is saved. The assigned team always supplies the hue.
-    public static readonly IReadOnlyDictionary<ProtoId<LoadoutPrototype>, (Color Red, Color Blue)> Palette =
-        new Dictionary<ProtoId<LoadoutPrototype>, (Color, Color)>
-        {
-            ["SpaceBlockClassic"] = (Color.FromHex("#cd6963"), Color.FromHex("#619ac3")),
-            ["SpaceBlockDeep"] = (Color.FromHex("#9e4851"), Color.FromHex("#455e96")),
-            ["SpaceBlockBold"] = (Color.FromHex("#df4555"), Color.FromHex("#397cd8")),
-            ["SpaceBlockBright"] = (Color.FromHex("#ff4430"), Color.FromHex("#00baff")),
-            ["SpaceBlockLight"] = (Color.FromHex("#ef9791"), Color.FromHex("#9fc8eb")),
-        };
+    // The lobby needs the same catalogue as the round before there is a game rule entity.
+    private SpaceBlockLoadoutPrototype? _catalog;
+    public SpaceBlockLoadoutPrototype Catalog =>
+        _catalog ??= ProtoMan.EnumeratePrototypes<SpaceBlockLoadoutPrototype>().Single();
 
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<PrototypesReloadedEventArgs>(_ => _catalog = null);
         SubscribeLocalEvent<SpaceBlockWardrobeComponent, PriceCalculationEvent>(OnPrice);
     }
 
@@ -53,14 +41,16 @@ public sealed partial class SpaceBlockLoadoutSystem : EntitySystem
         args.Handled = true;
     }
 
-    public static JobPriority Priority(HumanoidCharacterProfile profile, SpaceBlockTeam team)
+    public JobPriority Priority(HumanoidCharacterProfile profile, SpaceBlockTeam team)
     {
-        if (profile.Loadouts.TryGetValue(Role(team), out var saved) &&
-            saved.SelectedLoadouts.TryGetValue(PriorityGroup, out var choices) && choices.Count > 0)
+        if (profile.Loadouts.TryGetValue(Catalog.Roles[team], out var saved) &&
+            saved.SelectedLoadouts.TryGetValue(Catalog.PriorityGroup, out var choices) && choices.Count > 0)
         {
-            var index = System.Array.IndexOf(PriorityIds, choices[0].Prototype);
-            if (index >= 0)
-                return (JobPriority)index;
+            foreach (var (priority, id) in Catalog.Priorities)
+            {
+                if (choices[0].Prototype == id)
+                    return priority;
+            }
         }
 
         // Older characters had one preferred team and a shared outfit.
@@ -70,14 +60,14 @@ public sealed partial class SpaceBlockLoadoutSystem : EntitySystem
             ? JobPriority.High : JobPriority.Low;
     }
 
-    public static void SetPriority(RoleLoadout outfit, JobPriority priority) =>
-        outfit.SelectedLoadouts[PriorityGroup] = new List<Loadout> { new() { Prototype = PriorityIds[(int)priority] } };
+    public void SetPriority(RoleLoadout outfit, JobPriority priority) =>
+        outfit.SelectedLoadouts[Catalog.PriorityGroup] = new List<Loadout> { new() { Prototype = Catalog.Priorities[priority] } };
 
     public RoleLoadout GetOutfit(HumanoidCharacterProfile profile, ICommonSession? session, SpaceBlockTeam team)
     {
-        var role = Role(team);
+        var role = Catalog.Roles[team];
         if (!profile.Loadouts.TryGetValue(role, out var saved))
-            profile.Loadouts.TryGetValue("SpaceBlock", out saved);
+            profile.Loadouts.TryGetValue(Catalog.LegacyRole, out saved);
         var outfit = saved?.Clone() ?? new RoleLoadout(role);
         outfit.Role = role;
         outfit.SetDefault(profile, session, ProtoMan);
@@ -85,8 +75,8 @@ public sealed partial class SpaceBlockLoadoutSystem : EntitySystem
         return outfit;
     }
 
-    public static Color TeamColor(ProtoId<LoadoutPrototype> shade, SpaceBlockTeam team) =>
-        team == SpaceBlockTeam.Red ? Palette[shade].Red : Palette[shade].Blue;
+    public Color OutfitColor(RoleLoadout outfit, SpaceBlockTeam team) =>
+        Catalog.Shades[Choice(outfit, Catalog.ShadeGroup)!.Value].ColorFor(team);
 
     // A profile can be old, imported, or missing required choices while being edited.
     public ProtoId<LoadoutPrototype>? Choice(RoleLoadout outfit, ProtoId<LoadoutGroupPrototype> groupId)
@@ -104,10 +94,11 @@ public sealed partial class SpaceBlockLoadoutSystem : EntitySystem
 
     public void Equip(EntityUid wearer, RoleLoadout outfit, SpaceBlockTeam team)
     {
-        var color = TeamColor(Choice(outfit, Shades)!.Value, team);
-        foreach (var group in ProtoMan.Index(Role(team)).Groups)
+        var color = OutfitColor(outfit, team);
+        var catalog = Catalog;
+        foreach (var group in ProtoMan.Index(catalog.Roles[team]).Groups)
         {
-            if (group == Shades || group == PriorityGroup || Choice(outfit, group) is not { } choice)
+            if (group == catalog.ShadeGroup || group == catalog.PriorityGroup || Choice(outfit, group) is not { } choice)
                 continue;
 
             foreach (var (slot, prototype) in ProtoMan.Index(choice).Equipment)

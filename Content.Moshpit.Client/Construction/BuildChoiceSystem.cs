@@ -13,7 +13,6 @@ using Robust.Shared.IoC;
 using Robust.Shared.Localization;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Utility;
 
 namespace Content.Moshpit.Client.Construction;
 
@@ -23,7 +22,6 @@ public sealed partial class BuildChoiceSystem : EntitySystem
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private MobStateSystem _mobs = default!;
 
-    private const int PageSize = 8;
     private (Guid Token, PanelContainer Panel, Label Label)? _status;
     private SimpleRadialMenu? _menu;
     private bool _prompted;
@@ -103,16 +101,16 @@ public sealed partial class BuildChoiceSystem : EntitySystem
             return;
 
         _prompted = true;
-        var parts = new List<Part>();
+        var parts = new List<BuildPart>();
         for (var i = 0; i < message.Items.Length; i++)
         {
             var item = message.Items[i];
             if (TryGetEntityData(item, out var uid, out var meta) && HasComp<SpriteComponent>(uid))
-                parts.Add(new Part(item, meta.EntityName, new RadialMenuEntityIconSpecifier(uid.Value)));
+                parts.Add(new BuildPart(item, meta.EntityName, new RadialMenuEntityIconSpecifier(uid.Value)));
             else if (i < message.Prototypes.Length && ProtoMan.TryIndex<EntityPrototype>(message.Prototypes[i], out var proto))
             {
                 var name = i < message.Names.Length && message.Names[i].Length > 0 ? message.Names[i] : proto.Name;
-                parts.Add(new Part(item, name, new RadialMenuEntityPrototypeIconSpecifier(proto)));
+                parts.Add(new BuildPart(item, name, new RadialMenuEntityPrototypeIconSpecifier(proto)));
             }
         }
 
@@ -125,33 +123,10 @@ public sealed partial class BuildChoiceSystem : EntitySystem
         ShowPage(message.Token, parts, 0);
     }
 
-    private void ShowPage(Guid token, List<Part> parts, int start)
+    private void ShowPage(Guid token, List<BuildPart> parts, int start)
     {
-        var menu = new SimpleRadialMenu();
-        // The default outer button intercepts clicks anywhere on screen, including the status cancel button.
-        menu.MenuOuterAreaButton.MouseFilter = Control.MouseFilterMode.Ignore;
-        menu.ContextualButton.ToolTip = Loc.GetString("moshpit-build-cancel");
-        NetEntity? selected = null;
-        int? nextPage = null;
-        var buttons = new List<RadialMenuOptionBase>();
-        var end = Math.Min(start + PageSize, parts.Count);
-        for (var i = start; i < end; i++)
-        {
-            var part = parts[i];
-            buttons.Add(new RadialMenuActionOption<NetEntity>(item => selected = item, part.Item)
-            {
-                Order = i,
-                ToolTip = part.Name,
-                IconSpecifier = part.Icon,
-            });
-        }
-
-        if (start > 0)
-            AddPageButton(start - PageSize, "moshpit-build-previous", "left");
-        if (end < parts.Count)
-            AddPageButton(end, "moshpit-build-next", "right");
-
-        menu.SetButtons(buttons);
+        var page = new BuildChoicePage(parts, start);
+        var menu = page.Menu;
         menu.OnClose += () =>
         {
             // SimpleRadialMenu closes after running the button action, including page changes.
@@ -159,25 +134,12 @@ public sealed partial class BuildChoiceSystem : EntitySystem
                 return;
 
             _menu = null;
-            if (nextPage is { } offset)
+            if (page.NextPage is { } offset)
                 ShowPage(token, parts, offset);
             else
-                RaiseNetworkEvent(new BuildSelectionEvent(token, selected));
+                RaiseNetworkEvent(new BuildSelectionEvent(token, page.Selection));
         };
         _menu = menu;
         menu.OpenCentered();
-
-        void AddPageButton(int offset, string tooltip, string direction)
-        {
-            var texture = new SpriteSpecifier.Texture(new($"/Textures/Interface/Default/{direction}_arrow.svg.192dpi.png"));
-            buttons.Add(new RadialMenuActionOption<int>(page => nextPage = page, offset)
-            {
-                Order = offset,
-                ToolTip = Loc.GetString(tooltip),
-                IconSpecifier = RadialMenuIconSpecifier.With(texture),
-            });
-        }
     }
-
-    private sealed record Part(NetEntity Item, string Name, RadialMenuIconSpecifier Icon);
 }

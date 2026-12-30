@@ -24,6 +24,7 @@ public abstract partial class SharedGunSystem
         SubscribeLocalEvent<BatteryAmmoProviderComponent, AfterAutoHandleStateEvent>(OnAfterAutoHandleState);
         SubscribeLocalEvent<BatteryAmmoProviderComponent, TakeAmmoEvent>(OnBatteryTakeAmmo);
         SubscribeLocalEvent<BatteryAmmoProviderComponent, GetAmmoCountEvent>(OnBatteryAmmoCount);
+        SubscribeLocalEvent<BatteryAmmoProviderComponent, GetAmmoPrototypeEvent>(OnBatteryAmmoPrototype);
         SubscribeLocalEvent<BatteryAmmoProviderComponent, ExaminedEvent>(OnBatteryExamine);
         SubscribeLocalEvent<BatteryAmmoProviderComponent, DamageExamineEvent>(OnBatteryDamageExamine);
         SubscribeLocalEvent<BatteryAmmoProviderComponent, PowerCellChangedEvent>(OnPowerCellChanged);
@@ -89,6 +90,11 @@ public abstract partial class SharedGunSystem
     {
         args.Count = ent.Comp.Shots;
         args.Capacity = ent.Comp.Capacity;
+    }
+
+    private void OnBatteryAmmoPrototype(Entity<BatteryAmmoProviderComponent> ent, ref GetAmmoPrototypeEvent args)
+    {
+        args.Prototype = ent.Comp.Prototype;
     }
 
     /// <inhereitdoc cref="TakeCharge(EntityUid,float,int)"/>

@@ -14,8 +14,10 @@ public sealed partial class SpaceBlockAudioSystem : EntitySystem
 
     private void OnMusic(Entity<SpaceBlockStatusComponent> player, ref GetScheduledMusicEvent args)
     {
-        var music = player.Comp.Music;
-        var (path, volume) = music.Recording;
-        args = new GetScheduledMusicEvent(path, music.Start, volume, music.Finale ? 1f : 10f);
+        if (player.Comp.Music is not { } music)
+            return;
+
+        var song = ProtoMan.Index(music.Song);
+        args = new GetScheduledMusicEvent(song.Path.ToString(), music.Start, song.Volume, (float) song.FadeIn.TotalSeconds);
     }
 }

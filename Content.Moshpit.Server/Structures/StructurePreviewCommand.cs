@@ -3,7 +3,6 @@ using System.Linq;
 using Content.Moshpit.Shared.Structures;
 using Content.Server.Administration;
 using Content.Shared.Administration;
-using Content.Shared.Maps;
 using Robust.Shared.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
@@ -22,10 +21,6 @@ public sealed partial class StructurePreviewCommand : LocalizedEntityCommands
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private StructurePlacementSystem _placement = default!;
 
-    private static readonly ProtoId<StructurePrototype> DefaultPreset = "MoshpitGroundOutpost";
-    private static readonly ProtoId<ContentTileDefinition> Ground = "FloorGrass";
-    private const int Margin = 4;
-
     public override string Command => "structurepreview";
 
     public override void Execute(IConsoleShell shell, string argStr, string[] args)
@@ -36,7 +31,8 @@ public sealed partial class StructurePreviewCommand : LocalizedEntityCommands
             return;
         }
 
-        var presetId = args.Length == 2 ? args[1] : DefaultPreset.Id;
+        var preview = _prototypes.EnumeratePrototypes<StructurePreviewPrototype>().Single();
+        var presetId = args.Length == 2 ? args[1] : preview.DefaultLayout.Id;
         if (!_prototypes.TryIndex<StructurePrototype>(presetId, out var preset))
         {
             shell.WriteError(Loc.GetString("cmd-structurepreview-unknown", ("preset", presetId)));
@@ -44,7 +40,7 @@ public sealed partial class StructurePreviewCommand : LocalizedEntityCommands
         }
 
         var plan = StructureGenerator.Generate(preset, seed);
-        var ground = CreateGround(plan);
+        var ground = CreateGround(plan, preview);
         var mapId = MapId.Nullspace;
         var success = false;
         try
@@ -73,7 +69,7 @@ public sealed partial class StructurePreviewCommand : LocalizedEntityCommands
         }
     }
 
-    private List<(Vector2i, Tile)> CreateGround(StructurePlan plan)
+    private List<(Vector2i, Tile)> CreateGround(StructurePlan plan, StructurePreviewPrototype preview)
     {
         var min = Vector2i.Zero;
         var max = Vector2i.Zero;
@@ -83,11 +79,11 @@ public sealed partial class StructurePreviewCommand : LocalizedEntityCommands
             max = Vector2i.ComponentMax(max, cell);
         }
 
-        var grass = new Tile(_tiles[Ground].TileId);
+        var ground = new Tile(_tiles[preview.Ground].TileId);
         var tiles = new List<(Vector2i, Tile)>();
-        for (var y = min.Y - Margin; y <= max.Y + Margin; y++)
-        for (var x = min.X - Margin; x <= max.X + Margin; x++)
-            tiles.Add((new Vector2i(x, y), grass));
+        for (var y = min.Y - preview.Margin; y <= max.Y + preview.Margin; y++)
+        for (var x = min.X - preview.Margin; x <= max.X + preview.Margin; x++)
+            tiles.Add((new Vector2i(x, y), ground));
 
         return tiles;
     }

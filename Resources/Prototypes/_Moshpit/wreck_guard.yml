@@ -10,6 +10,18 @@
   id: BaseMoshpitWreckGuard
   components:
   - type: WreckGuard
+    sightRange: 9
+    leashRange: 12
+    pursuitDuration: 2
+    meleeApproachRange: 1.1
+    missChance: 0.2
+    collisionMask: [FlyingMobMask]
+    flightClearance: 0.4
+    homeTolerance: 0.45
+    arrivalRange: 0.35
+    repathRange: 1.5
+    waypointRange: 0.25
+    detourOffsets: [1.5, -1.5, 2.5, -2.5, 3.5, -3.5]
   - type: HTN
     rootTask:
       task: MoshpitWreckGuardCompound

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Content.Moshpit.Shared.SpaceBlock;
+using Content.Shared.Stacks;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
@@ -27,7 +28,6 @@ public sealed class SpaceBlockHubBoundUserInterface(EntityUid owner, Enum uiKey)
         _window.Contents.AddChild(_body);
         _stock = new Label { FontColorOverride = Color.LightSkyBlue };
         _body.AddChild(_stock);
-        _body.AddChild(new Label { Text = Loc.GetString("spaceblock-shop-diamonds") });
     }
 
     protected override void UpdateState(BoundUserInterfaceState state)
@@ -36,22 +36,30 @@ public sealed class SpaceBlockHubBoundUserInterface(EntityUid owner, Enum uiKey)
         if (state is not SpaceBlockStock stock || _stock == null || _body == null || _window == null)
             return;
 
-        _stock.Text = Loc.GetString("spaceblock-stock", ("points", stock.Steel), ("capacity", stock.Capacity),
-            ("seconds", stock.SecondsPerSheet.ToString("0.##")));
+        _stock.Text = Loc.GetString("spaceblock-stock", ("points", stock.Points), ("capacity", stock.Capacity));
+        if (stock.SecondsPerPoint is { } interval)
+            _stock.Text += "     " + Loc.GetString("spaceblock-stock-income", ("seconds", interval.ToString("0.##")));
         if (_buttons.Count == 0)
         {
+            var prototypes = IoCManager.Resolve<IPrototypeManager>();
+            if (stock.DepositExample is { } example && stock.ExampleValue is { } value)
+            {
+                _body.AddChild(new Label { Text = Loc.GetString("spaceblock-shop-example",
+                    ("item", prototypes.Index(example).Name), ("points", value)) });
+            }
             var items = new BoxContainer { SeparationOverride = 8 };
             var building = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, SeparationOverride = 3 };
             var equipment = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, SeparationOverride = 3 };
             items.AddChild(building);
             items.AddChild(equipment);
             _body.AddChild(items);
-            var prototypes = IoCManager.Resolve<IPrototypeManager>();
             for (var i = 0; i < stock.Products.Length; i++)
             {
                 var index = i;
                 var product = stock.Products[index];
                 var proto = prototypes.Index(product.Item);
+                proto.TryComp<StackComponent>(out var stack, EntMan.ComponentFactory);
+                var count = product.Count ?? stack?.Count ?? 1;
                 var name = product.Name is { } label ? Loc.GetString(label) : proto.Name;
                 var button = new Button { MinWidth = 250, ToolTip = proto.Description };
                 var row = new BoxContainer { HorizontalExpand = true, SeparationOverride = 6 };
@@ -60,7 +68,7 @@ public sealed class SpaceBlockHubBoundUserInterface(EntityUid owner, Enum uiKey)
                 row.AddChild(icon);
                 row.AddChild(new Label
                 {
-                    Text = product.Count == 1 ? name : $"{product.Count} × {name}",
+                    Text = count == 1 ? name : $"{count} × {name}",
                     HorizontalExpand = true,
                 });
                 row.AddChild(new Label { Text = product.Cost.ToString(), FontColorOverride = Color.LightSkyBlue });
@@ -76,6 +84,6 @@ public sealed class SpaceBlockHubBoundUserInterface(EntityUid owner, Enum uiKey)
         }
 
         for (var i = 0; i < _buttons.Count; i++)
-            _buttons[i].Disabled = stock.Products[i].Cost > stock.Steel;
+            _buttons[i].Disabled = stock.Products[i].Cost > stock.Points;
     }
 }

@@ -14,6 +14,7 @@ using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
@@ -247,6 +248,13 @@ public sealed partial class BuildInventorySystem : EntitySystem
     }
 
     // Keep stacks in place until the delay and any part choices have finished.
+    internal AutoBuildComponent.Input StackInput(ProtoId<StackPrototype> type, int count, string store)
+    {
+        var name = Loc.GetString(ProtoMan.Index(type).Name, ("amount", count));
+        return new AutoBuildComponent.Input($"{count} × {name}", uid => TryComp<StackComponent>(uid, out var stack) &&
+            stack.StackTypeId == type && stack.Count >= count, store) { Material = type, Count = count };
+    }
+
     public BuildStacks? FindStacks(EntityUid user, ProtoId<StackPrototype> type, int count, EntityUid? exclude = null)
     {
         if (count <= 0)

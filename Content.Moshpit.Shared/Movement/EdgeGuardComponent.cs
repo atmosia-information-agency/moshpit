@@ -1,21 +1,25 @@
 using System;
 using Content.Shared.Actions;
-using Robust.Shared.Analyzers;
+using Content.Shared.Actions.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager.Attributes;
+using Robust.Shared.ViewVariables;
 
 namespace Content.Moshpit.Shared.Movement;
 
 /// <summary>Limit manual movement over unsupported edges. Zero range requires continuous support.</summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
+[Access(typeof(EdgeGuardSystem))]
 public sealed partial class EdgeGuardComponent : Component
 {
-    [DataField, AutoNetworkedField] public bool Enabled = true;
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)] public bool Enabled = true;
     [DataField, AutoNetworkedField] public float SafeDistance;
 
+    [DataField] public EntProtoId<InstantActionComponent>? ToggleAction;
     public EntityUid? Action;
-    public TimeSpan NextPopup;
+    [AutoPausedField] public TimeSpan NextPopup;
 }
 
 [ByRefEvent]

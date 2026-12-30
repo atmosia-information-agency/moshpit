@@ -1,0 +1,67 @@
+- type: entity
+  parent: BaseItem
+  id: MoshpitSpaceBlockScanner
+  name: directional scanner
+  description: Hold the use button and sweep the cursor to find surfaces up to 90 metres away. Skips your current grid and detects lattice.
+  components:
+  - type: EmitSoundOnPickup
+    sound:
+      path: /Audio/_Moshpit/Handling/component_pickup.ogg
+      params: { volume: -2, variation: 0.04 }
+  - type: EmitSoundOnDrop
+    positional: true
+    sound:
+      path: /Audio/_Moshpit/Handling/component_drop.ogg
+      params: { volume: -4, variation: 0.04 }
+  - type: Sprite
+    sprite: Objects/Specific/Atmos/gasanalyzer.rsi
+    state: icon
+  - type: Item
+    size: Small
+  - type: DirectionalScanner
+    hitSound:
+      path: /Audio/Machines/quickbeep.ogg
+    missSound:
+      path: /Audio/Machines/quickbeep.ogg
+      params: { pitch: 0.7, volume: -4 }
+    nearPitchScale: 1.5
+    range: 90
+    cooldown: 0.6
+
+- type: entity
+  parent: MoshpitSpaceBlockScanner
+  id: MoshpitSpaceBlockAdvancedScanner
+  name: advanced directional scanner
+  description: Hold left click to scan up to 90 metres in every direction. Wider arcs cover more of your view. Brighter arcs are closer. Aim for an exact reading.
+  components:
+  - type: Sprite
+    sprite: Objects/Tools/handheld_mass_scanner.rsi
+    layers:
+    - state: icon
+    - state: scanner
+      shader: unshaded
+  - type: Item
+    sprite: Objects/Tools/handheld_mass_scanner.rsi
+  - type: DirectionalScanner
+    showArcs: true
+    arcPersistence: 0.35
+
+- type: latheRecipePack
+  id: MoshpitDirectionalScanners
+  recipes:
+  - SpaceBlockScanner
+  - SpaceBlockAdvancedScanner
+
+- type: latheRecipe
+  id: SpaceBlockScanner
+  result: MoshpitSpaceBlockScanner
+  categories: [Tools]
+  completetime: 2
+  materials: { Steel: 200, Glass: 100 }
+
+- type: latheRecipe
+  id: SpaceBlockAdvancedScanner
+  result: MoshpitSpaceBlockAdvancedScanner
+  categories: [Tools]
+  completetime: 4
+  materials: { Steel: 200, Glass: 100, Gold: 100, Silver: 100 }

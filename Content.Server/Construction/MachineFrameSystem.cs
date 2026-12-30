@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Server.Construction.Components;
+using Content.Server.Construction.Conditions;
 using Content.Server.Stack;
 using Content.Shared.Construction.Components;
 using Content.Shared.Examine;
@@ -28,6 +29,18 @@ public sealed partial class MachineFrameSystem : EntitySystem
         SubscribeLocalEvent<MachineFrameComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<MachineFrameComponent, InteractUsingEvent>(OnInteractUsing);
         SubscribeLocalEvent<MachineFrameComponent, ExaminedEvent>(OnMachineFrameExamined);
+        SubscribeLocalEvent<MachineFrameComponent, GetNextConstructionEdgeEvent>(OnGetNextConstructionEdge);
+    }
+
+    private void OnGetNextConstructionEdge(Entity<MachineFrameComponent> frame, ref GetNextConstructionEdgeEvent args)
+    {
+        // Removing the board returns to the same node, so a shortest path skips this prerequisite.
+        if (args.Deconstructing &&
+            args.Edge.Conditions.Any(c => c is ContainerEmpty { Container: MachineFrameComponent.BoardContainerName } &&
+                                          !c.Condition(frame.Owner, EntityManager)) &&
+            args.Node.GetEdge(args.Node.Name) is { } release &&
+            release.Conditions.Any(c => c is ContainerNotEmpty { Container: MachineFrameComponent.BoardContainerName }))
+            args.Edge = release;
     }
 
     private void OnInit(EntityUid uid, MachineFrameComponent component, ComponentInit args)

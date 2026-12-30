@@ -30,8 +30,9 @@ namespace Content.Client.Construction
 
         private readonly Dictionary<int, EntityUid> _ghosts = new();
         private readonly Dictionary<string, ConstructionGuide> _guideCache = new();
+        private int _guideGeneration;
 
-        private readonly Dictionary<string, string> _recipesMetadataCache = [];
+        private Dictionary<string, string> _recipesMetadataCache = [];
 
         public bool CraftingEnabled { get; private set; }
 
@@ -79,56 +80,63 @@ namespace Content.Client.Construction
 
         private void OnPrototypeReload(PrototypesReloadedEventArgs obj)
         {
-            if (obj.WasModified<ConstructionPrototype>())
-                WarmupRecipesCache();
+            if (!obj.WasModified<ConstructionPrototype>() && !obj.WasModified<ConstructionGraphPrototype>())
+                return;
+
+            _guideGeneration++;
+            _guideCache.Clear();
+            var previousPreviews = _recipesMetadataCache;
+            WarmupRecipesCache();
+            Array.Clear(_recentBuilds);
+            LoadRecentBuilds();
+            foreach (var (id, uid) in _ghosts.ToArray())
+            {
+                var ghost = Comp<ConstructionGhostComponent>(uid);
+                // The sprite was copied at placement. Don't let an old preview build a different entity.
+                if (ghost.Prototype is { } previous && TryGetRecipePrototype(previous.ID, out var preview) &&
+                    previousPreviews.GetValueOrDefault(previous.ID) == preview &&
+                    ProtoMan.TryIndex(previous.ID, out ConstructionPrototype? recipe) && recipe.Type == ConstructionType.Structure)
+                    ghost.Prototype = recipe;
+                else
+                    ClearGhost(id);
+            }
+            RecipesReloaded?.Invoke();
         }
 
         private void WarmupRecipesCache()
         {
-            _recipesMetadataCache.Clear();
+            _recipesMetadataCache = [];
 
             foreach (var constructionProto in ProtoMan.EnumeratePrototypes<ConstructionPrototype>())
             {
+                constructionProto.Name = null;
+                constructionProto.Description = null;
                 if (!ProtoMan.Resolve(constructionProto.Graph, out var graphProto))
                     continue;
 
-                if (constructionProto.TargetNode is not { } targetNodeId)
+                if (!graphProto.Nodes.ContainsKey(constructionProto.StartNode) ||
+                    !graphProto.Nodes.TryGetValue(constructionProto.TargetNode, out var targetNode))
                     continue;
 
-                if (!graphProto.Nodes.TryGetValue(targetNodeId, out var targetNode))
-                    continue;
-
-                // Recursion is for wimps.
+                // Some target nodes only resolve an entity after a board is inserted. Follow
+                // their outgoing edges for a preview, but never revisit a cycle on reload.
                 var stack = new Stack<ConstructionGraphNode>();
+                var visited = new HashSet<ConstructionGraphNode>();
                 stack.Push(targetNode);
-
-                do
+                while (stack.TryPop(out var node))
                 {
-                    var node = stack.Pop();
+                    if (!visited.Add(node))
+                        continue;
 
-                    // I never realized if this uid affects anything...
-                    // EntityUid? userUid = args.SenderSession.State.ControlledEntity.HasValue
-                    //     ? GetEntity(args.SenderSession.State.ControlledEntity.Value)
-                    //     : null;
-
-                    // We try to get the id of the target prototype, if it fails, we try going through the edges.
                     if (node.Entity.GetId(null, null, new(EntityManager)) is not { } entityId)
                     {
-                        // If the stack is not empty, there is a high probability that the loop will go to infinity.
-                        if (stack.Count == 0)
+                        foreach (var edge in node.Edges)
                         {
-                            foreach (var edge in node.Edges)
-                            {
-                                if (graphProto.Nodes.TryGetValue(edge.Target, out var graphNode))
-                                    stack.Push(graphNode);
-                            }
+                            if (graphProto.Nodes.TryGetValue(edge.Target, out var graphNode))
+                                stack.Push(graphNode);
                         }
-
                         continue;
                     }
-
-                    // If we got the id of the prototype, we exit the “recursion” by clearing the stack.
-                    stack.Clear();
 
                     if (!ProtoMan.Resolve(entityId, out var proto))
                         continue;
@@ -140,12 +148,16 @@ namespace Content.Client.Construction
                     constructionProto.Description = desc;
 
                     _recipesMetadataCache.Add(constructionProto.ID, entityId);
-                } while (stack.Count > 0);
+                    break;
+                }
             }
         }
 
         private void OnConstructionGuideReceived(ResponseConstructionGuide ev)
         {
+            if (ev.Generation != _guideGeneration)
+                return;
+
             _guideCache[ev.ConstructionId] = ev.Guide;
             ConstructionGuideAvailable?.Invoke(this, ev.ConstructionId);
         }
@@ -163,7 +175,7 @@ namespace Content.Client.Construction
             if (_guideCache.TryGetValue(prototype.ID, out var guide))
                 return guide;
 
-            RaiseNetworkEvent(new RequestConstructionGuide(prototype.ID));
+            RaiseNetworkEvent(new RequestConstructionGuide(prototype.ID, _guideGeneration));
             return null;
         }
 
@@ -198,6 +210,7 @@ namespace Content.Client.Construction
 
         public event EventHandler<CraftingAvailabilityChangedArgs>? CraftingAvailabilityChanged;
         public event EventHandler<string>? ConstructionGuideAvailable;
+        internal event Action? RecipesReloaded;
         internal event Action<BoundKeyState>? CraftingKeyChanged;
         public event EventHandler? FlipConstructionPrototype;
 
@@ -284,11 +297,12 @@ namespace Content.Client.Construction
             if (!TryGetRecipePrototype(prototype.ID, out var targetProtoId) || !ProtoMan.TryIndex(targetProtoId, out EntityPrototype? targetProto))
                 return false;
 
-            if (GhostPresent(loc))
+            if (GhostPresent(loc) || !InPlacementRange(user, loc))
                 return false;
 
             var predicate = GetPredicate(prototype.CanBuildInImpassable, TransformSystem.ToMapCoordinates(loc));
-            if (!_examineSystem.InRangeUnOccluded(user, loc, 20f, predicate: predicate))
+            // Distance was checked above. A zero range asks only about occlusion.
+            if (!_examineSystem.InRangeUnOccluded(user, loc, range: 0, predicate: predicate))
                 return false;
 
             if (!CheckConstructionConditions(prototype, loc, dir, user, showPopup: true))

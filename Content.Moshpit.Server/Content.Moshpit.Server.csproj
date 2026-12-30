@@ -8,10 +8,11 @@
     <ServerGarbageCollection>true</ServerGarbageCollection>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
-  <ItemGroup Condition="!Exists('../RobustToolbox/Robust.Server/Physics/SweptCollision.cs')">
+  <ItemGroup Condition="'$(MoshpitStockServer)' == 'true'">
     <Compile Remove="Weapons/BulletSweepSystem.cs" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
     <ProjectReference Include="../Content.Server/Content.Server.csproj" />
     <ProjectReference Include="../Content.Moshpit.Shared/Content.Moshpit.Shared.csproj" />
     <Compile Include="../Content.Server/Program.cs" Link="Program.cs" Condition="'$(FullRelease)' != 'True'" />

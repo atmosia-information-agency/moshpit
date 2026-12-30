@@ -207,10 +207,8 @@ public sealed partial class NPCCombatSystem
 
     private bool UsesHitscan(EntityUid gun)
     {
-        if (TryComp<BatteryAmmoProviderComponent>(gun, out var battery))
-            return ProtoMan.Index(battery.Prototype).HasComp<HitscanAmmoComponent>(Factory);
-        if (TryComp<BasicEntityAmmoProviderComponent>(gun, out var basic))
-            return ProtoMan.Index(basic.Proto).HasComp<HitscanAmmoComponent>(Factory);
-        return false;
+        var ev = new GetAmmoPrototypeEvent();
+        RaiseLocalEvent(gun, ref ev);
+        return ev.Prototype is { } proto && ProtoMan.Index(proto).HasComp<HitscanAmmoComponent>(Factory);
     }
 }

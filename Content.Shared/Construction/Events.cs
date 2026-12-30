@@ -88,8 +88,12 @@ public sealed class RequestConstructionGuide : EntityEventArgs
 {
     public readonly string ConstructionId;
 
-    public RequestConstructionGuide(string constructionId)
+    // Echo the client's cache generation so an old reply cannot refill a reloaded guide.
+    public readonly int Generation;
+
+    public RequestConstructionGuide(string constructionId, int generation)
     {
+        Generation = generation;
         ConstructionId = constructionId;
     }
 }
@@ -103,8 +107,11 @@ public sealed class ResponseConstructionGuide : EntityEventArgs
     public readonly string ConstructionId;
     public readonly ConstructionGuide Guide;
 
-    public ResponseConstructionGuide(string constructionId, ConstructionGuide guide)
+    public readonly int Generation;
+
+    public ResponseConstructionGuide(string constructionId, ConstructionGuide guide, int generation)
     {
+        Generation = generation;
         ConstructionId = constructionId;
         Guide = guide;
     }

@@ -15,9 +15,13 @@ using Robust.Shared.Player;
 
 namespace Content.Client.Audio;
 
+/// <summary>Account for the preceding interval before changing a local loop's volume or stopping it.</summary>
+[ByRefEvent]
+public readonly record struct AmbientPlaybackSampleEvent(bool WasAudible);
+
 /// <summary>Adjust a local loop at startup. Request updates to keep adjusting it during playback.</summary>
 [ByRefEvent]
-public record struct GetAmbientVolumeEvent(float Volume, bool Starting, bool Refresh = false);
+public record struct GetAmbientVolumeEvent(float Volume, bool Refresh = false);
 
 //TODO: This is using a incomplete version of the whole "only play nearest sounds" algo, that breaks down a bit should the ambient sound cap get hit.
 //TODO: This'll be fixed when GetEntitiesInRange produces consistent outputs.
@@ -113,7 +117,7 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
         if (!_playingSounds.Remove((uid, component), out var sound))
             return;
 
-        _audio.Stop(sound.Stream);
+        StopSound((uid, component), sound.Stream, sound.Refresh);
         _playingCount[sound.Path] -= 1;
         if (_playingCount[sound.Path] == 0)
             _playingCount.Remove(sound.Path);
@@ -121,6 +125,7 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
 
     private void SetAmbienceGain(float value)
     {
+        var previousVolume = _ambienceVolume;
         _ambienceVolume = SharedAudioSystem.GainToVolume(value);
 
         foreach (var (ent, values) in _playingSounds)
@@ -128,13 +133,28 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
             if (values.Stream == null)
                 continue;
 
-            _audio.SetVolume(values.Stream, GetVolume(ent, starting: false).Volume);
+            _audio.SetVolume(values.Stream, UpdateVolume(ent, previousVolume).Volume);
         }
     }
 
-    private GetAmbientVolumeEvent GetVolume(Entity<AmbientSoundComponent> source, bool starting)
+    private void SamplePlayback(Entity<AmbientSoundComponent> source, float? previousVolume)
     {
-        var ev = new GetAmbientVolumeEvent(_params.Volume + source.Comp.Volume + _ambienceVolume, starting);
+        // No previous loop (startup) and zero gain (mute) both mean silence.
+        var sample = new AmbientPlaybackSampleEvent(previousVolume > float.NegativeInfinity);
+        RaiseLocalEvent(source.Owner, ref sample);
+    }
+
+    private void StopSound(Entity<AmbientSoundComponent> source, EntityUid? stream, bool refresh)
+    {
+        if (refresh && !TerminatingOrDeleted(source))
+            SamplePlayback(source, _ambienceVolume);
+        _audio.Stop(stream);
+    }
+
+    private GetAmbientVolumeEvent UpdateVolume(Entity<AmbientSoundComponent> source, float? previousVolume)
+    {
+        SamplePlayback(source, previousVolume);
+        var ev = new GetAmbientVolumeEvent(_params.Volume + source.Comp.Volume + _ambienceVolume);
         RaiseLocalEvent(source.Owner, ref ev);
         return ev;
     }
@@ -189,9 +209,9 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
 
     private void ClearSounds()
     {
-        foreach (var (stream, _, _, _) in _playingSounds.Values)
+        foreach (var (source, sound) in _playingSounds)
         {
-            _audio.Stop(stream);
+            StopSound(source, sound.Stream, sound.Refresh);
         }
 
         _playingSounds.Clear();
@@ -271,12 +291,12 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
                 if (distance.LengthSquared() < comp.Range * comp.Range)
                 {
                     if (sound.Refresh)
-                        _audio.SetVolume(sound.Stream, GetVolume(ent, starting: false).Volume);
+                        _audio.SetVolume(sound.Stream, UpdateVolume(ent, _ambienceVolume).Volume);
                     continue;
                 }
             }
 
-            _audio.Stop(sound.Stream);
+            StopSound(ent, sound.Stream, sound.Refresh);
             _playingSounds.Remove(ent);
             _playingCount[sound.Path] -= 1;
             if (_playingCount[sound.Path] == 0)
@@ -311,7 +331,7 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
                     Paused(uid))
                     continue;
 
-                var volume = GetVolume(sourceEntity, starting: true);
+                var volume = UpdateVolume(sourceEntity, previousVolume: null);
                 var audioParams = _params
                     .WithVolume(volume.Volume)
                     // Randomise start so 2 sources don't increase their volume.

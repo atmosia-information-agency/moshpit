@@ -1,20 +1,15 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Content.Moshpit.Shared.Construction;
-using Content.Server.Construction;
 using Content.Server.Construction.Components;
-using Content.Server.Construction.Conditions;
 using Content.Shared.Construction;
 using Content.Shared.Construction.Components;
-using Content.Shared.Construction.EntitySystems;
 using Content.Shared.Construction.Prototypes;
 using Content.Shared.Construction.Steps;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Tools;
 using Content.Shared.Tools.Components;
 using Content.Shared.Tools.Systems;
-using Content.Shared.Wires;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
@@ -28,22 +23,7 @@ public sealed partial class AutoBuildSystem
 {
     [Dependency] private ItemToggleSystem _toggle = default!;
     [Dependency] private SharedToolSystem _tools = default!;
-    [Dependency] private AnchorableSystem _anchors = default!;
     [Dependency] private PartAssemblySystem _assembly = default!;
-    [Dependency] private MachineFrameSystem _frames = default!;
-    [Dependency] private SharedWiresSystem _wires = default!;
-
-    private bool CanPlace(Job job)
-    {
-        var loc = job.Location;
-        var recipe = job.Recipe!;
-        if (!loc.IsValid(EntityManager) || _whitelist.IsWhitelistFail(recipe.EntityWhitelist, job.User))
-            return false;
-        var mapPos = _transform.ToMapCoordinates(loc);
-        return _interaction.InRangeUnobstructed(job.User, mapPos,
-                   predicate: _construction.GetPredicate(recipe.CanBuildInImpassable, mapPos)) &&
-               recipe.Conditions.All(condition => condition.Condition(job.User, loc, job.Direction));
-    }
 
     private bool InReach(Job job, EntityUid target) =>
         !_containers.IsEntityInContainer(target) && _interaction.InRangeUnobstructed(job.User, target);
@@ -55,7 +35,7 @@ public sealed partial class AutoBuildSystem
             var recipe = job.Recipe!;
             if (recipe.Type == ConstructionType.Item)
                 job.Location = Transform(job.User).Coordinates;
-            if (!CanPlace(job))
+            if (!_construction.CanPlaceConstruction(job.User, recipe, job.Location, job.Direction))
             {
                 // A line may extend beyond the builder. Keep ghosts available to retry by hand.
                 if (job.Ghost == null || job.WaitUntil <= _time.CurTime)
@@ -64,17 +44,15 @@ public sealed partial class AutoBuildSystem
                 {
                     if (!job.Announced)
                         Status(job);
-                    job.WaitUntil ??= _time.CurTime + TimeSpan.FromSeconds(6);
+                    job.WaitUntil ??= _time.CurTime + TimeSpan.FromSeconds(Math.Max(0, _config.GetCVar(AutoBuildCVars.PlacementWait)));
                     job.NextCheck = _time.CurTime + TimeSpan.FromSeconds(0.1);
                     job.Budget++;
                 }
                 return;
             }
             job.NextCheck = TimeSpan.Zero;
-            var graph = _protos.Index(recipe.Graph);
-            if (!graph.TryPath(recipe.StartNode, job.Goal, out var path) || path.Length == 0 ||
-                graph.Edge(recipe.StartNode, path[0].Name) is not { } first || first.Steps.Count == 0 ||
-                first.Conditions.Count != 0 || path[0].Entity.GetId(null, job.User, new(EntityManager)) == null)
+            if (!_protos.Resolve(recipe.Graph, out var graph) || _construction.GetInitialEdge(recipe, graph) is not { } first ||
+                graph.Nodes[first.Target].Entity.GetId(null, job.User, new(EntityManager)) == null)
             {
                 StopForManualWork(job);
                 return;
@@ -106,22 +84,24 @@ public sealed partial class AutoBuildSystem
         {
             if (condition.Condition(target, EntityManager))
                 continue;
-            if (condition is EntityAnchored anchor && TryComp<AnchorableComponent>(target, out var anchorable))
+            var ev = new GetBuildPrerequisiteEvent(condition);
+            RaiseLocalEvent(target, ref ev);
+            if (ev.Insertion is { } insertion)
             {
-                work.Anchoring = anchor.Anchored;
                 job.Step = work;
-                StartTool(job, work, anchorable.Tool);
+                work.Insertion = insertion;
+                work.Inputs.Add(insertion.Input);
+                ResolveInputs(job, work);
+                return;
             }
-            else if (condition is WirePanel panel && TryComp<WiresPanelComponent>(target, out var wires))
+            if (ev.Quality is not { } quality)
             {
-                work.Panel = panel;
-                job.Step = work;
-                StartTool(job, work, wires.OpeningTool);
-            }
-            else if (condition is MachineFrameComplete && TryComp<MachineFrameComponent>(target, out var frame))
-                PrepareMachinePart(job, work, frame);
-            else
                 StopForManualWork(job);
+                return;
+            }
+            work.Prerequisite = condition;
+            job.Step = work;
+            StartTool(job, work, quality);
             return;
         }
         Prepare(job, work, [edge.Steps[work.Index]]);
@@ -135,7 +115,7 @@ public sealed partial class AutoBuildSystem
             switch (step)
             {
                 case MaterialConstructionGraphStep material:
-                    work.Inputs.Add(StackInput(material.MaterialPrototypeId, material.Amount, material.Store));
+                    work.Inputs.Add(_inventory.StackInput(material.MaterialPrototypeId, material.Amount, material.Store));
                     break;
                 case ArbitraryInsertConstructionGraphStep part:
                     for (var i = 0; i < part.Amount; i++)
@@ -181,29 +161,6 @@ public sealed partial class AutoBuildSystem
         Stop(job, Loc.GetString(step.GuideString));
     }
 
-    private void PrepareMachinePart(Job job, Work work, MachineFrameComponent frame)
-    {
-        job.Step = work;
-        work.MachinePart = true;
-        if (!frame.HasBoard)
-            work.Inputs.Add(new Input(Loc.GetString("quick-build-board"), HasComp<MachineBoardComponent>));
-        else
-        {
-            work.Board = frame.BoardContainer.ContainedEntities[0];
-            foreach (var part in _frames.MissingParts(frame))
-            {
-                work.Inputs.Add(part.Material is { } type
-                    ? StackInput(type, part.Amount, string.Empty)
-                    : new Input(_construction.GetExamineName(part.Info), item => _frames.MatchesPart(part, item)));
-                break;
-            }
-        }
-        if (work.Inputs.Count == 0)
-            StopForManualWork(job);
-        else
-            ResolveInputs(job, work);
-    }
-
     private void StartTool(Job job, Work step, ProtoId<ToolQualityPrototype> type)
     {
         var lowFuel = false;
@@ -239,12 +196,11 @@ public sealed partial class AutoBuildSystem
                     }
                     step.Ignited = true;
                 }
-                if (step.Anchoring != null)
-                    step.Delay = _anchors.TryToggleAnchor(target, job.User, item);
-                else if (step.Panel != null && TryComp<WiresPanelComponent>(target, out var wires))
+                if (step.Prerequisite is { } prerequisite)
                 {
-                    if (!_wires.TryStartPanelToggle((target, wires), job.User, item, out step.Delay))
-                        step.Delay = null;
+                    var ev = new StartBuildPrerequisiteEvent(prerequisite, job.User, item);
+                    RaiseLocalEvent(target, ref ev);
+                    step.Delay = ev.Delay;
                 }
                 else if (step.Edge.Steps[step.Index] is ToolConstructionGraphStep action)
                 {
@@ -302,10 +258,10 @@ public sealed partial class AutoBuildSystem
                 Status(job);
             return;
         }
-        if (step.Anchoring != null || step.Panel != null)
+        if (step.Prerequisite is { } prerequisite)
         {
-            var uid = job.Target!.Value;
-            if (step.Panel != null ? !step.Panel.Condition(uid, EntityManager) : Transform(uid).Anchored != step.Anchoring)
+            // A prerequisite changes the target, not the graph. Replan only after it actually succeeded.
+            if (!prerequisite.Condition(job.Target!.Value, EntityManager))
                 Stop(job, Loc.GetString("quick-build-interrupted"));
             else
             {

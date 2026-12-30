@@ -20,13 +20,45 @@ and shortens the deadline for the timeout. Walking the actual course remains a p
 Its rule replaces the fixture station with two platforms on an arena map that has no evacuation. Keep all
 start and spawn assertions and the single CentCom expectation for the other presets.
 
-`Tests/_Moshpit/SpaceBlockTest.cs` exercises the arena, body and camera transitions, destruction, deadlines,
+`Tests/_Moshpit` groups construction and interaction checks separately from SpaceBlock. Keep the fixture
+names stable so test filters survive moves. `RuleCompositionTest` starts and ends test-only recipe and cartridge
+rules independently. It checks pack eligibility, live material acceptance and menu filters, one cleanup
+budget per grid, and the client view of a cartridge after its rule ends.
+
+`SpaceBlock/SpaceBlockTest.cs` and its Arena, Bases and Players partials exercise body and camera transitions, deadlines,
 results and cleanup across successive rounds. It shortens timers and uses actual hub damage as well as forced
 deletions for simultaneous events. The Teams and Loadouts partials cover saved team priorities, declined
-seats and retries, independent outfits, respawn and client visuals. The Paint partial prints a sprayer
-with no materials and checks that painting and stripping worn gear preserves the issued shade and trim.
+seats and retries, independent outfits, respawn and client visuals. The Paint partial supplies the selected recipe's
+materials, prints a sprayer and checks trim, paint removal and live removal of the tint component.
+`MappedTeamVariants` records each grid's original tiles and marker transforms, then checks the configured
+substitutions and the connection of every mapped sentry. Firing tests add their own unobstructed strip
+at the edge of a base so the map designer can move or remove any sentry.
+`SpaceBlockDefense` checks target acquisition separately from sustained fire. The turret starts on a
+variable planning cycle, so timing both from exposure could leave a healthy target at 98 damage.
+The edge guard tests use `ClearJumpLane` so a random flank wreck cannot change the measured gap.
+`HubAcceptsOnlyWholeAffordableUnitsFromTeammates` exercises real item interactions, including a partial
+stack, an enemy, an unmarked item, a custom value, repeated use before deletion and a hub without income.
+The arena, wreck and furnishing checks exercise the configured population tiers, starter stock, encounter
+odds and room arrangements. `SavedSpaceBlockLoadoutIds` checks compatibility with saved character choices.
 
-`Tests/_Moshpit/BulletPredictionTest.cs` drives client shooting requests through replay, acceptance and
-rejection. It also checks close impacts and Monolith's fast projectile sweep through a prone bystander.
-`Tests/_Moshpit/HandDeltaTest.cs` checks when the server can send an active hand delta and verifies both
+`Construction/RecentBuildsTest` checks eviction with a fixed test graph and one more recipe than the
+wheel can hold. It restores the history file before returning the client to the pool so that pinned slots
+do not affect `WallAndRods` or `CatalogueAndWheel`. `Construction/InitialConstructionTest` sends requests
+directly to the server, changes the site or permissions during a delay and retries with the same part.
+It also checks terminal recipes with a shared output, hidden mirrors, queue limits and withdrawal of stale
+jobs after reload. `Interaction/FloorDragTest` uses a protected grid to reject a pass, then verifies that
+only a new drag retries the tile.
+
+`Tests/_Moshpit/Interaction/BulletPredictionTest.cs` drives client shooting requests through replay, acceptance and
+rejection. A test shell sets the volley size. Counted rounds exercise priority and fallback after a rule
+change with PVS enabled. The fast sweep uses a test projectile with a known damage
+type so unrelated damage on a bystander cannot be mistaken for an impact. It also checks close impacts
+before acknowledgment.
+`Content.IntegrationTests.csproj` defines `MOSHPIT_STOCK_SERVER` only for `-p:MoshpitStockServer=true`.
+Use this for the stock comparison. A missing Monolith helper must fail the default build.
+`Tests/_Moshpit/Interaction/HandDeltaTest.cs` checks when the server can send an active hand delta and verifies both
 ways of applying that delta to a full snapshot.
+
+The YAML linter checks static `ProtoId` fields against the shipped definitions. Keep references that
+exist only inside `[TestPrototypes]` local to their fixtures, using typed properties or method locals.
+The client and server serialization tests also validate these definitions, including localization keys.

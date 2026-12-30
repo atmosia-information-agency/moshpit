@@ -10,6 +10,7 @@ public abstract partial class SharedGunSystem
         SubscribeLocalEvent<BasicEntityAmmoProviderComponent, MapInitEvent>(OnBasicEntityMapInit);
         SubscribeLocalEvent<BasicEntityAmmoProviderComponent, TakeAmmoEvent>(OnBasicEntityTakeAmmo);
         SubscribeLocalEvent<BasicEntityAmmoProviderComponent, GetAmmoCountEvent>(OnBasicEntityAmmoCount);
+        SubscribeLocalEvent<BasicEntityAmmoProviderComponent, GetAmmoPrototypeEvent>(OnBasicEntityAmmoPrototype);
     }
 
     private void OnBasicEntityMapInit(Entity<BasicEntityAmmoProviderComponent> ent, ref MapInitEvent args)
@@ -46,6 +47,12 @@ public abstract partial class SharedGunSystem
     {
         args.Capacity = ent.Comp.Capacity ?? int.MaxValue;
         args.Count = ent.Comp.Count ?? int.MaxValue;
+    }
+
+    private void OnBasicEntityAmmoPrototype(Entity<BasicEntityAmmoProviderComponent> ent, ref GetAmmoPrototypeEvent args)
+    {
+        // The battery provider takes precedence if both are present.
+        args.Prototype ??= ent.Comp.Proto;
     }
 
     private void UpdateBasicEntityAppearance(Entity<BasicEntityAmmoProviderComponent> ent)

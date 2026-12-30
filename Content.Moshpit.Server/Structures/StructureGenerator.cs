@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Content.Moshpit.Shared.Structures;
 using Content.Shared.Maps;
+using Robust.Shared.IoC;
+using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -50,8 +52,14 @@ public static partial class StructureGenerator
     internal static StructurePlan GenerateHull(StructurePrototype preset, int seed, Compartment? primary,
         ProtoId<ContentTileDefinition>? passage, int cargoSlots = 0, int looseSlots = 0)
     {
+        var prototypes = IoCManager.Resolve<IPrototypeManager>();
+        foreach (var tile in preset.DamagedTiles)
+        {
+            if (prototypes.Index(tile).TileId == Tile.Empty.TypeId)
+                throw new ArgumentException($"Damaged tile {tile} on {preset.ID} must preserve decking.");
+        }
         var random = new Random(seed);
-        var required = 2 * preset.Workshops + cargoSlots;
+        var required = checked(2 * preset.Workshops + cargoSlots);
         var method = PickMethod(preset, random);
         // Sample once per graph, including retries. A capped Pareto tail gives half the
         // graphs at most 2x odds of a long link and one in 64 the full 64x weight.
@@ -61,26 +69,31 @@ public static partial class StructureGenerator
         for (var attempt = 0; attempt < attempts; attempt++)
         {
             var selected = attempt < attempts - 1 ? method : StructureMethod.Partition;
-            var plan = new Builder(preset, random, primary, passage ?? preset.Passage, required, selected, weight).Build();
+            var plan = new Builder(prototypes, preset, random, primary, passage ?? preset.Passage,
+                required, selected, weight).Build();
             if (plan == null || plan.Alcoves.Count < required)
                 continue;
-            // Some compact hulls have enough wall positions but very little remaining
-            // floor. Count only cells that will stay clear after every alcove fills.
+            // Count the worst case: each occupied alcove could cost a clear tile, but
+            // spare empty alcoves are still usable floor, even on a tiny hull.
             if (looseSlots > 0)
             {
                 var free = 0;
+                var emptyAlcoves = 0;
                 foreach (var room in plan.Rooms)
                 foreach (var cell in room.Cells)
                 {
-                    if (cell != Vector2i.Zero && !plan.Alcoves.Contains(cell) && !plan.Fixtures.ContainsKey(cell))
-                        free++;
+                    if (cell == Vector2i.Zero || plan.Fixtures.ContainsKey(cell))
+                        continue;
+                    free++;
+                    if (plan.Alcoves.Contains(cell))
+                        emptyAlcoves++;
                 }
-                if (free < looseSlots)
+                if (free - Math.Min(required, emptyAlcoves) < looseSlots)
                     continue;
             }
             return plan;
         }
-        throw new InvalidOperationException($"No room for {required} cargo positions in {preset.ID}, seed {seed}.");
+        throw new InvalidOperationException($"No room for {required} alcoves and {looseSlots} loose positions in {preset.ID}, seed {seed}.");
     }
 
     private static StructureMethod PickMethod(StructurePrototype preset, Random random)
@@ -105,8 +118,9 @@ public static partial class StructureGenerator
         throw new ArgumentException($"No positive layout weight for {preset.ID}.");
     }
 
-    private sealed partial class Builder(StructurePrototype preset, Random random, Compartment? primary,
-        ProtoId<ContentTileDefinition> passage, int requiredSlots, StructureMethod method, double hallwayWeight)
+    private sealed partial class Builder(IPrototypeManager prototypes, StructurePrototype preset, Random random,
+        Compartment? primary, ProtoId<ContentTileDefinition> passage, int requiredSlots, StructureMethod method,
+        double hallwayWeight)
     {
         private readonly StructurePlan _plan = new()
         {
@@ -126,6 +140,8 @@ public static partial class StructureGenerator
                 preset.Size.X % 2 != 1 || preset.Size.Y % 2 != 1 || preset.Entrances < 1 ||
                 preset.Size.X < preset.MinRoom + 2 || preset.Size.Y < preset.MinRoom + 2 ||
                 preset.TargetRooms < 0 || preset.Recess < 0 || preset.Impacts < 0 || preset.Workshops < 0 ||
+                preset.DamageTileChance is not (>= 0 and <= 1) ||
+                preset.DamageTileChance > 0 && preset.DamagedTiles.Length == 0 ||
                 preset.AnnexChance is < 0 or > 1 ||
                 preset.DoorChance is < 0 or > 1 || preset.ThemeBias is < 0 or > 1 ||
                 preset.Workshops > 0 && preset.Stock == null)
@@ -469,15 +485,8 @@ public static partial class StructureGenerator
                 if (!_inside.Contains(cell) && !_doors.Contains(cell) &&
                     (Math.Abs(cell.X) == _x || Math.Abs(cell.Y) == _y))
                     _plan.Tiles.Remove(cell);
-                else if (random.Next(6) == 0)
-                {
-                    _plan.Tiles[cell] = random.Next(4) switch
-                    {
-                        0 => "Lattice",
-                        1 => "FloorSteelDamaged",
-                        _ => "PlatingDamaged",
-                    };
-                }
+                else if (random.NextDouble() < preset.DamageTileChance)
+                    _plan.Tiles[cell] = preset.DamagedTiles[random.Next(preset.DamagedTiles.Length)];
             }
         }
     }

@@ -64,8 +64,9 @@ come in team colors at round start.
 
 ### Starting conditions
 
-The [round rule](../../Resources/Prototypes/_Moshpit/spaceblock.yml) counts ready players once. Late joins
-do not change the layout or starting equipment. Each [platform](../../Resources/Maps/_Moshpit/spaceblock.yml) is 17 × 17.
+The [round rule](../../Resources/Prototypes/_Moshpit/SpaceBlock/preset.yml) counts everyone connected at
+round start, including players who have not readied up. Late joins do not change the layout or starting
+equipment. Each [platform](../../Resources/Maps/_Moshpit/spaceblock.yml) is 17 × 17.
 Distances below are measured at round start. Each starting pistol comes with a spare magazine.
 Direct attacks on your own hub are blocked. Reinforced walls surround the workshop. Walk into any of the four
 team airlocks to reach the one-tile walkway around the outside. The doors work without grid power and
@@ -75,7 +76,7 @@ Airlocks you build also work without grid power. The player who finishes the doo
 team, even with salvaged electronics. This includes glass and docking airlocks. RCD airlocks use the
 operator's team. Raiders can still bypass or dismantle them.
 
-| Ready players | Hub separation | Drydock and clinic offset | Hub health | Sledgehammers per team | Pistols per team |
+| Connected players | Hub separation | Drydock and clinic offset | Hub health | Sledgehammers per team | Pistols per team |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1–2 | 116–140 m | 28 m | 1,200 | 2 | 1 |
 | 3–4 | 144–176 m | 37 m | 1,800 | 4 | 2 |
@@ -173,7 +174,7 @@ retain normal welding eye damage.
 ### Printing equipment
 
 Each platform starts with an empty **material silo** in the middle of the north row. Load it with a stack
-or feed a linked lathe directly. All eight [starting machines](../../Resources/Prototypes/_Moshpit/spaceblock_lathes.yml)
+or feed a linked lathe directly. All eight [starting machines](../../Resources/Prototypes/_Moshpit/SpaceBlock/lathes.yml)
 share the deposited materials. Each machine sees the materials its recipes use. The team shop balance
 stays separate. The silo and all eight starting machines work without external power. They are fixed to the
 platform and immune to damage and dismantling. Machines built during the round follow normal rules.
@@ -194,7 +195,7 @@ Advanced ingredients come from wrecks. You can run out of a material even while 
   frame with four modular machine parts and one more glass sheet. Finish with a screwdriver, supply LV power
   and use a multitool to link a two-way lever to the recycler.
 
-In SpaceBlock, China Lake and compatible grenade rounds deal 20% of their usual impact, blast,
+In SpaceBlock, China Lake and compatible grenade rounds deal significantly reduced impact, blast,
 shrapnel and stamina damage. The blast radius and utility effects stay the same. Hand grenades and
 rockets retain their normal damage.
 
@@ -205,10 +206,10 @@ button and walk toward the cursor** to keep extending the bridge. Aim several ti
 Drag nearby to fill individual cells. A stack holds 120 rods. Each new lattice tile consumes one rod.
 Use wirecutters on exposed lattice to cut a path and recover the rod.
 
-All Moshpit modes support dragging with floor materials. Each held click applies **one layer per tile**,
-including the first tile. Drag steel or wood tiles over lattice to add plating. Release and drag again to
-finish the floor. Passing back over a tile during one hold consumes no extra material. Normal placement
-rules still apply, including reach, obstruction and the list of compatible surfaces.
+All Moshpit modes support dragging with floor materials. Each drag tries each tile **once**, including
+the first tile. Drag steel or wood tiles over lattice to add plating. Release and drag again to finish
+the floor or retry failed placements. Normal placement rules still apply, including reach, obstruction
+and the list of compatible surfaces.
 
 ## Match flow and victory
 
@@ -337,7 +338,7 @@ scanner away. They reveal no team, crew or cargo.
 
 ### Team radio
 
-Each life starts with a permanent [radio implant](../../Resources/Prototypes/_Moshpit/spaceblock_radio.yml).
+Each life starts with a permanent [radio implant](../../Resources/Prototypes/_Moshpit/SpaceBlock/radio.yml).
 Type `:h Found a clinic` to call your teammates in vacuum or after the hub falls. Use `; Hello` to
 broadcast on Common to both teams. The implant works without a telecomms server. Enemies cannot steal
 it from a body. Nearby players can still overhear you speaking.
@@ -374,7 +375,7 @@ salvage tools, cargo handling, magnetic retrieval, wreck detection or improved a
 
 ### Attacking and defending
 
-Each hub has one [laser sentry](../../Resources/Prototypes/_Moshpit/spaceblock_defenses.yml) immediately
+Each hub has one [laser sentry](../../Resources/Prototypes/_Moshpit/SpaceBlock/defenses.yml) immediately
 south of it. The standard energy turret AI targets enemy players and hostile creatures such as carp within
 10 m. It can fire through an open airlock or a breach, even at targets on the outer walkway. The sentry
 fires red laser beams at up to 3.5 shots per second, dealing 14 heat damage per hit. Walls, machinery and
@@ -462,7 +463,7 @@ locker or crate with a material stack and a spare circuit board, a tool and a sm
 and racks first. Supplies without a free worktop go in storage. Materials in containers never refill.
 
 Each wreck also carries its site's cargo, everyday supplies and
-[weighted salvage bundles](../../Resources/Prototypes/_Moshpit/spaceblock_loot.yml). A bundle can be an
+[weighted salvage bundles](../../Resources/Prototypes/_Moshpit/SpaceBlock/loot.yml). A bundle can be an
 additional machine or several related items, such as a drydock's empty RCD with ammunition or a signal
 box's remote signaller, trigger and multitool.
 
@@ -472,7 +473,7 @@ box's remote signaller, trigger and multitool.
 | Large, 23 × 23 | 5 | 30 | 4 | Three, or four at an armory. Half of large wrecks have a sharkminnow in place of one carp. |
 | Midpoint armory, 41 × 33 | 10 | 60 | 7 | Five carp and two sharkminnows |
 
-The [wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml) also give each wreck two independent rolls.
+The [wreck profiles](../../Resources/Prototypes/_Moshpit/SpaceBlock/preset.yml) also give each wreck two independent rolls.
 
 - **Bonus item** – 25% chance of a rare find tied to the site, 3% chance of a jackpot, 72% chance of neither.
   A drydock can yield a mining drill, a clinic a combat medkit and an armory a loaded rifle. Any wreck can
@@ -520,7 +521,7 @@ counterattack. The two-minute rule begins only on hub destruction.
 | Parameter | Trial or proposed follow-up |
 | --- | --- |
 | Starting platform per team | 17 × 17 tiles |
-| Hub-to-hub separation | [By ready player count](#starting-conditions) |
+| Hub-to-hub separation | [By connected player count](#starting-conditions) |
 | Nearby wrecks per team | 4 plus a contested armory |
 | Starting advanced directional scanner | 90 m, 0.6 second cooldown |
 | Grappling gun | Standard SS14 behaviour |
@@ -594,14 +595,14 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
   isolated, including automatic server selection and console replacement. Use Monolith and Goob as design
   references. Review individual licenses, attribution, dependencies and maintenance costs before any direct
   port. Their licensing varies across contributions, and Moshpit aims to retain MIT licensing for original code.
-- **World generation.** [Sector selection](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckField.cs)
+- **World generation.** [Sector selection](../../Content.Moshpit.Server/SpaceBlock/Wrecks/SpaceBlockWreckField.cs)
   places one candidate per 33 × 33 m sector outside the starting areas. Skip sites whose hull could
   cross the arena edge. A three-tile margin on every side
   keeps neighbouring hulls at least six metres apart. The chance of a large candidate decreases linearly
   from 60% at the midpoint to 6% at 160 m and stays there. The starting platforms, nearby wrecks and
-  flagship have their own exclusion zones. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs)
-  combines [structure layouts](../structures.md) with the [wreck profiles](../../Resources/Prototypes/_Moshpit/spaceblock.yml). The
-  [wreck system](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckSystem.cs) checks living crew positions
+  flagship have their own exclusion zones. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/Wrecks/SpaceBlockWreckPlan.cs)
+  combines [structure layouts](../structures.md) with the [wreck profiles](../../Resources/Prototypes/_Moshpit/SpaceBlock/preset.yml). The
+  [wreck system](../../Content.Moshpit.Server/SpaceBlock/Wrecks/SpaceBlockWreckSystem.cs) checks living crew positions
   every quarter second. It loads sites within 136 m, nearest first, at most one per tick. Untouched sites
   beyond 176 m unload and regenerate from the same seed. The nine starting sites stay loaded. Approaching
   within 22 m of a compact site or 27 m of a large one activates its guards and keeps it for the round.

@@ -1,4 +1,3 @@
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Content.Server.Construction.Components;
@@ -16,8 +15,11 @@ using Content.Shared.Inventory;
 using Content.Shared.Storage;
 using Content.Shared.Whitelist;
 using Robust.Shared.Containers;
+using Robust.Shared.Enums;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server.Construction
@@ -40,7 +42,7 @@ namespace Content.Server.Construction
         /// <summary>Range for gathering loose construction supplies around the builder.</summary>
         public const float SupplyRange = 2f;
 
-        private readonly Dictionary<ICommonSession, HashSet<int>> _beingBuilt = new();
+        private readonly HashSet<(ICommonSession Session, int Ghost)> _beingBuilt = new();
 
         private void InitializeInitial()
         {
@@ -100,7 +102,8 @@ namespace Content.Server.Construction
             string materialContainer,
             ConstructionGraphPrototype graph,
             ConstructionGraphEdge edge,
-            ConstructionGraphNode targetNode,
+            ConstructionPrototype recipe,
+            ICommonSession? session,
             EntityCoordinates coords,
             Angle angle = default)
         {
@@ -139,16 +142,19 @@ namespace Content.Server.Construction
 
             void FailCleanup()
             {
+                if (TerminatingOrDeleted(user))
+                    return;
+
                 foreach (var entity in container.ContainedEntities.ToArray())
                 {
-                    _container.Remove(entity, container);
+                    _container.Remove(entity, container, force: true);
                 }
 
                 foreach (var cont in containers.Values)
                 {
                     foreach (var entity in cont.ContainedEntities.ToArray())
                     {
-                        _container.Remove(entity, cont);
+                        _container.Remove(entity, cont, force: true);
                     }
                 }
 
@@ -158,6 +164,9 @@ namespace Content.Server.Construction
 
             void ShutdownContainers()
             {
+                if (TerminatingOrDeleted(user))
+                    return;
+
                 _container.ShutdownContainer(container);
                 foreach (var c in containers.Values.ToArray())
                 {
@@ -270,24 +279,45 @@ namespace Content.Server.Construction
                 BlockDuplicate = false,
             };
 
-            if (await _doAfterSystem.WaitDoAfter(doAfterArgs) == DoAfterStatus.Cancelled)
+            DoAfterStatus status;
+            try
+            {
+                status = await _doAfterSystem.WaitDoAfter(doAfterArgs);
+            }
+            catch (OperationCanceledException)
             {
                 FailCleanup();
                 return null;
             }
 
-            var newEntityProto = graph.Nodes[edge.Target].Entity.GetId(null, user, new(EntityManager));
+            // The input may now be in our temporary containers, not in the active hand.
+            if (status != DoAfterStatus.Finished ||
+                !CanStartConstruction(user, session, recipe, coords, angle) ||
+                !ProtoMan.Resolve(recipe.Graph, out var currentGraph) || currentGraph != graph ||
+                graph.Nodes[edge.Target].Entity.GetId(null, user, new(EntityManager)) is not { } newEntityProto ||
+                !ProtoMan.HasIndex<EntityPrototype>(newEntityProto))
+            {
+                FailCleanup();
+                return null;
+            }
+
             var newEntity = SpawnAttachedTo(newEntityProto, coords, rotation: angle);
 
             if (!TryComp(newEntity, out ConstructionComponent? construction))
             {
                 Log.Error($"Initial construction does not have a valid target entity! It is missing a ConstructionComponent.\nGraph: {graph.ID}, Initial Target: {edge.Target}, Ent. Prototype: {newEntityProto}\nCreated Entity {ToPrettyString(newEntity)} will be deleted.");
-                Del(newEntity); // Screw you, make proper construction graphs.
+                Del(newEntity);
+                FailCleanup();
                 return null;
             }
 
-            // We attempt to set the pathfinding target.
-            SetPathfindingTarget(newEntity, targetNode.Name, construction);
+            // Alternate terminal nodes can produce the same entity with a single canonical node.
+            if (edge.Target != recipe.TargetNode && !SetPathfindingTarget(newEntity, recipe.TargetNode, construction))
+            {
+                Del(newEntity);
+                FailCleanup();
+                return null;
+            }
 
             // We preserve the containers...
             foreach (var (name, cont) in containers)
@@ -322,240 +352,131 @@ namespace Content.Server.Construction
             return newEntity;
         }
 
+        /// <summary>Validate a requested ghost before reserving supplies or queuing distant work.</summary>
+        public bool IsValidPlacement(EntityUid user, EntityCoordinates location)
+        {
+            var parent = location.EntityId;
+            return (HasComp<MapGridComponent>(parent) || HasComp<MapComponent>(parent)) &&
+                   !TerminatingOrDeleted(parent) && !EntityManager.IsQueuedForDeletion(parent) &&
+                   InPlacementRange(user, location);
+        }
+
+        /// <summary>Check the actual worksite, both before starting and just before spawning.</summary>
+        public bool CanPlaceConstruction(EntityUid user, ConstructionPrototype recipe, EntityCoordinates location,
+            Direction direction, bool popup = false)
+        {
+            if (!ProtoMan.TryIndex<ConstructionPrototype>(recipe.ID, out var current) || current != recipe ||
+                !location.IsValid(EntityManager) || recipe.Type == ConstructionType.Structure && !IsValidPlacement(user, location))
+                return false;
+
+            if (_whitelistSystem.IsWhitelistFail(recipe.EntityWhitelist, user))
+            {
+                if (popup)
+                    _popup.PopupEntity(Loc.GetString("construction-system-cannot-start"), user, user);
+                return false;
+            }
+
+            var mapPos = TransformSystem.ToMapCoordinates(location);
+            return _interactionSystem.InRangeUnobstructed(user, mapPos,
+                       predicate: GetPredicate(recipe.CanBuildInImpassable, mapPos)) &&
+                   recipe.Conditions.All(condition => condition.Condition(user, location, direction));
+        }
+
+        private bool CanStartConstruction(EntityUid user, ICommonSession? session, ConstructionPrototype recipe,
+            EntityCoordinates location, Angle angle, bool popup = false)
+        {
+            if (session != null && (session.Status != SessionStatus.InGame || session.AttachedEntity != user) ||
+                TerminatingOrDeleted(user) || EntityManager.IsQueuedForDeletion(user) ||
+                !HasComp<HandsComponent>(user) || !_actionBlocker.CanInteract(user, null))
+                return false;
+
+            if (recipe.Type == ConstructionType.Structure && _container.IsEntityInContainer(user))
+            {
+                if (popup)
+                    _popup.PopupEntity(Loc.GetString("construction-system-inside-container"), user, user);
+                return false;
+            }
+
+            return CanPlaceConstruction(user, recipe, location, angle.GetCardinalDir(), popup);
+        }
+
+        public ConstructionGraphEdge? GetInitialEdge(ConstructionPrototype recipe, ConstructionGraphPrototype graph)
+        {
+            // Conditions on an edge require an existing entity. Only recipe conditions apply to ghosts.
+            if (!graph.Nodes.ContainsKey(recipe.StartNode) || !graph.Nodes.ContainsKey(recipe.TargetNode) ||
+                graph.Path(recipe.StartNode, recipe.TargetNode) is not { Length: > 0 } path ||
+                graph.Edge(recipe.StartNode, path[0].Name) is not { Steps.Count: > 0, Conditions.Count: 0 } edge ||
+                edge.Steps.Any(step => step is not EntityInsertConstructionGraphStep))
+                return null;
+
+            return edge;
+        }
+
         private async void HandleStartItemConstruction(TryStartItemConstructionMessage ev, EntitySessionEventArgs args)
         {
             if (args.SenderSession.AttachedEntity is {Valid: true} user &&
-                await TryStartItemConstruction(ev.PrototypeName, user))
+                await TryStartItemConstruction(ev.PrototypeName, user, args.SenderSession))
                 RaiseNetworkEvent(new RecipeBuiltEvent(ev.PrototypeName), args.SenderSession.Channel);
         }
 
-        // LEGACY CODE. See warning at the top of the file!
-        public async Task<bool> TryStartItemConstruction(string prototype, EntityUid user)
+        public async Task<bool> TryStartItemConstruction(string prototype, EntityUid user, ICommonSession? session = null)
         {
-            if (!ProtoMan.TryIndex(prototype, out ConstructionPrototype? constructionPrototype))
-            {
-                Log.Error($"Tried to start construction of invalid recipe '{prototype}'!");
-                return false;
-            }
-
-            if (!ProtoMan.TryIndex(constructionPrototype.Graph,
-                    out ConstructionGraphPrototype? constructionGraph))
-            {
-                Log.Error(
-                    $"Invalid construction graph '{constructionPrototype.Graph}' in recipe '{prototype}'!");
-                return false;
-            }
-
-            if (_whitelistSystem.IsWhitelistFail(constructionPrototype.EntityWhitelist, user))
-            {
-                _popup.PopupEntity(Loc.GetString("construction-system-cannot-start"), user, user);
-                return false;
-            }
-
-            var startNode = constructionGraph.Nodes[constructionPrototype.StartNode];
-            var targetNode = constructionGraph.Nodes[constructionPrototype.TargetNode];
-            var pathFind = constructionGraph.Path(startNode.Name, targetNode.Name);
-
-            if (!_actionBlocker.CanInteract(user, null))
+            if (!ProtoMan.TryIndex(prototype, out ConstructionPrototype? recipe) || recipe.Type != ConstructionType.Item ||
+                !ProtoMan.Resolve(recipe.Graph, out var graph) || GetInitialEdge(recipe, graph) is not { } edge ||
+                !TryComp(user, out TransformComponent? xform) ||
+                !CanStartConstruction(user, session, recipe, xform.Coordinates, Angle.Zero, popup: true))
                 return false;
 
-            if (!HasComp<HandsComponent>(user))
+            if (await Construct(user, "item_construction", graph, edge, recipe, session, xform.Coordinates) is not { Valid: true } item)
                 return false;
 
-            foreach (var condition in constructionPrototype.Conditions)
-            {
-                if (!condition.Condition(user, user.ToCoordinates(0, 0), Direction.South))
-                    return false;
-            }
-
-            if (pathFind == null)
-            {
-                throw new InvalidDataException(
-                    $"Can't find path from starting node to target node in construction! Recipe: {prototype}");
-            }
-
-            var edge = startNode.GetEdge(pathFind[0].Name);
-
-            if (edge == null)
-            {
-                throw new InvalidDataException(
-                    $"Can't find edge from starting node to the next node in pathfinding! Recipe: {prototype}");
-            }
-
-            // No support for conditions here!
-
-            foreach (var step in edge.Steps)
-            {
-                switch (step)
-                {
-                    case ToolConstructionGraphStep _:
-                        throw new InvalidDataException("Invalid first step for construction recipe!");
-                }
-            }
-
-            if (await Construct(
-                    user,
-                    "item_construction",
-                    constructionGraph,
-                    edge,
-                    targetNode,
-                    Transform(user).Coordinates) is not { Valid: true } item)
-                return false;
-
-            // Just in case this is a stack, attempt to merge it. If it isn't a stack, this will just normally pick up
-            // or drop the item as normal.
             _stackSystem.TryMergeToHands(item, user);
             return true;
         }
 
-        // LEGACY CODE. See warning at the top of the file!
         private async void HandleStartStructureConstruction(TryStartStructureConstructionMessage ev, EntitySessionEventArgs args)
         {
-            if (!ProtoMan.TryIndex(ev.PrototypeName, out ConstructionPrototype? constructionPrototype))
+            var session = args.SenderSession;
+            if (session.AttachedEntity is not { Valid: true } user)
+                return;
+
+            if (!ProtoMan.TryIndex(ev.PrototypeName, out ConstructionPrototype? recipe) || recipe.Type != ConstructionType.Structure ||
+                !ProtoMan.Resolve(recipe.Graph, out var graph) || GetInitialEdge(recipe, graph) is not { } edge)
             {
-                Log.Error($"Tried to start construction of invalid recipe '{ev.PrototypeName}'!");
-                RaiseNetworkEvent(new AckStructureConstructionMessage(ev.Ack), args.SenderSession.Channel);
+                RaiseNetworkEvent(new AckStructureConstructionMessage(ev.Ack), session.Channel);
                 return;
             }
 
-            if (!ProtoMan.TryIndex(constructionPrototype.Graph, out ConstructionGraphPrototype? constructionGraph))
-            {
-                Log.Error($"Invalid construction graph '{constructionPrototype.Graph}' in recipe '{ev.PrototypeName}'!");
-                RaiseNetworkEvent(new AckStructureConstructionMessage(ev.Ack), args.SenderSession.Channel);
+            if (!double.IsFinite(ev.Angle.Theta) || !TryGetEntity(ev.Location.NetEntity, out _))
                 return;
-            }
-
-            if (args.SenderSession.AttachedEntity is not {Valid: true} user)
-            {
-                Log.Error($"Client sent {nameof(TryStartStructureConstructionMessage)} with no attached entity!");
-                return;
-            }
-
-            if (_whitelistSystem.IsWhitelistFail(constructionPrototype.EntityWhitelist, user))
-            {
-                _popup.PopupEntity(Loc.GetString("construction-system-cannot-start"), user, user);
-                return;
-            }
-
-            if (_container.IsEntityInContainer(user))
-            {
-                _popup.PopupEntity(Loc.GetString("construction-system-inside-container"), user, user);
-                return;
-            }
-
-            var startNode = constructionGraph.Nodes[constructionPrototype.StartNode];
-            var targetNode = constructionGraph.Nodes[constructionPrototype.TargetNode];
-            var pathFind = constructionGraph.Path(startNode.Name, targetNode.Name);
-
-
-            if (_beingBuilt.TryGetValue(args.SenderSession, out var set))
-            {
-                if (!set.Add(ev.Ack))
-                {
-                    _popup.PopupEntity(Loc.GetString("construction-system-already-building"), user, user);
-                    return;
-                }
-            }
-            else
-            {
-                var newSet = new HashSet<int> {ev.Ack};
-                _beingBuilt[args.SenderSession] = newSet;
-            }
 
             var location = GetCoordinates(ev.Location);
+            var angle = recipe.CanRotate ? ev.Angle : Angle.Zero;
+            if (!CanStartConstruction(user, session, recipe, location, angle, popup: true) ||
+                !_handsSystem.TryGetActiveItem(user, out var holding) ||
+                !edge.Steps.OfType<EntityInsertConstructionGraphStep>().Any(step => step.EntityValid(holding.Value, EntityManager, Factory)))
+                return;
 
-            if (!location.IsValid(EntityManager) || !double.IsFinite(ev.Angle.Theta))
+            if (!_beingBuilt.Add((session, ev.Ack)))
             {
-                Cleanup();
+                _popup.PopupEntity(Loc.GetString("construction-system-already-building"), user, user);
                 return;
             }
 
-            foreach (var condition in constructionPrototype.Conditions)
+            try
             {
-                if (!condition.Condition(user, location, ev.Angle.GetCardinalDir()))
-                {
-                    Cleanup();
+                if (await Construct(user, (ev.Ack + recipe.GetHashCode()).ToString(), graph, edge, recipe, session,
+                        location, angle) is not { Valid: true } structure)
                     return;
-                }
-            }
 
-            void Cleanup()
+                RaiseNetworkEvent(new AckStructureConstructionMessage(ev.Ack, GetNetEntity(structure)), session.Channel);
+                RaiseNetworkEvent(new RecipeBuiltEvent(ev.PrototypeName), session.Channel);
+                _adminLogger.Add(LogType.Construction, LogImpact.Low, $"{ToPrettyString(user):player} has turned a {ev.PrototypeName} construction ghost into {ToPrettyString(structure)} at {Transform(structure).Coordinates}");
+            }
+            finally
             {
-                _beingBuilt[args.SenderSession].Remove(ev.Ack);
+                _beingBuilt.Remove((session, ev.Ack));
             }
-
-            if (!_actionBlocker.CanInteract(user, null)
-                || !TryComp(user, out HandsComponent? hands) || _handsSystem.GetActiveItem((user, hands)) == null)
-            {
-                Cleanup();
-                return;
-            }
-
-            var mapPos = TransformSystem.ToMapCoordinates(location);
-            var predicate = GetPredicate(constructionPrototype.CanBuildInImpassable, mapPos);
-
-            if (!_interactionSystem.InRangeUnobstructed(user, mapPos, predicate: predicate))
-            {
-                Cleanup();
-                return;
-            }
-
-            if (pathFind == null)
-                throw new InvalidDataException($"Can't find path from starting node to target node in construction! Recipe: {ev.PrototypeName}");
-
-            var edge = startNode.GetEdge(pathFind[0].Name);
-
-            if(edge == null)
-                throw new InvalidDataException($"Can't find edge from starting node to the next node in pathfinding! Recipe: {ev.PrototypeName}");
-
-            var valid = false;
-
-            if (_handsSystem.GetActiveItem((user, hands)) is not {Valid: true} holding)
-            {
-                Cleanup();
-                return;
-            }
-
-            // No support for conditions here!
-
-            foreach (var step in edge.Steps)
-            {
-                switch (step)
-                {
-                    case EntityInsertConstructionGraphStep entityInsert:
-                        if (entityInsert.EntityValid(holding, EntityManager, Factory))
-                            valid = true;
-                        break;
-                    case ToolConstructionGraphStep _:
-                        throw new InvalidDataException("Invalid first step for item recipe!");
-                }
-
-                if (valid)
-                    break;
-            }
-
-            if (!valid)
-            {
-                Cleanup();
-                return;
-            }
-
-            if (await Construct(user,
-                    (ev.Ack + constructionPrototype.GetHashCode()).ToString(),
-                    constructionGraph,
-                    edge,
-                    targetNode,
-                    location,
-                    constructionPrototype.CanRotate ? ev.Angle : Angle.Zero) is not {Valid: true} structure)
-            {
-                Cleanup();
-                return;
-            }
-
-            RaiseNetworkEvent(new AckStructureConstructionMessage(ev.Ack, GetNetEntity(structure)), args.SenderSession.Channel);
-            RaiseNetworkEvent(new RecipeBuiltEvent(ev.PrototypeName), args.SenderSession.Channel);
-            _adminLogger.Add(LogType.Construction, LogImpact.Low, $"{ToPrettyString(user):player} has turned a {ev.PrototypeName} construction ghost into {ToPrettyString(structure)} at {Transform(structure).Coordinates}");
-            Cleanup();
         }
     }
 }

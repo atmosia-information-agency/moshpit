@@ -18,7 +18,8 @@ public sealed partial class SpaceBlockProduct
 {
     [DataField(required: true)] public EntProtoId Item;
     [DataField(required: true)] public int Cost;
-    [DataField] public int Count = 1;
+    // A stack override, including one. Omit to deliver the item as its prototype defines it.
+    [DataField] public int? Count;
     [DataField] public LocId? Name;
 }
 
@@ -29,11 +30,14 @@ public sealed class SpaceBlockOrder(int index) : BoundUserInterfaceMessage
 }
 
 [Serializable, NetSerializable]
-public sealed class SpaceBlockStock(int steel, int capacity, double secondsPerSheet, SpaceBlockProduct[] products)
+public sealed class SpaceBlockStock(int points, int capacity, double? secondsPerPoint, SpaceBlockProduct[] products,
+    EntProtoId? depositExample, int? exampleValue)
     : BoundUserInterfaceState
 {
-    public readonly int Steel = steel;
+    public readonly int Points = points;
     public readonly int Capacity = capacity;
-    public readonly double SecondsPerSheet = secondsPerSheet;
+    public readonly double? SecondsPerPoint = secondsPerPoint;
+    public readonly EntProtoId? DepositExample = depositExample;
+    public readonly int? ExampleValue = exampleValue;
     public readonly SpaceBlockProduct[] Products = products;
 }

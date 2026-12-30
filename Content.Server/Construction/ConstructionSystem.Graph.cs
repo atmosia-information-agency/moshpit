@@ -1,5 +1,4 @@
 using Content.Server.Construction.Components;
-using Content.Server.Construction.Conditions;
 using Content.Shared.Construction;
 using Content.Shared.Construction.Prototypes;
 using Content.Shared.Construction.Steps;
@@ -97,17 +96,15 @@ namespace Content.Server.Construction
             if (GetCurrentGraph(uid, comp) is not { } graph || graph.Path(comp.Node, goal) is not { Length: > 0 } path)
                 return null;
 
-            var edge = graph.Edge(comp.Node, path[0].Name);
-            // Removing a machine board returns to the same node, so a shortest path skips this prerequisite.
-            if (goal == comp.DeconstructionNode && HasComp<MachineFrameComponent>(uid) &&
-                edge?.Conditions.Any(c => c is ContainerEmpty { Container: MachineFrameComponent.BoardContainerName } &&
-                                          !c.Condition(uid, EntityManager)) == true &&
-                graph.Edge(comp.Node, comp.Node) is { } release &&
-                release.Conditions.Any(c => c is ContainerNotEmpty { Container: MachineFrameComponent.BoardContainerName }))
-                edge = release;
+            var node = graph.Nodes[comp.Node];
+            if (node.GetEdge(path[0].Name) is not { } edge)
+                return null;
+
+            var ev = new GetNextConstructionEdgeEvent(node, goal == comp.DeconstructionNode, edge);
+            RaiseLocalEvent(uid, ref ev);
 
             var started = GetCurrentEdge(uid, comp);
-            return started == null || started == edge ? edge : null;
+            return started == null || started == ev.Edge ? ev.Edge : null;
         }
 
         /// <summary>
@@ -467,6 +464,13 @@ namespace Content.Server.Construction
             return ChangeNode(uid, userUid, nodeId, performActions, construction);
         }
     }
+
+    /// <summary>
+    ///     Preview only. A prerequisite on the current node may replace the shortest-path edge
+    ///     without changing construction progress or the target.
+    /// </summary>
+    [ByRefEvent]
+    public record struct GetNextConstructionEdgeEvent(ConstructionGraphNode Node, bool Deconstructing, ConstructionGraphEdge Edge);
 
     /// <summary>
     ///     This event gets raised when an entity changes prototype / uid during construction. The event is raised

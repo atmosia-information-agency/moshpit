@@ -1,6 +1,14 @@
+- type: structurePreview
+  id: MoshpitPreview
+  defaultLayout: MoshpitGroundOutpost
+  ground: FloorGrass
+  margin: 4
+
 # Any structureLayout can be inspected with `structurepreview <seed> <id>`.
 - type: structureLayout
   id: MoshpitGroundOutpost
+  wall: WallSolid
+  window: Window
   size: 43,33
   minRoom: 6
   maxRoom: 11
@@ -13,6 +21,10 @@
   annexChance: 0.3
   themeBias: 0.85
   workshops: 10
+  # Keep both pools ordered for seeded selection, independent of prototype load order.
+  borrowLayouts: &borrowLayouts [Mess, Games, Dispatch, Booth, Console, Waiting, Parts, Sorting,
+                                 Ward, Triage, Armory, Workshop, Office, Solar, Gallery, Dining]
+  nooks: &nooks [RackNook, OfficeNook, GlassNook]
   stock: &stock
     # Hints for assigning already rolled items. Overlap between departments is intentional.
     preferences:
@@ -63,6 +75,8 @@
               MicroManipulatorStockPart, SignalTimerElectronics, DoorElectronics, SolarTrackerElectronics,
               ProximitySensor, SignalTrigger, LightTube, HandheldGPSBasic, FlashlightSeclite, RubberStampApproved,
               d6Dice, Paper, RadioHandheld, CrayonBlue, Flare, FoodSnackChips]
+    worktops: [Table, TableGlass, TableCarpet, TableReinforced, TableWood, Rack]
+    locker: LockerSteel
     crates: [CrateEngineering, CrateGenericSteel, CratePlastic, CrateMedical]
   rooms:
   - theme: Medical
@@ -106,11 +120,17 @@
   annexChance: 0.5
   themeBias: 0.2
   workshops: 2
+  borrowLayouts: *borrowLayouts
+  nooks: *nooks
   stock: *stock
   size: 13,13
   minRoom: 3
   maxRoom: 7
   wall: WallSolidRust
+  window: Window
+  passage: FloorSteel
+  damageTileChance: 0.16666667
+  damagedTiles: &wreckDamage [Lattice, FloorSteelDamaged, PlatingDamaged, PlatingDamaged]
   reinforcedWindow: ReinforcedWindow
   interiorDoor: Airlock
   impacts: 3
@@ -157,11 +177,17 @@
   annexChance: 0.35
   themeBias: 0.6
   workshops: 5
+  borrowLayouts: *borrowLayouts
+  nooks: *nooks
   stock: *stock
   size: 23,23
   minRoom: 3
   maxRoom: 8
   wall: WallSolidRust
+  window: Window
+  passage: FloorSteel
+  damageTileChance: 0.16666667
+  damagedTiles: *wreckDamage
   reinforcedWindow: ReinforcedWindow
   interiorDoor: Airlock
   exteriorWall: WallReinforced
@@ -179,11 +205,17 @@
   annexChance: 0.3
   themeBias: 0.9
   workshops: 10
+  borrowLayouts: *borrowLayouts
+  nooks: *nooks
   stock: *stock
   size: 41,33
   minRoom: 3
   maxRoom: 8
   wall: WallSolidRust
+  window: Window
+  passage: FloorSteel
+  damageTileChance: 0.16666667
+  damagedTiles: *wreckDamage
   reinforcedWindow: ReinforcedWindow
   interiorDoor: Airlock
   exteriorWall: WallReinforced

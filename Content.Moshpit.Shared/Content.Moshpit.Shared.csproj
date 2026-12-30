@@ -5,6 +5,7 @@
     <WarningsAsErrors>RA0032;nullable;CS8785</WarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
     <ProjectReference Include="../Content.Shared/Content.Shared.csproj" />
   </ItemGroup>
   <Import Project="../RobustToolbox/Imports/Shared.props" />

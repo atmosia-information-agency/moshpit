@@ -362,9 +362,16 @@ namespace Content.Server.GameTicking
             _admin.UpdatePlayerList(player);
         }
 
+        internal void ResetPlayerForRespawn(NetUserId userId)
+        {
+            Mind.WipeMind(Mind.GetMind(userId));
+            var ev = new PlayerRespawnResetEvent(userId);
+            RaiseLocalEvent(ref ev);
+        }
+
         public void Respawn(ICommonSession player)
         {
-            Mind.WipeMind(player);
+            ResetPlayerForRespawn(player.UserId);
             Admin.Add(LogType.Respawn, LogImpact.Medium, $"Player {player} was respawned.");
 
             if (LobbyEnabled)

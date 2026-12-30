@@ -1,0 +1,385 @@
+- type: gamePreset
+  id: MoshpitSpaceBlock
+  alias: [spaceblock]
+  name: spaceblock-title
+  description: spaceblock-description
+  showInVote: false
+  supportedMaps: MoshpitSpaceBlockPool
+  rules:
+  - MoshpitLowDamageGrenades
+  - MoshpitScannerRecipes
+  - MoshpitDeckCleanup
+  - MoshpitSpaceBlockRule
+
+- type: entity
+  parent: BaseGameRule
+  id: MoshpitSpaceBlockRule
+  components:
+  - type: SpaceBlockRule
+    arena: MoshpitSpaceBlockArena
+    placement:
+      centerSpread: 500
+      alignmentChance: 0.85
+      maxLateralOffset: 2
+    # First inclusive player limit wins; omit the last limit to cover any larger roster.
+    # All offsets are in tiles from each team's hub.
+    layouts:
+    - maxPlayers: 2
+      minSeparation: 116
+      maxSeparation: 140
+      wreckDistance: 28
+      hubHealth: 1200
+      supplies:
+      - { item: Sledgehammer, offset: "5,-1" }
+      - { item: Sledgehammer, offset: "5,0" }
+      - { item: WeaponPistolMk58, offset: "-2,-5" }
+      - { item: MagazinePistol, offset: "-1,-5" }
+    - maxPlayers: 4
+      minSeparation: 144
+      maxSeparation: 176
+      wreckDistance: 37
+      hubHealth: 1800
+      supplies:
+      - { item: Sledgehammer, offset: "5,-2" }
+      - { item: Sledgehammer, offset: "5,-1" }
+      - { item: Sledgehammer, offset: "5,0" }
+      - { item: Sledgehammer, offset: "5,1" }
+      - { item: WeaponPistolMk58, offset: "-2,-5" }
+      - { item: MagazinePistol, offset: "-1,-5" }
+      - { item: WeaponPistolMk58, offset: "-2,5" }
+      - { item: MagazinePistol, offset: "-1,5" }
+    - minSeparation: 184
+      maxSeparation: 212
+      wreckDistance: 48
+      hubHealth: 2400
+      supplies:
+      - { item: Sledgehammer, offset: "5,-3" }
+      - { item: Sledgehammer, offset: "5,-2" }
+      - { item: Sledgehammer, offset: "5,-1" }
+      - { item: Sledgehammer, offset: "5,0" }
+      - { item: Sledgehammer, offset: "5,1" }
+      - { item: Sledgehammer, offset: "5,2" }
+      - { item: Sledgehammer, offset: "5,3" }
+      - { item: WeaponPistolMk58, offset: "-2,-5" }
+      - { item: MagazinePistol, offset: "-1,-5" }
+      - { item: WeaponPistolMk58, offset: "-2,5" }
+      - { item: MagazinePistol, offset: "-1,5" }
+      - { item: WeaponPistolMk58, offset: "2,-5" }
+      - { item: MagazinePistol, offset: "1,-5" }
+      - { item: WeaponPistolMk58, offset: "2,5" }
+      - { item: MagazinePistol, offset: "1,5" }
+    # Compensate for half the relative roster gap, up to 50% faster in a 2v1.
+    rosterGapCompensation: 0.5
+    maxRosterBonus: 0.5
+    red:
+      access: SpaceBlockRed
+      faction: SpaceBlockRed
+      tiles:
+        SpaceBlockAccent: SpaceBlockRed
+      markers:
+        MoshpitSpaceBlockAirlockMarker: MoshpitSpaceBlockAirlockRed
+      gear: SpaceBlockRedGear
+      radioImplant: MoshpitSpaceBlockRedRadioImplant
+    blue:
+      access: SpaceBlockBlue
+      faction: SpaceBlockBlue
+      tiles:
+        SpaceBlockAccent: SpaceBlockBlue
+      markers:
+        MoshpitSpaceBlockAirlockMarker: MoshpitSpaceBlockAirlockBlue
+      gear: SpaceBlockBlueGear
+      radioImplant: MoshpitSpaceBlockBlueRadioImplant
+    playerComponents:
+    - type: VacuumSurvival
+    - type: ColdSurvival
+    - type: NoHunger
+    - type: SpawnSprintSpeed
+      speed: 6
+    - type: EyeProtection
+    - type: EdgeGuard
+      safeDistance: 12
+      toggleAction: ActionToggleEdgeGuard
+    - type: ProgramBuiltAirlocks
+      selfPowered: true
+      finishingNodes:
+        Airlock: [electronics, glassElectronics]
+        AirlockShuttle: [skeletonSilver, skeletonGlass]
+    spectatorCamera: MoshpitSpectatorCamera
+    guide: SpaceBlock
+    shopSignDuration: 30
+    reconnectGrace: 30
+    respawnDelay: 12
+    lastStand: 120
+    suddenDeath: 300
+  # Team paint requires a SpaceBlock roster. Scanner recipes work independently.
+  - type: ExtraLatheRecipesRule
+    requiredPack: ToolsStatic
+    extraPacks: [SpaceBlockPaint]
+  - type: SpaceBlockBoundary
+    checkInterval: 0.1
+    warningDistance: 12
+    returnInset: 0.5
+    returnSpeed: 4
+  - type: SpaceBlockMusic
+    # Cycle in order, picking a random starting point at round start and after a quiet song.
+    regularSongs: [EndlessSpace, VoyageNeverending]
+    quietSongs: [Starlight, Drifting, Constellations]
+    lastStandSong: SoundStation14
+    suddenDeathSong: BlatantlyNuclear
+    startDelay: 4
+    gapSeconds: { min: 10, max: 20 }
+    minimumBeforeFinale: 20
+    nearbyRange: 120
+    nearbyQuietChance: 0.1
+    distantQuietChance: 0.35
+  - type: SpaceBlockWrecks
+    starters:
+      # Both teams get the same pairs. Randomize the side of each pair independently.
+      flanks: [Drydock, Clinic]
+      flankJitter: 8
+      outer: [Freighter, Solar]
+      minOut: 44
+      maxOut: 50
+      minAcross: 23
+      maxAcross: 29
+      midpoint: Armory
+    field:
+      sectorSize: 33
+      sectorMargin: 3
+      gridClearance: 4
+      loadRadius: 136
+      unloadRadius: 176
+      # Measured from the hull edge. Approaching a site activates its guards.
+      approachDistance: 16
+      kinds: [Drydock, Clinic, Armory, Solar, Freighter, SignalBox, Checkpoint]
+      # Interpolate from the midpoint to falloffDistance, then hold the outer odds.
+      centerLargeChance: 0.6
+      outerLargeChance: 0.06
+      falloffDistance: 160
+      sizes:
+        Compact:
+          layout: MoshpitWreckCompact
+          caches: 2
+          guardChance: 0.75
+          guard: MoshpitWreckGuard
+        Large:
+          layout: MoshpitWreckLarge
+          caches: 4
+          guardChance: 1
+          guard: MoshpitWreckGuard
+          extraGuards: 2
+          # Replace part of the encounter, without adding guard posts.
+          replacements: [MoshpitWreckShark]
+          replacementChance: 0.5
+        Flagship:
+          layout: MoshpitWreckFlagship
+          caches: 7
+          guardChance: 1
+          guard: MoshpitWreckGuard
+          extraGuards: 5
+          replacements: [MoshpitWreckShark, MoshpitWreckShark]
+    restockInterval: 300
+    renewableMaterials: [Gold, Silver, Plasteel, Plasma, Uranium, Diamond, Durathread]
+    loot:
+      # One bonus tier roll and an independent gas roll.
+      jackpotPercent: 3
+      rarePercent: 25
+      canisterPercent: 50
+      canisterTheme: Industrial
+      packedPerWorkshop: 4
+      loosePerWorkshop: 2
+      profileSupplyFraction: 0.25
+      # Loose salvage and unlocked storage. Each draw is unique within a wreck.
+      common: [ScrapBucket, ScrapTube, ScrapPAI, ScrapFireExtinguisher, ScrapFaxMachine, ScrapMedkit,
+               ScrapIntercom, ScrapCloset, ScrapAirlock1, ScrapCamera, ScrapTarget, ScrapGeneratorFuelTank, ScrapFirelock1,
+               SheetSteel1, SheetGlass1, SheetPlastic1, PartRodMetal1, MaterialWoodPlank1, MaterialCloth1,
+               CableApcStack1, CableMVStack1, CableHVStack1, PowerCellSmall, LightBulb, LightTube,
+               Screwdriver, Wrench, Crowbar, Wirecutter, FlashlightLantern, Flare, GlowstickGreen, GlowstickRed,
+               EmergencyOxygenTankFilled, ClothingMaskBreath, ClothingEyesGlasses, ClothingHeadHatHardhatYellow,
+               ClothingHandsGlovesColorBlack, ClothingShoesColorBrown, ClothingMaskBandBlack, ClothingBeltUtility,
+               ClothingBackpack, ClothingBackpackSatchel, ClothingHeadHatGreysoft, ClothingHeadHatCanadaBeanie,
+               Gauze1, Ointment1, Brutepack1, PillCanister, Syringe, TreasureSampleTube, Beaker, Dropper,
+               Pen, Paper, HandLabeler, CrayonGreen, CrayonOrange, d6Dice, RubberStampApproved,
+               FoodSnackChips, FoodSnackChocolate, FoodSnackSyndi, FoodSnackPistachios, FoodSnackEnergy,
+               DrinkWaterBottleFull, DrinkColaCan, DrinkCoffee, DrinkSpaceMountainWindCan, DrinkSpaceUpCan,
+               RagItem, Soap, Bucket, SprayBottle, Matchbox, CigPackGreen, RadioHandheld, KitchenKnife,
+               Fork, Spoon, ToyMouse, ToyFigurinePassenger, PlushieCarp, BikeHorn, HarmonicaInstrument, ToyRubberDuck]
+      jackpots: [WeaponPulsePistol, WeaponXrayCannon, WeaponTeslaGun, EnergySwordDouble,
+                 EnergyShield, ClothingEyesGlassesThermal, ClothingBackpackHolding, RCDExperimental]
+      canisters: [AirCanister, OxygenCanister, NitrogenCanister, WaterVaporCanister, CarbonDioxideCanister,
+                  PlasmaCanister, TritiumCanister, AmmoniaCanister, NitrousOxideCanister, FrezonCanister]
+    wrecks:
+      Drydock:
+        supplies: [ClothingHeadHatWelding, ClothingEyesGlassesMeson, ToolboxMechanicalFilledAllTools, CrowbarYellow,
+                   WelderIndustrial, FireExtinguisher, Shovel, Pickaxe]
+        name: spaceblock-drydock
+        stripe: FloorSteel
+        room:
+          theme: Industrial
+          floor: FloorMetalDiamond
+          trim: FloorShuttleOrange
+          accent: FloorSteelCheckerDark
+          layouts: [Workshop, Sorting, Parts]
+          fixtures: [Rack, ScrapGeneratorFrame, Girder, MachineFrame]
+        cargo:
+        - { item: IngotGold1, min: 5, max: 8 }
+        - { item: SheetPlasteel1, min: 8, max: 14 }
+        - { item: SheetPlasma1, min: 4, max: 8 }
+        - { item: MaterialDiamond1, min: 1, max: 3 }
+        - { item: Welder }
+        - { item: SheetSteel10 }
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockDrydockExtras
+        rare: [PowerDrill, JawsOfLife, WelderExperimental, MiningDrill, WeaponCrusher, RCD,
+               ClothingOuterHardsuitEngineering]
+      Clinic:
+        supplies: [ClothingMaskSterile, ClothingHandsGlovesLatex, Medkit, ClothingMaskBreathMedical,
+                   SyringeSaline, BodyBagFolded, ChemistryBottleEpinephrine, ClothingHeadHatSurgcapBlue]
+        name: spaceblock-clinic
+        stripe: FloorGreenCircuit
+        room:
+          theme: Medical
+          floor: FloorWhite
+          trim: FloorSteelLime
+          accent: FloorWhiteMini
+          layouts: [Ward, Triage, Waiting]
+          fixtures: [Bed, CryoPodDestroyed, TableGlass]
+        cargo:
+        - { item: IngotSilver1, min: 5, max: 9 }
+        - { item: MaterialDurathread1, min: 5, max: 10 }
+        - { item: IngotGold1, min: 1, max: 3 }
+        - { item: MedicatedSuture }
+        - { item: RegenerativeMesh }
+        - { item: EmergencyMedipen }
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockClinicExtras
+        rare: [MedkitCombatFilled, CombatMedipen, ChemistryBottleOmnizine, DefibrillatorCompact,
+               MedkitAdvancedFilled, Stimpack]
+      Armory:
+        supplies: [ClothingBeltHolster, ClothingHeadHatBeretSecurity, ClothingMaskGas, CartridgePistol,
+                   ShellShotgunBeanbag, Handcuffs, FlashlightSeclite, ClothingEyesGlassesSunglasses]
+        name: spaceblock-armory
+        stripe: FloorRedCircuit
+        guards: 2
+        room:
+          theme: Security
+          floor: FloorDark
+          trim: FloorShuttleBlack
+          accent: FloorDarkPavement
+          layouts: [Armory, Gallery, Dispatch]
+          fixtures: [TableReinforced, Rack, TargetSyndicate, ComputerBroken, Stool]
+        cargo:
+        - { item: IngotGold1, min: 3, max: 6 }
+        - { item: SheetUranium1, min: 20, max: 25 }
+        - { item: WeaponShotgunSawn }
+        - { item: BoxLethalshot }
+        - { item: MoshpitWreckLauncher }
+        - { item: ClothingOuterArmorBasic }
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockArmoryExtras
+        rare: [WeaponRifleAk, WeaponRifleLecter, WeaponSubMachineGunC20r, WeaponSubMachineGunDrozd,
+               WeaponLaserCarbine, WeaponRevolverPython, GrenadeShrapnel]
+      Solar:
+        supplies: [LightBulbOld, SolarTrackerElectronics, PowerCellMedium, TRayScanner,
+                   ClothingHandsGlovesColorYellowBudget, ClothingHeadHatHardhatOrange, CellRechargerCircuitboard, GasAnalyzer]
+        name: spaceblock-solar
+        stripe: FloorBlueCircuit
+        room:
+          theme: Electronics
+          floor: FloorSteel
+          trim: FloorShuttleBlue
+          accent: FloorShuttleWhite
+          layouts: [Solar, Console, Workshop]
+          fixtures: [SolarPanel, ComputerBroken, ComputerFrame, ScrapGeneratorFrame, Rack]
+        cargo:
+        - { item: IngotGold1, min: 3, max: 7 }
+        - { item: IngotSilver1, min: 3, max: 7 }
+        - { item: PowerCellHigh }
+        - { item: CableHVStack }
+        - { item: CableMVStack }
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockSolarExtras
+        rare: [PowerCellMicroreactor, PowerCellAntiqueProto, WeaponLaserCannon, WeaponAdvancedLaser,
+               RiotLaserShield, ClothingOuterArmorReflective]
+      Freighter:
+        supplies: [AppraisalTool, ClothingHandsGlovesFingerless, ClothingHeadHatCargosoft, ClothingBackpackDuffel,
+                   FoodTinBeans, FoodSnackSus, DrinkSodaWaterCan, ClothingBeltStorageWaistbag]
+        name: spaceblock-freighter
+        stripe: FloorDark
+        room:
+          theme: Industrial
+          floor: FloorMetalDiamond
+          trim: FloorDark
+          accent: FloorWoodTile
+          layouts: [Parts, Sorting, Office]
+          fixtures: [Rack, TableWood, MachineFrame]
+        cargo:
+        - { item: SheetSteel10 }
+        - { item: SheetPlasteel1, min: 6, max: 15 }
+        - { item: SheetPlasma1, min: 4, max: 10 }
+        - { item: MaterialWoodPlank10 }
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockFreighterExtras
+        rare: [WeaponGrapplingGun, ClothingOuterHardsuitSalvage, WeaponCrusherGlaive, SyndicateJawsOfLife,
+               ClothingShoesBootsSpeed, WeaponShotgunKammerer]
+      SignalBox:
+        supplies: [CrayonBox, BoxFolderClipboardEmpty, RemoteSignaller, SignalTrigger,
+                   Multitool, NetworkConfigurator, ProximitySensor, HandheldGPSBasic]
+        name: spaceblock-signal-box
+        stripe: FloorShuttlePurple
+        room:
+          theme: Electronics
+          floor: FloorTechMaint2
+          trim: FloorShuttlePurple
+          accent: FloorBlue
+          layouts: [Console, Office, Dispatch]
+          fixtures: [Table, ComputerBroken, ComputerFrame]
+        cargo:
+        - { item: Wirecutter }
+        - { item: FlashlightSeclite }
+        - { item: CableApcStack1, min: 4, max: 4 }
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockSignalBoxExtras
+        rare: [EmpGrenade, PowerCellMicroreactor, WeaponAntiqueLaser, WeaponDisablerSMG, WeaponGrapplingGun,
+               PowerDrill]
+      Checkpoint:
+        supplies: [Handcuffs, Zipties, ClothingHeadHatSecsoft, Whistle,
+                   ClothingMaskGas, FlashlightSeclite, ClothingEyesGlassesSunglasses, ClothingBeltSecurity]
+        name: spaceblock-checkpoint
+        stripe: FloorShuttleOrange
+        room:
+          theme: Security
+          floor: FloorSteelMono
+          trim: FloorShuttleOrange
+          accent: FloorSteelMini
+          layouts: [Dispatch, Waiting, Armory]
+          fixtures: [BenchRedComfy, Table, TargetHuman]
+        cargo:
+        - { item: ClothingHeadHelmetBasic }
+        - { item: Gauze }
+        - { item: SheetGlass1, min: 3, max: 3 }
+        extras: !type:NestedSelector
+          tableId: MoshpitSpaceBlockCheckpointExtras
+        rare: [RiotBulletShield, RiotLaserShield, WeaponCrusherDagger, WeaponRevolverPython,
+               WeaponShotgunKammerer, EnergySword]
+
+- type: gameMapPool
+  id: MoshpitSpaceBlockPool
+  maps:
+  - MoshpitSpaceBlockArena
+
+- type: gameMap
+  id: MoshpitSpaceBlockArena
+  mapName: SpaceBlock
+  mapPath: /Maps/_Moshpit/spaceblock.yml
+  minPlayers: 0
+  randomRotation: false
+  stations:
+    SpaceBlock:
+      stationProto: StandardStationArena
+      components:
+      - type: StationNameSetup
+        mapNameTemplate: SpaceBlock
+      - type: StationJobs
+        availableJobs:
+          Passenger: [ -1, -1 ]

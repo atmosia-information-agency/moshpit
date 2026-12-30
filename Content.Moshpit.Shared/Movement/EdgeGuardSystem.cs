@@ -16,7 +16,6 @@ using Robust.Shared.Network;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Controllers;
-using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Moshpit.Shared.Movement;
@@ -31,7 +30,6 @@ public sealed partial class EdgeGuardSystem : VirtualController
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private INetManager _net = default!;
     private List<Entity<MapGridComponent>> _nearby = new();
-    private static readonly EntProtoId ToggleAction = "ActionToggleEdgeGuard";
 
     public override void Initialize()
     {
@@ -47,8 +45,21 @@ public sealed partial class EdgeGuardSystem : VirtualController
 
     private void OnInit(Entity<EdgeGuardComponent> ent, ref MapInitEvent args)
     {
-        ent.Comp.Action = _actions.AddAction(ent, ToggleAction);
+        if (ent.Comp.ToggleAction is not { } action)
+            return;
+
+        ent.Comp.Action = _actions.AddAction(ent, action);
         _actions.SetToggled(ent.Comp.Action, ent.Comp.Enabled);
+    }
+
+    public void SetEnabled(Entity<EdgeGuardComponent> ent, bool enabled)
+    {
+        if (ent.Comp.Enabled == enabled)
+            return;
+
+        ent.Comp.Enabled = enabled;
+        _actions.SetToggled(ent.Comp.Action, enabled);
+        Dirty(ent);
     }
 
     private void OnShutdown(Entity<EdgeGuardComponent> ent, ref ComponentShutdown args)
@@ -62,9 +73,7 @@ public sealed partial class EdgeGuardSystem : VirtualController
         if (args.Handled)
             return;
 
-        ent.Comp.Enabled = !ent.Comp.Enabled;
-        Dirty(ent);
-        args.Toggle = true;
+        SetEnabled(ent, !ent.Comp.Enabled);
         args.Handled = true;
         var toggled = new EdgeGuardToggledEvent(ent.Comp.Enabled);
         RaiseLocalEvent(ent, ref toggled);

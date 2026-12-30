@@ -50,6 +50,7 @@ Moshpit tracks WizDen's SS14 Content and builds its own client, shared and serve
 [Monolith's RobustToolbox](https://github.com/Monolith-Station/RobustToolbox). Packaged client Content runs on
 the matching stock engine from WizDen. The development commands above build both sides against the local engine.
 
+- Read the [Moshpit coding guidelines](docs/coding-guidelines.md) for design, implementation and testing.
 - Read [Moshpit maintenance notes](MOSHPIT.md) for the project layout, engine pin and upgrade procedure.
 - Follow the [upstream change policy](MOSHPIT.md#working-with-upstream) when modifying inherited files.
 - See the [SS14 developer documentation](https://docs.spacestation14.com/) for the underlying game and engine.

@@ -12,7 +12,6 @@ using Robust.Shared.IoC;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Player;
-using static Content.Moshpit.Shared.SpaceBlock.SpaceBlockLoadoutSystem;
 
 namespace Content.Moshpit.Client.SpaceBlock;
 
@@ -42,7 +41,7 @@ public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
         foreach (var team in new[] { SpaceBlockTeam.Red, SpaceBlockTeam.Blue })
         {
             var outfit = _outfits.GetOutfit(profile, _players.LocalSession, team);
-            var chip = new StyleBoxFlat(TeamColor(_outfits.Choice(outfit, Shades)!.Value, team));
+            var chip = new StyleBoxFlat(_outfits.OutfitColor(outfit, team));
             var icon = new PanelContainer
             {
                 MinSize = new Vector2(16, 16),
@@ -54,7 +53,7 @@ public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
             selectors.Add(team, selector);
             selector.Name = $"SpaceBlock{team}Priority";
             selector.UnlockRequirements();
-            selector.Select((int)Priority(profile, team));
+            selector.Select((int)_outfits.Priority(profile, team));
             selector.OnSelected += value =>
             {
                 editor.RefreshLoadouts();
@@ -65,7 +64,7 @@ public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
                     var priority = side == team ? (JobPriority)value : JobPriority.Medium;
                     control.Select((int)priority);
                     var current = _outfits.GetOutfit(editor.Profile!, _players.LocalSession, side);
-                    SetPriority(current, priority);
+                    _outfits.SetPriority(current, priority);
                     editor.Profile = editor.Profile!.WithLoadout(current);
                 }
                 editor.ReloadPreview();
@@ -95,18 +94,21 @@ public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
             chip.BackgroundColor = style.BackgroundColor;
         }
 
-        foreach (var shade in ProtoMan.Index(Shades).Loadouts)
+        var selectedShade = _outfits.Choice(outfit, _outfits.Catalog.ShadeGroup);
+        var shades = _outfits.Catalog.Shades;
+        foreach (var id in ProtoMan.Index(_outfits.Catalog.ShadeGroup).Loadouts)
         {
+            var shade = shades[id];
             var swatch = new Button
             {
-                Name = $"{shade.Id}{team}",
-                ToolTip = Loc.GetString($"spaceblock-paint-{shade.Id}", ("team", team.ToString())),
+                Name = $"{id.Id}{team}",
+                ToolTip = shade.NameFor(team),
                 ToggleMode = true,
                 Group = buttons,
-                Pressed = _outfits.Choice(outfit, Shades) == shade,
+                Pressed = selectedShade == id,
                 HorizontalExpand = true,
             };
-            var style = new StyleBoxFlat(TeamColor(shade, team)) { BorderColor = Color.White };
+            var style = new StyleBoxFlat(shade.ColorFor(team)) { BorderColor = Color.White };
             if (swatch.Pressed)
                 Highlight(style);
             swatch.AddChild(new PanelContainer
@@ -118,13 +120,13 @@ public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
             swatch.OnPressed += _ =>
             {
                 Highlight(style);
-                outfit.AddLoadout(Shades, shade, ProtoMan);
+                outfit.AddLoadout(_outfits.Catalog.ShadeGroup, id, ProtoMan);
                 editor.UpdateLoadout(outfit);
             };
             row.AddChild(swatch);
         }
 
-        editor.OpenLoadout(null, outfit, ProtoMan.Index(Role(team)), name,
+        editor.OpenLoadout(null, outfit, ProtoMan.Index(_outfits.Catalog.Roles[team]), name,
             uid => _outfits.Equip(uid, outfit, team), row);
     }
 }

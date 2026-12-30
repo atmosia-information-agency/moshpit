@@ -439,7 +439,7 @@ public sealed partial class ServerGameTicker
     {
         var refresh = new RefreshLateJoinAllowedEvent();
         RaiseLocalEvent(refresh);
-        DisallowLateJoin = refresh.DisallowLateJoin;
+        DisallowLateJoin = Cfg.GetCVar(CCVars.GameDisallowLateJoins) || refresh.DisallowLateJoin;
         if (RunLevel == GameRunLevel.InRound)
             UpdateLateJoinStatus();
     }
@@ -707,7 +707,7 @@ public sealed partial class ServerGameTicker
 
         AllRoundGameRules.Clear();
 
-        DisallowLateJoin = false;
+        RefreshLateJoinAllowed();
         _playerGameStatuses.Clear();
         foreach (var session in _playerManager.Sessions)
         {
