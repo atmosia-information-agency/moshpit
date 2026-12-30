@@ -340,7 +340,8 @@ hands start free. Removed the illustration list, tabs and tab labels from `Paper
 `PaperWindow.xaml.cs` and `paper-component.ftl`, restoring upstream paper behavior. `GuideImage` uses the
 Guidebook's `IDocumentTag` extension point. `SpaceBlockHudSystem` opens the SpaceBlock entry on the first
 playable spawn and records it in the local client configuration so spectators and returning players can
-open it on demand.
+open it on demand. `SpaceBlockFeatures` links the mode-specific feature list from the quick start and
+field guide. Keep the first page short for players spawning into a live round.
 
 ## Recycler construction
 

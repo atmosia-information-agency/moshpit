@@ -38,6 +38,7 @@ spaceblock-stock = Shared points   { $points } / { $capacity }     +1 every { $s
 spaceblock-collect = Stacks refill in your hands or bag. Check your feet for overflow.
 spaceblock-integrity = { $team }  ·  Hub { $percent }%
 spaceblock-welcome = Click the hub under the SHOP arrow empty-handed to buy supplies. Your first pocket tracks the enemy hub. Your second holds an advanced scanner. Start chat with :h for your team or ; for both teams.
+spaceblock-features = SpaceBlock features
 spaceblock-field-guide = Field guide
 spaceblock-drydock = Split Keel drydock
 spaceblock-clinic = Lifeline trauma bay

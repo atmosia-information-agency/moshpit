@@ -48,6 +48,8 @@ public sealed partial class SpaceBlockTest
             var pictures = container.Children.OfType<Document>().Single().Children.OfType<GuideImage>().ToArray();
             Assert.That(pictures, Has.Length.EqualTo(4));
             Assert.That(pictures.All(image => image.VisibleInTree && image.Texture != null), Is.True);
+            window.HandleClick("SpaceBlockFeatures");
+            Assert.That(window.Selected?.ToString(), Is.EqualTo("SpaceBlockFeatures"));
             window.HandleClick("SpaceBlockFieldGuide");
             Assert.That(window.Selected?.ToString(), Is.EqualTo("SpaceBlockFieldGuide"));
             Assert.That(container.Children.OfType<Document>().Single().Children.OfType<Label>()

@@ -430,7 +430,13 @@
   priority: -1
   text: /ServerInfo/Guidebook/_Moshpit/SpaceBlock.xml
   children:
+  - SpaceBlockFeatures
   - SpaceBlockFieldGuide
+
+- type: guideEntry
+  id: SpaceBlockFeatures
+  name: spaceblock-features
+  text: /ServerInfo/Guidebook/_Moshpit/SpaceBlockFeatures.xml
 
 - type: guideEntry
   id: SpaceBlockFieldGuide

@@ -1,6 +1,7 @@
 <Document>
 # SpaceBlock
 Destroy the enemy hub and protect your own. Reopen this guide with [bold][keybind="OpenGuidebook"/][/bold].
+[textlink="What’s special about SpaceBlock?" link="SpaceBlockFeatures"/]
 
 <GuideImage Path="/Textures/_Moshpit/Guide/base.png"/>
 The gold SHOP arrow marks your hub for 30 seconds. [bold]Click the hub empty-handed[/bold] to buy supplies. Use lathes to make other equipment.
