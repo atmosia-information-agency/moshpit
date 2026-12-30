@@ -16,6 +16,8 @@ public sealed partial class RadarConsoleWindow : FancyWindow,
         RobustXamlLoader.Load(this);
     }
 
+    public void SetScanner(EntityUid scanner) => RadarScreen.MassScanner = scanner;
+
     public void UpdateState(NavInterfaceState scc)
     {
         RadarScreen.UpdateState(scc);

@@ -28,10 +28,9 @@ damage to your hub and any active countdown. The lobby will get a mode vote when
    **SpaceBlock** in the Guidebook (default **Numpad 0**). Open **Field guide** for details.
    Each life starts with both hands free. The pinpointer in your first pocket tracks the enemy hub.
    Use `:h` in chat to [talk to your team](#team-radio) or `;` to reach both teams.
-2. Take the scanner from the second pocket. Outside combat mode, **hold left click and sweep slowly**.
-   Each pulse checks a single line up to **90 m** long, skipping your grid and its bridges. Only you see the
-   first surface and distance. A miss rules out just that line. Sweep for wrecks and landing spots on the
-   way to the enemy base.
+2. Take the advanced scanner from your second pocket. Outside combat mode, **hold left click**.
+   Each pulse shows arcs for grids within **90 m**, skipping your own grid and its bridges. Aim at an arc
+   to identify the first surface and its distance. Brighter arcs are closer.
 3. Buy rods at the hub and [bridge](#building-a-bridge) to a wreck. Each base has four wrecks within 58 m.
    **Edge guard** starts on. Walk or sprint across a gap when your path reaches a tile within **12 m**.
    Toggle the green shield off to risk a longer jump. The game remembers your choice until the end of the
@@ -306,16 +305,16 @@ an entire starting base. Salvage gold for the console board and plasteel for thr
 with the platform. To anchor just the two bases, run `cvar spaceblock.fixed_bases true` in the server console
 before the next round. Set it back to `false` for mobile bases. Arrivals and evacuation remain disabled.
 
-Mass scanners and shuttle consoles show your own grid and detect other grids when any part of a tile
-comes within 35 m of the sensor. Even one lattice tile counts. The distance label measures to the nearest
-tile, while coordinates mark the grid center. The same range applies to map pings and docking.
-Use a directional scanner for longer ranges.
+Handheld mass scanners reach **60 m**. Shuttle consoles, including map pings and docking, reach **35 m**.
+Both measure to the nearest occupied tile, including lattice. Coordinates mark the center of the grid.
+Powered stationary mass scanners, ghosts and admin ghosts use the normal scanner range without the
+SpaceBlock cap.
 
 ## Scouting and communications
 
 ### Directional scanner
 
-Every life starts with a directional scanner. Click to scan a line up to 90 m toward the cursor or hold to
+Every life starts with an advanced directional scanner. Click to scan a line up to 90 m toward the cursor or hold to
 repeat every 0.6 seconds. A hit reports the first surface and distance. Nearby hits sound higher. Both
 scanners skip your current grid and its bridges. Lattice counts, so a floating scout can find a landing site.
 
@@ -516,7 +515,7 @@ counterattack. The two-minute rule begins only on hub destruction.
 | Starting platform per team | 17 × 17 tiles |
 | Hub-to-hub separation | [By ready player count](#starting-conditions) |
 | Nearby wrecks per team | 4 plus a contested armory |
-| Directional scanner | 90 m, 0.6 second cooldown |
+| Starting advanced directional scanner | 90 m, 0.6 second cooldown |
 | Grappling gun | Standard SS14 behaviour |
 | Hub proximity warning | 12 tiles |
 | Respawn delay | 8–12 seconds |

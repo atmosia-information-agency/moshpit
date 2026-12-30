@@ -4,10 +4,14 @@ using System.Numerics;
 using Content.Client.Shuttles.Systems;
 using Content.Client.Shuttles.UI;
 using Content.Server.GameTicking;
+using Content.Shared.Ghost.Components;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Power.EntitySystems;
 using Content.Shared.Shuttles.BUIStates;
 using Content.Shared.Shuttles.Components;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Server.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -24,7 +28,7 @@ public sealed partial class SpaceBlockTest
             control is Button { Text: contact } || control.Children.Any(HasContact);
 
         MapScreen screen = default!;
-        EntityCoordinates helm = default;
+        EntityCoordinates helm = default, beyondHelmRange = default;
         EntityUid home = default, other = default, player = default;
         await Server.WaitPost(() =>
         {
@@ -43,18 +47,14 @@ public sealed partial class SpaceBlockTest
             var shuttles = Client.System<ShuttleSystem>();
             var own = ToClientUid(home);
             var target = ToClientUid(other);
-            var handheld = new EntityCoordinates(ToClientUid(player), Vector2.Zero);
             helm = CComp<TransformComponent>(ToClientUid(player)).Coordinates;
             using var radar = new ShuttleNavControl();
-            foreach (var origin in new[] { handheld, helm })
-            {
-                var range = shuttles.GetRadarRange(origin);
-                Assert.That(range?.Radius, Is.EqualTo(35));
-                Assert.That(shuttles.CanDetectGrid(range, own), Is.True);
-                Assert.That(shuttles.CanDetectGrid(range, target), Is.False);
-                radar.UpdateState(new NavInterfaceState(256, CEntMan.GetNetCoordinates(origin), Angle.Zero, new()));
-                Assert.That(radar.WorldRange, Is.EqualTo(35));
-            }
+            var range = shuttles.GetRadarRange(helm);
+            Assert.That(range?.Radius, Is.EqualTo(35));
+            Assert.That(shuttles.CanDetectGrid(range, own), Is.True);
+            Assert.That(shuttles.CanDetectGrid(range, target), Is.False);
+            radar.UpdateState(new NavInterfaceState(256, CEntMan.GetNetCoordinates(helm), Angle.Zero, new()));
+            Assert.That(radar.WorldRange, Is.EqualTo(35));
 
             // The deck spans [0, 17] on both axes. The center is outside the scanner's
             // range even when the last 25 cm of the outermost tile are visible.
@@ -67,7 +67,8 @@ public sealed partial class SpaceBlockTest
             Assert.That(shuttles.CanDetectGrid(new(At(42, 42), own, 35), target), Is.False);
             Assert.That(shuttles.CanDetectGrid(new(At(41, 41), own, 35), target), Is.True);
 
-            // Ping from the edge, then return to the helm without pinging again.
+            // The shuttle must lose the ping even while the target is still in handheld range.
+            beyondHelmRange = transform.ToCoordinates(own, At(57, 8.5f));
             screen = new MapScreen();
             screen.SetShuttle(near);
             screen.Visible = true;
@@ -78,7 +79,7 @@ public sealed partial class SpaceBlockTest
         await Client.WaitAssertion(() =>
         {
             Assert.That(HasContact(screen), Is.True);
-            screen.SetShuttle(helm);
+            screen.SetShuttle(beyondHelmRange);
         });
         await RunTicksSync(3);
         await Client.WaitAssertion(() =>
@@ -101,6 +102,99 @@ public sealed partial class SpaceBlockTest
             radar.UpdateState(new NavInterfaceState(256, CEntMan.GetNetCoordinates(helm), Angle.Zero, new()));
             Assert.That(radar.WorldRange, Is.EqualTo(256));
         });
+    }
+
+    [Test]
+    public async Task MassScannerRanges()
+    {
+        EntityUid handheld = default, computer = default, other = default;
+        await Server.WaitAssertion(() =>
+        {
+            var ticker = Server.System<ServerGameTicker>();
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            var home = Match.Base(Local.Team).Grid;
+            other = home == Match.Red.Grid ? Match.Blue.Grid : Match.Red.Grid;
+            var position = new EntityCoordinates(home, 8.5f, 9.5f);
+            SSpawnAtPosition("CableApcExtension", position);
+            computer = SSpawnAtPosition("ComputerRadar", position);
+            var player = Local.Body!.Value;
+            var userPosition = position.Offset(Vector2.UnitY);
+            Server.System<SharedTransformSystem>().SetCoordinates(player, userPosition);
+            handheld = SSpawnAtPosition("HandHeldMassScanner", userPosition);
+            Assert.That(Server.System<SharedHandsSystem>().TryPickup(player, handheld), Is.True);
+        });
+        await RunTicksSync(10);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.System<SharedPowerReceiverSystem>().IsPowered(computer), Is.True);
+            var ui = Server.System<SharedUserInterfaceSystem>();
+            foreach (var scanner in new[] { handheld, computer })
+                Assert.That(ui.TryOpenUi(scanner, RadarConsoleUiKey.Key, Local.Body!.Value), Is.True);
+        });
+        await RunTicksSync(10);
+        await Client.WaitAssertion(() =>
+        {
+            var ui = Client.ResolveDependency<IUserInterfaceManager>();
+            var screens = ui.WindowRoot.Children.OfType<RadarConsoleWindow>()
+                .Select(window => window.FindControl<ShuttleNavControl>("RadarScreen"))
+                .ToDictionary(screen => screen.MassScanner!.Value);
+            var portable = ToClientUid(handheld);
+            var stationary = ToClientUid(computer);
+            Assert.That(screens[portable].WorldRange, Is.EqualTo(60));
+            Assert.That(screens[stationary].WorldRange, Is.EqualTo(256));
+
+            var shuttles = Client.System<ShuttleSystem>();
+            var transform = Client.System<SharedTransformSystem>();
+            var target = ToClientUid(other);
+            var origin = CComp<TransformComponent>(stationary).Coordinates;
+            Assert.That(shuttles.GetRadarRange(origin, stationary), Is.Null);
+            Assert.That(shuttles.GetRadarRange(origin)?.Radius, Is.EqualTo(35));
+            EntityCoordinates At(float offset) => transform.ToCoordinates(origin.EntityId,
+                transform.ToMapCoordinates(new EntityCoordinates(target, 17 + offset, 8.5f)));
+            var near = shuttles.GetRadarRange(At(59.9f), portable);
+            Assert.That(near?.Radius, Is.EqualTo(60));
+            Assert.That(shuttles.CanDetectGrid(near, target, out var distance), Is.True);
+            Assert.That(distance, Is.EqualTo(59.9f).Within(0.001f));
+            Assert.That(shuttles.CanDetectGrid(shuttles.GetRadarRange(At(60.1f), portable), target), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task GhostRadar()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var teams = await Server.AddDummySessions(2);
+        await RunUntilSynced();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            foreach (var session in teams)
+                ticker.ToggleReady(session, true);
+            ticker.StartRound();
+        });
+        await RunTicksSync(10);
+        await Server.WaitPost(() => ticker.JoinAsObserver(Pair.Player!));
+        foreach (var admin in new[] { false, true })
+        {
+            if (admin)
+                await Server.WaitPost(() => Server.ResolveDependency<IServerConsoleHost>().ExecuteCommand(Pair.Player!, "aghost"));
+            await RunTicksSync(10);
+            await Client.WaitAssertion(() =>
+            {
+                var ghost = Client.AttachedEntity!.Value;
+                Assert.That(CComp<GhostComponent>(ghost).CanGhostInteract, Is.EqualTo(admin));
+                var shuttles = Client.System<ShuttleSystem>();
+                Assert.That(shuttles.GetRadarRange(new EntityCoordinates(ghost, Vector2.Zero), ghost), Is.Null);
+                // A console's origin is grid-relative, not the viewer entity.
+                var origin = CComp<TransformComponent>(ghost).Coordinates;
+                Assert.That(shuttles.GetRadarRange(origin), Is.Null);
+                using var radar = new ShuttleNavControl();
+                radar.UpdateState(new NavInterfaceState(256, CEntMan.GetNetCoordinates(origin), Angle.Zero, new()));
+                Assert.That(radar.WorldRange, Is.EqualTo(256));
+            });
+        }
     }
 
     [Test]

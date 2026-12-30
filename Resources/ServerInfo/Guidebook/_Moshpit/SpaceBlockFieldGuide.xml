@@ -24,11 +24,11 @@ Walk through any team airlock to reach the outer walkway. Airlocks you build pow
 ## Find a target
 The pinpointer in your first pocket tracks the enemy hub as its platform moves. It starts on and loses the signal when the hub falls.
 
-Take the scanner from your second pocket. Outside combat mode, hold left click and move the cursor. Each pulse checks a single line up to 90 m away. It skips your grid. Four wrecks start within 58 m of your hub. Sweep slowly so the beam catches them.
+Take the advanced directional scanner from your second pocket. Outside combat mode, hold left click to scan up to 90 m in every direction. Your own grid is ignored. Wide arcs cover more of the horizon. Brighter arcs are closer. Aim at an arc to identify the first surface and its distance. Four wrecks start within 58 m of your hub.
 
-Print a replacement at the tool lathe for two steel and one glass. Add one gold and one silver from a clinic or solar wreck to print the advanced scanner. Each pulse shows arcs all around you. Their width shows how much of the horizon each grid fills. Brighter arcs are closer. Aim at an arc for the surface and distance.
+The tool lathe prints a basic directional scanner for two steel sheets and one glass. It checks a single line. Add one gold and one silver to print a replacement with arcs.
 
-Mass scanners and shuttle consoles detect other grids when any part of a tile comes within 35 m. Even one lattice tile counts. Distance is measured to the nearest tile. Coordinates mark the grid center.
+Handheld mass scanners detect grids within 60 m. Shuttle consoles reach 35 m. Even one lattice tile counts. Powered stationary mass scanners and ghost scanners have no SpaceBlock range cap.
 
 ## Cross the gap
 Edge guard lets you cross a gap if your path reaches a floor or lattice within 12 m. Otherwise it stops you at the edge. Toggle the green shield off to risk a jump. The orange arrow means the guard is off. Your choice lasts through respawns.

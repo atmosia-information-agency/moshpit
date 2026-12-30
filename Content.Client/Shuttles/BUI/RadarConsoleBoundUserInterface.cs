@@ -22,6 +22,7 @@ public sealed class RadarConsoleBoundUserInterface : BoundUserInterface
         base.Open();
 
         _window = this.CreateWindow<RadarConsoleWindow>();
+        _window.SetScanner(Owner);
     }
 
     protected override void UpdateState(BoundUserInterfaceState state)

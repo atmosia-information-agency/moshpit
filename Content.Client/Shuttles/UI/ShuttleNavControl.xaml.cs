@@ -32,6 +32,10 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
     /// </summary>
     private EntityUid? _consoleEntity;
 
+    // Only standalone scanners set this. A shuttle console can share the same grid-relative origin.
+    public EntityUid? MassScanner { get; set; }
+    private ShuttleSystem.RadarRange? RadarRange => _shuttles.GetRadarRange(_coordinates, MassScanner);
+
     private Angle? _rotation;
 
     private Dictionary<NetEntity, List<DockingPortState>> _docks = new();
@@ -109,7 +113,7 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
     {
         SetMatrix(EntManager.GetCoordinates(state.Coordinates), state.Angle);
 
-        var range = _shuttles.GetRadarRange(_coordinates);
+        var range = RadarRange;
         WorldMaxRange = MathF.Min(state.MaxRange, range?.Radius ?? state.MaxRange);
         WorldMinRange = MathF.Min(range == null ? 64f : 8f, WorldMaxRange);
 
@@ -189,7 +193,7 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
         var viewAABB = viewBounds.CalcBoundingBox();
 
         _grids.Clear();
-        var range = _shuttles.GetRadarRange(_coordinates);
+        var range = RadarRange;
         var extent = range is { } scan ? new Vector2(scan.Radius) : MaxRadarRangeVector;
         _maps.FindGridsIntersecting(xform.MapID, new Box2(mapPos.Position - extent, mapPos.Position + extent), ref _grids, approx: true, includeMap: false);
 

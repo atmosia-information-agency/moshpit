@@ -184,7 +184,7 @@ public sealed partial class SpaceBlockTest : GameTest
             foreach (var member in Match.Members.Values)
             {
                 Assert.That(inventory.TryGetSlotEntity(member.Body!.Value, "pocket2", out var scanner), Is.True);
-                Assert.That(SEntMan.HasComponent<SpaceBlockScannerComponent>(scanner), Is.True);
+                Assert.That(SComp<SpaceBlockScannerComponent>(scanner!.Value).ShowArcs, Is.True);
             }
             var raider = Match.Members.Values.First(m => m.Team != Local.Team).Body!.Value;
             Hit(Match.Base(Local.Team).Hub, raider, 2400);

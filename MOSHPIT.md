@@ -155,7 +155,7 @@ The match roster keeps the assigned team through respawns and reconnects.
 `spaceblock_loadouts.yml` shares the wardrobe catalogue across roles. Each saves its own shade and
 single-slot choices. `SpaceBlockLoadoutSystem` validates choices against their groups, fills required
 defaults and dresses the preview and each spawned body. Cosmetic coats use plain clothing without
-armor, storage or supplies. The radio and pocket tools still come from starting gear. The wardrobe
+armor, storage or supplies. Starting gear supplies the pinpointer and advanced scanner. The wardrobe
 marker excludes free items from appraisal so filling more slots cannot win a sudden-death tiebreaker.
 
 The SpaceBlock autolathe pack offers a zero-material team paint sprayer only while the rule is active.
@@ -188,17 +188,20 @@ personal overlay intensity settings and the simulation of vacuum unchanged.
 
 `Resources/Maps/_Moshpit/spaceblock.yml` sets `RadarRangeLimit` to keep radar local even while
 a pinpointer tracks a distant hub. The optional networked component in `Content.Shared/Shuttles/Components` lets
-`Content.Client/Shuttles/Systems/ShuttleSystem.Console.cs` measure 35 m to the nearest point of a
+`Content.Client/Shuttles/Systems/ShuttleSystem.Console.cs` measure range to the nearest point of a
 nonempty tile. A long hull can enter range well before its center. Transform the sensor into grid axes,
 reject distant bounds and check occupied tiles in the search area so gaps and empty corners stay clear.
 `Content.Client/Shuttles/UI/ShuttleNavControl.xaml.cs` uses that distance on IFF labels while keeping
 coordinates centered. `Content.Shared/Shuttles/Systems/SharedShuttleSystem.cs` skips the minimum mass
 on range-limited maps so a single tile registers. Explicit IFF hiding still applies.
 
-`Content.Client/Shuttles/UI` uses the same origin for mass scanners and the navigation, docking and map
-tabs. Filter before drawing IFF edge labels and remove lost contacts from ping results as grids move.
-Keep the local grid visible and leave flight controls intact. This limits the displays only. The engine
-still replicates grid terrain to clients.
+`RadarConsoleBoundUserInterface` passes the scanner entity through `RadarConsoleWindow` to
+`ShuttleNavControl`. A handheld scanner and a powered console can share a grid-relative origin.
+`GetRadarRange` uses the device to pick the map's optional `handheldRange` (60 m here) for cell-powered
+scanners and lift the cap on anchored, powered radar computers. Ghost and admin ghost viewers also use
+the stock range. Shuttle navigation, docking and pings retain the map's 35 m limit for players. Filter
+before drawing IFF edge labels and remove lost contacts as grids move. This limits the displays only.
+The engine still replicates grid terrain to clients.
 
 ## Player chat
 

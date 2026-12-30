@@ -229,14 +229,14 @@
   equipment:
     ears: MoshpitSpaceBlockRedHeadset
     pocket1: MoshpitSpaceBlockPinpointer
-    pocket2: MoshpitSpaceBlockScanner
+    pocket2: MoshpitSpaceBlockAdvancedScanner
 
 - type: startingGear
   id: SpaceBlockBlueGear
   equipment:
     ears: MoshpitSpaceBlockBlueHeadset
     pocket1: MoshpitSpaceBlockPinpointer
-    pocket2: MoshpitSpaceBlockScanner
+    pocket2: MoshpitSpaceBlockAdvancedScanner
 
 - type: entity
   parent: PinpointerBase

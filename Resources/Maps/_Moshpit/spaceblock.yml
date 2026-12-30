@@ -35,6 +35,7 @@ entities:
     - type: InherentGridGravity
     - type: RadarRangeLimit
       range: 35
+      handheldRange: 60
     - type: MapLight
       ambientLightColor: '#C8D9EEFF'
   - uid: 2

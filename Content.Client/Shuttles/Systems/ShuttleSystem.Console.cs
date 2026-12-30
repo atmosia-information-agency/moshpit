@@ -1,9 +1,13 @@
 using System.Numerics;
+using Content.Client.Power.Components;
 using Content.Client.Resources;
 using Content.Client.Shuttles.UI;
+using Content.Shared.Ghost.Components;
+using Content.Shared.PowerCell.Components;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Shuttles.UI.MapObjects;
 using Robust.Client.Graphics;
+using Robust.Client.Player;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -14,16 +18,28 @@ namespace Content.Client.Shuttles.Systems;
 public sealed partial class ShuttleSystem
 {
     [Dependency] private IResourceCache _resource = default!;
+    [Dependency] private IPlayerManager _players = default!;
 
     public readonly record struct RadarRange(MapCoordinates Center, EntityUid? OwnGrid, float Radius);
 
-    public RadarRange? GetRadarRange(EntityCoordinates? origin)
+    public RadarRange? GetRadarRange(EntityCoordinates? origin, EntityUid? massScanner = null)
     {
         if (origin is not { } coords || !TryComp(coords.EntityId, out TransformComponent? source) ||
-            !TryComp<RadarRangeLimitComponent>(source.MapUid, out var limit))
+            !TryComp<RadarRangeLimitComponent>(source.MapUid, out var limit) ||
+            HasComp<GhostComponent>(_players.LocalEntity))
             return null;
 
-        return new RadarRange(XformSystem.ToMapCoordinates(coords), source.GridUid, limit.Range);
+        var radius = limit.Range;
+        if (massScanner is { } scanner)
+        {
+            if (TryComp<ApcPowerReceiverComponent>(scanner, out var receiver) && receiver.Powered && Transform(scanner).Anchored)
+                return null;
+
+            if (HasComp<PowerCellDrawComponent>(scanner))
+                radius = limit.HandheldRange ?? radius;
+        }
+
+        return new RadarRange(XformSystem.ToMapCoordinates(coords), source.GridUid, radius);
     }
 
     public bool CanDetectGrid(RadarRange? range, EntityUid grid) => CanDetectGrid(range, grid, out _);
