@@ -156,6 +156,12 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         if (GameTicker.RunLevel != GameRunLevel.InRound || match.Result != null)
             return;
 
+        if (Timing.CurTime >= match.NextBoundaryCheck)
+        {
+            match.NextBoundaryCheck = Timing.CurTime + TimeSpan.FromSeconds(0.1);
+            EnforceBoundary(match, Comp<SpaceBlockWrecksComponent>(uid).Field);
+        }
+
         // Resolve both sides from one snapshot. A second loss on the deadline tick takes priority over expiry.
         var changed = UpdateHubs(match);
         var redAlive = 0;

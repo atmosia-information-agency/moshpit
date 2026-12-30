@@ -22,6 +22,7 @@ public sealed class SpaceBlockWreckField
     public Vector2 RedStart;
     public Vector2 BlueStart;
     public Vector2 Armory;
+    public float ArenaRadius;
     public float StartRadius;
     public TimeSpan NextSurvey;
     public readonly Dictionary<Vector2i, UnvisitedWreck> Loaded = new();
@@ -82,7 +83,10 @@ public sealed class SpaceBlockWreckField
                 var distance = NearestSquared(site.Position);
                 var delta = Vector2.Abs(site.Position - Armory);
                 var clearance = (FlagshipWidth + site.Width) / 2 + 6;
-                if (distance > LoadRadius * LoadRadius || distance < site.Approach * site.Approach ||
+                // Hulls rotate in quarter turns. Their farthest possible corner must be playable.
+                var corner = delta + new Vector2(site.Width / 2f);
+                if (corner.LengthSquared() > ArenaRadius * ArenaRadius ||
+                    distance > LoadRadius * LoadRadius || distance < site.Approach * site.Approach ||
                     Vector2.DistanceSquared(site.Position, RedStart) < StartRadius * StartRadius ||
                     Vector2.DistanceSquared(site.Position, BlueStart) < StartRadius * StartRadius ||
                     Math.Max(delta.X, delta.Y) < clearance)

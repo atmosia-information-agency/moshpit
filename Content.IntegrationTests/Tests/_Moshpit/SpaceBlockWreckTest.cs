@@ -5,6 +5,7 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Moshpit.Server.SpaceBlock;
 using Content.Moshpit.Server.Structures;
+using Content.Moshpit.Shared.SpaceBlock;
 using Content.Moshpit.Shared.Structures;
 using Content.Server.GameTicking;
 using Content.Shared.Atmos.Piping.Unary.Components;
@@ -20,6 +21,8 @@ using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
@@ -41,7 +44,7 @@ public sealed class SpaceBlockWreckTest : GameTest
         Assert.That(guards, Is.EqualTo(site.Site.Guarded ? Sites.Wrecks[site.Site.Kind].GuardCount(site.Site.Size) : 0));
     }
 
-    private async Task Start()
+    private async Task Start(bool longTrip = false)
     {
         var ticker = Server.System<ServerGameTicker>();
         await Server.WaitPost(() =>
@@ -49,8 +52,55 @@ public sealed class SpaceBlockWreckTest : GameTest
             ticker.SetGamePreset("MoshpitSpaceBlock");
             ticker.ToggleReadyAll(true);
             ticker.StartRound();
+            // Exercise unloading across many disjoint regions in a deliberately oversized arena.
+            if (longTrip)
+                Sites.Field.ArenaRadius = 10000;
         });
         await Pair.RunTicksSync(36);
+    }
+
+    [Test]
+    public async Task ArenaReturnsPlayersAndShips()
+    {
+        await Start();
+        var transform = Server.System<SharedTransformSystem>();
+        var physics = Server.System<SharedPhysicsSystem>();
+        Vector2 direction = default;
+        await Server.WaitAssertion(() =>
+        {
+            var field = Sites.Field;
+            Assert.That(field.ArenaRadius, Is.EqualTo(Vector2.Distance(field.RedStart, field.BlueStart)).Within(0.001f));
+            foreach (var wreck in field.Loaded.Values)
+            {
+                var corner = Vector2.Abs(wreck.Site.Position - field.Armory) + new Vector2(wreck.Site.Width / 2f);
+                Assert.That(corner.Length(), Is.LessThanOrEqualTo(field.ArenaRadius));
+            }
+            direction = Vector2.Normalize(field.RedStart - field.Armory);
+            transform.SetWorldPosition(Player, field.Armory + direction * (field.ArenaRadius + 10));
+            physics.SetLinearVelocity(Player, direction * 5);
+        });
+        await Pair.RunTicksSync(10);
+        await Server.WaitAssertion(() =>
+        {
+            var field = Sites.Field;
+            Assert.That(Vector2.Distance(transform.GetWorldPosition(Player), field.Armory), Is.LessThan(field.ArenaRadius));
+            Assert.That(Vector2.Dot(physics.GetMapLinearVelocity(Player), direction), Is.Negative);
+            Assert.That(SComp<SpaceBlockStatusComponent>(Player).NearBoundary, Is.True);
+
+            var ship = Match.Red.Grid;
+            transform.SetCoordinates(Player, new EntityCoordinates(ship, Match.Red.SpawnPoints[0]));
+            transform.SetWorldPosition(ship, field.Armory + direction * (field.ArenaRadius + 50));
+            physics.SetLinearVelocity(ship, direction * 5);
+        });
+        await Pair.RunTicksSync(10);
+        await Server.WaitAssertion(() =>
+        {
+            var ship = Match.Red.Grid;
+            var center = Vector2.Transform(SComp<PhysicsComponent>(ship).LocalCenter, transform.GetWorldMatrix(ship));
+            Assert.That(Vector2.Distance(center, Sites.Field.Armory), Is.LessThan(Sites.Field.ArenaRadius));
+            Assert.That(Vector2.Dot(physics.GetMapLinearVelocity(ship), direction), Is.Negative);
+            Assert.That(SComp<TransformComponent>(Player).GridUid, Is.EqualTo(ship));
+        });
     }
 
     [Test]
@@ -600,7 +650,7 @@ public sealed class SpaceBlockWreckTest : GameTest
     [Test]
     public async Task ExploreAndReturn()
     {
-        await Start();
+        await Start(longTrip: true);
         var transform = Server.System<SharedTransformSystem>();
         var original = Vector2.Zero;
         UnvisitedWreck[] first = [];
@@ -664,7 +714,7 @@ public sealed class SpaceBlockWreckTest : GameTest
     [Test]
     public async Task UntouchedSectorsUnloadDuringLongTrips()
     {
-        await Start();
+        await Start(longTrip: true);
         var transform = Server.System<SharedTransformSystem>();
         // Long journeys require a ship. Stay on deck while moving between distant regions.
         for (var i = 1; i <= 12; i++)
@@ -700,7 +750,7 @@ public sealed class SpaceBlockWreckTest : GameTest
     [Test]
     public async Task ClaimedWreckLeavesItsSector()
     {
-        await Start();
+        await Start(longTrip: true);
         var transform = Server.System<SharedTransformSystem>();
         UnvisitedWreck site = default;
         await Server.WaitPost(() =>

@@ -76,6 +76,8 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
         if (sites.Field.LargeWidth > SectorSize - 6 || sites.Field.CompactWidth > sites.Field.LargeWidth)
             throw new InvalidOperationException("SpaceBlock exploration hulls must fit within a sector with a three-tile margin.");
         sites.Field.Seed = RobustRandom.Next();
+        sites.Field.Armory = center;
+        sites.Field.ArenaRadius = offset.Length() * 2;
         sites.Field.RedStart = center + offset;
         sites.Field.BlueStart = center - offset;
         // Reserve room for the four local wrecks even after crews tow them away.
@@ -85,7 +87,6 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
         PlaceFlanks(sites, layout, center - offset, -axis, side);
 
         // The contested armory doubles as a permanent, equidistant boarding target.
-        sites.Field.Armory = center;
         PlaceWreck(sites, WreckKind.Armory, sites.Field.Armory, RobustRandom.Next());
     }
 
@@ -98,8 +99,11 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
         // The guarded sites face away from the opposing hub, on separate bearings from the
         // two flanks. Even the farthest center (50 m out, 29 m across) is within 58 m.
         var across = RobustRandom.Prob(0.5f) ? side : -side;
+        // On the shortest duel rolls, leave room for the outer corner of each starter hull.
+        var limit = sites.Field.ArenaRadius - sites.Field.CompactWidth / MathF.Sqrt(2);
+        var maxOut = MathF.Min(50, MathF.Sqrt(limit * limit - 29 * 29) - sites.Field.ArenaRadius / 2);
         Vector2 Outward(Vector2 lateral) =>
-            position + axis * RobustRandom.NextFloat(44, 50) + lateral * RobustRandom.NextFloat(23, 29);
+            position + axis * RobustRandom.NextFloat(44, maxOut) + lateral * RobustRandom.NextFloat(23, 29);
         PlaceWreck(sites, WreckKind.Freighter, Outward(across), RobustRandom.Next());
         PlaceWreck(sites, WreckKind.Solar, Outward(-across), RobustRandom.Next());
     }

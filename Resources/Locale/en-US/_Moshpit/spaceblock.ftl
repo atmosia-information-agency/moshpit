@@ -9,6 +9,7 @@ spaceblock-red = Red team
 spaceblock-blue = Blue team
 spaceblock-observer = Spectating
 spaceblock-objective = Destroy the enemy hub
+spaceblock-boundary = Arena edge nearby! Turn back or be pushed inward.
 spaceblock-respawn = { $team } (respawn in { $time })
 spaceblock-out = { $team } (eliminated)
 spaceblock-red-lost = Red hub destroyed! Red can no longer respawn. Destroy the blue hub before time runs out to force sudden death.

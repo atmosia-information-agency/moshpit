@@ -113,6 +113,8 @@ public sealed partial class SpaceBlockTest
             ticker.SetGamePreset("MoshpitSpaceBlock");
             ticker.ToggleReadyAll(true);
             ticker.StartRound();
+            // Keep the isolated test tiles at exact coordinates for the inclusive 35 m checks.
+            Sites.Field.ArenaRadius = 3000;
             var map = SComp<TransformComponent>(Match.Red.Grid).MapID;
             var maps = Server.System<SharedMapSystem>();
             var transform = Server.System<SharedTransformSystem>();

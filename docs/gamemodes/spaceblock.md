@@ -263,6 +263,10 @@ Both teams have equivalent layouts, starting materials, lathes and spawn access.
 can move. Their original floor tiles are indestructible. The starting production line is protected. The hub,
 sentry, perimeter walls, doors and player-built extensions can all be destroyed independently.
 
+The circular arena stays centered on the **original midpoint** even if both bases move. Its radius is the
+initial hub separation. In the last 12 m a HUD warning tells you to turn back. Crossing the edge pushes
+players and ships inward without a damage penalty. Spectators remain free to move.
+
 ### Enemy hub pinpointer
 
 Both teams know the bearing to the opposing hub from the start. The pinpointer starts on and tracks the
@@ -418,7 +422,7 @@ should preserve the rule against upgrading passive income. Research may improve 
 
 ## Wreck expeditions
 
-Keep scouting beyond the starting platforms. The field extends as players travel. The scanner can pick up
+Keep scouting beyond the starting platforms. More wrecks appear as you explore inside the arena. The scanner can pick up
 incoming wrecks before you see them. Flying a wreck away leaves its old location empty.
 
 Every **five minutes**, **each depleted pile gains one unit** up to its starting amount. This applies to
@@ -585,7 +589,8 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
   references. Review individual licenses, attribution, dependencies and maintenance costs before any direct
   port. Their licensing varies across contributions, and Moshpit aims to retain MIT licensing for original code.
 - **World generation.** [Sector selection](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckField.cs)
-  places one candidate per 33 × 33 m sector outside the starting areas. A three-tile margin on every side
+  places one candidate per 33 × 33 m sector outside the starting areas. Skip sites whose hull could
+  cross the arena edge. A three-tile margin on every side
   keeps neighbouring hulls at least six metres apart. The chance of a large candidate decreases linearly
   from 60% at the midpoint to 6% at 160 m and stays there. The starting platforms, nearby wrecks and
   flagship have their own exclusion zones. [Hull generation](../../Content.Moshpit.Server/SpaceBlock/SpaceBlockWreckPlan.cs)

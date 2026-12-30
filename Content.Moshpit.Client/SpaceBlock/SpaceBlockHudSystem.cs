@@ -98,6 +98,8 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
             team = Loc.GetString("spaceblock-integrity", ("team", team), ("percent", status.HomeIntegrity));
 
         var text = $"{team}\n{objective}";
+        if (status.NearBoundary && !player.Watching)
+            text += "\n" + Loc.GetString("spaceblock-boundary");
         if (_label.Text == text)
             return;
 

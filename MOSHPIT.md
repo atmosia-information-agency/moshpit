@@ -228,6 +228,13 @@ flagship at the midpoint. `SpaceBlockWreckField` rolls one candidate per
 [structure layouts](docs/structures.md) and reserves a three-tile margin per side even after rotation.
 Keep the one-grid-per-tick limit and allow the field to finish loading in travel tests.
 
+The wreck field stores the original midpoint and hub separation as the arena center and radius.
+`SpaceBlockWreckField.Survey` rejects sites with outlying corners. `PlaceFlanks` leaves room for the
+outer wrecks in short duels. `SpaceBlockRuleSystem.Boundary` checks physical grid centers and the
+roster ten times a second. Correct overshoot and redirect outward motion so holding thrust cannot
+escape. Only the warning flag goes to the attached player. Test long-distance sector unloading with
+an enlarged radius while keeping normal rounds bounded.
+
 ## SpaceBlock wreck materials
 
 `SpaceBlockWreckSystem.PlaceWreck` records the local tile, stack type and starting count of each

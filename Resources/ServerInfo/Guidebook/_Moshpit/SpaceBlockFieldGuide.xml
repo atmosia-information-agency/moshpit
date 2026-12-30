@@ -32,7 +32,7 @@ Mass scanners and shuttle consoles detect other grids when any part of a tile co
 
 ## Cross the gap
 Edge guard lets you cross a gap if your path reaches a floor or lattice within 12 m. Otherwise it stops you at the edge. Toggle the green shield off to risk a jump. The orange arrow means the guard is off. Your choice lasts through respawns.
-You can drift any distance without taking damage from the crossing. A missed jump can leave you stranded. Teammates can rescue critically injured players in space.
+The arena edge pushes you and your ship back without dealing damage. Watch for a warning in the last 12 m. A missed jump can leave you stranded. Teammates can rescue critically injured players in space.
 Buy rods at your hub. Point ahead and hold left click while walking to bridge to a wreck. Drag floor tiles once for plating, then again to finish the floor. Stranded? Use /ghost or /suicide to give up your life. In critical condition, you can also use Succumb. You only respawn if your hub still stands.
 
 ## Resupply
