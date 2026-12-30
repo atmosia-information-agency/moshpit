@@ -47,6 +47,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         base.Initialize();
         InitializePlayers();
         SubscribeLocalEvent<LoadingMapsEvent>(OnLoadingMaps);
+        SubscribeLocalEvent<SpaceBlockCasingComponent, EntParentChangedMessage>(OnCasingMoved);
         SubscribeLocalEvent<SpaceBlockHubComponent, DamageDealtEvent>(OnHubDamage, after: [typeof(DamageableSystem)]);
         SubscribeLocalEvent<GhostAttemptHandleEvent>(OnGhostAttempt);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, SuicideGhostEvent>(OnGiveUp, before: [typeof(SuicideSystem)]);
@@ -161,6 +162,8 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
             match.NextBoundaryCheck = Timing.CurTime + TimeSpan.FromSeconds(0.1);
             EnforceBoundary(match, Comp<SpaceBlockWrecksComponent>(uid).Field);
         }
+
+        CleanDecks(match);
 
         // Resolve both sides from one snapshot. A second loss on the deadline tick takes priority over expiry.
         var changed = UpdateHubs(match);

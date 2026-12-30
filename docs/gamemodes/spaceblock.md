@@ -267,6 +267,10 @@ Both teams have equivalent layouts, starting materials, lathes and spawn access.
 can move. Their original floor tiles are indestructible. The starting production line is protected. The hub,
 sentry, perimeter walls, doors and player-built extensions can all be destroyed independently.
 
+On both starting grids, loose spent cartridges disappear after about a minute. Picking one up resets its
+countdown. Blood evaporates at one unit per second per puddle, including species-specific blood. Other
+liquids in the same spill remain subject to normal chemistry.
+
 The circular arena stays centered on the **original midpoint** even if both bases move. Its radius is the
 initial hub separation. In the last 12 m a HUD warning tells you to turn back. Crossing the edge pushes
 players and ships inward without a damage penalty. Spectators remain free to move.

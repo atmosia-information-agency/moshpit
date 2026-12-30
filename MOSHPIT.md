@@ -250,6 +250,10 @@ The shop displays points to distinguish the shared balance from physical steel s
 match restrictions as purchases and spends only whole refined diamonds that fit at 30 points each.
 `Telecrystal1` and `BaseUplinkRadio` use the stock currency and empty store.
 
+`SpaceBlockRuleSystem.Cleanup` checks direct children of the two home grids every five seconds.
+A spent cartridge owns its expiry, reset on parent change. Removing only blood from solutions keeps
+mixed spills intact. Check `IsBlood` when adding species with a new blood reagent.
+
 ## SpaceBlock wreck materials
 
 `SpaceBlockWreckSystem.PlaceWreck` records the local tile, stack type and starting count of each
