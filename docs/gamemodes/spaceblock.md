@@ -37,7 +37,7 @@ damage to your hub and any active countdown. The lobby will get a mode vote when
    round. Drifting causes no damage, but a missed jump can leave you stranded. Use `/ghost` or `/suicide`
    to give up your life and leave your gear behind. In critical condition, **Succumb** does the same.
    You respawn while your hub stands. Once it falls, death eliminates you.
-4. Check the floor for free gear or buy a **loaded Mk 58 pistol for 15 steel** at the hub. Print spare
+4. Check the floor for free gear or buy a **loaded Mk 58 pistol for 15 points** at the hub. Print spare
    magazines at the weapons lathe. Take gold from a nearby drydock to print a grappling gun or grenades.
    Wield a sledgehammer to break a hub. After the first hub falls, defend yours or hunt down the survivors.
    If you lost yours, destroy theirs before the timer expires.
@@ -83,26 +83,27 @@ operator's team. Raiders can still bypass or dismantle them.
 
 ### Uneven teams
 
-The smaller team earns steel and respawns faster. The game counts connected team members, including anyone
+The smaller team earns points and respawns faster. The game counts connected team members, including anyone
 waiting for a respawn. Spectators do not count. The rate increases by half the relative difference in team size,
 up to 50%. Both timers keep their progress as players join, disconnect or return.
 
-| Match | Smaller team respawn | Smaller team steel interval |
+| Match | Smaller team respawn | Smaller team point interval |
 | --- | ---: | ---: |
 | Equal teams | 12 s | 3 s |
 | 4v3 | 10.3 s | 2.57 s |
 | 3v2 | 9.6 s | 2.4 s |
 | At least 2 to 1 | 8 s | 2 s |
 
-### Using team steel
+### Team shop
 
-Each hub starts with **60 steel**, normally gains one sheet every three seconds and holds up to **120**. The team
-fabricator spends from this shared supply. Click your hub empty-handed to order. Stacks top up matching
+Each hub starts with **60 shared points**, normally gains one point every three seconds and holds up to **120**.
+A gold **SHOP** arrow marks your hub for 30 seconds from your first spawn, then fades over two seconds.
+Click the hub empty-handed to order even after the arrow disappears. Stacks top up matching
 items in your hands and worn storage first. Leftovers go to a free hand, then a backpack, then your feet.
 Single pieces of equipment go into a free hand or land at your feet.
 Once the hub is gone, the team loses production and its remaining stock. Physical supplies stay in play.
 
-| Product | Steel cost |
+| Product | Points |
 | --- | ---: |
 | 40 metal rods | 10 |
 | 20 steel floor tiles | 5 |
@@ -113,9 +114,13 @@ Once the hub is gone, the team loses production and its remaining stock. Physica
 | Loaded Mk 58 pistol | 15 |
 | 5 gauze rolls | 3 |
 | 5 bruise packs | 4 |
+| Telecrystal | 15 |
+| Empty Syndicate uplink | 10 |
 
-The fabricator offers a bulk discount on rods. Spend 30 steel on three orders to carry 120 rods. There is no
-way to deposit products back into the hub for credit.
+Spend 30 points on three orders to carry 120 rods. Use telecrystals on the uplink, then activate it to shop.
+
+Use a stack of **refined diamonds** on your own hub for **30 points each**. Only whole diamonds that fit
+under the cap are consumed. Raw ore and other products earn no points.
 
 ### Wiring the base
 
@@ -169,7 +174,7 @@ retain normal welding eye damage.
 
 Each platform starts with an empty **material silo** in the middle of the north row. Load it with a stack
 or feed a linked lathe directly. All eight [starting machines](../../Resources/Prototypes/_Moshpit/spaceblock_lathes.yml)
-share the deposited materials. Each machine sees the materials its recipes use. The hub's steel for purchases
+share the deposited materials. Each machine sees the materials its recipes use. The team shop balance
 stays separate. The silo and all eight starting machines work without external power. They are fixed to the
 platform and immune to damage and dismantling. Machines built during the round follow normal rules.
 
@@ -342,10 +347,10 @@ and the resulting countdown must remain visible even to players away from receiv
 
 ## The hub and the economy
 
-The [playtest fabricator](#using-team-steel) handles purchases directly. The following design covers future
-power, automation and research. Keep steel as the single currency and supply physical ingredients for existing recipes.
+The [team shop](#team-shop) handles purchases directly. The following design covers future
+power, automation and research. Keep shop points as the single hub currency and supply physical ingredients for existing recipes.
 
-Each starting platform has a hub and lathes. The hub generates power, steel and research points over time,
+Each starting platform has a hub and lathes. The hub generates power, shop points and research points over time,
 provides respawns and identifies the team that owns the base. Keep team research independent of replaceable consoles.
 Give the hub a bounded internal material store. Let players withdraw physical stacks for handcrafting and
 construction or feed connected lathes directly. Avoid generating loose items indefinitely.
@@ -552,7 +557,7 @@ in Moshpit's server, shared and client assemblies. Follow the [upstream change p
 | Phase | Playable milestone |
 | --- | --- |
 | 3 | Assign teams, place platforms, survive vacuum, respawn and resolve hub losses. Scale initial supplies and hub durability by player count. |
-| 4 | In progress. Team steel, hub fabrication, standard handcrafting, drag construction and directional scans are playable. Physical lathes and shuttle construction are available. Team intercoms remain. |
+| 4 | In progress. Team points, hub purchases, standard handcrafting, drag construction and directional scans are playable. Physical lathes and shuttle construction are available. Team intercoms remain. |
 | 5 | Introduce team research, leadership, the tree UI and advanced equipment. |
 | 6 | Explore a procedural field of salvage sites guarded by carp and sharkminnows. Research disks remain. |
 | 7 | Refine detection, defenses, population scaling, balance and performance under realistic load. |
@@ -607,5 +612,5 @@ dotnet test Content.IntegrationTests --filter 'FullyQualifiedName~SpaceBlock|Ful
    lathes and research equipment behave?
 3. What happens when someone drifts beyond the generated region? Can players recover them? Should pressure
    differences still move players where atmosphere exists?
-4. Which advanced ingredients should require salvage? How should steel income, storage, prices
+4. Which advanced ingredients should require salvage? How should point income, storage, prices
    and research paths change after playtesting?

@@ -2,6 +2,7 @@ using System;
 using Content.Client.Gameplay;
 using Content.Client.UserInterface.Systems.Guidebook;
 using Content.Moshpit.Shared.SpaceBlock;
+using Robust.Client.GameObjects;
 using Robust.Client.Player;
 using Robust.Client.State;
 using Robust.Client.UserInterface;
@@ -10,6 +11,7 @@ using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
+using Robust.Shared.Maths;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
@@ -29,7 +31,9 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
     [Dependency] private IUserInterfaceManager _ui = default!;
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private SpriteSystem _sprites = default!;
 
+    private EntityUid? _markedHub;
     private Label? _label;
     private TimeSpan _nextUpdate;
 
@@ -50,11 +54,13 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
         if (!TryComp<SpaceBlockPlayerComponent>(_players.LocalEntity, out var player) ||
             !TryComp<SpaceBlockStatusComponent>(_players.LocalEntity, out var status))
         {
+            UpdateShopSign(null);
             _label?.Orphan();
             _label = null;
             return;
         }
 
+        UpdateShopSign(player.Watching ? null : status);
         if (_timing.CurTime < _nextUpdate && _label != null)
             return;
         _nextUpdate = _timing.CurTime + TimeSpan.FromSeconds(0.2);
@@ -105,6 +111,32 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
 
         _label.Text = text;
         LayoutContainer.SetAnchorAndMarginPreset(_label, LayoutContainer.LayoutPreset.CenterTop, margin: 8);
+    }
+
+    private void UpdateShopSign(SpaceBlockStatusComponent? status)
+    {
+        const float fadeSeconds = 2f;
+        EntityUid? hub = null;
+        var alpha = 0f;
+        if (status?.ShopHub is { } target)
+        {
+            var elapsed = (float) (_timing.CurTime - status.ShopSignFadeAt).TotalSeconds;
+            alpha = Math.Clamp(1f - elapsed / fadeSeconds, 0f, 1f);
+            if (alpha > 0)
+                TryGetEntity(target, out hub);
+        }
+
+        // The hub can outlive the local body or leave view before the timer expires.
+        if (_markedHub != hub && _markedHub is { } previous && TryComp<SpriteComponent>(previous, out var oldSprite))
+            _sprites.LayerSetVisible((previous, oldSprite), "shopSign", false);
+
+        _markedHub = hub;
+        if (hub is { } uid && TryComp<SpriteComponent>(uid, out var sprite) &&
+            _sprites.TryGetLayer((uid, sprite), "shopSign", out var sign, false))
+        {
+            _sprites.LayerSetVisible(sign, true);
+            _sprites.LayerSetColor(sign, Color.White.WithAlpha(alpha));
+        }
     }
 
     private string Remaining(TimeSpan end)

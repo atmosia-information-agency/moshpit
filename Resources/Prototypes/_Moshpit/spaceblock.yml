@@ -256,7 +256,7 @@
   abstract: true
   parent: BaseStructure
   id: MoshpitSpaceBlockHub
-  description: Click with an empty hand to buy supplies. Run LV cable from an adjacent tile for up to 50 kW. Destroy the enemy hub to stop their respawns.
+  description: Click with an empty hand to open the team shop. Use refined diamonds here for 30 points each. You keep any that don't fit. Run LV cable from an adjacent tile for up to 50 kW. Destroy the enemy hub to stop their respawns.
   components:
   - type: ActivatableUI
     key: enum.SpaceBlockHubUiKey.Key
@@ -300,9 +300,20 @@
     - { item: WeaponPistolMk58, name: spaceblock-loaded-pistol, cost: 15 }
     - { item: Gauze1, count: 5, cost: 3 }
     - { item: Brutepack1, count: 5, cost: 4 }
+    - { item: Telecrystal1, name: spaceblock-shop-telecrystal, cost: 15 }
+    - { item: BaseUplinkRadio, name: spaceblock-shop-uplink, cost: 10 }
   - type: Sprite
     sprite: Structures/Power/Generation/rtg.rsi
-    state: rtg
+    noRot: true
+    layers:
+    - state: rtg
+    - sprite: _Moshpit/shop.rsi
+      state: sign
+      map: ["shopSign"]
+      visible: false
+      # KillSignSystem places the marker half a sprite plus six pixels above the center.
+      offset: 0, 0.6875
+      shader: unshaded
   - type: Damageable
     damageModifierSet: SpaceBlockHubArmor
   - type: Injurable
@@ -312,7 +323,7 @@
 - type: entity
   parent: MoshpitSpaceBlockHub
   id: MoshpitSpaceBlockHubRed
-  name: red team hub
+  name: red team hub and shop
   components:
   - type: ItemTint
     brighten: true
@@ -327,7 +338,7 @@
 - type: entity
   parent: MoshpitSpaceBlockHub
   id: MoshpitSpaceBlockHubBlue
-  name: blue team hub
+  name: blue team hub and shop
   components:
   - type: ItemTint
     brighten: true

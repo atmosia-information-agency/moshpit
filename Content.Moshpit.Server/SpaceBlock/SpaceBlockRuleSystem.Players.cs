@@ -243,7 +243,10 @@ public sealed partial class SpaceBlockRuleSystem
 
     private void Join(SpaceBlockRuleComponent match, ICommonSession player, HumanoidCharacterProfile profile, SpaceBlockTeam team)
     {
-        var member = new SpaceBlockMember(team, profile);
+        var member = new SpaceBlockMember(team, profile)
+        {
+            ShopSignFadeAt = Timing.CurTime + TimeSpan.FromSeconds(30),
+        };
         match.Members.Add(player.UserId, member);
         ChangeRoster(match, member.Team, 1);
         SpawnMember(match, player.UserId, member);
@@ -290,6 +293,10 @@ public sealed partial class SpaceBlockRuleSystem
             SafeDistance = 12f,
         });
         _factions.AddFaction(mob, TeamFaction(member.Team));
+        // Preserve the original deadline across lives. Refresh dirties the owner-only snapshot.
+        var hud = EnsureComp<SpaceBlockStatusComponent>(mob);
+        hud.ShopHub = GetNetEntity(home.Hub);
+        hud.ShopSignFadeAt = member.ShopSignFadeAt;
         _status.Refresh(match, mob);
 
         // Keep one mind per player across lives. The old body and its inventory stay in the world.

@@ -238,6 +238,18 @@ roster ten times a second. Correct overshoot and redirect outward motion so hold
 escape. Only the warning flag goes to the attached player. Test long-distance sector unloading with
 an enlarged radius while keeping normal rounds bounded.
 
+## SpaceBlock hub and shop
+
+`SpaceBlockMember` stores a personal SHOP marker deadline set at join. Each body receives that same
+deadline and its home hub through the owner-only `SpaceBlockStatusComponent`. This gives late arrivals
+a full 30 seconds without resetting on respawns or reconnects. `SpaceBlockHudSystem` reveals the hidden
+`shopSign` layer on that client, then fades it over two seconds. Its 22 px offset and 0.15 s pulse
+match the overhead KILL marker. Keep the RTG first for `ItemTint`.
+The shop displays points to distinguish the shared balance from physical steel sheets. The existing
+`Steel` field still holds that balance. `SpaceBlockHubSystem.OnDeposit` checks the same team, reach and
+match restrictions as purchases and spends only whole refined diamonds that fit at 30 points each.
+`Telecrystal1` and `BaseUplinkRadio` use the stock currency and empty store.
+
 ## SpaceBlock wreck materials
 
 `SpaceBlockWreckSystem.PlaceWreck` records the local tile, stack type and starting count of each
@@ -340,7 +352,7 @@ recover the machine's parts. Keep the industrial reagent grinder's own board ove
 `Content.Shared/Research/Prototypes/LatheRecipePrototype.cs` provides an optional localized `searchAlias`.
 `Content.Client/Lathe/UI/LatheMenu.xaml.cs` matches it alongside the recipe name. The SpaceBlock weapons
 lathe uses the standard Mk 58 name in its list and queue while still accepting `pistol` and `mk58`.
-Only the team fabricator uses the “Loaded Mk 58 pistol” label.
+Only the team shop uses the “Loaded Mk 58 pistol” label.
 
 ## Floor placement
 

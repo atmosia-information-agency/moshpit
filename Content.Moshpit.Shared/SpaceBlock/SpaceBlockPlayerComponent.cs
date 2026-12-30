@@ -27,6 +27,8 @@ public sealed partial class SpaceBlockStatusComponent : Component
 {
     public override bool SendOnlyToOwner => true;
 
+    [AutoNetworkedField] public NetEntity? ShopHub;
+    [AutoNetworkedField] public TimeSpan ShopSignFadeAt;
     [AutoNetworkedField] public int HomeIntegrity = 100;
     [AutoNetworkedField] public bool NearBoundary;
     [AutoNetworkedField] public bool RedLost;

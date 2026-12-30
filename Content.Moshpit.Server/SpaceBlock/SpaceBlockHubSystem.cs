@@ -1,6 +1,7 @@
 using System;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.GameTicking;
+using Content.Server.Popups;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Damage.Systems;
 using Content.Shared.GameTicking;
@@ -17,6 +18,7 @@ using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
+using Robust.Shared.Localization;
 using Robust.Shared.Serialization.Manager.Attributes;
 using Robust.Shared.Timing;
 
@@ -39,7 +41,10 @@ public sealed partial class SpaceBlockHubComponent : Component
 
 public sealed partial class SpaceBlockHubSystem : EntitySystem
 {
+    private const int PointsPerDiamond = 30;
+
     [Dependency] private ServerGameTicker _ticker = default!;
+    [Dependency] private PopupSystem _popup = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
@@ -58,6 +63,7 @@ public sealed partial class SpaceBlockHubSystem : EntitySystem
         SubscribeLocalEvent<SpaceBlockHubComponent, ActivatableUIOpenAttemptEvent>(OnOpenAttempt);
         SubscribeLocalEvent<SpaceBlockHubComponent, BeforeActivatableUIOpenEvent>(OnBeforeOpen);
         SubscribeLocalEvent<SpaceBlockHubComponent, SpaceBlockOrder>(OnOrder);
+        SubscribeLocalEvent<SpaceBlockHubComponent, InteractUsingEvent>(OnDeposit);
     }
 
     private void OnHubHit(Entity<SpaceBlockHubComponent> hub, ref BeforeDamageChangedEvent args)
@@ -120,6 +126,34 @@ public sealed partial class SpaceBlockHubSystem : EntitySystem
         var stock = hub.Comp;
         _ui.SetUiState(hub.Owner, SpaceBlockHubUiKey.Key,
             new SpaceBlockStock(stock.Steel, stock.Capacity, stock.SheetInterval, stock.Products));
+    }
+
+    private void OnDeposit(Entity<SpaceBlockHubComponent> hub, ref InteractUsingEvent args)
+    {
+        if (args.Handled || !TryComp<StackComponent>(args.Used, out var stack) || stack.StackTypeId != "Diamond" ||
+            stack.Unlimited || stack.Count <= 0 || EntityManager.IsQueuedForDeletion(args.Used) ||
+            _hands.GetActiveItem(args.User) != args.Used || !CanOrder(hub, args.User))
+            return;
+
+        args.Handled = true;
+        var stock = hub.Comp;
+        // Only take whole diamonds that fit at full value. Leave the remainder in hand.
+        var count = Math.Min(stack.Count, (stock.Capacity - stock.Steel) / PointsPerDiamond);
+        if (count <= 0)
+        {
+            _popup.PopupEntity(Loc.GetString("spaceblock-shop-no-room", ("points", PointsPerDiamond)), hub, args.User);
+            return;
+        }
+
+        if (!_stacks.TryUse((args.Used, stack), count))
+            return;
+
+        var points = count * PointsPerDiamond;
+        stock.Steel += points;
+        _popup.PopupEntity(Loc.GetString("spaceblock-shop-deposited", ("points", points),
+            ("balance", stock.Steel), ("capacity", stock.Capacity)), hub, args.User);
+        if (_ui.IsUiOpen(hub.Owner, SpaceBlockHubUiKey.Key))
+            SendStock(hub);
     }
 
     private void OnOrder(Entity<SpaceBlockHubComponent> hub, ref SpaceBlockOrder args)

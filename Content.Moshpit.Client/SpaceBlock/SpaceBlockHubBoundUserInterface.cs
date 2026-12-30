@@ -27,6 +27,7 @@ public sealed class SpaceBlockHubBoundUserInterface(EntityUid owner, Enum uiKey)
         _window.Contents.AddChild(_body);
         _stock = new Label { FontColorOverride = Color.LightSkyBlue };
         _body.AddChild(_stock);
+        _body.AddChild(new Label { Text = Loc.GetString("spaceblock-shop-diamonds") });
     }
 
     protected override void UpdateState(BoundUserInterfaceState state)
@@ -35,7 +36,7 @@ public sealed class SpaceBlockHubBoundUserInterface(EntityUid owner, Enum uiKey)
         if (state is not SpaceBlockStock stock || _stock == null || _body == null || _window == null)
             return;
 
-        _stock.Text = Loc.GetString("spaceblock-stock", ("steel", stock.Steel), ("capacity", stock.Capacity),
+        _stock.Text = Loc.GetString("spaceblock-stock", ("points", stock.Steel), ("capacity", stock.Capacity),
             ("seconds", stock.SecondsPerSheet.ToString("0.##")));
         if (_buttons.Count == 0)
         {
