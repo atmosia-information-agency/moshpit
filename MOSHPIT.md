@@ -373,11 +373,15 @@ SpaceBlock's permanent starting deck has no removable cover, so it counts as exp
 
 ## Engine selection
 
-Moshpit pins `RobustToolbox` to `6941fe7b48b3be7a8a5a648983a87c3083c61903`, the engine revision used by
-Monolith `d4d08d59654fbea62d247b5f71d963f9c33390b9`. This includes the stock `299.3.2` protocol fixes
-alongside Monolith's visibility re-entry changes. The [publishing tools](Tools/MOSHPIT.md) read that version
-from the engine's project metadata. `.gitmodules` sets the repository URL and names `main` for explicit
-`--remote` updates. Ordinary submodule updates check out the recorded commit.
+Moshpit pins `RobustToolbox` to `2daba33e957859dea8e2971c97b8f962414de7ac`, the engine revision used by
+Monolith `87f9cc7b07d15944d4f8a7a14a5b5019d7e4e1de`. Its collision queries account for fixtures extending
+past a grid's tiles, including during projectile sweeps. Grid root retention remains opt-in. The server
+still targets stock WizDen `299.3.2`. Two packaged stock clients stayed connected through a SpaceBlock
+round restart and spawned on the new decks. Recheck visibility on leaving and returning to a platform.
+
+The [publishing tools](Tools/MOSHPIT.md) read the client version from the engine's project metadata.
+`.gitmodules` sets the repository URL and names `main` for explicit `--remote` updates. Ordinary submodule
+updates check out the recorded commit.
 
 Use `git submodule update --init --recursive` on a fresh clone. Existing clones switching upstream URLs can run
 `git submodule sync -- RobustToolbox` first. Keep the Moshpit pin when merging WizDen unless deliberately
