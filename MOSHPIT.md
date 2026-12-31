@@ -451,6 +451,28 @@ make the paused eviction checks unsuitable for a running map. Watch entity count
 Stream missing player sections before observer views so a distant ghost cannot stall the team.
 Remove the streamer and extraction beacon when the rule ends or postround begins.
 
+### Long March hunters
+
+`MarchEncounters` rolls once per newly streamed live section. Its pool references entities with
+`MarchHunterComponent`. The starting safe area uses section coordinates. Scale the probabilities
+by straight-line progress from spawn to the original beacon position, clamped to the starting
+odds on detours away from extraction. The paused preview gets no encounter plan.
+
+`long_march_hunters.yml` inherits xeno bodies and weapons. `MarchHunterSystem` removes inherited
+HTN and takeover components during component initialization, before startup. Keep perception,
+movement and obstacle decisions in `Content.Moshpit.Server/NPC/Hunting`. The component owns the
+remembered position, route, pending search and door action. Only a new sighting updates a roaming
+hunter’s destination. The relentless wave variant skips the sight check. Both use the Long March
+explorer marker, excluding ghosts and incapacitated bodies.
+
+`HuntSearch` advances A* in slices across ticks on the live one-metre grid. Share the planning
+budget across hunters and rotate the starting point. Never generate extra sections for a route.
+Price destruction from the next destruction threshold, current damage, claw damage after material
+resistance and attack rate. Recheck the next tile before moving. A replacement structure can still
+block the way. Movement uses the regular input mover, doors use opening and pry actions, and all
+attacks use the melee system. Recheck input timing, door permissions and light attack damage when
+updating upstream. Other modes keep their existing NPC controllers.
+
 ## Long March preview
 
 `longmarch <seed>` uses the same paused planet and viewer tracking as `infinitebuilding`. The

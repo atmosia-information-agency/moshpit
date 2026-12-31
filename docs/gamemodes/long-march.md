@@ -8,9 +8,24 @@ pocket starts switched on. Its arrow shows the direction to the beacon without g
 distance. If you hit a wall, the fastest route may take you away from the arrow for a while.
 
 Watch for lone xenos. The starting section and its eight neighbors have no spawns. Each other
-25×25 section rolls once when it loads. Drones and runners each start at 2.5% and queens at 0.4%.
-These chances rise linearly as the distance to extraction shrinks, reaching 5%, 5% and 0.8%.
+25×25 section rolls once when it loads. Drones and runners each start at 5% and queens at 0.8%.
+These chances rise linearly as the distance to extraction shrinks, reaching 15%, 15% and 2.4%.
 Revisiting a section never rerolls it. Xenos are AI-controlled and can move into cleared areas.
+
+### How hunters find you
+
+A roaming drone, runner or queen picks the nearest visible explorer within 12 tiles. Glass lets it
+see you. A solid wall hides you. Once you break sight it heads for the last place it saw you for up
+to eight seconds. Changing direction out of sight can shake it. The hunter stops searching when it
+reaches that spot or runs out of time.
+
+Hunters can open doors, pry airlocks and break through obstacles they can damage. They compare the
+walking detour with the time needed to clear a path. A damaged window can make a poor hiding place.
+
+To try the wave behavior, use the admin spawn menu to place `MarchWaveXenoDrone` on a loaded floor
+in a live Long March game. It pursues explorers beyond sight and through turns, even several sections
+away. It still has to get through the building and into melee range. This prototype is separate from
+the random spawns. There is no automatic wave schedule yet.
 
 ## Local playtest
 

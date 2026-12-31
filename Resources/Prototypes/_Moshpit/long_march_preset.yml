@@ -43,11 +43,11 @@
     reconnectGrace: 30
     encounters:
       safeSections: 1
-      extractionMultiplier: 2
+      extractionMultiplier: 3
       chances:
-        MobXenoDrone: 0.025
-        MobXenoRunner: 0.025
-        MobXenoQueen: 0.004
+        MarchXenoDrone: 0.05
+        MarchXenoRunner: 0.05
+        MarchXenoQueen: 0.008
 
 - type: entity
   id: MoshpitExtractionBeacon

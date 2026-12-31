@@ -1,0 +1,36 @@
+# The controller replaces inherited HTN and ghost takeover before either can start.
+- type: entity
+  abstract: true
+  id: BaseMarchHunter
+  components:
+  - type: MarchHunter
+    sight: 12
+    memory: 8
+    scanInterval: 0.25
+    retryInterval: 1
+    stuckTimeout: 1
+    waypointTolerance: 0.13
+
+- type: entity
+  parent: [MobXenoDrone, BaseMarchHunter]
+  id: MarchXenoDrone
+  suffix: Long March
+
+- type: entity
+  parent: [MobXenoRunner, BaseMarchHunter]
+  id: MarchXenoRunner
+  suffix: Long March
+
+- type: entity
+  parent: [MobXenoQueen, BaseMarchHunter]
+  id: MarchXenoQueen
+  suffix: Long March
+
+# Admin-spawnable prototype for wave playtests. Not in the roaming encounter pool.
+- type: entity
+  parent: MarchXenoDrone
+  id: MarchWaveXenoDrone
+  suffix: Long March, relentless
+  components:
+  - type: MarchHunter
+    relentless: true

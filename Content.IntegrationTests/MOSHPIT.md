@@ -37,6 +37,11 @@ unloading and rebuilding a power network reconnects its monitor. A test monitor 
 full output while working. Check that nearby doors get continuous LV runs, additional generators
 reach substations on HV and reversed section requests produce identical wiring and equipment.
 
+`Tests/_Moshpit/MarchHunterTest.cs` builds small floor grids for sight, pursuit and obstacle tests.
+Keep the claw speed, barrier durability and detour geometry controlled. Changing only prior damage
+must be able to reverse a route choice. Check that the hunter can navigate a newly placed obstacle,
+breach a blocked corridor and pursue beyond sight through an airlock in wave mode.
+
 `Tests/Power/StationPowerTests.cs` drops the per-map assertion against the removed APC overload
 threshold. Retain the station battery endurance check. `Tests/_Moshpit/ApcBreakerTest.cs` instead
 puts a controlled sustained load on a charged APC, then opens the breaker and checks the receiver.

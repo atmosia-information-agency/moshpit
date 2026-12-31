@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
-using Content.Server.NPC.HTN;
+using Content.Moshpit.Server.NPC.Hunting;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
@@ -15,7 +15,7 @@ public sealed partial class MarchEncounters : ISerializationHooks
 {
     [DataField(required: true)] public int SafeSections;
     [DataField(required: true)] public double ExtractionMultiplier;
-    [DataField(required: true)] public Dictionary<EntProtoId<HTNComponent>, double> Chances = new();
+    [DataField(required: true)] public Dictionary<EntProtoId<MarchHunterComponent>, double> Chances = new();
 
     void ISerializationHooks.AfterDeserialization()
     {
@@ -34,7 +34,7 @@ public sealed partial class MarchEncounters : ISerializationHooks
 /// <summary>Use the original destination even after the beacon snaps to a nearby free tile.</summary>
 internal sealed class MarchEncounterPlan(MarchEncounters settings, Vector2 destination)
 {
-    public EntProtoId<HTNComponent>? Roll(int seed, Vector2i section, Vector2i center, out MarchRandom random)
+    public EntProtoId<MarchHunterComponent>? Roll(int seed, Vector2i section, Vector2i center, out MarchRandom random)
     {
         random = new MarchRandom(unchecked((seed ^ 0x572a19) + section.X * 73856093 + section.Y * 19349663));
         if (Math.Max(Math.Abs(section.X), Math.Abs(section.Y)) <= settings.SafeSections)

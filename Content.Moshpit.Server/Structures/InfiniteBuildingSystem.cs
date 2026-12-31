@@ -4,7 +4,6 @@ using System.Numerics;
 using Content.Moshpit.Server.Structures.LongMarch;
 using Content.Moshpit.Shared.Structures;
 using Content.Server.Atmos.EntitySystems;
-using Content.Server.Ghost.Roles.Components;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.Power.Generator;
 using Content.Shared.Access.Components;
@@ -480,13 +479,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
                     site = cell;
             }
             if (count > 0)
-            {
-                // Strip takeover before startup can advertise the NPC to waiting explorers.
-                var npc = EntityManager.CreateEntityUninitialized(mob, _map.GridTileToLocal(grid, grid.Comp, site));
-                RemComp<GhostTakeoverAvailableComponent>(npc);
-                RemComp<GhostRoleComponent>(npc);
-                EntityManager.InitializeAndStartEntity(npc);
-            }
+                SpawnAttachedTo(mob, _map.GridTileToLocal(grid, grid.Comp, site));
         }
 
         void SetOrigin(EntityUid uid, Vector2i cell)
