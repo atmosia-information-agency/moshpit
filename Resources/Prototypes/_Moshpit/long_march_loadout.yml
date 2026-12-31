@@ -16,10 +16,10 @@
   parent: PinpointerBase
   id: MoshpitExtractionPinpointer
   name: extraction pinpointer
-  description: The arrow points toward the green extraction beacon.
+  description: Use to cycle through teammates and the green extraction beacon. Alt-click to toggle power.
   components:
+  - type: LongMarchPinpointer
   - type: Pinpointer
-    updateTargetName: true
     # Keep one arrow appearance all the way to the beacon.
     mediumDistance: 0
     closeDistance: 0

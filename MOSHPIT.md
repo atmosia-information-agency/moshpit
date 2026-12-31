@@ -416,6 +416,12 @@ next dawn and result. Zero range thresholds keep the pocket arrow directional th
 `LongMarchStatusComponent` replicates only waiting state and dawn time to the owner. `longmarch.seed`
 selects a repeatable route for the next round. Zero requests a new seed.
 
+`LongMarchEquipmentSystem` handles activation of issued `LongMarchPinpointer` items before the
+stock `PinpointerSystem` power toggle. Keep power on the alternative verb. Use the roster entry
+for selection and the name shown on examine, since a replacement body can still have a placeholder
+identity at dawn. A dead member’s remains stay trackable without making them a survivor. Refresh
+all matching devices after dawn or roster removal, including ones left on the floor.
+
 Resolve extraction and the last survivor before granting dawn respawns. Disconnected bodies count
 during the reconnect grace period. Prefer connected players as rally points and follow targets.
 Use the same eligibility check for late joins, even between a death and the next tick. Once the

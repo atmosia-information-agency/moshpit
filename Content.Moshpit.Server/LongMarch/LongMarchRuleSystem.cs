@@ -168,6 +168,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         var mob = _spawning.SpawnPlayerMob(new EntityCoordinates(match.Grid, position), null, member.Profile, null);
         _equipment.Equip(mob, member.Profile, session, match.Beacon);
         member.Body = mob;
+        member.Remains = null;
         UpdateStatus(match, mob, waiting: false);
         var mind = _minds.GetOrCreateMind(session.UserId);
         mind.Comp.CharacterName = member.Profile.Name;
@@ -190,7 +191,10 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
     private void RemoveMember(NetUserId id)
     {
         if (Match() is { } match && match.Members.Remove(id, out var member))
+        {
+            _equipment.RefreshPointers(match, removed: member);
             Release(id, member);
+        }
     }
 
     private void OnGhostAttempt(GhostAttemptHandleEvent args)
@@ -235,6 +239,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
                 continue;
             if (TerminatingOrDeleted(body) || EntityManager.IsQueuedForDeletion(body) || _mobs.IsDead(body))
             {
+                member.Remains = body;
                 member.Body = null;
                 if (!TerminatingOrDeleted(body))
                     RemComp<LongMarchStatusComponent>(body);
@@ -284,6 +289,8 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
                 _spectators.Watch(mind.Value, new EntityCoordinates(match.Grid, rally), _survivors) is { } view)
                 UpdateStatus(match, view, waiting: true);
         }
+        if (dawn)
+            _equipment.RefreshPointers(match);
     }
 
     private void UpdateStatus(LongMarchRuleComponent match, EntityUid uid, bool waiting)
@@ -310,6 +317,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
 
     private void Clear(LongMarchRuleComponent match)
     {
+        _equipment.RefreshPointers(match, ending: true);
         _buildings.StopMarch(match.Grid, match.Beacon);
         foreach (var (id, member) in match.Members)
             Release(id, member);

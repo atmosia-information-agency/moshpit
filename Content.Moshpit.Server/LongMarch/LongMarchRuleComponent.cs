@@ -46,5 +46,6 @@ public sealed class LongMarchMember(HumanoidCharacterProfile profile)
 {
     public readonly HumanoidCharacterProfile Profile = profile;
     public EntityUid? Body;
+    public EntityUid? Remains;
     public TimeSpan? ReconnectUntil;
 }

@@ -26,6 +26,11 @@ In an existing lobby use `setgamepreset MoshpitLongMarch`. For a repeatable rout
 `--cvar longmarch.seed=42` at launch or enter `cvar longmarch.seed 42` before starting the round.
 Zero selects a fresh seed. The round summary shows the seed, elapsed time and number of respawns.
 
+Use the pinpointer in hand or press **E** over its pocket to cycle through teammates and back to
+extraction. A popup names each target. The arrow follows a fallen teammate’s body until they return
+at dawn, then switches to their new body. If the body is destroyed, the signal disappears until
+they return. Alt-click toggles power.
+
 1. Open **Customize → Jobs → Long March → Explorer → Loadout**. Choose clothes, shoes and a bag.
    Hats and scarves are optional. Save and ready up. You can play solo.
 2. Your second pocket holds a lantern. Your bag holds a crowbar and one ration. Moths get a cotton
