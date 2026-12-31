@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Content.Moshpit.Server.Structures.LongMarch;
 using Content.Moshpit.Shared.Structures;
 using Content.Shared.Maps;
 using Content.Shared.Preferences;
@@ -28,6 +29,8 @@ public sealed partial class LongMarchRuleComponent : Component
     [DataField(required: true)] public float Radius;
     [DataField(required: true)] public TimeSpan DawnInterval;
     [DataField(required: true)] public TimeSpan ReconnectGrace;
+
+    [DataField] public MarchEncounters? Encounters;
 
     public int Seed;
     public EntityUid Grid;

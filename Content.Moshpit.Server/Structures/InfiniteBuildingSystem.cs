@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.Moshpit.Server.Structures.LongMarch;
 using Content.Moshpit.Shared.Structures;
 using Content.Server.Atmos.EntitySystems;
+using Content.Server.Ghost.Roles.Components;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.Power.Generator;
 using Content.Shared.Access.Components;
@@ -37,6 +38,7 @@ public sealed partial class InfiniteBuildingComponent : Component
     public readonly Dictionary<Vector2i, List<EntityUid>> Loaded = new();
     internal MarchPlan? March;
     internal EntityUid? Beacon;
+    internal MarchEncounterPlan? Encounters;
     internal bool Live => Beacon != null;
     // A changed Long March section loses its eviction snapshot and remains loaded until map deletion.
     internal readonly Dictionary<Vector2i, MarchSnapshot> Evictable = new();
@@ -85,8 +87,9 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
         }
     }
 
-    public void StartMarch(EntityUid uid, LongMarchPreviewPrototype preset, int seed, EntityUid beacon) =>
-        SetUp(uid, _prototypes.Index(preset.Layout), seed, preset, beacon);
+    internal void StartMarch(EntityUid uid, LongMarchPreviewPrototype preset, int seed, EntityUid beacon,
+        MarchEncounterPlan? encounters) =>
+        SetUp(uid, _prototypes.Index(preset.Layout), seed, preset, beacon, encounters);
 
     public void StopMarch(EntityUid grid, EntityUid beacon)
     {
@@ -126,7 +129,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
     }
 
     private void SetUp(EntityUid uid, StructurePrototype layout, int seed,
-        LongMarchPreviewPrototype? march, EntityUid? beacon)
+        LongMarchPreviewPrototype? march, EntityUid? beacon, MarchEncounterPlan? encounters = null)
     {
         var grid = EnsureComp<MapGridComponent>(uid);
         // Supply planetary gravity and air without a competing biome tile streamer or daylight cycle.
@@ -140,6 +143,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
 
         var building = AddComp<InfiniteBuildingComponent>(uid);
         building.Beacon = beacon;
+        building.Encounters = encounters;
         building.Seed = seed;
         building.Layout = layout;
         if (march != null)
@@ -462,6 +466,28 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
         if (building.March != null && !building.Live)
             building.Evictable.Add(section, new MarchSnapshot(_timing.CurTick, tiles, contents));
         AnchorBeacon(grid, building, center, plan);
+        if (building.Encounters?.Roll(building.Seed, section, center, out var random) is { } mob)
+        {
+            // Reservoir sampling gives every clear tile equal odds without a second list.
+            var count = 0;
+            var site = Vector2i.Zero;
+            foreach (var offset in plan.Tiles.Keys)
+            {
+                var cell = center + offset;
+                if (plan.Fixtures.ContainsKey(offset) || _map.GetAnchoredEntities(grid, cell).MoveNext(out _))
+                    continue;
+                if (random.Next() * ++count < 1)
+                    site = cell;
+            }
+            if (count > 0)
+            {
+                // Strip takeover before startup can advertise the NPC to waiting explorers.
+                var npc = EntityManager.CreateEntityUninitialized(mob, _map.GridTileToLocal(grid, grid.Comp, site));
+                RemComp<GhostTakeoverAvailableComponent>(npc);
+                RemComp<GhostRoleComponent>(npc);
+                EntityManager.InitializeAndStartEntity(npc);
+            }
+        }
 
         void SetOrigin(EntityUid uid, Vector2i cell)
         {

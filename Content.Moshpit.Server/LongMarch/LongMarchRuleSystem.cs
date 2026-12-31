@@ -102,7 +102,8 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         var angle = new MarchRandom(match.Seed ^ 0x349ac71).Next() * Math.Tau;
         var target = Start + new Vector2((float) Math.Cos(angle), (float) Math.Sin(angle)) * match.Distance;
         match.Beacon = SpawnAttachedTo(match.Extraction, new EntityCoordinates(match.Grid, target));
-        _buildings.StartMarch(match.Grid, ProtoMan.Index(match.Building), match.Seed, match.Beacon);
+        _buildings.StartMarch(match.Grid, ProtoMan.Index(match.Building), match.Seed, match.Beacon,
+            match.Encounters == null ? null : new MarchEncounterPlan(match.Encounters, target - Start));
         match.NextDawn = Timing.CurTime + match.DawnInterval;
         Log.Info($"Long March seed {match.Seed}, extraction near {target}");
     }

@@ -41,6 +41,13 @@
     radius: 0.65
     dawnInterval: 180
     reconnectGrace: 30
+    encounters:
+      safeSections: 1
+      extractionMultiplier: 2
+      chances:
+        MobXenoDrone: 0.025
+        MobXenoRunner: 0.025
+        MobXenoQueen: 0.004
 
 - type: entity
   id: MoshpitExtractionBeacon

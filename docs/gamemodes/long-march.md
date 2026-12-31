@@ -7,6 +7,11 @@ whole team. Extraction is about 1,500 tiles away in a straight line. The pinpoin
 pocket starts switched on. Its arrow shows the direction to the beacon without giving away the
 distance. If you hit a wall, the fastest route may take you away from the arrow for a while.
 
+Watch for lone xenos. The starting section and its eight neighbors have no spawns. Each other
+25×25 section rolls once when it loads. Drones and runners each start at 2.5% and queens at 0.4%.
+These chances rise linearly as the distance to extraction shrinks, reaching 5%, 5% and 0.8%.
+Revisiting a section never rerolls it. Xenos are AI-controlled and can move into cleared areas.
+
 ## Local playtest
 
 Use the [local launch instructions](../../README.md#run-a-local-match) with this server command.
