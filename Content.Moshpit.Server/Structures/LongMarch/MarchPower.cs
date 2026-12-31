@@ -6,6 +6,15 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Moshpit.Server.Structures.LongMarch;
 
+// Absolute coordinates. Local terminals keep their dedicated feed even if another APC is closer.
+internal sealed class MarchCircuit(Vector2i apc, Vector2i substation)
+{
+    public readonly Vector2i Apc = apc;
+    public readonly Vector2i Substation = substation;
+    public readonly Dictionary<Vector2i, EntProtoId> Local = new();
+    public readonly List<Vector2i> Spares = new();
+}
+
 internal static class MarchPower
 {
     // Replace only footprints already reserved by MarchFurniture's connectivity check.
@@ -63,12 +72,11 @@ internal static class MarchPower
                 continue;
             sites.Add(at);
         }
-        Vector2i? feed = null;
         var extras = new List<(Vector2i At, EntProtoId Entity)>();
         if (island && generators.Count > 0 && sites.Count >= 4 && !bounds.Contains(Vector2i.Zero, false))
             PlaceIsland();
         if (portable && generators.Count > 0)
-            props[Pick(generators)] = (Pick(settings.Portables), Angle.Zero);
+            Replace(Pick(generators), Pick(settings.Portables));
         // Use leftover accessible footprints so fabrication never displaces a working circuit.
         if (fabrication != null && random.Next() < fabrication.Chance)
         {
@@ -83,9 +91,23 @@ internal static class MarchPower
             if (available.Count > 0)
             {
                 var at = Pick(available);
-                props[at] = (Pick(fabrication.Machines), Angle.Zero);
-                if (feed is { } apc)
-                    Wire(apc, at, settings.LowVoltage);
+                var machine = Pick(fabrication.Machines);
+                Replace(at, machine);
+                if (bay.Circuit is { } source)
+                {
+                    source.Local.Add(at, machine);
+                    Wire(source.Apc, at, settings.LowVoltage);
+                }
+            }
+        }
+        // Keep only accessible footprints left over after portables and fabricators.
+        if (bay.Circuit is { } circuit)
+        {
+            circuit.Spares.AddRange(generators);
+            foreach (var site in sites)
+            {
+                if (!generators.Contains(site))
+                    circuit.Spares.Add(site);
             }
         }
         return extras;
@@ -102,7 +124,6 @@ internal static class MarchPower
                 return;
 
             var pillar = Pick(pillars);
-            feed = pillar;
             Replace(pillar, settings.Pillar);
             extras.Add((pillar, settings.Apc));
             var generator = Pick(generators);
@@ -111,6 +132,8 @@ internal static class MarchPower
             Replace(substation, settings.Substation);
             var monitor = Pick(sites);
             Replace(monitor, settings.Monitor);
+            bay.Circuit = new MarchCircuit(pillar, substation);
+            bay.Circuit.Local.Add(monitor, settings.Monitor);
 
             // CableDeviceNode requires cable directly under each terminal. The monitor
             // observes the HV network but draws its operating power from the APC.
@@ -129,17 +152,25 @@ internal static class MarchPower
 
         void Wire(Vector2i at, Vector2i end, EntProtoId cable)
         {
-            while (true)
-            {
-                // The two HV runs can overlap. Different voltages may share a tile.
-                if (!extras.Contains((at, cable)))
-                    extras.Add((at, cable));
-                if (at == end)
-                    return;
-                at += at.X != end.X
-                    ? new Vector2i(Math.Sign(end.X - at.X), 0)
-                    : new Vector2i(0, Math.Sign(end.Y - at.Y));
-            }
+            foreach (var tile in Run(at, end))
+                extras.Add((tile, cable));
+        }
+    }
+
+    // Share a horizontal trunk, then branch vertically. Include both device tiles.
+    // MarchSection.Utilities merges overlapping runs of the same voltage.
+    public static IEnumerable<Vector2i> Run(Vector2i at, Vector2i end)
+    {
+        yield return at;
+        while (at.X != end.X)
+        {
+            at.X += Math.Sign(end.X - at.X);
+            yield return at;
+        }
+        while (at.Y != end.Y)
+        {
+            at.Y += Math.Sign(end.Y - at.Y);
+            yield return at;
         }
     }
 }

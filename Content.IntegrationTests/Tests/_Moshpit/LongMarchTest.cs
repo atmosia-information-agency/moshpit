@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -60,6 +61,24 @@ public sealed class LongMarchTest : GameTest
           fixtures:
             CrateGenericSteel: { extras: [MarchHandheldMap] }
 
+        # A monitor at full load uses exactly one generator. Adding a door needs another.
+        - type: entity
+          id: TestMarchGenerator
+          parent: GeneratorRTG
+          components:
+          - type: PowerSupplier
+            supplyRate: 100
+
+        - type: entity
+          id: TestMarchMonitor
+          parent: ComputerPowerMonitoring
+          components:
+          - type: ApcPowerReceiver
+            powerLoad: 10
+          - type: PowerState
+            idlePowerDraw: 10
+            workingPowerDraw: 100
+
         - type: marchPower
           id: TestMarchPower
           brokenConsole: ComputerBroken
@@ -71,11 +90,12 @@ public sealed class LongMarchTest : GameTest
           portableChance: 0
           portables: [PortableGeneratorJrPacman]
           islandChance: 1
-          generator: GeneratorRTG
+          wiringRange: 13
+          generator: TestMarchGenerator
           substation: SubstationBasic
           pillar: WallSolid
           apc: APCBasic
-          monitor: ComputerPowerMonitoring
+          monitor: TestMarchMonitor
           highVoltage: CableHV
           mediumVoltage: CableMV
           lowVoltage: CableApcExtension
@@ -282,8 +302,8 @@ public sealed class LongMarchTest : GameTest
         {
             var preview = SProtoMan.Index<LongMarchPreviewPrototype>(id);
             var layout = SProtoMan.Index(preview.Layout);
-            var plan = new MarchPlan(-37, preview, layout, SProtoMan);
-            var direct = new MarchPlan(-37, preview, layout, SProtoMan);
+            var plan = new MarchPlan(-37, preview, layout, SProtoMan, SEntMan.ComponentFactory);
+            var direct = new MarchPlan(-37, preview, layout, SProtoMan, SEntMan.ComponentFactory);
             var far = new Vector2i(-4, 3);
             var origin = plan.Advance(Vector2i.Zero, int.MaxValue)!;
             Assert.That(origin.Plan.Fixtures.Keys, Does.Not.Contain(Vector2i.Zero));
@@ -330,7 +350,7 @@ public sealed class LongMarchTest : GameTest
         {
             var preview = Preview();
             var layout = SProtoMan.Index(preview.Layout);
-            var plan = new MarchPlan(-37, preview, layout, SProtoMan);
+            var plan = new MarchPlan(-37, preview, layout, SProtoMan, SEntMan.ComponentFactory);
             var fixtures = new Dictionary<Vector2i, EntProtoId>();
             var mounts = new List<Vector2i>();
             var crossesBoundary = false;
@@ -379,8 +399,8 @@ public sealed class LongMarchTest : GameTest
             ProtoId<LongMarchPreviewPrototype> id = "TestMarchWithBlackouts";
             var preview = SProtoMan.Index(id);
             var layout = SProtoMan.Index(preview.Layout);
-            var plan = new MarchPlan(-37, preview, layout, SProtoMan);
-            var constant = new MarchPlan(-37, Preview(), layout, SProtoMan);
+            var plan = new MarchPlan(-37, preview, layout, SProtoMan, SEntMan.ComponentFactory);
+            var constant = new MarchPlan(-37, Preview(), layout, SProtoMan, SEntMan.ComponentFactory);
             var origin = plan.Advance(Vector2i.Zero, int.MaxValue)!;
             var bright = false;
             var dark = false;
@@ -419,9 +439,9 @@ public sealed class LongMarchTest : GameTest
             var parallel = SProtoMan.Index(plainId);
             var crossings = SProtoMan.Index(linkedId);
             var layout = SProtoMan.Index(crossings.Layout);
-            var before = new MarchPlan(-37, parallel, layout, SProtoMan);
-            var after = new MarchPlan(-37, crossings, layout, SProtoMan);
-            var distant = new MarchPlan(-37, crossings, layout, SProtoMan);
+            var before = new MarchPlan(-37, parallel, layout, SProtoMan, SEntMan.ComponentFactory);
+            var after = new MarchPlan(-37, crossings, layout, SProtoMan, SEntMan.ComponentFactory);
+            var distant = new MarchPlan(-37, crossings, layout, SProtoMan, SEntMan.ComponentFactory);
             distant.Advance(new Vector2i(9, -6), int.MaxValue);
             var added = 0;
             for (var y = -2; y <= 2; y++)
@@ -453,7 +473,7 @@ public sealed class LongMarchTest : GameTest
             ProtoId<LongMarchPreviewPrototype> id = "TestMarchWithClosets";
             var preview = SProtoMan.Index(id);
             var layout = SProtoMan.Index(preview.Layout);
-            var plan = new MarchPlan(-37, preview, layout, SProtoMan);
+            var plan = new MarchPlan(-37, preview, layout, SProtoMan, SEntMan.ComponentFactory);
             var displays = new HashSet<Vector2i>();
             var closets = new HashSet<Vector2i>();
             var walls = new HashSet<Vector2i>();
@@ -528,7 +548,7 @@ public sealed class LongMarchTest : GameTest
             var preview = Preview();
             var maps = preview.Maps!;
             var layout = SProtoMan.Index(preview.Layout);
-            var plan = new MarchPlan(-37, preview, layout, SProtoMan);
+            var plan = new MarchPlan(-37, preview, layout, SProtoMan, SEntMan.ComponentFactory);
             var index = new Vector2i(-3, 2);
             var section = plan.Advance(index, int.MaxValue)!;
             var origin = index * layout.Size + section.Displays.Keys.First();
@@ -616,6 +636,88 @@ public sealed class LongMarchTest : GameTest
             Server.PlayerMan.SetAttachedEntity(ServerSession, null);
             map.DeleteMap(id);
         });
+    }
+
+    [Test]
+    public async Task NearbyDevicesShareCablesAndAddGenerationAcrossSectionBoundaries()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            ProtoId<LongMarchPreviewPrototype> preset = "TestMarchWithPower";
+            var preview = SProtoMan.Index(preset);
+            var power = SProtoMan.Index(preview.Power!.Value);
+            var layout = SProtoMan.Index(preview.Layout);
+            var plan = new MarchPlan(-37, preview, layout, SProtoMan, SEntMan.ComponentFactory);
+            var sections = new Dictionary<Vector2i, MarchSection>();
+            var apcs = new HashSet<Vector2i>();
+            var lv = new HashSet<Vector2i>();
+            var hv = new HashSet<Vector2i>();
+            var substations = new HashSet<Vector2i>();
+            var generators = new HashSet<Vector2i>();
+            var doors = new List<Vector2i>();
+            for (var y = -2; y <= 2; y++)
+            for (var x = -2; x <= 2; x++)
+            {
+                var index = new Vector2i(x, y);
+                var center = index * layout.Size;
+                var section = plan.Advance(index, int.MaxValue)!;
+                sections.Add(index, section);
+                foreach (var (offset, entity) in section.Utilities)
+                {
+                    Assert.That(section.Plan.Tiles.ContainsKey(offset), Is.True);
+                    if (entity == power.Apc)
+                        apcs.Add(center + offset);
+                    if (entity == power.LowVoltage)
+                        Assert.That(lv.Add(center + offset), Is.True);
+                    if (entity == power.HighVoltage)
+                        Assert.That(hv.Add(center + offset), Is.True);
+                }
+                foreach (var (offset, entity) in section.Plan.Fixtures)
+                {
+                    if (entity == power.Substation)
+                        substations.Add(center + offset);
+                    if (entity == power.Generator)
+                        generators.Add(center + offset);
+                    if (section.DoorOpen.ContainsKey(offset) &&
+                        SProtoMan.Index(entity).HasComp<ApcPowerReceiverComponent>(SEntMan.ComponentFactory))
+                        doors.Add(center + offset);
+                }
+            }
+
+            var inner = layout.Size * 2 + layout.Size / 2 - Vector2i.One * power.WiringRange;
+            bool Interior(Vector2i at) => Math.Abs(at.X) <= inner.X && Math.Abs(at.Y) <= inner.Y;
+            var covered = doors.Where(Interior).Where(door => apcs.Any(apc =>
+                Math.Abs(door.X - apc.X) + Math.Abs(door.Y - apc.Y) <= power.WiringRange)).ToArray();
+            Assert.That(covered, Is.Not.Empty);
+            Assert.That(covered, Is.SubsetOf(Connected(lv, apcs)));
+            Assert.That(generators.Count, Is.GreaterThan(apcs.Count));
+            Assert.That(generators.Where(Interior), Is.SubsetOf(Connected(hv, substations)));
+
+            // Discover APCs and consumers in reverse order, then compare the clipped runs.
+            var reverse = new MarchPlan(-37, preview, layout, SProtoMan, SEntMan.ComponentFactory);
+            foreach (var (index, expected) in sections.Reverse())
+            {
+                var actual = reverse.Advance(index, int.MaxValue)!;
+                Assert.That(actual.Utilities, Is.EquivalentTo(expected.Utilities), $"Cable run in {index}");
+                Assert.That(actual.Plan.Fixtures, Is.EqualTo(expected.Plan.Fixtures), $"Equipment in {index}");
+            }
+        });
+
+        static HashSet<Vector2i> Connected(HashSet<Vector2i> cable, HashSet<Vector2i> terminals)
+        {
+            var reached = new HashSet<Vector2i>();
+            var pending = new Queue<Vector2i>(terminals);
+            while (pending.TryDequeue(out var at))
+            {
+                if (!cable.Contains(at) || !reached.Add(at))
+                    continue;
+                pending.Enqueue(at + Vector2i.Left);
+                pending.Enqueue(at + Vector2i.Right);
+                pending.Enqueue(at + Vector2i.Up);
+                pending.Enqueue(at + Vector2i.Down);
+            }
+            return reached;
+        }
     }
 
     [Test]

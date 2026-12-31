@@ -56,9 +56,6 @@ public abstract partial class ApcSystem : EntitySystem
         ent.Comp.MainBreakerEnabled = !ent.Comp.MainBreakerEnabled;
         Dirty(ent);
 
-        if (ent.Comp.MainBreakerEnabled)
-            ent.Comp.TripFlag = false;
-
         var audioParams = ent.Comp.OnReceiveMessageSound.Params.AddVolume(-2f);
         _audio.PlayPredicted(ent.Comp.OnReceiveMessageSound, ent, user, audioParams);
 

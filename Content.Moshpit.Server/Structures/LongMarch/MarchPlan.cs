@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Content.Moshpit.Shared.Structures;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -11,7 +12,8 @@ public sealed class MarchSection
     public readonly StructurePlan Plan = new();
     public readonly Dictionary<Vector2i, bool> DoorOpen = new();
     public readonly Dictionary<Vector2i, EntProtoId[]> Drops = new();
-    public readonly List<(Vector2i At, EntProtoId Entity)> Utilities = new();
+    public readonly HashSet<(Vector2i At, EntProtoId Entity)> Utilities = new();
+    internal readonly List<MarchCircuit> Circuits = new();
     public readonly Dictionary<Vector2i, (EntProtoId<MarchMapComponent> Entity, Angle Rotation)> Displays = new();
     // Wall lights share the adjacent floor cell with furniture, but have their own rotation.
     public readonly Dictionary<Vector2i, (EntProtoId Entity, Angle Rotation)> Lights = new();
@@ -19,8 +21,11 @@ public sealed class MarchSection
 
 /// <summary>One continuous plan for the lifetime of a building. Sections only batch materialization.</summary>
 public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, StructurePrototype layout,
-    IPrototypeManager prototypes)
+    IPrototypeManager prototypes, IComponentFactory factory)
 {
+    private readonly MarchWiring? _wiring = preset.Power is { } id && prototypes.Index(id) is { WiringRange: > 0 } powerSettings
+        ? new MarchWiring(powerSettings, layout.Size, preset.Furnishing.BaySize, prototypes, factory)
+        : null;
     private readonly MarchRoutes? _routes = preset.Detours is { } detours ? new MarchRoutes(detours.Radius) : null;
     private readonly MarchGrowth _growth = new(seed, preset.Architecture, layout);
     private readonly MarchFurniture _furniture = new(seed, preset.Furnishing, layout, prototypes,
@@ -85,6 +90,8 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
         var furniture = 3 * preset.Furnishing.BaySize + Math.Max(2 * preset.Lighting.Spacing, survey);
         var nearby = Math.Max(Maps?.Separation ?? 0, Maps?.TraceRadius ?? 0);
         nearby = Math.Max(nearby, 2 * (Stock?.IsolationRadius ?? 0));
+        if (_wiring != null)
+            nearby = Math.Max(nearby, _wiring.Lookahead + 3 * preset.Furnishing.BaySize);
         return (int)Math.Ceiling(Math.Sqrt((double)corner.X * corner.X + (double)corner.Y * corner.Y)) +
                12 + Math.Max(preset.Detours?.Radius ?? 0, Math.Max(nearby, furniture));
     }
@@ -96,12 +103,38 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
         _growth.Grow(radius, attempts);
         if (_growth.Radius <= radius)
             return null;
-        return Section(section);
+        var result = Section(section);
+        _wiring?.Connect(section, result, this);
+        return result;
+    }
+
+    // A competing APC affects the nearest-source decision even when none of its devices
+    // are in view. Only furnish industrial bays for this outer part of the survey.
+    internal List<MarchCircuit> Sources(Vector2i section, RoomTheme engineering)
+    {
+        var center = section * layout.Size;
+        var bounds = new Box2i(center - layout.Size / 2, center + layout.Size / 2);
+        var bays = new Dictionary<(int, Vector2i), MarchBay>();
+        for (var y = bounds.Bottom; y <= bounds.Top; y++)
+        for (var x = bounds.Left; x <= bounds.Right; x++)
+        {
+            var at = new Vector2i(x, y);
+            var id = _growth.Tiles[at];
+            if (id > 0 && _growth.Piece(id).Theme is >= 0 and var theme && layout.Rooms[theme].Theme == engineering)
+                Furniture(at, id, bays);
+        }
+        var sources = new List<MarchCircuit>();
+        foreach (var bay in bays.Values)
+        {
+            if (bay.Circuit is { } source && bounds.Contains(source.Apc))
+                sources.Add(source);
+        }
+        return sources;
     }
 
     // Fresh scratch space on each load. The same bay can be queried from either side of a
     // section boundary, including through the line of sight of a window in a neighboring room.
-    private MarchSection Section(Vector2i section)
+    internal MarchSection Section(Vector2i section, bool survey = false)
     {
         var bays = new Dictionary<(int Id, Vector2i Bay), MarchBay>();
         var center = section * layout.Size;
@@ -156,6 +189,10 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
         var bounds = new Box2i(center - half, center + half);
         foreach (var ((id, _), bay) in bays)
         {
+            if (bay.Circuit != null)
+                result.Circuits.Add(bay.Circuit);
+            if (survey)
+                continue;
             foreach (var (at, entity) in bay.Utilities)
             {
                 if (bounds.Contains(at))

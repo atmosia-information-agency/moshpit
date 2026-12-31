@@ -33,7 +33,13 @@ Check for a nearby spawn map and compare placements with a distant section reque
 Compare the shared survey disk against the original partitions. Distant projections can disagree with
 the building but must remain stable as it grows. Force stocked crates and wired circuits on a test
 layout. Carry a tablet away before opening it, check its original survey point, and verify that
-unloading and rebuilding a power network reconnects its monitor.
+unloading and rebuilding a power network reconnects its monitor. A test monitor uses one generator's
+full output while working. Check that nearby doors get continuous LV runs, additional generators
+reach substations on HV and reversed section requests produce identical wiring and equipment.
+
+`Tests/Power/StationPowerTests.cs` drops the per-map assertion against the removed APC overload
+threshold. Retain the station battery endurance check. `Tests/_Moshpit/ApcBreakerTest.cs` instead
+puts a controlled sustained load on a charged APC, then opens the breaker and checks the receiver.
 
 `Tests/_Moshpit/ButtonRaceTest.cs` runs a win, a timeout and another win on one connected pair. It checks reach,
 replication, result windows and round cleanup. The test moves the runner next to the button for a winning press

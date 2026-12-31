@@ -39,6 +39,10 @@ Zero selects a fresh seed. The round summary shows the seed, elapsed time and nu
 5. Check how often you lose the route, whether you can find useful supplies and how long a journey
    takes with and without a map. Dawn is a respawn timer only. Lighting stays local to the building.
 
+Look for industrial workshops with a power monitor. Their [cables](../structures.md#scavenging-and-power)
+can run up to 24 tiles to nearby machines and airlocks. A working console at one end of a room
+doesn't guarantee power at the other end.
+
 For the [paused preview](../structures.md#long-march-preview), run `longmarch 42` in the admin
 console. The [generation notes](long-march-generation.md) compare the current layouts with earlier
 ones. Live matches keep visited sections running, so a longer route consumes more server memory.

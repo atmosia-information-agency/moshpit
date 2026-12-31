@@ -327,6 +327,19 @@ The edge guard popup timer also follows the entity's pause. Edge guard toggles a
 setter. The server verifies the active hand, interaction and cooldown.
 `SpaceBlockSpectatorSystem` vetoes `RepeatScanAttemptEvent` for watchers, so scanning needs no roster.
 
+## APC breakers
+
+All Moshpit modes allow sustained loads on an APC. A Long March circuit can draw more than 20 kW
+from several RTGs. The former three-second trip timer shut down the whole circuit even with adequate
+power. `Content.Server/Power/EntitySystems/ServerApcSystem.cs` still handles manual switching, EMPs,
+UI and charge state. Leave actual generation, storage and distribution limits to the power solver.
+
+`Content.Shared/APC/ApcComponent.cs` and `ApcSystem.cs` no longer store or clear overload state.
+Keep the state enums and UI message in `SharedApc.cs` in sync with `Content.Client/Power/APC/`
+`ApcVisualsComponent.cs` and `UI/ApcMenu.xaml.cs`. The sprite tables omit tripped states and
+`Resources/Locale/en-US/ui/power-apc.ftl` shows delivered watts without a breaker threshold.
+Check the sustained-load and manual breaker test when merging upstream power changes.
+
 ## Door prying
 
 To keep a power outage from slowing travel across every room, `PryUnpoweredComponent` defaults
@@ -509,8 +522,20 @@ contents recursively while removing one item preserves the section.
 worktop selection. Draw surviving consoles without replacement per bay to break up rows of the
 same computer. Each room use can reserve one remaining accessible site for a stock lathe or
 techfab. The whole bay routes HV through the RTG, substation and monitor, MV from the substation
-to the APC and LV from the APC to the monitor and any lathe. Emit each mount and cable in its owning
-section. Stream before `NodeGroupSystem` so the power solver never sees stale battery references
+to the APC and LV from the APC to the monitor and any lathe.
+
+`MarchWiring` extends these circuits to individual APC receivers within `wiringRange` cardinal steps.
+Use the closest APC, breaking ties by X then Y. Keep dedicated local terminals on their original feed.
+Budget the largest of the nominal, idle and working draws against the generator's rated output. Add
+HV-connected generators on spare accessible footprints after reserving portable and fabrication sites.
+When space runs out, leave the shortfall to the power solver. The stock extension providers can also
+pick up incidental loads near cables. Planned demand describes the original equipment before edits.
+
+Finish the growth front far enough for the source, device and competing APC before caching a route.
+Survey just the engineering bays when looking for sources. Collect receivers from the same fixtures
+and doors used for materialization. Never use spawned entities to choose a route. A section emits
+only the cable tiles inside its bounds, deduplicated by position and voltage across circuits.
+Stream before `NodeGroupSystem` so the power solver never sees stale battery references
 when a section disappears. Ignore automatic cable appearance and monitor network updates during
 eviction. A paused portable's normal UI has no simulation ticks, so read its fuel on open.
 

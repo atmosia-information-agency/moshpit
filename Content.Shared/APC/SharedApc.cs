@@ -28,7 +28,7 @@ public enum ApcVisualLayers : byte
 {
     /// <summary>
     /// Layer used for the status light for the channel.
-    /// "Is power going out of the device? Is the breaker tripped?"
+    /// "Is power going out of the device? Is the breaker open?"
     /// </summary>
     Equipment,
 
@@ -63,14 +63,9 @@ public enum ApcChannelState : byte
     BreakerOpen = 2,
 
     /// <summary>
-    /// The APC's breaker has been tripped, and cannot deliver power.
-    /// </summary>
-    BreakerTripped = 3,
-
-    /// <summary>
     /// The total number of states to show.
     /// </summary>
-    NumStates = 4,
+    NumStates = 3,
 }
 
 /// <summary>
@@ -103,14 +98,9 @@ public enum ApcChargeState : byte
     Remote = 3,
 
     /// <summary>
-    /// The APC's breaker has been tripped.
+    /// The number of normal charge states.
     /// </summary>
-    Tripped = 4,
-
-    /// <summary>
-    /// The number of valid states charge states the APC can be in.
-    /// </summary>
-    NumStates = 5,
+    NumStates = 4,
 
     /// <summary>
     /// APC is emagged (and not displaying other useful power colors at a glance)
@@ -126,9 +116,7 @@ public enum ApcChargeState : byte
 [Serializable, NetSerializable]
 public sealed class ApcBoundInterfaceState(int power,
     ApcExternalPowerState apcExternalPower,
-    float charge,
-    float maxLoad,
-    bool tripped) : BoundUserInterfaceState, IEquatable<ApcBoundInterfaceState>
+    float charge) : BoundUserInterfaceState, IEquatable<ApcBoundInterfaceState>
 {
     /// <summary>
     /// The current amount of power being delivered, in Watts.
@@ -145,16 +133,6 @@ public sealed class ApcBoundInterfaceState(int power,
     /// </summary>
     public readonly float Charge = charge;
 
-    /// <summary>
-    /// The maximum allowable load of the APC, in Watts.
-    /// </summary>
-    public readonly float MaxLoad = maxLoad;
-
-    /// <summary>
-    /// Whether or not the breaker has been tripped.
-    /// </summary>
-    public readonly bool Tripped = tripped;
-
     /// <inheritdoc/>
     public bool Equals(ApcBoundInterfaceState? other)
     {
@@ -162,9 +140,7 @@ public sealed class ApcBoundInterfaceState(int power,
         if (ReferenceEquals(this, other)) return true;
         return Power == other.Power &&
                 ApcExternalPower == other.ApcExternalPower &&
-                MathHelper.CloseTo(Charge, other.Charge) &&
-                MathHelper.CloseTo(MaxLoad, other.MaxLoad) &&
-                Tripped == other.Tripped;
+                MathHelper.CloseTo(Charge, other.Charge);
     }
 
     /// <inheritdoc/>
@@ -176,7 +152,7 @@ public sealed class ApcBoundInterfaceState(int power,
     /// <inheritdoc/>
     public override int GetHashCode()
     {
-        return HashCode.Combine(Power, (int)ApcExternalPower, Charge, MaxLoad, Tripped);
+        return HashCode.Combine(Power, (int)ApcExternalPower, Charge);
     }
 }
 

@@ -1,6 +1,5 @@
 using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
-using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 namespace Content.Shared.APC;
 
@@ -8,7 +7,7 @@ namespace Content.Shared.APC;
 /// A wall-mounted battery bank and breaker for stepping down MV to LV power.
 /// The APC's battery discharges into the LV net through the entity's ApcPowerProvider.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(raiseAfterAutoHandleState: true), AutoGenerateComponentPause]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(raiseAfterAutoHandleState: true)]
 public sealed partial class ApcComponent : Component
 {
     [DataField]
@@ -41,30 +40,4 @@ public sealed partial class ApcComponent : Component
 
     public const float HighPowerThreshold = 0.9f;
     public static TimeSpan VisualsChangeDelay = TimeSpan.FromSeconds(1);
-
-    /// <summary>
-    /// Maximum continuous load in Watts that this APC can supply to loads. Exceeding this starts a
-    /// timer, which after enough overloading causes the APC to "trip" off.
-    /// </summary>
-    [DataField]
-    public float MaxLoad = 20e3f;
-
-    /// <summary>
-    /// Time that the APC can be continuously overloaded before tripping off.
-    /// </summary>
-    [DataField]
-    public TimeSpan TripTime = TimeSpan.FromSeconds(3);
-
-    /// <summary>
-    /// Time that overloading began.
-    /// </summary>
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan? TripStartTime;
-
-    /// <summary>
-    /// Set to true if the APC tripped off. Used to indicate problems in the UI. Reset by switching
-    /// APC on.
-    /// </summary>
-    [DataField]
-    public bool TripFlag;
 }

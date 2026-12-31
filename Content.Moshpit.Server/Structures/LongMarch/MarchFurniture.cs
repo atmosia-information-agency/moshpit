@@ -11,6 +11,7 @@ internal sealed class MarchBay(MarchRoomUse use, Vector2i origin, Vector2i size)
 {
     public readonly Dictionary<Vector2i, (EntProtoId Entity, Angle Rotation)> Props = new();
     public IReadOnlyList<(Vector2i At, EntProtoId Entity)> Utilities = [];
+    public MarchCircuit? Circuit;
     public Box2i? Rug;
 
     public ProtoId<ContentTileDefinition> Floor(Vector2i at)

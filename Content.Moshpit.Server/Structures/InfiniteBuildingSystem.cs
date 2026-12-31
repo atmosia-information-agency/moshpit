@@ -152,7 +152,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
                 if (!march.Furnishing.Uses.ContainsKey(room.Theme))
                     throw new ArgumentException($"{march.ID} has no room uses for {room.Theme} in {layout.ID}.");
             }
-            building.March = new MarchPlan(seed, march, layout, _prototypes);
+            building.March = new MarchPlan(seed, march, layout, _prototypes, Factory);
         }
         Load((uid, grid), building, Vector2i.Zero, immediate: true);
     }

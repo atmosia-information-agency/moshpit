@@ -27,7 +27,9 @@
   utilitySites: [Table, Rack]
   portableChance: 0.12
   portables: [MarchJrPacman, MarchPacman]
-  islandChance: 0.18
+  islandChance: 0.4
+  # Maximum number of cardinal cable steps from the APC to each additional device.
+  wiringRange: 24
   generator: GeneratorRTG
   substation: SubstationBasic
   pillar: WallSolid

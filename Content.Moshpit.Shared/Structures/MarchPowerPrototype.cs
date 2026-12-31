@@ -26,6 +26,8 @@ public sealed partial class MarchPowerPrototype : IPrototype, ISerializationHook
     [DataField(required: true)] public double PortableChance;
     [DataField(required: true)] public EntProtoId<PortableGeneratorComponent>[] Portables = [];
     [DataField(required: true)] public double IslandChance;
+    /// <summary>Maximum cable distance to additional devices. Zero keeps only the local circuit.</summary>
+    [DataField] public int WiringRange;
     [DataField(required: true)] public EntProtoId<NodeContainerComponent> Generator;
     [DataField(required: true)] public EntProtoId<BatteryComponent> Substation;
     [DataField(required: true)] public EntProtoId<WallComponent> Pillar;
@@ -40,6 +42,8 @@ public sealed partial class MarchPowerPrototype : IPrototype, ISerializationHook
         if (ConsoleChance is not (>= 0 and <= 1) || PortableChance is not (>= 0 and <= 1) ||
             IslandChance is not (>= 0 and <= 1))
             throw new InvalidDataException($"Invalid power equipment probability on {ID}.");
+        if (WiringRange < 0)
+            throw new InvalidDataException($"Negative wiring range on {ID}.");
         foreach (var (theme, consoles) in Consoles)
         {
             if (consoles.Length == 0)

@@ -25,7 +25,7 @@ public sealed partial class ApcVisualsComponent : Component
     /// A null state is not used as a suffix, it sets the entire state to null.
     /// </summary>
     [DataField]
-    public string?[] ChannelIndicatorSuffixes = new string?[(int)ApcChannelState.NumStates] { null, "on", "disconnected", "tripped" };
+    public string?[] ChannelIndicatorSuffixes = new string?[(int)ApcChannelState.NumStates] { null, "on", "disconnected" };
 
     #endregion Channel Indicators
 
@@ -45,14 +45,14 @@ public sealed partial class ApcVisualsComponent : Component
     /// A null state is not used as a suffix, it sets the entire state to null.
     /// </summary>
     [DataField]
-    public string?[] ScreenStateSuffixes = new string[(int)ApcChargeState.NumStates] { "lack", "charging", "full", "remote", "tripped" };
+    public string?[] ScreenStateSuffixes = new string[(int)ApcChargeState.NumStates] { "lack", "charging", "full", "remote" };
 
     /// <summary>
     /// The colors of the light emitted by the APC given a particular display state.
     /// Must be at least as large as <see cref="ApcChargeState.NumStates"/>
     /// </summary>
     [DataField]
-    public Color[] ScreenColors = new Color[(int)ApcChargeState.NumStates] { Color.Red, Color.Yellow, Color.GreenYellow, Color.Orange, Color.Silver };
+    public Color[] ScreenColors = new Color[(int)ApcChargeState.NumStates] { Color.Red, Color.Yellow, Color.GreenYellow, Color.Orange };
 
     /// <summary>
     /// The sprite state of the unlit overlay used for the APC screen when the APC has been emagged.

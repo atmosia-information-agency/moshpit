@@ -39,28 +39,6 @@ public sealed partial class ServerApcSystem : ApcSystem
                 UpdateUIState(uid, apc, battery);
             }
 
-            // Overload
-            var tripped = false;
-            if (apc.MainBreakerEnabled && battery.CurrentSupply > apc.MaxLoad)
-            {
-                // Not already overloaded, start timer
-                if (apc.TripStartTime == null)
-                {
-                    apc.TripStartTime = curTime;
-                }
-                else if (curTime - apc.TripStartTime > apc.TripTime)
-                {
-                    apc.TripFlag = true;
-                    ApcToggleBreaker((uid, apc)); // off, we already checked MainBreakerEnabled above
-                    apc.NeedStateUpdate = true; // Force an update.
-                    tripped = true;
-                }
-            }
-            else
-            {
-                apc.TripStartTime = null;
-            }
-
             // Check battery update (more frequent changes)
             if (!apc.NeedStateUpdate &&
                 CalcChannelState((uid, apc), battery.NetworkBattery) != apc.LastChannelState)
@@ -70,7 +48,7 @@ public sealed partial class ServerApcSystem : ApcSystem
 
             if (apc.NeedStateUpdate)
             {
-                UpdateApcState(uid, apc, battery, forceChargeCheck: tripped);
+                UpdateApcState(uid, apc, battery);
             }
         }
     }
@@ -146,13 +124,12 @@ public sealed partial class ServerApcSystem : ApcSystem
     /// </summary>
     public void UpdateApcState(EntityUid uid,
         ApcComponent? apc = null,
-        PowerNetworkBatteryComponent? battery = null,
-        bool forceChargeCheck = false)
+        PowerNetworkBatteryComponent? battery = null)
     {
         if (!Resolve(uid, ref apc, ref battery, false))
             return;
 
-        if (apc.LastChargeStateTime == null || forceChargeCheck || apc.LastChargeStateTime + ApcComponent.VisualsChangeDelay < _gameTiming.CurTime)
+        if (apc.LastChargeStateTime == null || apc.LastChargeStateTime + ApcComponent.VisualsChangeDelay < _gameTiming.CurTime)
         {
             var newState = CalcChargeState((uid, apc), battery.NetworkBattery);
             if (newState != apc.LastChargeState)
@@ -201,9 +178,7 @@ public sealed partial class ServerApcSystem : ApcSystem
 
         var state = new ApcBoundInterfaceState((int)MathF.Ceiling(battery.CurrentSupply),
             apc.LastExternalState,
-            charge,
-            apc.MaxLoad,
-            apc.TripFlag);
+            charge);
 
         _ui.SetUiState((uid, ui), ApcUiKey.Key, state);
     }
@@ -214,9 +189,6 @@ public sealed partial class ServerApcSystem : ApcSystem
     {
         if (_emag.CheckFlag(ent, EmagType.Interaction))
             return ApcChargeState.Emag;
-
-        if (ent.Comp.TripFlag)
-            return ApcChargeState.Tripped;
 
         if (battery.CurrentStorage / battery.Capacity > ApcComponent.HighPowerThreshold)
             return ApcChargeState.Full;
@@ -246,9 +218,7 @@ public sealed partial class ServerApcSystem : ApcSystem
     /// </summary>
     private ApcChannelState CalcChannelState(Entity<ApcComponent> ent, PowerState.Battery battery)
     {
-        if (ent.Comp.TripFlag)
-            return ApcChannelState.BreakerTripped;
-        else if (!ent.Comp.MainBreakerEnabled)
+        if (!ent.Comp.MainBreakerEnabled)
             return ApcChannelState.BreakerOpen;
 
         return battery.CurrentSupply > 0 ? ApcChannelState.On : ApcChannelState.Off;

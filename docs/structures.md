@@ -131,6 +131,16 @@ for medical techfabs, practice ranges for ammo techfabs and security supply room
 ammo or security techfab. Machines need power. An autolathe in a workshop with an APC comes wired
 to it.
 
+Each eligible industrial work area has a 40% chance to get an RTG, substation, APC and power monitor.
+The APC runs low-voltage cable to nearby devices, including airlocks, computers and fabricators, up
+to 24 cable steps away. The route can cross walls. In a long room, machines at the far end may still
+need a cable. If the planned load exceeds one RTG’s output, the workshop uses spare equipment sites
+for additional RTGs. A cable at the edge of the explored area may come online as its power room
+loads. Always-powered lights and local blackouts are independent of these circuits.
+
+In every Moshpit mode the APC screen shows the current load. High demand no longer trips the breaker.
+Manual switches and EMPs can still shut off power, and a shortage can still drain batteries.
+
 About 40% of eligible broken computers in security and electronics become intact departmental
 consoles. Each work area goes through its department's choices before repeating a model. Consoles
 use normal power and still need any relevant station services. On seed 42, try
