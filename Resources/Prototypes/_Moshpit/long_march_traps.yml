@@ -1,0 +1,158 @@
+- type: construction
+  abstract: true
+  parent: BaseStructure
+  id: BaseMarchFloorTrap
+  canRotate: false
+  entityWhitelist:
+    components: [LongMarchStatus]
+  conditions:
+  - !type:TileNotBlocked
+    filterMobs: true
+  - !type:NoUnstackableInTile
+  targetNode: trap
+
+- type: construction
+  parent: BaseMarchFloorTrap
+  id: MarchCableSnare
+  graph: MarchCableSnare
+
+- type: construction
+  parent: BaseMarchFloorTrap
+  id: MarchSharpDebris
+  graph: MarchSharpDebris
+
+# Keep the actual inputs for salvage rather than maintaining a second price list.
+- type: constructionGraph
+  id: MarchCableSnare
+  start: start
+  graph:
+  - node: start
+    edges:
+    - to: trap
+      steps:
+      - material: Cable
+        amount: 3
+        store: trap-parts
+        doAfter: 1
+      - material: MetalRod
+        store: trap-parts
+        doAfter: 1
+  - node: trap
+    entity: MarchCableSnare
+
+- type: constructionGraph
+  id: MarchSharpDebris
+  start: start
+  graph:
+  - node: start
+    edges:
+    - to: trap
+      steps:
+      - material: Cable
+        store: trap-parts
+      - tag: GlassShard
+        name: construction-graph-tag-glass-shard
+        icon:
+          sprite: Objects/Materials/Shards/shard.rsi
+          state: shard1
+        store: trap-parts
+        doAfter: 1
+  - node: trap
+    entity: MarchSharpDebris
+
+- type: entity
+  abstract: true
+  id: BaseMarchFloorTrap
+  components:
+  - type: Transform
+    anchored: true
+  - type: Tag
+    tags: [Unstackable]
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: _Moshpit/march_traps.rsi
+    drawdepth: SmallObjects
+    noRot: true
+  - type: Appearance
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      wire:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.4,-0.4,0.4,0.4"
+        hard: false
+        layer: [LowImpassable]
+  - type: StepTrigger
+    stepOn: true
+    requiredTriggeredSpeed: 0
+  - type: ItemToggle
+    activated: true
+    onActivate: false
+    onUse: false
+    predictable: false
+  - type: MarchFloorTrap
+    partsContainer: trap-parts
+  - type: Construction
+    node: trap
+    deconstructionTarget: null
+
+- type: entity
+  parent: BaseMarchFloorTrap
+  id: MarchCableSnare
+  name: cable snare
+  description: Slows the first creature to step into the loop, including explorers. Reset it by hand.
+  components:
+  - type: Sprite
+    layers:
+    - state: snare
+      map: ["enum.ToggleableVisuals.Layer"]
+  - type: GenericVisualizer
+    visuals:
+      enum.ToggleableVisuals.Enabled:
+        enum.ToggleableVisuals.Layer:
+          True: {state: snare}
+          False: {state: snare-loose}
+  - type: MarchFloorTrap
+    sound: /Audio/Items/snap.ogg
+    slowdown: MarchSnareSlowdown
+    slowDuration: 2
+    resetTime: 2
+  - type: ItemToggle
+    soundActivate: /Audio/Items/Handcuffs/cuff_end.ogg
+  - type: Construction
+    graph: MarchCableSnare
+
+- type: entity
+  parent: StatusEffectSlowdown
+  id: MarchSnareSlowdown
+  name: caught in a snare
+  components:
+  - type: MovementModStatusEffect
+    sprintSpeedModifier: 0.5
+    walkSpeedModifier: 0.5
+
+- type: entity
+  parent: BaseMarchFloorTrap
+  id: MarchSharpDebris
+  name: sharp debris
+  description: A strip of glass that pierces the first creature to step on it, including explorers. Single use.
+  components:
+  - type: Sprite
+    layers:
+    - state: debris
+      map: ["enum.ToggleableVisuals.Layer"]
+  - type: GenericVisualizer
+    visuals:
+      enum.ToggleableVisuals.Enabled:
+        enum.ToggleableVisuals.Layer:
+          True: {state: debris}
+          False: {state: debris-flat}
+  - type: MarchFloorTrap
+    sound: /Audio/Effects/glass_step.ogg
+    damage:
+      types:
+        Piercing: 10
+  - type: Construction
+    graph: MarchSharpDebris

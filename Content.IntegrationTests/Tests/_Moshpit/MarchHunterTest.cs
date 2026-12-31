@@ -1,9 +1,12 @@
 #nullable enable
+using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Moshpit.Server.NPC.Hunting;
 using Content.Moshpit.Shared.LongMarch;
 using Content.Server.Atmos.EntitySystems;
+using Content.Server.Destructible;
 using Content.Server.Ghost.Roles.Components;
 using Content.Server.NPC.HTN;
 using Content.Shared.Atmos;
@@ -12,10 +15,13 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Doors.Components;
 using Content.Shared.Gravity;
+using Content.Shared.Storage.Components;
+using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests.Moshpit;
 
@@ -46,6 +52,29 @@ public sealed class MarchHunterTest : GameTest
           components:
           - type: MarchHunter
             relentless: true
+            minimumBreachDamage:
+              types:
+                Slash: 4
+        - type: entity
+          id: TestMarchHelper
+          parent: TestMarchWaveHunter
+          components:
+          - type: MarchHunter
+            breachHelp: 1
+            routeCrowding: 0.09
+        - type: entity
+          id: TestMarchLocker
+          parent: LockerSteel
+          components:
+          - type: Destructible
+            thresholds:
+            - trigger: !type:DamageTrigger
+                damage: 48
+              behaviors:
+              - !type:DoActsBehavior
+                acts: [Destruction]
+          - type: Damageable
+            damageModifierSet: TestMarchSlashProof
         - type: entity
           id: TestMarchBarrier
           parent: BaseStructureHealth
@@ -67,8 +96,19 @@ public sealed class MarchHunterTest : GameTest
               behaviors:
               - !type:DoActsBehavior
                 acts: [Destruction]
+        - type: damageModifierSet
+          id: TestMarchSlashProof
+          flatReductions:
+            Slash: 10
+        - type: entity
+          id: TestMarchSlashProofBarrier
+          parent: TestMarchBarrier
+          components:
+          - type: Damageable
+            damageModifierSet: TestMarchSlashProof
         """;
 
+    private static EntProtoId<MarchHunterComponent> Drone => "TestMarchWaveHunter";
     private EntityUid _grid;
     private EntityUid _hunter;
     private EntityUid _target;
@@ -102,6 +142,51 @@ public sealed class MarchHunterTest : GameTest
     {
         var damage = Server.System<DamageableSystem>().GetPositiveDamage(SEntity<DamageableComponent>(_target));
         Assert.That(damage.DamageDict.ContainsKey("Slash"), Is.True, $"Hunter at {Position}, target {Hunter.Target}");
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task OnlyWaveHuntersFollowIntoStorage(bool wave)
+    {
+        EntityUid locker = default;
+        await Server.WaitAssertion(() =>
+        {
+            SetUpCorridor(wave, width: 29);
+            locker = SEntMan.SpawnAttachedTo("TestMarchLocker", At(28));
+            Assert.That(Server.System<SharedEntityStorageSystem>().AddToContents(_target, locker), Is.True);
+            if (wave)
+            {
+                // The locker absorbs the normal slash hit. Dispatch must account for the minimum.
+                Assert.That(Server.System<MarchHunterSystem>().TryWaveEntry(_grid, Drone, new Vector2i(28, 0),
+                    [_target], 26, 26, 9, 87, null, false, out _), Is.True);
+            }
+            Server.System<SharedTransformSystem>().SetCoordinates(_hunter, At(20));
+        });
+        await RunSeconds(0.5f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.Tracking, Is.EqualTo(wave));
+            Assert.That(SComp<EntityStorageComponent>(locker).Contents.Contains(_target), Is.True);
+        });
+        await RunSeconds(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<EntityStorageComponent>(locker).Contents.Contains(_target), Is.True);
+            var damage = Server.System<DamageableSystem>();
+            var dealt = damage.GetPositiveDamage(SEntity<DamageableComponent>(locker)).GetTotal().Float();
+            Assert.That(dealt > 0, Is.EqualTo(wave));
+            Assert.That(dealt % 4, Is.Zero);
+            Assert.That(damage.GetPositiveDamage(SEntity<DamageableComponent>(_target)).DamageDict.ContainsKey("Slash"), Is.False);
+        });
+        await RunSeconds(4);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(locker), Is.EqualTo(wave));
+            if (wave)
+                AssertHit();
+            else
+                Assert.That(Hunter.Target, Is.Null);
+        });
     }
 
     [Test]
@@ -164,6 +249,76 @@ public sealed class MarchHunterTest : GameTest
         });
     }
 
+    [TestCase(1, "TestMarchHelper", false, true)]
+    [TestCase(1, "TestMarchWaveHunter", false, false)]
+    [TestCase(1, "TestMarchHelper", true, false)]
+    [TestCase(4, "TestMarchHelper", false, false)]
+    public async Task WeighHelpAgainstCrowding(int allies, string newcomer, bool remove, bool joins)
+    {
+        EntityUid shared = default;
+        EntityUid alternative = default;
+        var pack = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            SetUpCorridor(wave: true, height: 2);
+            shared = SEntMan.SpawnAttachedTo("TestMarchBarrier", At(4));
+            alternative = SEntMan.SpawnAttachedTo("TestMarchBarrier", At(4, 1));
+            Server.System<SharedTransformSystem>().SetCoordinates(_hunter, At(3));
+            pack.Add(_hunter);
+            while (pack.Count < allies)
+                pack.Add(SEntMan.SpawnAttachedTo(Drone, At(3)));
+        });
+        await RunSeconds(0.2f);
+        var damage = Server.System<DamageableSystem>();
+        float Taken(EntityUid uid) => damage.GetPositiveDamage(SEntity<DamageableComponent>(uid)).GetTotal().Float();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Taken(shared), Is.Positive);
+            if (remove)
+            {
+                foreach (var member in pack)
+                    SEntMan.DeleteEntity(member);
+            }
+            // Make the shorter, empty approach quicker than a solo breach. Helping one ally
+            // beats that advantage, but the same route with four allies is too crowded.
+            var hit = new DamageSpecifier { DamageDict = { ["Slash"] = 40 } };
+            Assert.That(damage.TryChangeDamage(alternative, hit), Is.True);
+            SEntMan.SpawnAttachedTo(newcomer, At(3, 1));
+        });
+        await RunSeconds(0.7f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Taken(alternative) == 40, Is.EqualTo(joins));
+            if (joins)
+                Assert.That(Taken(shared), Is.GreaterThan(40), "Both hunters should have landed hits.");
+        });
+    }
+
+    [Test]
+    public async Task PackSplitsBetweenOpenFlanks()
+    {
+        EntityUid other = default;
+        await Server.WaitAssertion(() =>
+        {
+            SetUpCorridor(wave: true, height: 3);
+            var transform = Server.System<SharedTransformSystem>();
+            transform.SetCoordinates(_target, At(8, 1));
+            SEntMan.DeleteEntity(_hunter);
+            _hunter = SEntMan.SpawnAttachedTo("TestMarchHelper", At(0, 1));
+            for (var x = 2; x <= 6; x++)
+                SEntMan.SpawnAttachedTo("TestMarchBarrier", At(x, 1));
+            other = SEntMan.SpawnAttachedTo("TestMarchHelper", At(0, 1));
+        });
+        await RunSeconds(1.1f);
+        await Server.WaitAssertion(() =>
+        {
+            var flank = SComp<TransformComponent>(other).LocalPosition;
+            Assert.That(Position.X, Is.GreaterThan(2));
+            Assert.That(flank.X, Is.GreaterThan(2));
+            Assert.That(MathF.Abs(Position.Y - flank.Y), Is.GreaterThan(1.5f));
+        });
+    }
+
     [Test]
     public async Task ReplansAroundNewBarricade()
     {
@@ -199,6 +354,126 @@ public sealed class MarchHunterTest : GameTest
         });
         await RunSeconds(4);
         await Server.WaitAssertion(AssertHit);
+    }
+
+    [Test]
+    public async Task WaveEntryRequiresLoadedRouteThroughLiveObstacles()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            SetUpCorridor(width: 29);
+            var hunters = Server.System<MarchHunterSystem>();
+            var focus = new Vector2i(28, 0);
+            var start = new Vector2i(2, 0);
+            bool Find(out Vector2i site) =>
+                hunters.TryWaveEntry(_grid, Drone, focus, [_target], 26, 26, 9, 87, start, true, out site);
+
+            // The one possible entry starts beyond view on open floor.
+            Assert.That(Find(out var entry), Is.True);
+            Assert.That(entry, Is.EqualTo(start));
+            SEntMan.SpawnAttachedTo("Airlock", At(16));
+            var barrier = SEntMan.SpawnAttachedTo("TestMarchBarrier", At(10));
+            Assert.That(Find(out entry), Is.True);
+            Assert.That(entry, Is.EqualTo(start));
+            SEntMan.RemoveComponent<DestructibleComponent>(barrier);
+            Assert.That(Find(out _), Is.False);
+            SEntMan.DeleteEntity(barrier);
+            var immune = SEntMan.SpawnAttachedTo("TestMarchSlashProofBarrier", At(10));
+            bool CanPassWithoutMinimum() => hunters.TryWaveEntry(_grid, "TestMarchHunter", focus,
+                [_target], 26, 26, 9, 87, start, true, out _);
+            Assert.That(CanPassWithoutMinimum(), Is.False, "A threshold is insufficient if the claws do no damage.");
+            Assert.That(Find(out _), Is.True);
+            Server.System<SharedTransformSystem>().Unanchor(immune);
+            Assert.That(CanPassWithoutMinimum(), Is.False, "A loose barricade must still block the route.");
+            Assert.That(Find(out _), Is.True);
+            SEntMan.DeleteEntity(immune);
+            var map = Server.System<SharedMapSystem>();
+            var grid = SEntity<MapGridComponent>(_grid);
+            var gap = new Vector2i(12, 0);
+            map.SetTile(grid, gap, Tile.Empty);
+            Assert.That(Find(out _), Is.False);
+            Assert.That(map.GetTileRef(grid, gap).Tile.IsEmpty, Is.True);
+
+            // The new route around the gap adds two steps. The old entry is now too far away.
+            for (var x = 11; x <= 13; x++)
+                map.SetTile(grid, new Vector2i(x, 1), map.GetTileRef(grid, focus).Tile);
+            Assert.That(Find(out entry), Is.True);
+            Assert.That(entry, Is.EqualTo(new Vector2i(4, 0)));
+        });
+    }
+
+    [Test]
+    public async Task WaveEntryRechecksVisibilityClearanceAndPackSpace()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            SetUpCorridor(width: 21);
+            var hunters = Server.System<MarchHunterSystem>();
+            var focus = new Vector2i(10, 0);
+            var left = new Vector2i(2, 0);
+            var right = new Vector2i(18, 0);
+            Server.System<SharedTransformSystem>().SetCoordinates(_target, At(10));
+            bool Find(bool reuse, out Vector2i site) =>
+                hunters.TryWaveEntry(_grid, Drone, focus, [_target], 8, 8, 4, 33, left, reuse, out site);
+
+            Assert.That(Find(true, out _), Is.False, "Both approaches are in view.");
+            SEntMan.SpawnAttachedTo("Airlock", At(6));
+            SEntMan.SpawnAttachedTo("Airlock", At(14));
+            Assert.That(Find(true, out var entry), Is.True);
+            Assert.That(entry, Is.EqualTo(left));
+            Assert.That(Find(false, out entry), Is.True);
+            Assert.That(entry, Is.EqualTo(right));
+
+            // The scout is first too close to the right entry behind a door, then in sight of it.
+            var scout = SEntMan.SpawnAttachedTo("MobHuman", At(13));
+            Assert.That(hunters.TryWaveEntry(_grid, Drone, focus, [_target, scout],
+                8, 8, 6, 33, right, true, out entry), Is.True);
+            Assert.That(entry, Is.EqualTo(left));
+            Server.System<SharedTransformSystem>().SetCoordinates(scout, At(16));
+            Assert.That(hunters.TryWaveEntry(_grid, Drone, focus, [_target, scout],
+                8, 8, 1, 33, right, true, out entry), Is.True);
+            Assert.That(entry, Is.EqualTo(left));
+
+            SEntMan.DeleteEntity(scout);
+            // The hunter on tile zero and the door on six bound this pocket of hidden floor.
+            var pack = hunters.WavePack(_grid, left, [_target], 4, 8);
+            Assert.That(pack[0], Is.EqualTo(left));
+            Assert.That(pack, Is.EquivalentTo(new Vector2i[]
+                { (1, 0), (2, 0), (3, 0), (4, 0), (5, 0) }));
+            SEntMan.SpawnAttachedTo("TestMarchBarrier", At(2));
+            Assert.That(hunters.WavePack(_grid, left, [_target], 4, 2), Is.Empty);
+            Assert.That(Find(true, out entry), Is.True);
+            Assert.That(entry, Is.EqualTo(right));
+        });
+    }
+
+    [Test]
+    public async Task DawnForgetsWaveTrailUntilFreshSighting()
+    {
+        EntityUid wall = default;
+        await Server.WaitAssertion(() =>
+        {
+            SetUpCorridor(wave: true, height: 2);
+            wall = SEntMan.SpawnAttachedTo("WallSolid", At(5));
+        });
+        await RunSeconds(0.35f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.Target, Is.EqualTo(_target));
+            Server.System<MarchHunterSystem>().EndWave(_hunter);
+            Assert.That(Hunter.Relentless, Is.False);
+            Assert.That(Hunter.Tracking, Is.False);
+            Assert.That(Hunter.Target, Is.Null);
+            Assert.That(Hunter.LastKnown, Is.EqualTo(Vector2.Zero));
+        });
+        await RunSeconds(0.5f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.Target, Is.Null);
+            SEntMan.DeleteEntity(wall);
+        });
+        await RunSeconds(0.35f);
+        await Server.WaitAssertion(() => Assert.That(Hunter.Target, Is.EqualTo(_target)));
     }
 
     [Test]

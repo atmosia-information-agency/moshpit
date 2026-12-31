@@ -17,6 +17,7 @@ using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.GameTicking.Rules;
 using Content.Shared.Ghost.Components;
+using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Preferences;
@@ -29,6 +30,7 @@ using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 
 namespace Content.Moshpit.Server.LongMarch;
@@ -57,6 +59,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<MarchBeaconComponent, ActivateInWorldEvent>(OnStartExtraction);
         SubscribeLocalEvent<LoadingMapsEvent>(OnLoadingMaps);
         SubscribeLocalEvent<RulePlayerSpawningEvent>(OnSpawning);
         SubscribeLocalEvent<PlayerBeforeSpawnEvent>(OnLateJoin);
@@ -93,8 +96,17 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
     protected override void Started(Entity<LongMarchRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
     {
         var match = rule.Comp1;
-        if (match.DawnInterval <= TimeSpan.Zero || match.Radius <= 0 || match.Distance <= match.Radius)
-            throw new InvalidOperationException("Long March requires a positive dawn interval and a distant extraction point.");
+        if (match.Distance <= match.Waves.ChargeRange)
+            throw new InvalidOperationException("Long March requires a distant extraction point.");
+
+        // Only scheduled attackers have a pursuit lifetime managed by this rule.
+        foreach (var local in match.Encounters.Chances.Keys)
+        {
+            if (local.Get(ProtoMan, Factory).Relentless)
+                throw new InvalidOperationException($"Long March map encounter {local} must use sight-based pursuit.");
+        }
+        if (!match.Waves.Drone.Get(ProtoMan, Factory).Relentless || !match.Waves.Runner.Get(ProtoMan, Factory).Relentless)
+            throw new InvalidOperationException("Long March wave hunters must use relentless pursuit.");
 
         var seed = _config.GetCVar(LongMarchCVars.Seed);
         match.Seed = seed == 0 ? RobustRandom.Next(1, int.MaxValue) : seed;
@@ -102,9 +114,8 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         var angle = new MarchRandom(match.Seed ^ 0x349ac71).Next() * Math.Tau;
         var target = Start + new Vector2((float) Math.Cos(angle), (float) Math.Sin(angle)) * match.Distance;
         match.Beacon = SpawnAttachedTo(match.Extraction, new EntityCoordinates(match.Grid, target));
-        _buildings.StartMarch(match.Grid, ProtoMan.Index(match.Building), match.Seed, match.Beacon,
-            match.Encounters == null ? null : new MarchEncounterPlan(match.Encounters, target - Start));
-        match.NextDawn = Timing.CurTime + match.DawnInterval;
+        _buildings.StartMarch(match.Grid, ProtoMan.Index(match.Building), match.Seed, match.Beacon, match.Encounters);
+        StartDay(match);
         Log.Info($"Long March seed {match.Seed}, extraction near {target}");
     }
 
@@ -224,13 +235,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
             return;
 
         var dawn = Timing.CurTime >= match.NextDawn;
-        if (dawn)
-            match.NextDawn += match.DawnInterval;
-
-        // Resolve deaths and extraction from the same snapshot before granting any new lives.
-        var destination = TryComp(match.Beacon, out TransformComponent? beacon) && beacon.Anchored
-            ? _transform.GetWorldPosition(beacon)
-            : (Vector2?) null;
+        // Death and the final charge tick both take precedence over dawn respawns.
         _survivors.Clear();
         var connected = 0;
         foreach (var member in match.Members.Values)
@@ -245,8 +250,6 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
                     RemComp<LongMarchStatusComponent>(body);
                 continue;
             }
-            if (dawn)
-                UpdateStatus(match, body, waiting: false);
             if (!CanLead(match, member, body))
                 continue;
             if (member.ReconnectUntil != null)
@@ -256,13 +259,6 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
             }
             // Prefer a connected explorer for respawns and the initial ghost view.
             _survivors.Insert(connected++, body);
-            if (destination is { } point &&
-                Vector2.DistanceSquared(_transform.GetWorldPosition(body), point) <= match.Radius * match.Radius)
-            {
-                match.ExtractedBy = member.Profile.Name;
-                _roundEnd.EndRound();
-                return;
-            }
         }
         if (_survivors.Count == 0)
         {
@@ -274,11 +270,17 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
             return;
         }
 
-        var rally = _transform.GetWorldPosition(_survivors[0]);
+        if (UpdateExtraction(match, connected, frameTime))
+            return;
+        UpdateNight(match, dawn);
+        var rally = _transform.GetWorldPosition(dawn ? LargestGroup(match, connected) : _survivors[0]);
         foreach (var (id, member) in match.Members)
         {
-            if (member.Body != null)
+            if (member.Body is { } body)
+            {
+                UpdateStatus(match, body, waiting: false);
                 continue;
+            }
             if (dawn && member.ReconnectUntil == null && _players.TryGetSessionById(id, out var session))
             {
                 SpawnMember(match, session, member, rally);
@@ -296,9 +298,17 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
     private void UpdateStatus(LongMarchRuleComponent match, EntityUid uid, bool waiting)
     {
         var status = EnsureComp<LongMarchStatusComponent>(uid);
-        if (status.NextDawn == match.NextDawn && status.Waiting == waiting)
+        int? charge = match.Charged is { } elapsed
+            ? (int) Math.Ceiling((match.Waves.ChargeTime - elapsed).TotalSeconds)
+            : null;
+        if (status.NextDawn == match.NextDawn && status.NextNight == match.NextNight && status.Waiting == waiting &&
+            status.ChargeSecondsLeft == charge && status.Charging == match.Charging && status.Nights == match.Nights)
             return;
         status.NextDawn = match.NextDawn;
+        status.NextNight = match.NextNight;
+        status.Nights = match.Nights;
+        status.ChargeSecondsLeft = charge;
+        status.Charging = match.Charging;
         status.Waiting = waiting;
         Dirty(uid, status);
     }
@@ -317,6 +327,8 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
 
     private void Clear(LongMarchRuleComponent match)
     {
+        EndAssault(match.NightAttack);
+        EndAssault(match.ExtractionAttack);
         _equipment.RefreshPointers(match, ending: true);
         _buildings.StopMarch(match.Grid, match.Beacon);
         foreach (var (id, member) in match.Members)
@@ -343,6 +355,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
             args.AddLine(Loc.GetString("long-march-wipe"));
         var elapsed = GameTicker.GetRoundTime();
         args.AddLine(Loc.GetString("long-march-report", ("seed", match.Seed.ToString()),
-            ("time", $"{(int) elapsed.TotalMinutes}:{elapsed.Seconds:00}"), ("respawns", match.Respawns)));
+            ("time", $"{(int) elapsed.TotalMinutes}:{elapsed.Seconds:00}"), ("respawns", match.Respawns),
+            ("nights", match.Nights)));
     }
 }

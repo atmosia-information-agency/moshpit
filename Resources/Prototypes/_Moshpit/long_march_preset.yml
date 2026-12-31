@@ -34,16 +34,55 @@
   id: MoshpitLongMarchRule
   components:
   - type: UnlockLatheRecipesRule
+  - type: ExtraLatheRecipesRule
+    requiredPack: SecurityEquipmentStatic
+    extraPacks: [MarchSentryRecipes]
   - type: LongMarchRule
     arena: MoshpitLongMarchArena
     building: LongMarch
     extraction: MoshpitExtractionBeacon
     distance: 1500
-    radius: 0.65
-    dawnInterval: 180
+    waves:
+      day: 480
+      night: 180
+      warnings: [90, 30]
+      mainAt: 60
+      closingAt: 120
+      groupSpacing: 12
+      lightDivisor: 6
+      nights:
+      - { perExplorer: 2, groups: 2 }
+      - { perExplorer: 3, groups: 2, runners: 1 }
+      - { perExplorer: 5, groups: 3, runners: 1 }
+      - { perExplorer: 8, groups: 4, runners: 1 }
+      chargeTime: 120
+      chargeRange: 5
+      extraction:
+      - { at: 0, perExplorer: 1 }
+      - { at: 30, perExplorer: 1 }
+      - { at: 60, perExplorer: 1.5, runners: 1 }
+      - { at: 90, perExplorer: 2, groups: 2 }
+      groupRadius: 12
+      minRange: 24
+      maxRange: 40
+      clearance: 12
+      retryWindow: 5
+      retryInterval: 1
+      drone: MarchWaveXenoDrone
+      runner: MarchWaveXenoRunner
+      warningSound: /Audio/Misc/notice1.ogg
+      nightSound: /Audio/Misc/cryo_warning.ogg
+      dawnSound: /Audio/Misc/notice2.ogg
+      approachSound:
+        path: /Audio/Animals/space_dragon_roar.ogg
+        params:
+          maxDistance: 50
+          rolloffFactor: 0.2
+          volume: -4
     reconnectGrace: 30
     encounters:
       safeSections: 1
+      rampDistance: 300
       extractionMultiplier: 3
       chances:
         MarchXenoDrone: 0.05
@@ -53,7 +92,7 @@
 - type: entity
   id: MoshpitExtractionBeacon
   name: extraction beacon
-  description: Step onto the green beacon to extract your whole team.
+  description: Activate to start extraction. Keep an explorer on the marked floor until charging finishes.
   categories: [HideSpawnMenu]
   components:
   - type: Sprite
@@ -66,3 +105,7 @@
     radius: 5
     energy: 3
   - type: Clickable
+  - type: InteractionOutline
+  - type: MarchBeacon
+  - type: Tag
+    tags: [Unstackable]

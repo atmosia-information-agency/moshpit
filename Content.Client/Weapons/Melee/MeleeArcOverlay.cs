@@ -45,7 +45,7 @@ public sealed class MeleeArcOverlay : Overlay
             return;
         }
 
-        if (!_melee.TryGetWeapon(player.Value, out _, out var weapon))
+        if (!_melee.TryGetWeapon(player.Value, out var weaponUid, out var weapon))
             return;
 
         var mousePos = _inputManager.MouseScreenPosition;
@@ -64,7 +64,8 @@ public sealed class MeleeArcOverlay : Overlay
         if (diff.Equals(Vector2.Zero))
             return;
 
-        diff = diff.Normalized() * Math.Min(weapon.Range, diff.Length());
+        var range = _melee.GetMeleeReach(weaponUid, player.Value, light: false).CenterRange ?? weapon.Range;
+        diff = diff.Normalized() * Math.Min(range, diff.Length());
         args.WorldHandle.DrawLine(playerPos.Position, playerPos.Position + diff, Color.Aqua);
 
         if (weapon.Angle.Theta == 0)

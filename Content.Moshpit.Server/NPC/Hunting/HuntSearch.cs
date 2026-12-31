@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
 
 namespace Content.Moshpit.Server.NPC.Hunting;
 
-internal readonly record struct HuntStep(Vector2i Cell, bool Obstructed);
+internal readonly record struct HuntStep(Vector2i Cell, EntityUid? Obstacle);
+internal readonly record struct HuntCost(float Work, float Crowding, EntityUid? Obstacle);
 
 /// <summary>
 /// Resumable A* over loaded floor. Walking and obstacle work are both priced in seconds.
@@ -12,9 +14,9 @@ internal readonly record struct HuntStep(Vector2i Cell, bool Obstructed);
 /// </summary>
 internal sealed class HuntSearch
 {
-    private struct Cell(float work)
+    private struct Cell(HuntCost tile)
     {
-        public readonly float Work = work;
+        public readonly HuntCost Tile = tile;
         public float Cost = float.PositiveInfinity;
         public Vector2i From;
         public bool Closed;
@@ -26,17 +28,34 @@ internal sealed class HuntSearch
     public readonly Vector2i Start;
     public readonly Vector2i Goal;
 
-    public HuntSearch(Vector2i start, Vector2i goal, float speed)
+    private readonly bool _refreshed;
+
+    public HuntSearch(Vector2i start, Vector2i goal, float speed, bool refreshed = false)
     {
         Start = start;
         Goal = goal;
+        _refreshed = refreshed;
         _step = 1 / speed;
-        _cells[start] = new Cell(0) { Cost = 0 };
+        _cells[start] = new Cell(default) { Cost = 0 };
         _frontier.Enqueue(start, default);
     }
 
+    // A long search may have priced a corridor before a packmate committed to it.
+    // Refresh at most once, still within the shared planning budget.
+    public bool NeedsRefresh(List<HuntStep> route, Func<Vector2i, float> crowding)
+    {
+        if (_refreshed)
+            return false;
+        foreach (var step in route)
+        {
+            if (step.Cell != Goal && _cells[step.Cell].Tile.Crowding != crowding(step.Cell))
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>Returns true on success or exhaustion. A successful route is stored in reverse order.</summary>
-    public bool Advance(int budget, Func<Vector2i, float> work, List<HuntStep> route)
+    public bool Advance(int budget, Func<Vector2i, HuntCost> work, List<HuntStep> route)
     {
         while (budget-- > 0 && _frontier.TryDequeue(out var here, out _))
         {
@@ -48,7 +67,7 @@ internal sealed class HuntSearch
                 while (here != Start)
                 {
                     var step = _cells[here];
-                    route.Add(new HuntStep(here, step.Work > 0));
+                    route.Add(new HuntStep(here, step.Tile.Obstacle));
                     here = step.From;
                 }
                 return true;
@@ -73,8 +92,9 @@ internal sealed class HuntSearch
                     cell = new Cell(work(next));
                     _cells.Add(next, cell);
                 }
-                var clear = cell.Work == 0;
-                var cost = current.Cost + (diagonal ? MathF.Sqrt(2) : 1) * _step + cell.Work;
+                var clear = cell.Tile.Obstacle == null && float.IsFinite(cell.Tile.Work);
+                var walk = (diagonal ? MathF.Sqrt(2) : 1) * _step;
+                var cost = current.Cost + walk * (1 + cell.Tile.Crowding) + cell.Tile.Work;
                 if (cell.Closed || cost >= cell.Cost || diagonal && !clear)
                     return clear;
 

@@ -1,0 +1,126 @@
+- type: latheRecipePack
+  id: MarchSentryRecipes
+  recipes: [MarchSentryKit]
+
+- type: latheRecipe
+  parent: BaseWeaponRecipe
+  id: MarchSentryKit
+  result: MarchSentryKit
+  completetime: 6
+  materials:
+    Steel: 1000
+    Glass: 400
+    Plastic: 200
+
+- type: entity
+  parent: BaseItem
+  id: MarchSentryKit
+  name: sentry kit
+  description: Click clear floor to deploy facing away from you. The blue arc shows the firing lane. Bring a standard pistol magazine.
+  components:
+  - type: MarchSentryKit
+    sentry: MarchSentry
+  - type: Item
+    size: Large
+    sprite: Objects/Tools/Toolboxes/toolbox_blue.rsi
+  - type: Sprite
+    sprite: Objects/Tools/Toolboxes/toolbox_blue.rsi
+    state: icon
+
+# Use the disposable turret's mount without the ballistic base's internal ammunition.
+- type: entity
+  parent: [BaseWeaponTurretIndestructible, BaseStructureHealth]
+  id: MarchSentry
+  name: sentry
+  suffix: Long March
+  description: Load a standard pistol magazine, then press E to arm or disarm. Alt-click to eject. Targets hunters, but a stray bullet can hit anyone.
+  components:
+  - type: MarchSentry
+    range: 8
+    arc: 90
+    scanInterval: 0.1
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeCircle
+          radius: 0.45
+        density: 60
+        mask: [MachineMask]
+        layer: [MachineLayer]
+  - type: Gun
+    selectedMode: FullAuto
+    availableModes: [FullAuto]
+    fireRate: 2
+    soundGunshot: /Audio/Weapons/Guns/Gunshots/gun_sentry.ogg
+  - type: MagazineAmmoProvider
+  - type: ContainerContainer
+    containers:
+      gun_magazine: !type:ContainerSlot
+  - type: ItemSlots
+    slots:
+      gun_magazine:
+        name: Magazine
+        ejectOnBreak: true
+        insertSound: /Audio/Weapons/Guns/MagIn/pistol_magin.ogg
+        ejectSound: /Audio/Weapons/Guns/MagOut/pistol_magout.ogg
+        whitelist:
+          tags: [MagazinePistol]
+        whitelistFailPopup: gun-magazine-whitelist-fail
+  - type: ItemToggle
+    predictable: false
+    popupActivate: march-sentry-armed
+    popupDeactivate: march-sentry-off
+  - type: ItemToggleExaminableStatus
+  - type: Sprite
+    granularLayersRendering: true
+    layers:
+    - state: syndie_off
+      color: "#70DBFF"
+      map: [mount]
+    - sprite: Objects/Weapons/Guns/Ammunition/Magazine/Pistol/pistol_mag.rsi
+      state: red-icon
+      shader: unshaded
+      color: "#FF7070"
+      offset: 0.35, 0.32
+      scale: 0.7, 0.7
+      renderingStrategy: NoRotation
+      map: [empty]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.ToggleableVisuals.Enabled:
+        mount:
+          True: { state: syndie_lethal, color: "#55FFDF" }
+          False: { state: syndie_off, color: "#70DBFF" }
+      enum.AmmoVisuals.HasAmmo:
+        empty:
+          True: { visible: false }
+          False: { visible: true }
+  # Keep the base's unmodified structural damage. SteelMod negates a runner's claw hit.
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalGlassBreak
+      - !type:SpawnEntitiesBehavior
+        offset: 0
+        spawn:
+          MarchSentryScrap: { min: 1, max: 1 }
+      - !type:DoActsBehavior
+        acts: [Destruction]
+
+- type: entity
+  id: MarchSentryScrap
+  name: wrecked sentry
+  description: The firing mechanism is smashed beyond repair.
+  categories: [HideSpawnMenu]
+  components:
+  - type: Clickable
+  - type: Sprite
+    sprite: Objects/Weapons/Guns/Turrets/turrets.rsi
+    state: syndie_broken
+    color: "#70DBFF"
+    drawdepth: FloorObjects

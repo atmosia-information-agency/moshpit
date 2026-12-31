@@ -1,6 +1,7 @@
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Construction;
 using Content.Server.Construction.Components;
+using Content.Shared.Atmos;
 using Content.Shared.Storage.Components;
 using Content.Shared.Storage.EntitySystems;
 using Robust.Server.GameObjects;
@@ -39,12 +40,8 @@ public sealed partial class EntityStorageSystem : SharedEntityStorageSystem
         if (!_containerAir.TryGetAirtightAir(uid, out var air))
             return;
 
-        var tile = GetOffsetTileRef(uid, component);
-
-        if (tile != null && _atmos.GetTileMixture(tile.Value.GridUid, null, tile.Value.GridIndices, true) is { } environment)
-        {
+        if (GetEntryMixture(uid, component) is { } environment)
             _atmos.Merge(air, environment.RemoveVolume(air.Volume));
-        }
     }
 
     public override void ReleaseGas(EntityUid uid, EntityStorageComponent component)
@@ -52,24 +49,20 @@ public sealed partial class EntityStorageSystem : SharedEntityStorageSystem
         if (!_containerAir.TryGetAirtightAir(uid, out var air))
             return;
 
-        var tile = GetOffsetTileRef(uid, component);
-
-        if (tile != null && _atmos.GetTileMixture(tile.Value.GridUid, null, tile.Value.GridIndices, true) is { } environment)
+        if (GetEntryMixture(uid, component) is { } environment)
         {
             _atmos.Merge(environment, air);
             air.Clear();
         }
     }
 
-    private TileRef? GetOffsetTileRef(EntityUid uid, EntityStorageComponent component)
+    private GasMixture? GetEntryMixture(EntityUid uid, EntityStorageComponent component)
     {
-        var targetCoordinates = TransformSystem.ToMapCoordinates(new EntityCoordinates(uid, component.EnteringOffset));
+        var entry = TransformSystem.ToMapCoordinates(new EntityCoordinates(uid, component.EnteringOffset));
+        if (!_mapSystem.TryFindGridAt(entry, out var gridId, out var grid))
+            return null;
 
-        if (_mapSystem.TryFindGridAt(targetCoordinates, out var gridId, out var grid))
-        {
-            return _mapSystem.GetTileRef(gridId, grid, targetCoordinates);
-        }
-
-        return null;
+        var tile = _mapSystem.CoordinatesToTile(gridId, grid, entry);
+        return _atmos.GetTileMixture(gridId, Transform(uid).MapUid, tile, excite: true);
     }
 }

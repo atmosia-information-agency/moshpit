@@ -56,6 +56,8 @@ internal sealed class MarchMapChart : INavMapChart
             foreach (var (color, vertices) in _rooms)
                 DrawBatches(handle, DrawPrimitiveTopology.TriangleList, vertices, color);
         }
+        // Keep the survey boundary behind walls and centered on the map's original location.
+        handle.DrawCircle(Vector2.Zero, _map.SurveyRadius, Color.White.WithAlpha(0.16f), filled: false);
         DrawBatches(handle, DrawPrimitiveTopology.LineList, _lines, walls);
         handle.SetTransform(previous);
 

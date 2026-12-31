@@ -12,6 +12,7 @@ using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Interaction;
+using Content.Shared.Mobs.Components;
 using Content.Shared.Prying.Components;
 using Content.Shared.Prying.Systems;
 using Content.Shared.Tools.Systems;
@@ -38,50 +39,124 @@ public sealed partial class MarchHunterSystem
     private readonly HashSet<EntityUid> _intersections = new();
 
     // Query the live physics grid, including loose barricades and changes since generation.
-    private EntityUid? Blocker(Entity<MapGridComponent> grid, Vector2i cell, (int Layer, int Mask) body)
+    private HashSet<EntityUid> Intersections(Entity<MapGridComponent> grid, Vector2i cell)
     {
         _intersections.Clear();
         _lookup.GetLocalEntitiesIntersecting(grid.Owner, cell, _intersections,
             flags: LookupFlags.Static | LookupFlags.Dynamic, gridComp: grid.Comp);
-        foreach (var other in _intersections)
+        return _intersections;
+    }
+
+    private EntityUid? Blocker(Entity<MapGridComponent> grid, Vector2i cell, (int Layer, int Mask) body, bool spawning = false)
+    {
+        foreach (var other in Intersections(grid, cell))
         {
-            if (!TryComp<PhysicsComponent>(other, out var physics) || !physics.CanCollide ||
-                ((physics.CollisionLayer & body.Mask) | (physics.CollisionMask & body.Layer)) == 0)
-                continue;
-            var (layer, mask) = _physics.GetHardCollision(other);
-            if (((layer & body.Mask) | (mask & body.Layer)) != 0)
+            if ((spawning && HasComp<MobStateComponent>(other)) || Blocks(other, body))
                 return other;
         }
         return null;
     }
 
-    /// <summary>One search slice shares a damage calculation across obstacles of the same material.</summary>
-    private sealed class Traversal(MarchHunterSystem system, Entity<MarchHunterComponent> hunter, Entity<MapGridComponent> grid)
+    private bool Blocks(EntityUid uid, (int Layer, int Mask) body)
     {
-        private readonly (int Layer, int Mask) _body = system._physics.GetHardCollision(hunter.Owner);
+        if (!TryComp<PhysicsComponent>(uid, out var physics) || !physics.CanCollide ||
+            ((physics.CollisionLayer & body.Mask) | (physics.CollisionMask & body.Layer)) == 0)
+            return false;
+        var (layer, mask) = _physics.GetHardCollision(uid);
+        return ((layer & body.Mask) | (mask & body.Layer)) != 0;
+    }
+
+    // DamageModifyEvent runs after the material's flat reduction, before global damage scaling.
+    [SubscribeLocalEvent]
+    private void OnBreach(EntityUid uid, DestructibleComponent component, DamageModifyEvent args)
+    {
+        if (TryComp<MarchHunterComponent>(args.Origin, out var hunter) && hunter.Striking == uid &&
+            !HasComp<MobStateComponent>(uid))
+            args.Damage = BreachDamage(args.Damage, hunter.MinimumBreachDamage);
+    }
+
+    private static DamageSpecifier BreachDamage(DamageSpecifier resisted, DamageSpecifier? minimum) =>
+        minimum != null && resisted.GetTotal() < minimum.GetTotal() ? new DamageSpecifier(minimum) : resisted;
+
+    /// <summary>One search slice shares a damage calculation across obstacles of the same material.</summary>
+    private sealed class Traversal(MarchHunterSystem system, Entity<MapGridComponent> grid, (int Layer, int Mask) body)
+    {
+        private readonly Entity<MarchHunterComponent>? _hunter;
+        private readonly PryingComponent? _pry;
+        private readonly DamageSpecifier? _minimum;
         private DamageSpecifier? _hit;
         private float _rate;
         private bool _bypass;
         private readonly Dictionary<DamageModifierSet, float> _damageByMaterial = new();
 
-        public float Cost(Vector2i cell)
+        public Traversal(MarchHunterSystem system, Entity<MarchHunterComponent> hunter, Entity<MapGridComponent> grid)
+            : this(system, grid, system._physics.GetHardCollision(hunter.Owner))
         {
-            if (hunter.Comp.Avoid == cell && hunter.Comp.AvoidUntil > system._timing.CurTime ||
+            _hunter = hunter;
+            _minimum = hunter.Comp.MinimumBreachDamage;
+        }
+
+        // Dispatch has no entity to query yet. Use the configured click attack; the live
+        // hunter will apply its own event modifiers and check the obstacles again.
+        public Traversal(MarchHunterSystem system, Entity<MapGridComponent> grid,
+            MeleeWeaponComponent claws, PryingComponent? pry, MarchHunterComponent hunter)
+            : this(system, grid, WaveBody)
+        {
+            _minimum = hunter.MinimumBreachDamage;
+            _hit = claws.Damage * claws.ClickDamageModifier;
+            _rate = claws.AttackRate;
+            _bypass = claws.ResistanceBypass;
+            _pry = pry;
+        }
+
+        public float Crowding(Vector2i cell)
+        {
+            var others = system._traffic.GetValueOrDefault((grid.Owner, cell));
+            return (_hunter?.Comp.RouteCrowding ?? 0) * others * others;
+        }
+
+        public HuntCost Cost(Vector2i cell)
+        {
+            if (_hunter is { } live && live.Comp.Avoid == cell && live.Comp.AvoidUntil > system._timing.CurTime ||
                 system._map.GetTileRef(grid, cell).Tile.IsEmpty)
-                return float.PositiveInfinity;
-            if (system.Blocker(grid, cell, _body) is not { } obstacle)
-                return 0;
-            if (system.TryComp<DoorComponent>(obstacle, out var door) &&
-                system.DoorTime(hunter.Owner, (obstacle, door)) is { } time)
-                return MathF.Max(time, float.Epsilon);
-            return BreachTime(obstacle);
+                return new HuntCost(float.PositiveInfinity, 0, null);
+
+            var goal = _hunter?.Comp.Search?.Goal == cell;
+            var crowding = goal ? 0 : Crowding(cell);
+            if (system.Blocker(grid, cell, body) is not { } obstacle)
+                return new HuntCost(0, crowding, null);
+
+            // Every approach pays the same final breach cost. Charging it here would make
+            // A* search the whole neighborhood for a cheaper way into a closed locker.
+            var cost = ObstacleCost(obstacle, crowding);
+            if (goal && float.IsFinite(cost))
+                cost = 0;
+            return new HuntCost(cost, crowding, obstacle);
+        }
+
+        public float ObstacleCost(EntityUid obstacle, float crowding = 0)
+        {
+            if (system.TryComp<DoorComponent>(obstacle, out var door))
+            {
+                var time = _hunter is { } hunter
+                    ? system.DoorTime(hunter.Owner, (obstacle, door))
+                    : system.WaveDoorTime((obstacle, door), _pry);
+                if (time != null)
+                    return time.Value * (1 + crowding);
+            }
+            var solo = BreachTime(obstacle);
+            if (_hunter is not { } live || !float.IsFinite(solo))
+                return solo;
+
+            // Helping divides the work. Overlapping the same path has a separate, increasing cost.
+            var helpers = system._breaches.GetValueOrDefault(obstacle);
+            return solo * (1 / (1 + live.Comp.BreachHelp * helpers) + crowding);
         }
 
         private float BreachTime(EntityUid obstacle)
         {
             if (!system.TryComp<DestructibleComponent>(obstacle, out var destructible) ||
-                !system.TryComp<DamageableComponent>(obstacle, out var damageable) ||
-                !system.TryComp<MeleeWeaponComponent>(hunter, out var claws))
+                !system.TryComp<DamageableComponent>(obstacle, out var damageable))
                 return float.PositiveInfinity;
 
             // Breakage alone can leave a solid machine behind. Only count actual destruction.
@@ -101,6 +176,8 @@ public sealed partial class MarchHunterSystem
 
             if (_hit == null)
             {
+                if (_hunter is not { } hunter || !system.TryComp<MeleeWeaponComponent>(hunter, out var claws))
+                    return float.PositiveInfinity;
                 // Match SharedMeleeWeaponSystem.DoLightAttack, including its click modifier.
                 var uid = hunter.Owner;
                 _rate = system._melee.GetAttackRate(uid, uid, claws);
@@ -112,13 +189,16 @@ public sealed partial class MarchHunterSystem
             {
                 if (!_damageByMaterial.TryGetValue(material, out perHit))
                 {
-                    perHit = system._damage.ApplyUniversalAllModifiers(DamageSpecifier.ApplyModifierSet(_hit, material))
-                        .GetTotal().Float();
+                    var resisted = DamageSpecifier.ApplyModifierSet(_hit, material);
+                    perHit = system._damage.ApplyUniversalAllModifiers(BreachDamage(resisted, _minimum)).GetTotal().Float();
                     _damageByMaterial.Add(material, perHit);
                 }
             }
             else
-                perHit = system._damage.ApplyUniversalAllModifiers(new DamageSpecifier(_hit)).GetTotal().Float();
+            {
+                var hit = new DamageSpecifier(_hit);
+                perHit = system._damage.ApplyUniversalAllModifiers(_bypass ? hit : BreachDamage(hit, _minimum)).GetTotal().Float();
+            }
 
             var remaining = (threshold - system.StructuralDamage(obstacle, damageable)).Float();
             return perHit > 0 && _rate > 0 && remaining > 0
@@ -168,7 +248,7 @@ public sealed partial class MarchHunterSystem
             return false;
 
         // A newly built barricade may have made another route faster.
-        if (!step.Obstructed)
+        if (step.Obstacle != obstacle)
         {
             ResetRoute(hunter.Comp);
             return true;
@@ -199,21 +279,29 @@ public sealed partial class MarchHunterSystem
         if (claws.NextAttack > _timing.CurTime)
             return true;
         var before = StructuralDamage(obstacle, damageable);
-        if (Strike(hunter.Owner, obstacle, claws) && !TerminatingOrDeleted(obstacle) &&
+        if (Strike(hunter, obstacle, claws) && !TerminatingOrDeleted(obstacle) &&
             !EntityManager.IsQueuedForDeletion(obstacle) && StructuralDamage(obstacle, damageable) <= before)
             Avoid(hunter.Comp, cell);
         return true;
     }
 
-    private bool Strike(EntityUid uid, EntityUid target, MeleeWeaponComponent claws)
+    private bool Strike(Entity<MarchHunterComponent> hunter, EntityUid target, MeleeWeaponComponent claws)
     {
+        var uid = hunter.Owner;
         if (claws.NextAttack > _timing.CurTime || !TryComp<CombatModeComponent>(uid, out var mode))
             return false;
         var previous = mode.IsInCombatMode;
         _combat.SetInCombatMode(uid, true, mode);
-        var result = _melee.AttemptLightAttack(uid, uid, claws, target);
-        if (!previous)
-            _combat.SetInCombatMode(uid, false, mode);
-        return result;
+        hunter.Comp.Striking = target;
+        try
+        {
+            return _melee.AttemptLightAttack(uid, uid, claws, target);
+        }
+        finally
+        {
+            hunter.Comp.Striking = null;
+            if (!previous)
+                _combat.SetInCombatMode(uid, false, mode);
+        }
     }
 }

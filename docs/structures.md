@@ -83,8 +83,8 @@ view of the walls and passages alone. Scroll to zoom and drag to pan. The cyan d
 **Recenter** returns to the map's original location, even on a handheld. Both kinds work without
 station power.
 
-Both kinds are accurate within 50 tiles of **where the map spawned**. Farther away, the chart
-projects known branches and local architecture.
+A faint circle marks the area surveyed within 50 tiles of **where the map spawned**. Zoom out
+to see the whole circle. Beyond it, the chart projects known branches and local architecture.
 Pick up a new map as you travel. The old one keeps the same drawing.
 
 ![Long March map on seed 42 with colored rooms, green walls and a department key](gamemodes/long-march-map.png)
@@ -92,12 +92,18 @@ Pick up a new map as you travel. The old one keeps the same drawing.
 ### Scavenging and power
 
 Look along straight corridor walls for maintenance, oxygen and fire closets. A two-tile hall
-keeps one lane clear and wider halls keep two. Each maintenance closet holds one item, with a
-15% chance of a handheld map, a 20% chance of basic supplies and a 65% chance of junk.
+keeps one lane clear and wider halls keep two. Each maintenance closet rolls once for a handheld
+map (15%), basic supplies (20%) or junk (65%).
 Emergency closets carry a breathing mask and oxygen tank. Fire closets use the standard
 firefighting gear and an oxygen or nitrogen tank.
 For a better haul, check rooms with worktops and storage, especially down a dead end. Department
 lockers are unlocked.
+
+For **first aid**, medical lockers include five gauze and surgery crates include five bruise packs.
+Each has a 50% chance of also carrying the other stack. Most other supply containers, including
+all three hallway closet types, have a separate 12% chance of five gauze or five bruise packs,
+equally likely. This roll leaves the ordinary contents in place. Look for stacks of five basic
+treatments on medical worktops too. Advanced treatments remain scarce.
 
 On seed 42, try these locations as an admin ghost.
 
@@ -113,9 +119,9 @@ On seed 42, try these locations as an admin ghost.
 The [storage catalogue](../Resources/Prototypes/_Moshpit/long_march_stock.yml) samples ordinary
 filled lockers, cabinets, crates and other storage. Small isolated rooms have better odds of
 useful finds. A separate set of rolls adds everyday contents such as uniforms, loose cable,
-empty packaging or paperwork. Ordinary stacks in containers are capped at three. Tool closets,
-electrical crates and freight can also hold caches of ten sheets or cloth. Filing cabinets,
-dressers, plastic crates and cargo wardrobes can also contain handheld maps.
+empty packaging or paperwork. Outside first aid and caches, ordinary stacks in containers are
+capped at three. Tool closets, electrical crates and freight can also hold caches of ten sheets or
+cloth. Filing cabinets, dressers, plastic crates and cargo wardrobes can also contain handheld maps.
 
 For **gold, silver, plasma, plasteel, uranium and diamonds**, check electrical crates, tool closets,
 welding lockers and steel freight crates. Look on electronics worktops for gold with glass or silver

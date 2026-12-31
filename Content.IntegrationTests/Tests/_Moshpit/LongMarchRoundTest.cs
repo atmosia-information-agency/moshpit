@@ -4,10 +4,12 @@ using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Moshpit.Server.LongMarch;
+using Content.Moshpit.Server.NPC.Hunting;
 using Content.Moshpit.Server.Structures;
 using Content.Moshpit.Shared.LongMarch;
 using Content.Moshpit.Shared.Spectating;
 using Content.Server.GameTicking;
+using Content.Server.Interaction;
 using Content.Shared.Follower.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
@@ -53,6 +55,57 @@ public sealed class LongMarchRoundTest : GameTest
         });
         await Pair.RunTicksSync(4);
         await Server.WaitAssertion(() => Assert.That(Match.Wiped, Is.True));
+    }
+
+    [Test]
+    public async Task NightPacksAndDawn()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        await Server.WaitPost(() =>
+        {
+            Server.CfgMan.SetCVar(LongMarchCVars.Seed, 42);
+            ticker.SetGamePreset("MoshpitLongMarch");
+            ticker.ToggleReady(Pair.Player!, true);
+            ticker.StartRound();
+        });
+        await Pair.RunTicksSync(48);
+        await Server.WaitAssertion(() =>
+        {
+            Match.Waves.Nights = [new MarchWave { PerExplorer = 7, Groups = 2, Runners = 1 }];
+            Match.Waves.LightDivisor = 6;
+            Match.Waves.MainAt = TimeSpan.FromSeconds(15);
+            Match.Waves.GroupSpacing = TimeSpan.FromSeconds(8);
+            Match.Waves.ClosingAt = TimeSpan.FromSeconds(30);
+            Match.Waves.RetryInterval = TimeSpan.FromMilliseconds(20);
+            Match.NextNight = Server.Timing.CurTime;
+        });
+        await Pair.RunTicksSync(20);
+        EntityUid first = default;
+        await Server.WaitAssertion(() =>
+        {
+            var attack = Match.NightAttack;
+            Assert.That(attack.Hunters, Has.Count.EqualTo(1));
+            first = attack.Hunters.Single();
+            Assert.That(SComp<MarchHunterComponent>(first).Relentless, Is.True);
+            Assert.That(attack.Pending.Select(pack => pack.Size), Is.EqualTo(new[] { 3, 2, 1 }));
+            Assert.That(attack.Pending.Peek().Runners, Is.EqualTo(1));
+            Match.NextNight = Server.Timing.CurTime - Match.Waves.MainAt;
+        });
+        await Pair.RunTicksSync(20);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Match.NightAttack.Hunters.Count, Is.GreaterThan(1));
+            Match.NextDawn = Server.Timing.CurTime;
+        });
+        await Pair.RunTicksSync(4);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Match.Nights, Is.EqualTo(1));
+            Assert.That(Match.NightAttack.Pending, Is.Empty);
+            Assert.That(SComp<MarchHunterComponent>(first).Relentless, Is.False);
+            Server.System<MobStateSystem>().ChangeMobState(Local.Body!.Value, MobState.Dead);
+        });
+        await Pair.RunTicksSync(4);
     }
 
     [TestCase(true)]
@@ -126,7 +179,46 @@ public sealed class LongMarchRoundTest : GameTest
             Assert.That(anchored, Is.True);
             await Server.WaitAssertion(() =>
             {
+                var site = SComp<TransformComponent>(Match.Beacon).Coordinates;
+                Assert.That(Server.System<MarchDefensePlacementSystem>().IsClear(site), Is.False);
                 transform.SetWorldPosition(Local.Body!.Value, transform.GetWorldPosition(Match.Beacon));
+            });
+            await Pair.RunTicksSync(4);
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(Match.Charged, Is.Null, "Arriving should leave time for preparation");
+                Match.Waves.ChargeTime = TimeSpan.FromSeconds(1);
+                Match.Waves.Extraction = [new MarchWave { PerExplorer = 1 }];
+                var use = Server.System<InteractionSystem>();
+                Assert.That(use.InteractionActivate(teammate, Match.Beacon), Is.False);
+                Assert.That(use.InteractionActivate(Local.Body!.Value, Match.Beacon), Is.True);
+            });
+            await Pair.RunTicksSync(6);
+            await Client.WaitAssertion(() =>
+            {
+                var status = CEntMan.GetComponent<LongMarchStatusComponent>(Client.AttachedEntity!.Value);
+                Assert.That(status.Charging, Is.True);
+                Assert.That(status.ChargeSecondsLeft, Is.EqualTo(1));
+                Assert.That(CEntMan.AllEntities<MarchBeaconComponent>().Single().Comp.Floor, Is.Not.Empty);
+            });
+            TimeSpan saved = default;
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(Match.Charging, Is.True);
+                Assert.That(Match.Charged, Is.GreaterThan(TimeSpan.Zero));
+                transform.SetWorldPosition(Local.Body!.Value, transform.GetWorldPosition(teammate));
+                saved = Match.Charged!.Value;
+            });
+            await Pair.RunTicksSync(8);
+            await Client.WaitAssertion(() =>
+                Assert.That(CEntMan.GetComponent<LongMarchStatusComponent>(Client.AttachedEntity!.Value).Charging, Is.False));
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(Match.Charged, Is.EqualTo(saved));
+                Assert.That(Match.Charging, Is.False);
+                // A different defender can take over without interacting again.
+                transform.SetWorldPosition(teammate, transform.GetWorldPosition(Match.Beacon));
+                Match.Waves.ChargeTime = saved + TimeSpan.FromMilliseconds(1);
             });
             await Pair.RunTicksSync(4);
         }
@@ -134,7 +226,7 @@ public sealed class LongMarchRoundTest : GameTest
         {
             Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.PostRound));
             Assert.That(Match.Wiped, Is.EqualTo(!survives));
-            Assert.That(Match.ExtractedBy, Is.EqualTo(survives ? Local.Profile.Name : null));
+            Assert.That(Match.ExtractedBy, Is.EqualTo(survives ? Match.Members.Values.Single(m => m != Local).Profile.Name : null));
             Assert.That(Match.Respawns, Is.EqualTo(survives ? 1 : 0));
             Assert.That(SEntMan.HasComponent<InfiniteBuildingComponent>(Match.Grid), Is.False);
             Assert.That(SEntMan.Deleted(Match.Beacon), Is.True);

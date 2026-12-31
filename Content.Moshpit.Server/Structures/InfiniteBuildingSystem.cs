@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Moshpit.Server.NPC.Hunting;
 using Content.Moshpit.Server.Structures.LongMarch;
 using Content.Moshpit.Shared.Structures;
 using Content.Server.Atmos.EntitySystems;
@@ -36,9 +37,7 @@ public sealed partial class InfiniteBuildingComponent : Component
     public StructurePrototype Layout = default!;
     public readonly Dictionary<Vector2i, List<EntityUid>> Loaded = new();
     internal MarchPlan? March;
-    internal EntityUid? Beacon;
-    internal MarchEncounterPlan? Encounters;
-    internal bool Live => Beacon != null;
+    internal LiveMarch? Live;
     // A changed Long March section loses its eviction snapshot and remains loaded until map deletion.
     internal readonly Dictionary<Vector2i, MarchSnapshot> Evictable = new();
 }
@@ -58,6 +57,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
     [Dependency] private ITileDefinitionManager _tiles = default!;
     [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private GeneratorSystem _generators = default!;
+    [Dependency] private MarchHunterSystem _hunters = default!;
     [Dependency] private MarchStockSystem _stock = default!;
     [Dependency] private SharedDoorSystem _doors = default!;
 
@@ -86,13 +86,19 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
         }
     }
 
-    internal void StartMarch(EntityUid uid, LongMarchPreviewPrototype preset, int seed, EntityUid beacon,
-        MarchEncounterPlan? encounters) =>
-        SetUp(uid, _prototypes.Index(preset.Layout), seed, preset, beacon, encounters);
+    public void StartMarch(EntityUid uid, LongMarchPreviewPrototype preset, int seed, EntityUid beacon,
+        MarchEncounters encounters)
+    {
+        // Section centers are tile indices. Measure progress from the middle of the origin tile.
+        var destination = Transform(beacon).LocalPosition - new Vector2(0.5f);
+        if (destination.Length() <= encounters.RampDistance)
+            throw new ArgumentException("Long March encounter ramp must end before extraction.", nameof(encounters));
+        SetUp(uid, _prototypes.Index(preset.Layout), seed, preset, new LiveMarch(beacon, encounters, destination));
+    }
 
     public void StopMarch(EntityUid grid, EntityUid beacon)
     {
-        if (!TryComp(grid, out InfiniteBuildingComponent? building) || building.Beacon != beacon)
+        if (!TryComp(grid, out InfiniteBuildingComponent? building) || building.Live?.Beacon != beacon)
             return;
         RemComp<InfiniteBuildingComponent>(grid);
         QueueDel(beacon);
@@ -101,10 +107,9 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
     // The pinpointers can track the target immediately. Growing all intervening rooms here
     // would block round start, so finalize the beacon when its section streams in.
     private void AnchorBeacon(Entity<MapGridComponent> grid, InfiniteBuildingComponent building,
-        Vector2i center, StructurePlan plan)
+        EntityUid beacon, Vector2i center, StructurePlan plan)
     {
-        if (building.Beacon is not { } beacon || !TryComp(beacon, out TransformComponent? transform) ||
-            transform.Anchored)
+        if (!TryComp(beacon, out TransformComponent? transform) || transform.Anchored)
             return;
 
         var target = transform.LocalPosition;
@@ -128,7 +133,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
     }
 
     private void SetUp(EntityUid uid, StructurePrototype layout, int seed,
-        LongMarchPreviewPrototype? march, EntityUid? beacon, MarchEncounterPlan? encounters = null)
+        LongMarchPreviewPrototype? march, LiveMarch? live)
     {
         var grid = EnsureComp<MapGridComponent>(uid);
         // Supply planetary gravity and air without a competing biome tile streamer or daylight cycle.
@@ -141,8 +146,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
         _atmos.SetMapAtmosphere(uid, false, air);
 
         var building = AddComp<InfiniteBuildingComponent>(uid);
-        building.Beacon = beacon;
-        building.Encounters = encounters;
+        building.Live = live;
         building.Seed = seed;
         building.Layout = layout;
         if (march != null)
@@ -204,7 +208,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
 
             // A spectator can fly much faster than the party. Always finish sections
             // needed by players before spending a tick on a distant observer's view.
-            var observer = building.Live && HasComp<GhostComponent>(actor);
+            var observer = building.Live != null && HasComp<GhostComponent>(actor);
             if (observer && !observerOnly)
                 continue;
             var eye = CompOrNull<EyeComponent>(actor);
@@ -240,7 +244,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
 
         // Running machines, dropped supplies and construction must survive a return trip. A snapshot
         // of a paused fixture cannot distinguish ordinary simulation from player edits.
-        if (building.Live)
+        if (building.Live != null)
             return;
 
         foreach (var (section, fixtures) in building.Loaded)
@@ -462,25 +466,13 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
             }
         }
         building.Loaded.Add(section, fixtures);
-        if (building.March != null && !building.Live)
-            building.Evictable.Add(section, new MarchSnapshot(_timing.CurTick, tiles, contents));
-        AnchorBeacon(grid, building, center, plan);
-        if (building.Encounters?.Roll(building.Seed, section, center, out var random) is { } mob)
+        if (building.Live is { } live)
         {
-            // Reservoir sampling gives every clear tile equal odds without a second list.
-            var count = 0;
-            var site = Vector2i.Zero;
-            foreach (var offset in plan.Tiles.Keys)
-            {
-                var cell = center + offset;
-                if (plan.Fixtures.ContainsKey(offset) || _map.GetAnchoredEntities(grid, cell).MoveNext(out _))
-                    continue;
-                if (random.Next() * ++count < 1)
-                    site = cell;
-            }
-            if (count > 0)
-                SpawnAttachedTo(mob, _map.GridTileToLocal(grid, grid.Comp, site));
+            AnchorBeacon(grid, building, live.Beacon, center, plan);
+            SpawnEncounter(grid, live, building.Seed, section, center, plan);
         }
+        else if (building.March != null)
+            building.Evictable.Add(section, new MarchSnapshot(_timing.CurTick, tiles, contents));
 
         void SetOrigin(EntityUid uid, Vector2i cell)
         {
@@ -489,5 +481,26 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
             map.Grid = grid.Owner;
             map.Origin = cell;
         }
+    }
+
+    private void SpawnEncounter(Entity<MapGridComponent> grid, LiveMarch live, int seed, Vector2i section,
+        Vector2i center, StructurePlan plan)
+    {
+        if (live.Roll(seed, section, center, out var random) is not { } mob)
+            return;
+
+        // Reservoir sampling gives every clear tile equal odds without a second list.
+        var count = 0;
+        var site = Vector2i.Zero;
+        foreach (var offset in plan.Tiles.Keys)
+        {
+            var cell = center + offset;
+            if (plan.Fixtures.ContainsKey(offset) || !_hunters.CanSpawnAt(grid, cell))
+                continue;
+            if (random.Next() * ++count < 1)
+                site = cell;
+        }
+        if (count > 0)
+            SpawnAttachedTo(mob, _map.GridTileToLocal(grid, grid.Comp, site));
     }
 }

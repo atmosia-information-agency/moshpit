@@ -1,0 +1,23 @@
+- type: entity
+  parent: Gauze
+  id: MarchGauze5
+  suffix: 5
+  components:
+  - type: Stack
+    count: 5
+
+- type: entity
+  parent: Brutepack
+  id: MarchBrutepack5
+  suffix: 5
+  components:
+  - type: Stack
+    count: 5
+
+- type: entity
+  parent: Ointment
+  id: MarchOintment5
+  suffix: 5
+  components:
+  - type: Stack
+    count: 5

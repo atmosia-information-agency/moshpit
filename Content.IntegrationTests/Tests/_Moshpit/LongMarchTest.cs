@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
+using Content.Moshpit.Server.NPC.Hunting;
 using Content.Moshpit.Server.Structures;
 using Content.Moshpit.Server.Structures.LongMarch;
 using Content.Moshpit.Shared.Structures;
@@ -33,6 +34,12 @@ public sealed class LongMarchTest : GameTest
 
     [TestPrototypes]
     private const string Layout = """
+        - type: entity
+          id: TestMarchResident
+          parent: MobXenoDrone
+          components:
+          - type: MarchHunter
+
         - type: structureLayout
           id: TestMarch
           size: 15,13
@@ -774,6 +781,7 @@ public sealed class LongMarchTest : GameTest
         {
             Assert.That(ui.TryGetUiState<MarchMapState>(tablet, key, out var chart), Is.True);
             Assert.That(chart!.Origin, Is.EqualTo(origin));
+            Assert.That(chart.SurveyRadius, Is.EqualTo(preview.Maps!.SurveyRadius));
             Assert.That(chart.Cells, Does.Not.Contain((byte) MarchMapTile.Unknown));
             ui.CloseUi(tablet, key, viewer);
             xform.SetWorldPosition(viewer, start);
@@ -787,6 +795,92 @@ public sealed class LongMarchTest : GameTest
             Server.PlayerMan.SetAttachedEntity(ServerSession, null);
             map.DeleteMap(id);
         });
+    }
+
+    [Test]
+    public void EncounterRampUsesDistanceThenProgress()
+    {
+        var encounters = new MarchEncounters { RampDistance = 60, ExtractionMultiplier = 4 };
+        var destination = new Vector2(0, -180);
+        double Odds(float x, float y) => encounters.Multiplier(new Vector2(x, y), destination);
+
+        Assert.That(Odds(0, 0), Is.Zero);
+        Assert.That(Odds(18, 24), Is.EqualTo(0.5));
+        Assert.That(Odds(0, -60), Is.EqualTo(1));
+        Assert.That(Odds(0, 240), Is.EqualTo(1));
+        Assert.That(Odds(0, -120), Is.EqualTo(2.5));
+        Assert.That(Odds(0, -180), Is.EqualTo(4));
+    }
+
+    [Test]
+    public async Task LocalHuntersRespectOccupantsAndStayCleared()
+    {
+        var maps = Server.System<SharedMapSystem>();
+        var buildings = Server.System<InfiniteBuildingSystem>();
+        var transform = Server.System<SharedTransformSystem>();
+        var preview = Preview();
+        var size = SProtoMan.Index(preview.Layout).Size;
+        var destination = new Vector2i(3, 0) * size;
+        var origin = new Vector2(0.5f);
+        var center = (Vector2) destination + origin;
+        var bounds = new Box2i(destination - size / 2, destination + size / 2);
+        var settings = new MarchEncounters
+        {
+            SafeSections = 1,
+            ExtractionMultiplier = 1,
+            Chances = new() { ["TestMarchResident"] = 1 },
+        };
+        Vector2? occupied = null;
+        // Replay the same floor with an explorer already standing on the original spawn site.
+        for (var pass = 0; pass < 2; pass++)
+        {
+            MapId id = default;
+            EntityUid grid = default, viewer = default, beacon = default;
+            EntityUid[] Residents(Box2i area) => SEntMan.AllEntities<MarchHunterComponent>()
+                .Where(e => SComp<TransformComponent>(e.Owner).MapUid == grid &&
+                    area.Contains(transform.GetWorldPosition(e.Owner).Floored()))
+                .Select(e => e.Owner).ToArray();
+
+            await Server.WaitAssertion(() =>
+            {
+                grid = maps.CreateMap(out id);
+                beacon = SSpawnAtPosition(null, new EntityCoordinates(grid, center));
+                buildings.StartMarch(grid, preview, -37, beacon, settings);
+                viewer = SSpawnAtPosition(null, new EntityCoordinates(grid, origin));
+                Server.PlayerMan.SetAttachedEntity(ServerSession, viewer);
+            });
+            await Pair.RunTicksSync(32);
+            await Server.WaitAssertion(() =>
+            {
+                var safe = size + size / 2;
+                Assert.That(SComp<InfiniteBuildingComponent>(grid).Loaded.ContainsKey(Vector2i.UpRight));
+                Assert.That(Residents(new Box2i(-safe, safe)), Is.Empty);
+                if (occupied is { } pos)
+                    SEntMan.SpawnAttachedTo("MobHuman", new EntityCoordinates(grid, pos));
+                transform.SetWorldPosition(viewer, center);
+            });
+            await Pair.RunTicksSync(48);
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(SComp<TransformComponent>(beacon).Anchored);
+                var hunter = Residents(bounds).Single();
+                var site = transform.GetWorldPosition(hunter);
+                Assert.That(site, Is.Not.EqualTo(transform.GetWorldPosition(beacon)));
+                Assert.That(site, Is.Not.EqualTo(occupied));
+                occupied = site;
+                SEntMan.DeleteEntity(hunter);
+                transform.SetWorldPosition(viewer, origin);
+            });
+            await Pair.RunTicksSync(16);
+            await Server.WaitPost(() => transform.SetWorldPosition(viewer, center));
+            await Pair.RunTicksSync(16);
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(Residents(bounds), Is.Empty);
+                Server.PlayerMan.SetAttachedEntity(ServerSession, null);
+                maps.DeleteMap(id);
+            });
+        }
     }
 
     [Test]
@@ -851,6 +945,7 @@ public sealed class LongMarchTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(state.Loaded.Keys, Does.Contain(far));
+            Assert.That(SEntMan.AllEntities<MarchHunterComponent>().Any(e => SComp<TransformComponent>(e.Owner).MapUid == uid), Is.False);
             Assert.That(state.Loaded.Keys, Does.Not.Contain(Vector2i.Left));
             Assert.That(state.Loaded.Keys, Does.Contain(Vector2i.Up));
             Assert.That(state.Loaded[looted], Does.Contain(crate));

@@ -1,0 +1,171 @@
+- type: constructionGraph
+  id: MarchBarricade
+  graph:
+  - node: start
+    edges:
+    - to: wood
+      steps:
+      - material: WoodPlank
+        amount: 2
+        doAfter: 2
+    - to: steel
+      steps:
+      - material: Steel
+        amount: 3
+        doAfter: 3
+    - to: woodGate
+      steps:
+      - material: WoodPlank
+        amount: 3
+        doAfter: 3
+    - to: steelGate
+      steps:
+      - material: Steel
+        amount: 4
+        doAfter: 4
+  - node: wood
+    entity: MarchWoodBarricade
+  - node: steel
+    entity: MarchSteelBarricade
+  - node: woodGate
+    entity: MarchWoodGate
+  - node: steelGate
+    entity: MarchSteelGate
+
+- type: construction
+  abstract: true
+  parent: BaseStructure
+  id: BaseMarchBarricade
+  graph: MarchBarricade
+  canRotate: false
+  entityWhitelist:
+    components: [LongMarchStatus]
+  conditions:
+  - !type:MarchBarricadePlacement
+
+- type: construction
+  parent: BaseMarchBarricade
+  id: MarchWoodBarricade
+  targetNode: wood
+
+- type: construction
+  parent: BaseMarchBarricade
+  id: MarchSteelBarricade
+  targetNode: steel
+
+- type: construction
+  parent: BaseMarchBarricade
+  id: MarchWoodGate
+  targetNode: woodGate
+
+- type: construction
+  parent: BaseMarchBarricade
+  id: MarchSteelGate
+  targetNode: steelGate
+
+- type: entity
+  abstract: true
+  parent: [BaseStructure, BaseStructureHealth]
+  id: BaseMarchBarricade
+  description: Shoot over it or thrust across it with a wielded spear. Pry it apart to recover materials.
+  components:
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: _Moshpit/march_barricades.rsi
+    drawdepth: Objects
+    noRot: true
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.48,-0.48,0.48,0.48"
+        mask: [TableMask]
+        layer: [HalfWallLayer, InteractImpassable]
+  - type: Tag
+    tags: [Unstackable]
+  - type: MarchBarricade
+    salvageTool: Prying
+  - type: Construction
+    graph: MarchBarricade
+
+- type: entity
+  parent: BaseMarchBarricade
+  id: MarchWoodBarricade
+  name: low wooden barricade
+  components:
+  - type: Sprite
+    layers:
+    - state: wood
+  - type: Construction
+    node: wood
+  - type: MarchBarricade
+    salvageTime: 1
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 42
+      behaviors: &breach
+      - !type:DoActsBehavior
+        acts: [Destruction]
+
+- type: entity
+  parent: BaseMarchBarricade
+  id: MarchSteelBarricade
+  name: low steel barricade
+  components:
+  - type: Sprite
+    layers:
+    - state: steel
+  - type: Construction
+    node: steel
+  - type: MarchBarricade
+    salvageTime: 2
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 84
+      behaviors: *breach
+
+- type: entity
+  parent: MarchWoodBarricade
+  id: MarchWoodGate
+  name: low wooden gate
+  description: &gateDescription Activate to lower or raise it. Shoot or thrust a wielded spear over it. Pry it apart to recover materials.
+  components:
+  - type: Sprite
+    layers:
+    - state: wood_gate
+      map: ["enum.MarchGateVisuals.Lowered"]
+  - type: Construction
+    node: woodGate
+  - type: MarchBarricade
+    gateFixture: fix1
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.MarchGateVisuals.Lowered:
+        enum.MarchGateVisuals.Lowered:
+          True: { state: wood_lowered }
+          False: { state: wood_gate }
+
+- type: entity
+  parent: MarchSteelBarricade
+  id: MarchSteelGate
+  name: low steel gate
+  description: *gateDescription
+  components:
+  - type: Sprite
+    layers:
+    - state: steel_gate
+      map: ["enum.MarchGateVisuals.Lowered"]
+  - type: Construction
+    node: steelGate
+  - type: MarchBarricade
+    gateFixture: fix1
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.MarchGateVisuals.Lowered:
+        enum.MarchGateVisuals.Lowered:
+          True: { state: steel_lowered }
+          False: { state: steel_gate }

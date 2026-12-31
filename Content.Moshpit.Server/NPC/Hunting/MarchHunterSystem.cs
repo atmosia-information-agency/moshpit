@@ -14,6 +14,7 @@ using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Weapons.Melee;
 using Robust.Shared.Configuration;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Map.Components;
@@ -37,10 +38,16 @@ public sealed partial class MarchHunterSystem : EntitySystem
     [Dependency] private SharedMoverController _mover = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedMapSystem _map = default!;
 
-    private readonly List<Entity<TransformComponent>> _explorers = new();
+    private readonly List<(EntityUid Explorer, Entity<TransformComponent> Body)> _explorers = new();
     private readonly List<Entity<MarchHunterComponent>> _planning = new();
+    private readonly List<MarchHunterComponent> _following = new();
+    // Scratch index of the routes on live hunters, rebuilt only when someone needs a path.
+    private readonly Dictionary<(EntityUid Grid, Vector2i Cell), int> _traffic = new();
+    private readonly Dictionary<EntityUid, int> _breaches = new();
+    private readonly HashSet<EntityUid> _counted = new();
     private int _cursor;
 
     public override void Initialize()
@@ -68,10 +75,29 @@ public sealed partial class MarchHunterSystem : EntitySystem
             Drive(ent, mover, Vector2.Zero);
     }
 
+    /// <summary>At dawn, discard the wave's trail and require a fresh sighting before moving again.</summary>
+    public void EndWave(EntityUid uid)
+    {
+        if (!TryComp<MarchHunterComponent>(uid, out var hunter) || !hunter.Relentless)
+            return;
+
+        hunter.Relentless = false;
+        Forget(hunter);
+        hunter.LastKnown = default;
+        hunter.ForgetAt = default;
+        hunter.Unreachable = null;
+        hunter.NextScan = _timing.CurTime;
+        if (hunter.Moving && TryComp<InputMoverComponent>(uid, out var mover))
+            Drive((uid, hunter), mover, Vector2.Zero);
+    }
+
     public override void Update(float frameTime)
     {
         _explorers.Clear();
         _planning.Clear();
+        _following.Clear();
+        _traffic.Clear();
+        _breaches.Clear();
         if (Count<MarchHunterComponent>() == 0)
             return;
 
@@ -79,7 +105,7 @@ public sealed partial class MarchHunterSystem : EntitySystem
         while (players.MoveNext(out var uid, out var status, out var xform))
         {
             if (!status.Waiting && _mobs.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid))
-                _explorers.Add((uid, xform));
+                _explorers.Add((uid, OuterBody(uid, xform)));
         }
 
         var enabled = _config.GetCVar(CCVars.NPCEnabled);
@@ -102,10 +128,17 @@ public sealed partial class MarchHunterSystem : EntitySystem
             else if (mover.CanMove)
             {
                 direction = Hunt((uid, hunter), (xform.ParentUid, grid), xform.LocalPosition);
+                if (hunter.Route.Count > 0)
+                    _following.Add(hunter);
             }
             if (hunter.Moving || direction != Vector2.Zero)
                 Drive((uid, hunter), mover, direction);
         }
+
+        if (_planning.Count == 0)
+            return;
+        foreach (var hunter in _following)
+            CountRoute(hunter);
 
         // Bound total route work across the whole wave. Rotate the first slice on overloaded ticks.
         var start = Stopwatch.GetTimestamp();
@@ -120,7 +153,15 @@ public sealed partial class MarchHunterSystem : EntitySystem
             if (search.Advance(64, traversal.Cost, route))
             {
                 ent.Comp.Search = null;
-                if (route.Count == 0)
+                if (search.NeedsRefresh(route, traversal.Crowding) &&
+                    TryComp<MovementSpeedModifierComponent>(ent, out var speed) && speed.CurrentSprintSpeed > 0)
+                {
+                    route.Clear();
+                    ent.Comp.Search = new HuntSearch(search.Start, search.Goal, speed.CurrentSprintSpeed, refreshed: true);
+                }
+                else if (route.Count > 0)
+                    CountRoute(ent.Comp);
+                else
                 {
                     ent.Comp.Unreachable = ent.Comp.Target;
                     ent.Comp.ReconsiderAt = _timing.CurTime + ent.Comp.RetryInterval;
@@ -129,6 +170,19 @@ public sealed partial class MarchHunterSystem : EntitySystem
             }
             if (Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 1.5)
                 break;
+        }
+    }
+
+    private void CountRoute(MarchHunterComponent hunter)
+    {
+        // A wide obstacle can occupy several consecutive cells of one route.
+        _counted.Clear();
+        foreach (var step in hunter.Route)
+        {
+            var key = (hunter.Grid, step.Cell);
+            _traffic[key] = _traffic.GetValueOrDefault(key) + 1;
+            if (step.Obstacle is { } obstacle && _counted.Add(obstacle))
+                _breaches[obstacle] = _breaches.GetValueOrDefault(obstacle) + 1;
         }
     }
 
@@ -162,11 +216,8 @@ public sealed partial class MarchHunterSystem : EntitySystem
         if (hunter.Tracking && TryComp<MeleeWeaponComponent>(ent, out var claws) &&
             Vector2.DistanceSquared(position, hunter.LastKnown) <= claws.Range * claws.Range &&
             HasComp<LongMarchStatusComponent>(target) && _mobs.IsAlive(target) &&
-            _interaction.InRangeUnobstructed(ent.Owner, target, claws.Range))
-        {
-            Strike(ent.Owner, target, claws);
+            Engage(ent, target, claws))
             return Vector2.Zero;
-        }
 
         var cell = position.Floored();
         var goal = hunter.LastKnown.Floored();
@@ -221,6 +272,27 @@ public sealed partial class MarchHunterSystem : EntitySystem
         return Vector2.Normalize(Center(next) - position);
     }
 
+    private Entity<TransformComponent> OuterBody(EntityUid uid, TransformComponent transform)
+    {
+        if (transform.ParentUid != transform.GridUid && _containers.TryGetOuterContainer(uid, transform, out var outer))
+            return (outer.Owner, Transform(outer.Owner));
+        return (uid, transform);
+    }
+
+    private bool Engage(Entity<MarchHunterComponent> hunter, EntityUid target, MeleeWeaponComponent claws)
+    {
+        // A locker can close between perception ticks. Never send a melee hit to its contents.
+        var body = OuterBody(target, Transform(target));
+        if (body.Comp.ParentUid != hunter.Comp.Grid || body.Owner != target && !hunter.Comp.Relentless ||
+            !_interaction.InRangeUnobstructed(hunter.Owner, body.Owner, claws.Range))
+            return false;
+
+        if (body.Owner == target)
+            ResetRoute(hunter.Comp);
+        Strike(hunter, body.Owner, claws);
+        return true;
+    }
+
     private void Scan(Entity<MarchHunterComponent> ent, Vector2 origin, TimeSpan now)
     {
         var hunter = ent.Comp;
@@ -228,9 +300,11 @@ public sealed partial class MarchHunterSystem : EntitySystem
         var best = hunter.Relentless ? float.PositiveInfinity : hunter.Sight * hunter.Sight;
         EntityUid? target = null;
         var lastKnown = hunter.LastKnown;
-        foreach (var (uid, transform) in _explorers)
+        foreach (var (uid, body) in _explorers)
         {
-            if (transform.ParentUid != hunter.Grid || uid == hunter.Unreachable && now < hunter.ReconsiderAt)
+            var transform = body.Comp;
+            if (transform.ParentUid != hunter.Grid || body.Owner != uid && !hunter.Relentless ||
+                uid == hunter.Unreachable && now < hunter.ReconsiderAt)
                 continue;
             var distance = Vector2.DistanceSquared(origin, transform.LocalPosition);
             if (distance > best || !hunter.Relentless && !_examine.InRangeUnOccluded(ent.Owner, uid, hunter.Sight))

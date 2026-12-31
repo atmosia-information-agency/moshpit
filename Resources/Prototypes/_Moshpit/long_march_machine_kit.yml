@@ -1,0 +1,49 @@
+- type: longMarchFolding
+  id: LongMarchFolding
+  kit: LongMarchMachineKit
+  delay: 2
+  machines:
+  - Autolathe
+  - AutolatheHyperConvection
+  - Protolathe
+  - ProtolatheHyperConvection
+  - CircuitImprinter
+  - CircuitImprinterHyperConvection
+  - MedicalTechFab
+  - AmmoTechFab
+  - SecurityTechFab
+  - ExosuitFabricator
+  - UniformPrinter
+  - OreProcessor
+  - OreProcessorIndustrial
+  - Sheetifier
+  - MarchJrPacman
+  - MarchPacman
+  - PortableGeneratorJrPacman
+  - PortableGeneratorPacman
+  - PortableGeneratorSuperPacman
+  - GeneratorRTG
+  - SubstationBasic
+  - SubstationBasicEmpty
+  - SMESBasic
+  - SMESBasicEmpty
+
+- type: entity
+  parent: BaseItem
+  id: LongMarchMachineKit
+  name: folded machine kit
+  description: Hold the kit and click a clear floor tile nearby to unfold and anchor the machine. Cables can stay in place.
+  categories: [HideSpawnMenu]
+  components:
+  - type: LongMarchMachineKit
+  - type: ContainerContainer
+    containers:
+      machine: !type:ContainerSlot
+  - type: Sprite
+    sprite: Objects/Tools/Toolboxes/toolbox_green.rsi
+    state: icon
+  - type: Item
+    sprite: Objects/Tools/Toolboxes/toolbox_green.rsi
+    size: Normal
+    shape:
+    - 0,0,1,1

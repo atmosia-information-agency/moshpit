@@ -23,10 +23,13 @@ prototype. Keep it synchronized with `lastStand` when tuning the time defenders 
 
 Keep mode-specific design, playtest values and verification steps in [docs/gamemodes](docs/gamemodes/).
 Link each mode from the [game mode index](README.md#game-modes) and update its status as it becomes playable.
-[Long March](docs/gamemodes/long-march.md) covers the live exploration playtest and the proposed
-night defenses. Its Room Lab comparison documents the regional variation already present with Half-Cauchy
-sizes. Keep the seed, settings and view coordinates with the image so later generator experiments can
-be compared with the original layouts.
+[Long March](docs/gamemodes/long-march.md) documents the playable night attacks, machine kits and
+beacon charge. The fold-out room and object tracking remain proposals. Compare doorway defense and open
+hall kiting against the same mixed group to see how much the approach matters. Keep the launch
+instructions and README objective aligned with the playable version until the mode changes.
+The Room Lab comparison documents the regional variation already present with Half-Cauchy sizes.
+Keep the seed, settings and view coordinates with the image so later generator experiments can be
+compared with the original layouts.
 
 ## Working with upstream
 
@@ -421,8 +424,10 @@ before map initialization. Growing the whole plan out to extraction at startup w
 Pinpointers track the unanchored beacon at the seeded target while the building streams. When its
 section loads, anchor it to the nearest free tile there, excluding furniture and anchored fixtures.
 Only an anchored beacon can trigger extraction. The game rule owns the seed, beacon, roster, profiles,
-next dawn and result. Zero range thresholds keep the pocket arrow directional throughout the march.
-`LongMarchStatusComponent` replicates only waiting state and dawn time to the owner. `longmarch.seed`
+clocks, pending groups, dispatched hunters, charge progress and result. Keep tuning, sounds and
+hunter prototypes in `long_march_preset.yml`. Zero range thresholds keep the arrow directional.
+`LongMarchStatusComponent` sends phase deadlines, nights survived, waiting state and charge to the
+owner. Replicate the reachable tiles separately on `MarchBeaconComponent` for nearby clients. `longmarch.seed`
 selects a repeatable route for the next round. Zero requests a new seed.
 
 `LongMarchEquipmentSystem` handles activation of issued `LongMarchPinpointer` items before the
@@ -431,8 +436,16 @@ for selection and the name shown on examine, since a replacement body can still 
 identity at dawn. A dead member’s remains stay trackable without making them a survivor. Refresh
 all matching devices after dawn or roster removal, including ones left on the floor.
 
-Resolve extraction and the last survivor before granting dawn respawns. Disconnected bodies count
-during the reconnect grace period. Prefer connected players as rally points and follow targets.
+Check for a wipe before the final charge tick and resolve extraction before dawn respawns.
+Activation starts a separate schedule based on defended time. Flood cardinally from the anchored
+beacon four times a second, ignoring creatures and respecting hard collisions. Use the same cells
+for the green overlay and the eligibility check. Recheck the winning tile before ending the round.
+Only connected survivors on that floor advance the charge. While advancing, discard ordinary
+night arrivals. Withdrawal pauses extraction and leaves future night groups on their usual clock.
+Dawn resets only the night attackers. Keep extraction pursuit and progress through the transition.
+
+Disconnected bodies count during the reconnect grace period. Prefer connected players as rally
+points and follow targets.
 Use the same eligibility check for late joins, even between a death and the next tick. Once the
 team has started, send a joiner with no viable rally point to observation. Preserve the selected
 Explorer outfit when late-join character randomization replaces the profile.
@@ -441,6 +454,14 @@ usual lobby observer and admin paths. `LongMarchLoadoutUiSystem` adds Explorer t
 `PopulateRoleLoadoutsEvent`. The server validates the selected outfit each life. The hidden
 `LongMarchRation` group follows the backpack and uses species restrictions to issue one edible snack.
 Include new playable species in a compatible ration loadout. Scavenged food uses ordinary digestion.
+Keep the starter gauze in `long_march_loadout.yml` next to the crowbar so new explorers, late
+joiners and dawn replacements receive the same first aid.
+
+`Content.Server/Storage/EntitySystems/EntityStorageSystem.cs` uses `GetEntryMixture` to take and
+release gas at the storage entrance, including its offset. Pass both the grid and the map to
+`GetTileMixture`. A simulated station tile takes priority. A grid using planetary air needs the
+map fallback, otherwise closed lockers start with vacuum even on breathable floor. Keep the
+airtight check on both operations so leaky storage still uses the surrounding atmosphere.
 
 `Content.Shared/Nutrition/EntitySystems/IngestionSystem.API.cs` checks whether a consumer can ingest
 an item before computing hydration. Delegate to the hydration overload here. The old call to
@@ -451,19 +472,73 @@ make the paused eviction checks unsuitable for a running map. Watch entity count
 Stream missing player sections before observer views so a distant ghost cannot stall the team.
 Remove the streamer and extraction beacon when the rule ends or postround begins.
 
+### Long March equipment and defenses
+
+`long_march_machine_kit.yml` lists single-tile machines that can travel. A completed fold checks
+access, occupants, jobs and generator state again. Inserting the machine into the named kit's
+slot unanchors it and disconnects power. Declare the slot on the kit prototype for map saves.
+Close interfaces, mute ambience and pause the machine until removal. Unfold on clear sturdy floor,
+preserving orientation and allowing cables.
+Check board and inventory identity, network disconnection and reconnection when adding a machine.
+`MarchEngineeringSupplies` rolls for insulated gloves in addition to the general spare parts table.
+
+Low sections block movement and ordinary interaction while leaving visibility and bullets clear.
+Gates change fixture hardness in place so damage persists. They have no door logic for a hunter to
+open or pry. Check the tile again before raising one. Barricade salvage reads the construction
+step, aborts on a hit and refunds less when damaged. Traps keep their ingredients and use step
+triggers. A second snare cannot refresh the first snare's status effect. Keep the beacon clear
+with the Unstackable tag and the shared defense placement check.
+
+`Content.Shared/Weapons/Melee/SharedMeleeWeaponSystem.cs` raises `GetMeleeReachEvent` so a
+weapon can request center-to-center reach for light and heavy attacks. Apply the result to the
+lunge, the client’s click and arc selection in `Content.Client/Weapons/Melee/MeleeWeaponSystem.cs`
+and the debug arc in `Content.Client/Weapons/Melee/MeleeArcOverlay.cs`. `ClientHeavyAttack` is
+internal so integration tests can exercise predicted selection. Use the lag-compensated coordinates
+from `Content.Server/Weapons/Melee/MeleeWeaponSystem.cs` to reject hits beyond the center limit,
+including a ray that only clips the edge of a target. Preserve ordinary range checks on other weapons.
+
+`Resources/Prototypes/Entities/Objects/Weapons/Melee/spear.yml` opts the base spear into
+`MarchSpear`. Only a wielded spear used by a Long March explorer has this reach. Only a light
+thrust may filter one low section out of the obstruction ray. Keep normal heavy attack obstruction
+checks on both hosts. Recheck windows, two adjacent sections and attacks outside this mode after
+upstream melee changes.
+
+`ExtraLatheRecipesRule` adds the disposable sentry to security techfabs during Long March. The
+stock turret mount loses its HTN controller on map initialization. Scan for hunters in the previewed
+arc and use a real removable pistol magazine and ordinary projectiles so allies can intercept shots.
+Match the world overlay by viewport eye. World passes can lack a viewport control.
+Disarm on ejection or empty. Destruction drops the magazine and leaves passable scrap.
+
 ### Long March hunters
 
-`MarchEncounters` rolls once per newly streamed live section. Its pool references entities with
-`MarchHunterComponent`. The starting safe area uses section coordinates. Scale the probabilities
-by straight-line progress from spawn to the original beacon position, clamped to the starting
-odds on detours away from extraction. The paused preview gets no encounter plan.
+The live rule requires `MarchEncounters`. `StartMarch` keeps the beacon, original destination
+and encounter settings together on the building. A preview has none of them. At round start,
+reject relentless hunters in the map pool and sight-based hunters in the wave schedule. Only
+scheduled hunters have a pursuit lifetime managed by the rule.
+
+When a live section finishes, anchor its beacon first, then roll the section once using its own
+seed. The safe area uses section coordinates. Scale from zero to base odds by radial distance
+from spawn up to `rampDistance`. Then use the reduction in remaining distance to the original
+destination, clamping detours to base odds. Keep the ramp shorter than the trip. Skip furniture and
+use `MarchHunterSystem.CanSpawnAt` to exclude occupants, anchored entities and loose obstacles.
+Only incoming packs need visibility and approach checks. Live sections stay loaded, so a kill or
+an empty roll is final. Local hunters live on the map independently of dawn and wave limits.
 
 `long_march_hunters.yml` inherits xeno bodies and weapons. `MarchHunterSystem` removes inherited
 HTN and takeover components during component initialization, before startup. Keep perception,
 movement and obstacle decisions in `Content.Moshpit.Server/NPC/Hunting`. The component owns the
 remembered position, route, pending search and door action. Only a new sighting updates a roaming
-hunter’s destination. The relentless wave variant skips the sight check. Both use the Long March
-explorer marker, excluding ghosts and incapacitated bodies.
+hunter’s destination. Both variants use the explorer marker, excluding ghosts and incapacitated
+bodies. Only relentless hunters follow a contained explorer, using the outermost container’s
+position. Keep the explorer as the target and resolve the current container again at melee time.
+A locker may close between scans. Strike its exterior until normal destruction releases the occupant.
+
+The night schedule counts survivors once at nightfall. At dispatch, center on the densest group
+or on the beacon for extraction. `TryWaveEntry` runs a bounded reverse flood through loaded floor,
+checks candidate routes with the configured drone's abilities and prefers covered hall entries.
+Revalidate clearance and visibility per pack member. Skip excess attackers if the pack cannot fit
+or the living cap is reached. End night pursuit at dawn by clearing tracking and search state,
+leaving surviving bodies in the world. Keep preplaced encounters independent of both schedules.
 
 `HuntSearch` advances A* in slices across ticks on the live one-metre grid. Share the planning
 budget across hunters and rotate the starting point. Never generate extra sections for a route.
@@ -472,6 +547,21 @@ resistance and attack rate. Recheck the next tile before moving. A replacement s
 block the way. Movement uses the regular input mover, doors use opening and pry actions, and all
 attacks use the melee system. Recheck input timing, door permissions and light attack damage when
 updating upstream. Other modes keep their existing NPC controllers.
+
+`minimumBreachDamage` sets a floor after material resistance so even a runner can eventually
+break a reinforced wall. Apply it in `DamageModifyEvent` only during a hunter’s melee call on
+its targeted destructible obstacle. Exclude mobs and respect global damage modifiers. Use the
+same floor for dispatch and A*. Leave indestructible obstacles impassable. Skip the constant
+cost of breaking into the destination locker after checking that it can be destroyed. Replan
+when a wall turns into a girder or a player replaces a section.
+
+`breachHelp` and `routeCrowding` are per-hunter weights. Count committed routes from active
+hunters when planning, adding each new route immediately. Count a wide obstacle once per route.
+For `h` other routes through a structure and `n` through a tile, multiply solo breach time by
+`1 / (1 + breachHelp × h) + routeCrowding × n²`. Walking and door operation pay only the
+crowding surcharge. Keep that cost separate from collision so diagonal steps remain available
+on busy floor. A search spanning ticks may refresh once if other hunters changed the cost of
+its path. No route count makes a viable path impassable. See the [defense calculations](docs/gamemodes/long-march-defenses.md#how-hunters-share-a-breach).
 
 ## Long March preview
 
@@ -536,7 +626,10 @@ mundane contents never reduce the odds of a useful find. A material `cache` pres
 original size. The `bonus` table supplies boards, machine parts and a separate roll for one rare
 material. Keep that draw after the board selection to preserve the same seeded boards. Include
 worktop bundles, clothing caches and existing catalogue finds when tuning the overall ratio of rare
-to basic stacks. See [scavenging and power](docs/structures.md#scavenging-and-power).
+to basic stacks. Draw each fixture’s `supplement` after its usual contents, including fixed
+hall closets, to avoid displacing gear or changing the seeded map roll. `preserveStacks` keeps
+the specified five-use medical supplies above the ordinary stack cap. Keep basic worktop finds
+and the starter stack in sync through `long_march_medical.yml`. See [scavenging and power](docs/structures.md#scavenging-and-power).
 
 Derive a sorted clothing pool from the printer's normal and emag recipe packs plus extra
 wearables. Deduplicate by result, weight premium materials separately and discard this cache on
@@ -604,7 +697,9 @@ that chart. The existing department toggle controls every room fill, including s
 the origin. `MarchMapChart` batches horizontal runs of floor under the wall outlines, then draws
 the moving player dot. Check the fill colors against the swatches after engine updates because
 the flat primitive drawing path currently converts colors twice. Recenter on the survey origin.
-Keep the survey boundary implicit so players can discover discrepancies by exploring.
+Pass `surveyRadius` with the chart cells in `MarchMapState`. Draw the faint survey ring in chart
+coordinates between the room fills and walls so it scales with zoom, survives the department toggle
+and stays at the original survey point when a player carries the map.
 
 For this preview, compare the section's original floors and generated entities before eviction.
 A changed tile, missing or modified fixture, occupied object or new anchored entity keeps the section

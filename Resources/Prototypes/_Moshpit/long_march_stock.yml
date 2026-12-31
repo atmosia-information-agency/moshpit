@@ -40,12 +40,17 @@
   isolationWeight: 0.7
   maxItemSize: Normal
   maxStack: 3
+  preserveStacks: [MarchGauze5, MarchBrutepack5]
   # Sample distinct item types from a seeded roll of the ordinary filled version.
   # Extras compete for the same limited slots and need not appear in the SS14 fill.
   fixtures:
-    # One find regardless of the length or isolation of the hall. Keep useful finds
-    # modest so a detour to an actual supply room pays better.
+    # Roll first aid after the ordinary contents, including the hallway map draw.
     ClosetMaintenance:
+      supplement: &marchFirstAid !type:GroupSelector
+        prob: 0.12
+        children:
+        - id: MarchGauze5
+        - id: MarchBrutepack5
       contents: !type:GroupSelector
         children:
         - !type:GroupSelector
@@ -61,7 +66,7 @@
         - !type:GroupSelector
           weight: 20
           children:
-          - id: Gauze1
+          - id: MarchGauze5
           - id: FoodSnackEnergy
           - id: DrinkWaterBottleFull
           - id: GlowstickGreen
@@ -74,6 +79,7 @@
     # The paused map skips MapInit for nested kits. Keep normal oxygen and inflatable
     # rolls but supply loose tools, food and medicine in place of empty boxes.
     ClosetEmergency:
+      supplement: *marchFirstAid
       contents: !type:AllSelector
         children:
         - !type:NestedSelector { tableId: FillEmergencyO2 }
@@ -88,6 +94,7 @@
         - id: FoodSnackNutribrick
           prob: 0.1
     ClosetFire:
+      supplement: *marchFirstAid
       contents: !type:AllSelector
         children:
         - !type:NestedSelector { tableId: FillLockerFireStandard }
@@ -97,31 +104,45 @@
           - !type:NestedSelector { tableId: FillEmergencyN2 }
 
     LockerMedical:
+      supplement: !type:AllSelector
+        children:
+        - id: MarchGauze5
+        - id: MarchBrutepack5
+          prob: 0.5
       clothingChance: 0.35
       filled: LockerMedicalFilled
-      extras: [Gauze1, Brutepack1, EmergencyMedipen]
+      extras: [MarchGauze5, MarchBrutepack5, EmergencyMedipen]
       common: [ClothingUniformJumpsuitMedicalDoctor, ClothingHeadHatSurgcapBlue, ClothingMaskSterile, ClothingHandsGlovesLatex, ClothingShoesColorWhite, Syringe, MaterialCloth10, SheetPlastic10]
     CrateSurgery:
+      supplement: !type:AllSelector
+        children:
+        - id: MarchBrutepack5
+        - id: MarchGauze5
+          prob: 0.5
       filled: CrateMedicalSurgery
       extras: [IngotSilver1]
       common: [ClothingHeadHatSurgcapGreen, ClothingMaskSterile, ClothingHandsGlovesLatex, Syringe, BodyBagFolded, Paper, SheetGlass10, SheetPlastic10]
 
     FilingCabinet:
+      supplement: *marchFirstAid
       filled: FilingCabinetRandom
       extras: [MarchHandheldMap]
       extraChanceMultiplier: &marchMapMultiplier 2
       common: &marchDocuments [Paper, PaperScrap, Pen, BoxFolderGreyEmpty, CrayonBlue, BoxFolderYellowEmpty]
     FilingCabinetDrawer:
+      supplement: *marchFirstAid
       filled: FilingCabinetDrawerRandom
       extras: [MarchHandheldMap]
       extraChanceMultiplier: *marchMapMultiplier
       common: *marchDocuments
     FilingCabinetTall:
+      supplement: *marchFirstAid
       filled: FilingCabinetTallRandom
       extras: [MarchHandheldMap]
       extraChanceMultiplier: *marchMapMultiplier
       common: *marchDocuments
     Dresser:
+      supplement: *marchFirstAid
       cache: &marchTextile { chance: 0.08, stacks: [MaterialDurathread1] }
       clothingChance: 0.95
       filled: DresserFilled
@@ -132,32 +153,38 @@
       filled: BookshelfFilled
       common: [BookRandomStory, BookChemicalCompendium, BookHowToSurvive, BookIanLostWolfPup, BookIanDesert]
     WardrobeGrey:
+      supplement: *marchFirstAid
       cache: *marchTextile
       clothingChance: 0.95
       filled: WardrobeGreyFilled
       common: *marchClothing
     ClosetChef:
+      supplement: *marchFirstAid
       clothingChance: 0.35
       filled: ClosetChefFilled
       common: [ClothingUniformJumpsuitChef, ClothingHeadHatChef, FoodCondimentPacketSalt, FoodCondimentPacketPepper, ClothingShoesColorBlack]
     CrateFreezer:
+      supplement: *marchFirstAid
       filled: CrateFoodSoftdrinks
       common: [DrinkColaCanEmpty, FoodPacketCupRamenTrash, FoodPacketChipsTrash, FoodCondimentPacketSalt, FoodCondimentPacketPepper]
 
     LockerElectricalSupplies:
-      bonus: !type:NestedSelector { tableId: MarchSpareParts }
+      supplement: *marchFirstAid
+      bonus: !type:NestedSelector { tableId: MarchEngineeringSupplies }
       clothingChance: 0.3
       filled: LockerElectricalSuppliesFilled
       extras: [PowerCellMedium, Wirecutter]
       common: [ClothingUniformJumpsuitEngineering, ClothingHeadHatHardhatYellow, CableApcStack10, CableMVStack10, CableHVStack10, LightBulbBroken, SheetGlass10, SheetSteel10]
     # Sample the toolbox in CrateEngineeringElectricalSupplies rather than spawning an empty kit.
     CrateElectrical:
-      bonus: !type:NestedSelector { tableId: MarchSpareParts }
+      supplement: *marchFirstAid
+      bonus: !type:NestedSelector { tableId: MarchEngineeringSupplies }
       filled: ToolboxElectricalFilled
       extras: [IngotGold1, IngotSilver1]
       common: [CableApcStack10, CableMVStack10, CableHVStack10, LightTubeBroken, LightBulbBroken, MicroManipulatorStockPart, SheetGlass10, SheetSteel10, SheetPlastic10]
       cache: { chance: 0.07, stacks: [SheetGlass10, SheetPlastic10] }
     WardrobeRobotics:
+      supplement: *marchFirstAid
       bonus: !type:NestedSelector { tableId: MarchSpareParts }
       clothingChance: 0.8
       filled: WardrobeRoboticsFilled
@@ -165,18 +192,21 @@
       common: [ClothingUniformJumpsuitRoboticist, ClothingHandsGlovesFingerless, ClothingShoesColorBlack, ClothingEyesGlasses, CableApcStack10, SheetGlass10, SheetPlastic10]
 
     ClosetTool:
-      bonus: !type:NestedSelector { tableId: MarchSpareParts }
+      supplement: *marchFirstAid
+      bonus: !type:NestedSelector { tableId: MarchEngineeringSupplies }
       filled: ClosetToolFilled
       extras: [SheetPlasteel1]
       common: [ClothingHeadHatHardhatOrange, ClothingUniformJumpsuitEngineering, CableApcStack10, PartRodMetal1, MaterialCloth1, LightBulbBroken, SheetSteel10, SheetGlass10]
       cache: { chance: 0.1, stacks: [SheetSteel10, SheetGlass10, SheetPlastic10] }
     LockerWeldingSupplies:
-      bonus: !type:NestedSelector { tableId: MarchSpareParts }
+      supplement: *marchFirstAid
+      bonus: !type:NestedSelector { tableId: MarchEngineeringSupplies }
       clothingChance: 0.3
       filled: LockerWeldingSuppliesFilled
       extras: [SheetPlasteel1, SheetPlasma1]
       common: [ClothingHeadHatWelding, ClothingHandsGlovesColorBlack, PartRodMetal1, CableMVStack10, SheetGlass10, SheetSteel10]
     CrateGenericSteel:
+      supplement: *marchFirstAid
       bonus: !type:NestedSelector { tableId: MarchSpareParts }
       clothingChance: 0.2
       filled: CrateEmergencyFire
@@ -184,6 +214,7 @@
       common: [SheetPlastic10, SheetGlass10, MaterialCloth1, CableApcStack10, PartRodMetal1, HandLabeler, SheetSteel10]
       cache: { chance: 0.2, stacks: [SheetSteel10, SheetGlass10, SheetPlastic10, MaterialCloth10] }
     CratePlastic:
+      supplement: *marchFirstAid
       clothingChance: 0.25
       # CrateFoodMRE contains only boxed meals. Take loose items from one ration instead.
       filled: BoxMRE
@@ -192,12 +223,14 @@
       common: [MaterialCloth1, FoodPacketChipsTrash, FoodTinBeansTrash, FoodCondimentPacketSalt, DrinkColaCanEmpty, PaperScrap, SheetPlastic10, SheetGlass10]
       cache: { chance: 0.16, stacks: [SheetPlastic10, SheetGlass10, MaterialCloth10] }
     WardrobeCargo:
+      supplement: *marchFirstAid
       clothingChance: 0.8
       filled: WardrobeCargoFilled
       extras: [MarchHandheldMap]
       extraChanceMultiplier: *marchMapMultiplier
       common: [ClothingUniformJumpsuitCargo, ClothingHeadHatCargosoft, ClothingShoesColorBrown, ClothingHandsGlovesFingerless, HandLabeler]
     WardrobeSalvage:
+      supplement: *marchFirstAid
       bonus: !type:NestedSelector { tableId: MarchSpareParts }
       clothingChance: 0.8
       filled: WardrobeSalvageFilled
@@ -207,6 +240,7 @@
       extras: [SteelOre1, Coal1, SpaceQuartz1, SilverOre1]
       common: [Coal1, SteelOre1, SpaceQuartz1]
     ClosetJanitor:
+      supplement: *marchFirstAid
       clothingChance: 0.35
       filled: ClosetJanitorFilled
       common: [ClothingUniformJumpsuitJanitor, ClothingHandsGlovesColorPurple, ClothingHeadHatPurplesoft, SoapNT, MaterialCloth1]
@@ -215,20 +249,33 @@
       common: [PaperScrap, LightBulbBroken, FoodPacketCupRamenTrash, DrinkColaCanEmpty, CigaretteSpent]
 
     LockerSecurity:
+      supplement: *marchFirstAid
       clothingChance: 0.35
       filled: LockerSecurityFilled
       common: &marchSecurity [ClothingHeadHatSecsoft, ClothingUniformJumpsuitSec, ClothingHandsGlovesColorBlack, ClothingHeadHatBeretSecurity, ClothingShoesBootsJack]
     WardrobeSecurity:
+      supplement: *marchFirstAid
       clothingChance: 0.8
       filled: WardrobeSecurityFilled
       common: *marchSecurity
     CrateSecgear:
+      supplement: *marchFirstAid
       filled: CrateSecurityArmor
       extras: [FlashlightSeclite, Handcuffs, Flash]
       common: [ClothingBeltHolster, ClothingHeadHatSecsoft, ClothingHandsGlovesColorBlack, ClothingShoesBootsJack, EvidenceMarkerOne, SheetSteel10, SheetPlastic10]
     LockerEvidence:
+      supplement: *marchFirstAid
       extras: [ForensicPad, EvidenceMarkerOne, ForensicReportPaper, Shiv]
       common: [Paper, PaperScrap, BoxFolderRedEmpty, Pen, CrayonRed, CigaretteSpent]
+
+# Separate rolls keep insulated gloves from displacing tools and rare materials.
+- type: entityTable
+  id: MarchEngineeringSupplies
+  table: !type:AllSelector
+    children:
+    - !type:NestedSelector { tableId: MarchSpareParts }
+    - id: ClothingHandsGlovesColorYellow
+      prob: 0.4
 
 # A workshop can supply components even when it lacks a working lathe. Draw parts
 # independently so a player can collect the two to four needed by most machines.
@@ -312,3 +359,5 @@
       - { id: SheetPlasma1, weight: 2 }
       - id: SheetPlasteel1
       - id: MaterialDiamond1
+    - id: ClothingHandsGlovesColorYellow
+      prob: 0.12

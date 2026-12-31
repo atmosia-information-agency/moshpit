@@ -4,6 +4,13 @@
   id: BaseMarchHunter
   components:
   - type: MarchHunter
+    minimumBreachDamage:
+      types:
+        Slash: 2
+    # For n other routes, claw time costs 1/(1 + breachHelp*n) plus routeCrowding*n².
+    # Walking and opening doors only pay the crowding penalty.
+    breachHelp: 0.8
+    routeCrowding: 0.04
     sight: 12
     memory: 8
     scanInterval: 0.25
@@ -26,10 +33,18 @@
   id: MarchXenoQueen
   suffix: Long March
 
-# Admin-spawnable prototype for wave playtests. Not in the roaming encounter pool.
+# Scheduled attackers lose relentless tracking at dawn.
 - type: entity
   parent: MarchXenoDrone
   id: MarchWaveXenoDrone
+  suffix: Long March, relentless
+  components:
+  - type: MarchHunter
+    relentless: true
+
+- type: entity
+  parent: MarchXenoRunner
+  id: MarchWaveXenoRunner
   suffix: Long March, relentless
   components:
   - type: MarchHunter

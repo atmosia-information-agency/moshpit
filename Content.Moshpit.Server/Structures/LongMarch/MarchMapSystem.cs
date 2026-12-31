@@ -50,7 +50,7 @@ public sealed partial class MarchMapSystem : EntitySystem
                 if (drawing.Survey.Advance(256) is not { } cells)
                     continue;
                 _ui.SetUiState(uid, StationMapUiKey.Key, new MarchMapState(GetNetEntity(map.Grid), map.Origin,
-                    settings.Radius, cells));
+                    settings.Radius, settings.SurveyRadius, cells));
                 RemCompDeferred<MarchDrawingComponent>(uid);
                 break;
             }

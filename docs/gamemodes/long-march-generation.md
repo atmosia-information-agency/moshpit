@@ -141,7 +141,8 @@ Corridor walls get a 5% roll per eligible tile before clearance and spacing chec
 independently of its placement rank so the lowest roll in a cluster has the same mix as a lone site.
 Maintenance closets account for 70% of placements and make one draw with 65% junk, 20% basic supplies
 and 15% handheld maps. The other placements are oxygen closets (20%) and fire closets (10%). These
-keep their safety equipment even in busy thoroughfares.
+keep their safety equipment even in busy thoroughfares. All three types roll independently for
+[first aid](../structures.md#scavenging-and-power) after their usual contents.
 
 ### First route study
 

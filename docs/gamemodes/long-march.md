@@ -1,16 +1,389 @@
 # Long March
 
-**Cooperative exploration playtest**
+**Cooperative playtest · Survive the nights and defend extraction**
 
-Reach the green beacon inside a sprawling building. One explorer stepping onto it wins for the
-whole team. Extraction is about 1,500 tiles away in a straight line. The pinpointer in your first
+Follow your pocket pinpointer to the green beacon. During the day, scout ahead and pack useful
+machines. At night, hold a doorway, kite xenos across an open hall or risk pushing on. At the
+beacon, **press E and defend the green floor for two minutes**. One explorer holding the site
+can win for the whole team. If everyone leaves the area, the countdown pauses.
+
+[Start a local match](#local-playtest) · [Moving machines](#machine-kits) · [Defense recipes](long-march-defenses.md)
+
+## The march
+
+| Time in the first cycle | What happens |
+| --- | --- |
+| 0:00–8:00 · Day | Follow the extraction bearing, scout a campsite, find machinery and stock the workshop. Warn the team with 90 seconds and 30 seconds left. |
+| 8:00–11:00 · Night 1 | A light attack at 8:00, the main attack at 9:00 and a light attack at 10:00. Hold a doorway, kite or push on. |
+| 11:00 · Dawn | Stop reinforcements, return the fallen beside a survivor and start the next eight-minute day. Repair the room before packing up or leave immediately. |
+
+Repeat until extraction or a wipe. The warnings are part of daylight. Dawn has no cleanup timer
+or kill requirement. Keep the existing 1,500-tile starting distance for the first trial. Measure
+how many nights teams actually spend on the route before tuning it.
+
+Show the phase, time to the next transition and completed nights. Spectators also need the time
+until respawn, including the remaining daylight. Announce nightfall and dawn with a sound and an
+on-screen message. Keep local lights and power working through both phases. Report extraction or
+team loss first, followed by elapsed time, nights survived, seed and respawns.
+
+### What players already do
+
+In playtests, explorers used their starting crowbars, made baseball bats and picked up better
+weapons along the way. They looked for “highways” on the map, long straight halls leading toward
+the beacon. They followed a highway until it ended or the arrow pointed sideways, often leaving
+it earlier for a large engineering or security department. One three-person team finished the
+approach with guns and drills, spreading out to avoid shooting each other.
+
+Keep **preplaced xenos** as a permanent part of exploration. Roll each section once when it first
+loads. Leave survivors in the building and let cleared routes stay cleared unless another hunter
+wanders in. Keep the current rise in encounter chances toward extraction and the initial nine
+sections free of those rolls. Night attacks can still reach the starting room. A cleared highway
+is valuable for the trip back to the workshop. Cutting a direct route saves time but also opens
+a new approach for hunters.
+
+## Machine kits
+
+Right-click a supported machine and choose **Fold into kit**. Stay still for two seconds.
+Finish queued jobs, switch off fuel generators and stop pulling the machine first. If you have
+no free hand, pick up the kit from the floor. The named green toolbox occupies **2×2 inventory
+cells**. Each kit holds one machine, including its parts, stored materials, fuel and damage.
+
+Hold the kit and click a clear, sturdy floor tile within reach. The machine anchors in its
+original orientation. Cables can stay under it. Check the power supply before printing.
+Try taking a lathe and generator through a doorway or leaving them with a teammate at a junction.
+The [equipment list](../../Resources/Prototypes/_Moshpit/long_march_machine_kit.yml) includes
+fabricators, processors, portable generators, RTGs, substations and SMES units.
+
+Look for insulated gloves in electrical crates, tool closets and electrical or welding lockers.
+Other workshops and salvage stores can carry them too.
+
+## Fold-out workshop
+
+**Future experiment.** The current playtest moves individual machines. This proposal covers
+packing a whole room, carrying it as a team and tracking marked objects with the pinpointer.
+
+Start the team with **one empty, reusable case** in the starting room. Any explorer can carry it in
+hand, set it down, pack a room or deploy it. A fallen carrier leaves it for someone else to pick up.
+A fresh life brings no additional case. While packed, the room is inaccessible and its machines
+are off. Nobody can ride inside or shelter there during an attack.
+
+### Choose what to take
+
+Use the empty case to select opposite corner tiles, including walls. Allow each side to span
+**three to five tiles**, including rectangles such as 3×5. Show the dimensions and highlight
+everything that will move. A 3×3 patch fits more sites. A 5×5 room with walls on every side has
+a 3×3 interior.
+
+For example, a team could build this 5×5 workshop around a salvaged lathe. The dots are clear
+floor. The two doors let the team line up a retreat route when choosing a campsite.
+
+```text
+┌─D─┐
+│L.G│   L  lathe            G  portable generator
+D...│   D  door             C  supply crate
+│C.B│   B  workbench
+└───┘
+```
+
+Pack the floors, walls, windows, doors, barricades, furnishings, machines, cables, loose supplies
+and container contents together. Keep relative positions, facing, damage, stored materials and
+fuel. A breached wall stays breached. A cable crossing the selection travels only as far as the
+edge. An external power supply stays behind. The preview should flag those cut connections so the
+team can bring a generator or plan to tap another circuit.
+
+For the first trial, require the operator to stand beside the selection. Highlight any people
+or creatures inside it, including those in lockers. They must leave before packing. Exclude the
+extraction beacon from both packing and placement. Require idle machines with empty print queues.
+Show what needs to change before packing can start. Use a short interruptible action, check the
+selection again on completion, and leave **plain walkable floor** across the old site. Anything
+outside the patch stays put. The case holds one patch at a time.
+
+### Find a place to unfold it
+
+Aim the loaded case at nearby floor. Show the room at full tile scale and rotate it in quarter
+turns, including its doors, mounted equipment and wiring. Highlight blocked cells and tell the
+carrier why they conflict. Let the carrier reposition the preview without emptying the case.
+
+- Fit the entire rectangle on loaded floor clear of existing walls. A packed wall or machine
+  needs a free tile. Never overwrite another structure, trap an occupant or bury the beacon.
+- An empty interior tile can fit over loose items or a compatible fixture, such as a table. Leave
+  those objects in place. Check cable layers independently of the furniture above them.
+- Show where doors open and which cables will meet the local network. Let the team judge whether
+  the exits are worth defending. A dead end may be convenient until the only door gives way.
+- Recheck the footprint at confirmation. If anything blocks it, leave the case loaded and the
+  destination untouched. On success, restore the room, reconnect local power and return the empty
+  case to the carrier. No duplicate machines, free repairs or replacement supplies.
+
+A scout might find a vacant 3×5 strip beside a powered corridor with 90 seconds of daylight left.
+A compact workshop can deploy immediately. A team carrying a 5×5 room must clear a larger site,
+keep moving or face the first attack without its lathe. The shelter is portable, but its approaches,
+nearby supplies and fallback routes change with every stop.
+
+### Finding the team and the workshop
+
+Keep extraction as the initial pinpointer target. Use the held device on an object within reach to
+mark it and immediately point to it. Each pinpointer stores one mark. Marking another object replaces
+it. Press **E** over the pocket or activate the device in hand to cycle through extraction, the marked
+object and teammates. Keep Alt-click for power and identify the target in the popup and on examine.
+
+A scout who marks the lathe should see the bearing follow the **case** while the lathe is packed,
+then the lathe again when deployed. A mark on the case itself always follows the case. Skip a destroyed
+mark and retain extraction as the fallback. A dropped pinpointer keeps its mark and a fresh one starts
+unmarked. Keep tracking teammates through death and respawn. Marks have no effect on wave targeting.
+
+## Night defense
+
+The workshop can be a place to fight from or a place to come back to between attacks. Scout for
+both narrow entrances and open floor before nightfall. Build low wooden or steel barricades and
+gates at each stop, then pry them apart for materials when moving on. Keep the starter kit unchanged.
+The [defense guide](long-march-defenses.md) covers salvage, traps, a magazine-fed variant of the
+disposable turret and [sprite sources and licenses](long-march-defenses.md#sprite-shortlist).
+
+### A light attack, a heavy attack, then a light attack
+
+Make the middle of the night the hardest fight. A team that wins it quickly earns time to treat
+injuries, collect dropped gear and decide whether to pack before dawn. The last attack tests that
+decision. A team that spent the middle minute running still has the pack behind it.
+
+Try this first night with **three explorers**. The clock sets the spawn times. Doors, distance
+and the team’s movement decide when the xenos reach them.
+
+| Round clock | Send | Decision for the team |
+| --- | --- | --- |
+| 6:30 and 7:30 | Give the 90- and 30-second warnings. | Is there time to check one more room or clear a circuit around the workshop? |
+| 8:00 | One drone. | Test the approach. Can it reach the back door? Save the snare or use it? |
+| 9:00 | Two drones together. | Commit to the doorway or draw them into the open. |
+| 9:12 | Two more on the same approach if it is still usable. | Finish the first pair or give up ground before the groups meet. |
+| 10:00 | One drone, potentially from another hall. | Cover the person packing up or stay together until dawn. |
+| 11:00 | End relentless pursuit for night attackers. | Recover fallen gear or leave while the route is clear. |
+
+Use a distant directional cry at the actual entry point when a group spawns. The clock tells
+players how long they must survive. Let them listen for the approach and watch the doors to judge
+how close the fight is. Never announce a clear while hunters could still be making their way in.
+
+### Scaling the attacks
+
+Count surviving explorers once at nightfall. **Team size and nights survived** set the schedule.
+Keep it independent of distance to the beacon, weapons, kill speed and travel direction. Preplaced
+xenos already make the last stretch more dangerous. Keep their rolls separate from night attacks.
+
+Start with **2, 3, 5 and 8 scheduled xenos per explorer** on nights one through four. Hold at
+eight after that. Each extra explorer adds the full per-person count. By night four the team has
+had 32 minutes of daylight to find firearms, stock ammunition and build defenses. Test that
+assumption with real runs, especially after deaths that left equipment behind.
+
+| Explorers at nightfall | Night 1 | Night 2 | Night 3 | Night 4 onward |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 2 | 3 | 5 | 8 |
+| 2 | 4 | 6 | 10 | 16 |
+| 3 | 6 | 9 | 15 | 24 |
+| 4 | 8 | 12 | 20 | 32 |
+| 6 | 12 | 18 | 30 | 48 |
+
+### Splitting the night’s total
+
+Aim for about two thirds of the xenos in the middle minute. For each light attack, take one sixth
+of the night’s total, rounded to the nearest whole xeno with halves rounded up. Send the remainder
+in the main attack. For the first two solo nights, send one opener and put everything else in the
+middle. Leave the last minute free of new spawns. This keeps the solo total proportional and lets
+the first runner arrive with a drone on night two.
+
+For **three explorers**, try the following schedule. Times are relative to nightfall.
+
+| Night | Opening at 0:00 | Main attack starting at 1:00 | Closing at 2:00 | Total |
+| --- | ---: | --- | ---: | ---: |
+| 1 | 1 | 2 + 2 | 1 | 6 |
+| 2 | 2 | 3 + 2 | 2 | 9 |
+| 3 | 3 | 3 + 3 + 3 | 3 | 15 |
+| 4 onward | 4 | 4 + 4 + 4 + 4 | 4 | 24 |
+
+Space the main groups twelve seconds apart. Try two groups on nights one and two, three on night
+three and four thereafter. Use fewer groups if needed to keep at least two xenos in the first
+one. Divide as evenly as possible, giving earlier groups the extra xenos. A solo explorer’s main
+attacks are 1, then 2 together, then 2 + 1, then 2 + 2 + 1 + 1. On night four the last group
+spawns at 1:36. Watch whether delayed arrivals merge with the closing attack or leave enough
+time to reload and regroup.
+
+Schedule only drones on night one. From night two, **replace one drone in the first group of the
+main attack with a runner**. A trio on night two gets a runner and two drones together, then two
+more drones. Spawn the runner alongside the drones and let it pull ahead naturally. Leave queens
+as local encounters for the first trial.
+
+To limit pileups on blocked routes, cap living night hunters at the size of that night’s main
+attack. Count both fighting and approaching hunters from this night. Leave local roamers out of
+that limit. If three of four slots are occupied when the last pair is due, send one. If all four
+are occupied, skip that group. When only one slot is free for a mixed group, send a drone so the
+runner always has company. Never save missing attackers for a later burst. Clearing a group early
+leaves the remaining time free.
+
+### Kiting in an open hall
+
+Set up the workshop **at the edge of an atrium or warehouse**. Face a door toward the fight so
+someone can duck in for medicine. Walk the intended circuit before dark, clear local xenos and
+check where the side corridors come out. Leave the middle open so a player can cut across if the
+next group blocks the way around. A highway leading out makes a good escape route.
+
+With three explorers, have one lead a drone past the other two. They step in from the side for
+one hit each and move away. Hunters check for a closer target every quarter second. Whoever the
+drone turns toward takes the lead on the next pass. Once the team has guns, keep the same spacing
+and shoot across a clear stretch of floor after the teammate passes. Avoid firing down the line
+of the chase.
+
+A solo explorer can try to run out the clock against drones on clear ground. Getting close enough for a
+crowbar hit also puts them in claw range. A snare on the inside of a turn gives them a chance to
+swing while the drone takes the shorter path. Every xeno left alive makes the next pass harder,
+and dawn leaves those xenos nearby. Keep the workshop accessible for resupply without requiring
+anyone to stay inside or defend its walls.
+
+### Catching runners ahead of the pack
+
+For the first mixed attack, send **one runner and the drones together down the same approach**.
+Let their speeds separate them naturally. Over 24 unobstructed tiles to a stationary defense, a
+runner covers the distance in about four seconds and a drone in six. A long approach buys time
+to focus on the runner. A door they all pile up behind can erase that advantage.
+
+A healthy runner sprints at 6 tiles per second, ahead of the default explorer sprint of 4.5 and
+the drone’s 4. **At 25 damage the runner slows to 3** and at 50 it dies. On paper two wielded
+bat hits deal 30 blunt damage. Three crowbar hits deal 24, just short of the slowdown. Try
+saving a snare for the lead runner so even a team with basic tools can land the next hit.
+
+At a doorway, finish the runner before the drones reach the table. In the open, meet it together
+near the mouth of the hall, then spread out as soon as it dies or slows enough to outrun. If
+the team has to leave a wounded runner behind, watch for it on the next circuit. Test how often
+players can pull this off before adding runners from a second direction.
+
+### Holding a doorway before the team has guns
+
+The first night should be survivable with crowbars, scavenged furniture and a way out. A closed
+low gate keeps the firing lane open. Explorers can lower it to let a teammate through. Xenos must
+break it, go around or slip through while it is open. Try these roles with three explorers.
+
+| Position | Job | When the line breaks |
+| --- | --- | --- |
+| At the table | Thrust a wielded spear over the low obstacle while a drone claws at it. | Step back down the clear lane. |
+| Beside the doorway | Use a bat or crowbar on a slowed attacker that gets through. | Cover the retreat without swinging through the spear user. |
+| At the second approach | Watch the side door, listen for a breach and tend to injuries between attacks. | Call the fallback and cover the second position. |
+
+A bat takes five planks and a slicing tool. A solid barricade takes four
+planks and blocks attacks through it. Ten planks can buy two barricades or a bat and one barricade.
+A spear takes two rods, three lengths of low-voltage cable and a glass shard. Wield it in both
+hands for 2.25 tiles of reach on light and heavy attacks. Only a light thrust crosses a low
+barricade, and only one section per thrust. Walls, glass and full barricades still block it.
+See [three defenders on night three](long-march-defenses.md#three-defenders-on-night-three)
+for the effect of lining up behind two rows.
+
+Aim for enough time
+for one prepared spear user to stop a single drone. Two attacking together should threaten the
+line. Test ordinary tables first, especially whether drones can damage them and will choose to.
+
+Set [snares or sharp debris](long-march-defenses.md#traps-that-also-work-in-open-rooms) where
+hunters will cross them. Keep them out of the retreat lane. Both can catch explorers too.
+
+A useful first setup is a table at the front entrance, a solid barricade across a side entrance
+and a snare between the table and a second fighting position. If the team has no spear, leave a
+clear path past the snare and fight from the sides as the lead drone slows. Hunters already weigh
+breaching against walking around. Listen for claws on the side entrance instead of assuming every
+xeno will take the bait. A solo explorer should be able to give up the room and survive by moving.
+
+### Choosing an approach
+
+Direct each attack toward the **largest group of surviving explorers**. A scout left behind in
+a distant clinic can keep the run alive. If the defenders fall, the scout becomes the main target.
+The wave follows the people even if they abandon the workshop.
+
+1. At each attack, count surviving teammates within 12 tiles of each survivor. Pick the explorer
+   with the most nearby teammates. Keep the previous choice if tied, otherwise use the round seed.
+   A chain of widely spaced scouts should not link two distant groups. Reuse the main attack’s
+   approach for successive groups while it remains valid for the team’s current position.
+2. Look for connected halls on loaded floor. As a starting point, try paths of 24–40 tiles to the
+   chosen explorer. On clear ground that gives a stationary team about six to ten seconds before
+   drones reach them. Check for a usable route through the actual doors, barricades and breaches.
+   Prefer an unused approach for the next attack when there is a choice.
+3. **Ignore which way players are moving.** On a highway a pack might start ahead, behind or in a
+   side passage. If the team outruns it, let them keep the distance. Never move a spawned pack to
+   catch up. Use the same selection rules for a stationary team at that junction.
+4. Check the entry again just before each group appears. Require free floor outside the shelter,
+   out of every explorer’s view and at least 12 tiles from each explorer. Bring attackers into an
+   atrium through its connecting halls. Never spawn them on the open circuit. If an approach fails,
+   try another. Give each dispatch up to five seconds to find a fair entry, then skip it. Discard
+   pending night spawns when extraction takes over or dawn arrives.
+
+Once spawned, each relentless hunter pursues the nearest reachable explorer. A scout can intercept
+an attack. At dawn, keep surviving enemies and all damage. Switch night hunters to ordinary sight
+and memory, dropping any knowledge gained solely through relentless tracking. A hunter in the room
+can still see and attack the team. A hunter several halls away loses the trail.
+
+### Death, dawn and a last stand
+
+Keep the current survivor check during both day and night. A team wipe ends the round immediately.
+Resolve deaths and check for a wipe before awarding the last bit of beacon charge. Grant dawn
+respawns only if the round is still running. A critical explorer can be rescued but cannot charge
+the beacon or carry the team through dawn alone. Keep the current 30-second disconnect grace period.
+Late arrivals can join a surviving team but cannot reverse a wipe.
+
+Dead players spectate survivors until dawn. Return connected dead players together beside a
+survivor, preferring a connected member of the largest remaining group. Avoid putting them into
+walls or occupied machinery. Leave equipment on the old bodies for recovery.
+
+Suppose four defenders hold the workshop and a fifth player is still out looking for food. The
+first two attacks hit the workshop. At 9:50 the last defender falls. The 10:00 reinforcements now
+approach the scout. If the scout survives until 11:00, all four teammates return near the scout.
+The team can double back for the kits or head straight for extraction with what the scout has.
+
+## Charging the extraction beacon
+
+Let the first explorer scout the site before calling in extra attackers. Stepping on the beacon does
+nothing by itself. Show the area that counts for charging and give the beacon an explicit
+**E** interaction. Tell the whole team when someone starts it. No special part, power
+hookup or workshop is required.
+
+Extraction takes **two minutes of defended time**. Count time while at least one
+connected explorer is alive, out of critical condition and within five walkable tiles of the
+beacon. Highlight the eligible floor so players can see whether a closed wall or barricade cuts
+them off. A handoff between defenders keeps the charge moving. Extra defenders can cover separate
+lanes, drill a fallback route or fetch supplies without standing on the same tile. In an open
+room, take turns crossing the marked area while a teammate draws the pack wide. A solo player can
+take a wider turn at the cost of a few seconds of charge time.
+
+| Charge time | Scheduled attack |
+| --- | --- |
+| Start | Send one drone per explorer from one approach. Give the team time to hear them coming. |
+| 30 seconds | Send another drone per explorer, favoring a different route. |
+| 60 seconds | Send 1.5 hunters per explorer, rounded up, including a runner. Can the team pick it off early? |
+| 90 seconds | Send two hunters per explorer in two groups. Leave time for it to reach the site. |
+| 120 seconds | Extract the whole team immediately if a defender is still holding the site. No cleanup required. |
+
+Use the same arrival sizes for a given team size even if it reached extraction on the first day.
+The fight should reward preparation even on a fast route. Send attackers toward the beacon area
+regardless of where the largest group is. Use the same approach and visibility checks as at night.
+
+If nobody qualifies, **pause charge and new extraction spawns**. Show the saved progress and tell
+the team to return. Existing xenos keep fighting. Resume automatically when a defender returns.
+Trigger each attack once per charge threshold so stepping in and out cannot reroll an attack or
+skip it. A team wipe still ends the round.
+
+Keep the day clock and dawn respawns running. While charging, use the extraction schedule in place
+of scheduled night arrivals. If the team withdraws, ordinary night arrivals resume at the next
+scheduled time. Never send a backlog. Dawn leaves active extraction attackers in pursuit. A team
+can time its stand around a respawn, but dawn cannot finish the fight for them.
+
+## Current extraction playtest
+
+Extraction is about 1,500 tiles away in a straight line. The pinpointer in your first
 pocket starts switched on. Its arrow shows the direction to the beacon without giving away the
 distance. If you hit a wall, the fastest route may take you away from the arrow for a while.
 
-Watch for lone xenos. The starting section and its eight neighbors have no spawns. Each other
-25×25 section rolls once when it loads. Drones and runners each start at 5% and queens at 0.8%.
-These chances rise linearly as the distance to extraction shrinks, reaching 15%, 15% and 2.4%.
-Revisiting a section never rerolls it. Xenos are AI-controlled and can move into cleared areas.
+Watch for lone xenos. The starting section and its eight neighbors have no preplaced xenos. Each other
+25×25 section rolls once when it loads. The odds rise with the section center’s distance from
+spawn, reaching 5% each for a drone or runner and 0.8% for a queen at 300 tiles. Beyond this,
+getting closer to extraction raises the odds to 15%, 15% and 2.4% at the beacon. A detour beyond
+the first 300 tiles always carries at least the base risk.
+
+| Tiles straight toward extraction | 0 | 50 | 150 | 300 | 900 | 1,500 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chance of any local xeno per section | 0% | 1.8% | 5.4% | 10.8% | 21.6% | 32.4% |
+
+Revisiting a section never rerolls it. Xenos can move into cleared areas.
 
 ### How hunters find you
 
@@ -22,10 +395,15 @@ reaches that spot or runs out of time.
 Hunters can open doors, pry airlocks and break through obstacles they can damage. They compare the
 walking detour with the time needed to clear a path. A damaged window can make a poor hiding place.
 
-To try the wave behavior, use the admin spawn menu to place `MarchWaveXenoDrone` on a loaded floor
-in a live Long March game. It pursues explorers beyond sight and through turns, even several sections
-away. It still has to get through the building and into melee range. This prototype is separate from
-the random spawns. There is no automatic wave schedule yet.
+A closed locker hides you from roaming hunters. A hunter that saw you enter can still investigate
+your last position. Night and extraction packs track you through turns and inside containers,
+even several sections away. They claw through the locker before they can hit you. Sealed lockers
+trap a limited supply of the air at the entrance. Break contact at dawn to shake the night attackers.
+Extraction packs keep pursuing you.
+
+Hunters prefer to share the work on a tough breach. As one approach gets crowded, a side passage
+or another weak spot becomes more attractive. Keep watch on both ends of a defensive line. Even
+reinforced walls can fall to sustained claw attacks.
 
 ## Local playtest
 
@@ -48,21 +426,24 @@ they return. Alt-click toggles power.
 
 1. Open **Customize → Jobs → Long March → Explorer → Loadout**. Choose clothes, shoes and a bag.
    Hats and scarves are optional. Save and ready up. You can play solo.
-2. Your second pocket holds a lantern. Your bag holds a crowbar and one ration. Moths get a cotton
-   bagel, Reptilians get a nutribrick and everyone else gets an energy bar. Use wrapped food in hand
-   to open it, then use it again to eat. Look for bottled water on medical and crew worktops or in
-   maintenance closets. Normal dietary restrictions apply to anything you scavenge.
+2. Your second pocket holds a lantern. Your bag holds a crowbar, five gauze and one ration.
+   Check [supply closets and medical storage](../structures.md#scavenging-and-power) for more first aid.
+   Moths get a cotton bagel, Reptilians get a nutribrick and everyone else gets an energy bar.
+   Use wrapped food in hand to open it, then use it again to eat. Look for bottled water on
+   medical and crew worktops or in maintenance closets. Normal dietary restrictions apply to anything you scavenge.
 3. Check the [station map](../structures.md#reading-a-station-map) before leaving the starting room.
    Use the color key to identify rooms. If there’s no suitable wall within six steps, look on the
    floor for one shared handheld. Both types are accurate within 50 tiles of where they spawned.
    Search maintenance closets for fresh maps as you travel. A long bank of corridors can have
    several aligned side passages.
 4. Dead players follow surviving teammates. Use **Ghost Warp** to switch views. Everyone waiting
-   returns together next to a survivor at the next dawn, every three minutes. Late arrivals also
+   returns together next to a survivor at the next dawn, every eleven minutes. Late arrivals also
    start beside a survivor. The team loses immediately if nobody is left alive and out of critical
    condition. A disconnected explorer counts for up to 30 seconds. `/ghost` gives up your life.
-5. Check how often you lose the route, whether you can find useful supplies and how long a journey
-   takes with and without a map. Dawn is a respawn timer only. Lighting stays local to the building.
+5. Watch for the 90- and 30-second warnings. Build [defenses](long-march-defenses.md) from
+   **Construction → Structures** or leave a clear escape route. Lighting stays local to the building.
+6. At the beacon, prepare before pressing **E**. Rotate defenders through the green tiles. Watch
+   how closing a gate changes the marked floor. Check whether the last push reaches you in time.
 
 Look for industrial workshops with a power monitor. Their [cables](../structures.md#scavenging-and-power)
 can run up to 24 tiles to nearby machines and airlocks. A working console at one end of a room
@@ -76,52 +457,6 @@ freight storage. Dressers and grey wardrobes can supply durathread.
 For the [paused preview](../structures.md#long-march-preview), run `longmarch 42` in the admin
 console. The [generation notes](long-march-generation.md) compare the current layouts with earlier
 ones. Live matches keep visited sections running, so a longer route consumes more server memory.
-
-## Proposed night defenses
-
-A later version could add enemy waves. Before nightfall the team would choose where to stop and
-barricade themselves. At dawn they would decide what to dismantle, carry or leave behind.
-
-### When do we stop?
-
-With 45 seconds of daylight left, the team passes a small maintenance room with one entrance.
-It would take seconds to secure, but there's no second way out. Across the hall is a clinic with
-supplies, three entrances and windows. Farther ahead, a straight corridor offers long firing lines
-in both directions. Nobody knows what's around the next corner.
-
-Choosing a position should take judgment even when the team knows the route. A hallway that saves a
-minute on the march might cost more than that to fortify. A detour through furnished offices might
-supply the next two nights' worth of barricades.
-
-### Possible timings for wave survival
-
-These are starting estimates. Try a journey of four to six nights and adjust the distance based on
-how far a team can actually travel while scouting and scavenging.
-
-| Phase | Duration | Team decisions |
-| --- | ---: | --- |
-| Day | 6 min | Follow the extraction bearing. Split time between moving, scouting shelter and collecting tools, ammunition, medicine and materials. |
-| Dusk | 90 s | As light fades, commit to a position. Cover approaches, plan a retreat, distribute supplies and set up lighting. |
-| Night | 3 min | Hold the position, repair breaches and fall back if an approach collapses. |
-| Dawn | 30 s | Reinforcements stop. Deal with survivors, recover equipment and decide which defenses are worth taking apart. |
-
-Let later waves grow more dangerous and let scavenged areas stay depleted. That puts a price on
-losing a day while leaving the option to stop and recover after a bad night. Test whether this is
-enough to keep the team moving without a hard deadline.
-
-### Defending a temporary home
-
-Start with things players can move or alter quickly. Push lockers into doorways, flip tables for
-cover, weld doors shut or dismantle furniture for barricade materials. Try making construction faster
-than recovering the materials. Test portable floodlights, temporary power and sentries once the basic
-tradeoff works. A team backtracking through yesterday's shelter should find the barricades it left,
-the supplies it missed and the holes enemies tore through the walls.
-
-Spawn enemies beyond immediate perception and have them travel through the building. A pounding
-sound in the next room should tell players something useful about where to stand. Start with crowds
-that follow open routes and heavy enemies that batter obstructions. Then test runners that catch
-stragglers, flankers that exploit alternate paths, ranged attackers that force movement and slow,
-audible wall breachers that make a one-door closet risky.
 
 ## Biomes already emerge in Room Lab
 
@@ -180,7 +515,7 @@ clearer. A count of entrances alone misses how those systems change the value of
 
 | Candidate region | What to look for in play |
 | --- | --- |
-| Long parallel halls | Fast progress along one axis, awkward crossings and exposed flanks. |
+| Long parallel halls | Long firing lines, awkward crossings and exposed flanks. |
 | Warrens | Frequent turns and small defensible pockets with poor escape routes. |
 | Interconnected maze | Many alternate paths for both scouts and attackers. |
 | Offices or dormitories | Repeated bays, movable furniture and doorways the team can secure quickly. |
@@ -189,10 +524,40 @@ clearer. A count of entrances alone misses how those systems change the value of
 Keep the spontaneous extremes visible. If an explicit biome only gives a name to a pattern the
 building already produces, the more useful experiment may be changing what players can find there.
 
-## Questions for playtesting
+## Questions for the mobile base playtest
 
-- Does the shared dawn bring the team back together when scouts split up?
-- How far away should extraction be by walking distance, and how much route information should the team get?
-- Can enemies find believable approaches around player-built obstacles without appearing inside a secured room?
-- How much of a previous shelter needs to stay simulated? Live matches currently keep all visited sections
-  running to preserve machines and construction. Moving enemies would also need to survive a return trip.
+Try moving a single lathe and power supply first. Save the following four room and tracking
+comparisons for the proposed case. The combat checks below work with the current kits.
+
+- Compare a 3×3 patch, a 3×5 workshop and a full 5×5 room on the same route. How long does it take
+  to find a site, unfold the room and print something? Can a solo player do it after the warning?
+- Rotate a wired workshop, bring it across a section boundary and pack it again. Are the machines,
+  damage, fuel and supplies intact? Can a player interrupt deployment without losing cargo?
+- Can a scout follow a marked lathe through packing, a carrier's death and redeployment, then
+  switch back to extraction? How often does a team abandon the case to reach the beacon?
+- Does carrying a room make progress more rewarding? Try rushing the beacon, holding a single
+  powered workshop and relocating each morning. Check whether packing walls to tunnel through the
+  building is more effective than looking for a route.
+- Try a solo run, an even split and a lone scout away from the main group. Can players tell where
+  attacks are coming from? Does hiding a spare survivor become more effective than defending together?
+- Play the same three-person night at a doorway, in an atrium and while traveling a highway.
+  Record actual contact times, peak simultaneous attackers, skipped groups and time free after
+  the middle fight. Does the closing drone interrupt packing or just leave everyone waiting?
+- Record what a team actually carries into night four, including how many explorers have guns,
+  ammunition remaining and which defenses they built. Compare three and six explorers. Count
+  scheduled xenos, actual spawns and simultaneous contacts separately before adjusting the totals.
+- Repeat the highway run traveling the opposite way from the same junction. With the same seed,
+  positions and previous approach, the next entry should be independent of travel direction.
+- Run the first night with crowbars alone, then with bats and snares, then with a spear and a
+  table. Count hits taken, seconds to breach and how often the team has to fall back. Try solo too.
+- Fight the same mixed group at a doorway and in an open hall. Time the gap between the runner
+  and the first drone. Can the team kill or slow the runner before the drone arrives? Try a short
+  approach and a long highway. Can a solo player still reach the workshop after kiting until dawn?
+- Bring the three-person drill team to the beacon. Can they cover separate lanes without friendly
+  fire? Do the holes they drilled on the way in give the last group a shortcut?
+- Retreat just before a charge threshold, swap defenders and return after dawn. Does each attack
+  happen once? Test a wipe on the final tick and a scout arriving without the workshop.
+- A death just after dawn can mean nearly eleven minutes of spectating. How often does that happen,
+  and do players stay for the next day?
+- During a long run, track loaded sections, living hunters, time to first contact and server tick
+  time. Can a team keep exploring without overwhelming pathfinding or losing an old base?

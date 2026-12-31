@@ -364,11 +364,11 @@
     # Each theme totals 100 so weights read as percentages per find, not per room.
     Medical:
     - weight: 30
-      items: [Gauze1, Brutepack1]
+      items: [MarchGauze5, MarchBrutepack5]
     - weight: 25
-      items: [Brutepack1]
+      items: [MarchBrutepack5]
     - weight: 15
-      items: [Ointment1]
+      items: [MarchOintment5]
     - weight: 10
       items: [BrutepackAdvanced1]
     - weight: 10
@@ -405,7 +405,7 @@
     - weight: 15
       items: [CombatKnife]
     - weight: 15
-      items: [Gauze1]
+      items: [MarchGauze5]
     - weight: 10
       items: [ClothingOuterArmorBasic]
     - weight: 10
@@ -446,4 +446,4 @@
     - weight: 10
       items: [GlowstickGreen]
     - weight: 5
-      items: [Gauze1]
+      items: [MarchGauze5]

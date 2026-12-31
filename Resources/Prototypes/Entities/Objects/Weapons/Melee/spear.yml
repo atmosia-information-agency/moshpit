@@ -75,6 +75,8 @@
   - type: SolutionTransfer
     maxTransferAmount: 2
   - type: Wieldable
+  - type: MarchSpear
+    reach: 2.25
   - type: IncreaseDamageOnWield
     damage:
       types:

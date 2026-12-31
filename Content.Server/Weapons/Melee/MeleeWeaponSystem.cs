@@ -54,6 +54,9 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
         return true;
     }
 
+    protected override EntityCoordinates GetMeleeTargetCoordinates(EntityUid target, ICommonSession? session) =>
+        _lag.GetCoordinates(target, session);
+
     protected override bool InRange(EntityUid user, EntityUid target, float range, ICommonSession? session)
     {
         EntityCoordinates targetCoordinates;

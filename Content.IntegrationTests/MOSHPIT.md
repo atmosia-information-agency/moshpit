@@ -37,10 +37,24 @@ unloading and rebuilding a power network reconnects its monitor. A test monitor 
 full output while working. Check that nearby doors get continuous LV runs, additional generators
 reach substations on HV and reversed section requests produce identical wiring and equipment.
 
+`LongMarchTest.LocalHuntersRespectOccupantsAndStayCleared` forces a local hunter outside the safe
+area and replays the seed with a body on the first spawn tile. Check that the hunter avoids the
+body and beacon and that clearing the section survives a return trip. Paused previews stay empty.
+`EncounterRampUsesDistanceThenProgress` separates the radial ramp from the approach to extraction
+with a test destination, including a detour in the opposite direction.
+
 `Tests/_Moshpit/MarchHunterTest.cs` builds small floor grids for sight, pursuit and obstacle tests.
 Keep the claw speed, barrier durability and detour geometry controlled. Changing only prior damage
 must be able to reverse a route choice. Check that the hunter can navigate a newly placed obstacle,
-breach a blocked corridor and pursue beyond sight through an airlock in wave mode.
+breach a blocked corridor and pursue beyond sight through an airlock in wave mode. Test a locker
+that resists all of the ordinary slash damage. Dispatch and pursuit must agree on whether a
+hunter can break it. Check damage to the locker before damage to its occupant and verify that a
+roamer cannot acquire a hidden target. Vary route weights, ally count and removal on identical
+floor. Test both sharing a breach and splitting around opposite open flanks.
+
+`Tests/_Moshpit/LockerAtmosphereTest.cs` checks sealed and leaky storage at spawn, after closing
+around an occupant and on reopening. Use different mixtures for a simulated tile and planetary air
+to catch loss of tile priority or omission of the map fallback. Check oxygen as well as pressure.
 
 `Tests/Power/StationPowerTests.cs` drops the per-map assertion against the removed APC overload
 threshold. Retain the station battery endurance check. `Tests/_Moshpit/ApcBreakerTest.cs` instead
@@ -56,8 +70,17 @@ Keep all start and spawn assertions and the single CentCom expectation for the o
 `LongMarchRoundTest` runs two explorers through death and a shared dawn. Check the locked ghost,
 the new body and team extraction, then the case where the last survivor dies on the dawn tick.
 Move the beacon to a nearby ungenerated section to exercise streaming and anchoring at test scale.
-Check cleanup after both outcomes. Exercise joins on either side of reconnect grace expiry in the
-same tick to catch a late spawn reviving a wiped team.
+Check that arrival alone does nothing, activation replicates the marked floor, withdrawal pauses
+charge and a different explorer can finish. Drive a controlled night through the main attack and
+check that surviving hunters lose relentless pursuit at dawn. Check cleanup after both outcomes.
+Exercise joins on either side of reconnect grace expiry in the same tick to catch a late spawn
+reviving a wiped team.
+
+`MarchHunterTest` checks approach eligibility and the switch back to roaming. The defense fixtures
+exercise real light attacks, client heavy selection at extended range, server obstruction checks,
+projectile travel, gate clearance, interrupted salvage, trap release and sentry targeting. Change fixture inputs to test behavior independently of playtest tuning.
+`LongMarchMachineKitTest` round-trips the configured machines through a backpack and checks the
+original entities, contents and power connections. Also try adding an occupant during a fold.
 
 `Tests/_Moshpit` groups construction and interaction checks separately from SpaceBlock. Keep the fixture
 names stable so test filters survive moves. `RuleCompositionTest` starts and ends test-only recipe and cartridge

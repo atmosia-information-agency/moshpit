@@ -47,6 +47,17 @@ using ItemToggleMeleeWeaponComponent = Content.Shared.Item.ItemToggle.Components
 
 namespace Content.Shared.Weapons.Melee;
 
+/// <summary>
+/// Opt into center-to-center reach for either attack. Only a light attack can filter the
+/// obstruction ray. Heavy attacks always use the normal collision mask.
+/// </summary>
+[ByRefEvent]
+public record struct GetMeleeReachEvent(EntityUid User, bool Light)
+{
+    public float? CenterRange;
+    public SharedInteractionSystem.Ignored? LightIgnore;
+}
+
 public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 {
     [Dependency] protected IGameTiming Timing = default!;
@@ -469,6 +480,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
         }
 
         // Attack confirmed
+        var reach = attack is DisarmAttackEvent ? default : GetMeleeReach(weaponUid, user, attack is LightAttackEvent);
         for (var i = 0; i < swings; i++)
         {
             string animation;
@@ -476,7 +488,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
             switch (attack)
             {
                 case LightAttackEvent light:
-                    DoLightAttack(user, light, weaponUid, weapon, session);
+                    DoLightAttack(user, light, weaponUid, weapon, session, reach);
                     animation = weapon.Animation;
                     break;
                 case DisarmAttackEvent disarm:
@@ -486,7 +498,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                     animation = weapon.Animation;
                     break;
                 case HeavyAttackEvent heavy:
-                    if (!DoHeavyAttack(user, heavy, weaponUid, weapon, session))
+                    if (!DoHeavyAttack(user, heavy, weaponUid, weapon, session, reach.CenterRange))
                         return false;
 
                     animation = weapon.WideAnimation;
@@ -495,7 +507,8 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                     throw new NotImplementedException();
             }
 
-            DoLungeAnimation(user, weaponUid, weapon.Angle, TransformSystem.ToMapCoordinates(GetCoordinates(attack.Coordinates)), weapon.Range, animation);
+            DoLungeAnimation(user, weaponUid, weapon.Angle, TransformSystem.ToMapCoordinates(GetCoordinates(attack.Coordinates)),
+                reach.CenterRange ?? weapon.Range, animation);
         }
 
         var attackEv = new MeleeAttackEvent(weaponUid);
@@ -508,7 +521,30 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
     protected abstract bool InRange(EntityUid user, EntityUid target, float range, ICommonSession? session);
 
-    protected virtual void DoLightAttack(EntityUid user, LightAttackEvent ev, EntityUid meleeUid, MeleeWeaponComponent component, ICommonSession? session)
+    public GetMeleeReachEvent GetMeleeReach(EntityUid weapon, EntityUid user, bool light)
+    {
+        var ev = new GetMeleeReachEvent(user, light);
+        RaiseLocalEvent(weapon, ref ev);
+        return ev;
+    }
+
+    protected virtual EntityCoordinates GetMeleeTargetCoordinates(EntityUid target, ICommonSession? session) =>
+        Transform(target).Coordinates;
+
+    private bool InLightAttackRange(EntityUid user, EntityUid target, float range, ICommonSession? session,
+        GetMeleeReachEvent reach)
+    {
+        if (reach.CenterRange is not { } centerRange)
+            return InRange(user, target, range, session);
+
+        var origin = TransformSystem.GetMapCoordinates(user);
+        var end = TransformSystem.ToMapCoordinates(GetMeleeTargetCoordinates(target, session));
+        return Interaction.InRangeUnobstructed(origin, end, centerRange,
+            predicate: uid => uid == user || uid == target || reach.LightIgnore?.Invoke(uid) == true);
+    }
+
+    protected virtual void DoLightAttack(EntityUid user, LightAttackEvent ev, EntityUid meleeUid,
+        MeleeWeaponComponent component, ICommonSession? session, GetMeleeReachEvent reach)
     {
         // If I do not come back later to fix Light Attacks being Heavy Attacks you can throw me in the spider pit -Errant
         var damage = GetDamage(meleeUid, user, component) * GetHeavyDamageModifier(meleeUid, user, component);
@@ -520,7 +556,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
             !HasComp<DamageableComponent>(target) ||
             !TryComp(target, out TransformComponent? targetXform) ||
             // Not in LOS.
-            !InRange(user, target.Value, component.Range, session))
+            !InLightAttackRange(user, target.Value, component.Range, session, reach))
         {
             // Leave IsHit set to true, because the only time it's set to false
             // is when a melee weapon is examined. Misses are inferred from an
@@ -614,7 +650,8 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
     protected abstract void DoDamageEffect(HashSet<EntityUid> targets, EntityUid? user,  TransformComponent targetXform);
 
-    private bool DoHeavyAttack(EntityUid user, HeavyAttackEvent ev, EntityUid meleeUid, MeleeWeaponComponent component, ICommonSession? session)
+    private bool DoHeavyAttack(EntityUid user, HeavyAttackEvent ev, EntityUid meleeUid,
+        MeleeWeaponComponent component, ICommonSession? session, float? centerRange)
     {
         // TODO: This is copy-paste as fuck with DoPreciseAttack
         if (!TryComp(user, out TransformComponent? userXform))
@@ -661,16 +698,14 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
             entities = entities.Take(MaxTargets).ToHashSet();
         }
 
-        // Validate client
+        // A ray can touch a target's edge before its center is in reach. Keep the usual
+        // heavy attack obstruction check even for weapons with a center range override.
+        var origin = new MapCoordinates(userPos, userXform.MapID);
         entities.RemoveWhere(entity => TerminatingOrDeleted(entity) ||
-                                       !ArcRaySuccessful(entity,
-                                        userPos,
-                                        direction.ToWorldAngle(),
-                                        component.Angle,
-                                        component.Range,
-                                        userXform.MapID,
-                                        user,
-                                        session));
+            centerRange is { } limit &&
+            !origin.InRange(TransformSystem.ToMapCoordinates(GetMeleeTargetCoordinates(entity, session)), limit) ||
+            !ArcRaySuccessful(entity, userPos, direction.ToWorldAngle(), component.Angle,
+                centerRange ?? component.Range, userXform.MapID, user, session));
 
         var targets = new HashSet<EntityUid>();
         foreach (var entity in entities)

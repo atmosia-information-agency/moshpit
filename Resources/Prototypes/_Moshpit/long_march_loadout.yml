@@ -11,6 +11,7 @@
   storage:
     back:
     - Crowbar
+    - MarchGauze5
 
 - type: entity
   parent: PinpointerBase

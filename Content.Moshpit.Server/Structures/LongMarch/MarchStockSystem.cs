@@ -63,7 +63,7 @@ public sealed partial class MarchStockSystem : EntitySystem
             // Emergency gear includes bulky suits and full inflatable stacks.
             foreach (var item in _tables.GetSpawns(pool.Contents, random))
                 Insert(item, keepStack: true, allowBulky: true);
-            return items;
+            return Finish();
         }
 
         // Roll the room's original finds first. Mundane supplies only use remaining space,
@@ -109,7 +109,18 @@ public sealed partial class MarchStockSystem : EntitySystem
                 common.Add(id);
             Draw(common, Roll(stock.CommonRolls, stock.CommonChance));
         }
-        return items;
+        return Finish();
+
+        IReadOnlyList<EntityUid> Finish()
+        {
+            // Use only leftover space and draws so existing seeded finds stay put.
+            if (pool.Supplement != null)
+            {
+                foreach (var item in _tables.GetSpawns(pool.Supplement, random))
+                    Insert(item);
+            }
+            return items;
+        }
 
         int Roll(int rolls, double chance)
         {
@@ -145,7 +156,8 @@ public sealed partial class MarchStockSystem : EntitySystem
             }
             if (!TrySpawnInContainer(id, container, slot, out var child))
                 return;
-            if (!keepStack && TryComp(child.Value, out StackComponent? stack) && stack.Count > stock.MaxStack)
+            if (!keepStack && TryComp(child.Value, out StackComponent? stack) && stack.Count > stock.MaxStack &&
+                !stock.PreserveStacks.Contains(id.Id))
                 _stacks.SetCount((child.Value, stack), stock.MaxStack);
             items.Add(child.Value);
         }

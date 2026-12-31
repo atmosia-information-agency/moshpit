@@ -28,6 +28,7 @@ public sealed partial class MarchStockPrototype : IPrototype, ISerializationHook
     [DataField(required: true)] public double IsolationWeight;
     [DataField(required: true)] public ProtoId<ItemSizePrototype> MaxItemSize;
     [DataField(required: true)] public int MaxStack;
+    [DataField] public HashSet<EntProtoId<StackComponent>> PreserveStacks = new();
     [DataField(required: true)] public Dictionary<EntProtoId, MarchStockPool> Fixtures = new();
 
     void ISerializationHooks.AfterDeserialization()
@@ -59,6 +60,8 @@ public sealed partial class MarchStockPool
 {
     [DataField] public EntityTableSelector? Contents;
     [DataField] public EntityTableSelector? Bonus;
+    /// <summary>Optional last draw after either fixed contents or the room catalogue.</summary>
+    [DataField] public EntityTableSelector? Supplement;
     [DataField] public double ClothingChance;
     [DataField] public MarchMaterialCache? Cache;
     [DataField] public EntProtoId<EntityTableContainerFillComponent>? Filled;

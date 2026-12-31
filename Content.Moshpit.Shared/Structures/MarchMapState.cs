@@ -22,12 +22,13 @@ public enum MarchMapTile : byte
 }
 
 [Serializable, NetSerializable]
-public sealed class MarchMapState(NetEntity grid, Vector2i origin, int radius, byte[] cells)
+public sealed class MarchMapState(NetEntity grid, Vector2i origin, int radius, int surveyRadius, byte[] cells)
     : BoundUserInterfaceState
 {
     public readonly NetEntity Grid = grid;
     public readonly Vector2i Origin = origin;
     public readonly int Radius = radius;
+    public readonly int SurveyRadius = surveyRadius;
 
     // MarchMapTile bytes, west to east in rows from south to north. Origin is the map's original spawn tile.
     public readonly byte[] Cells = cells;
