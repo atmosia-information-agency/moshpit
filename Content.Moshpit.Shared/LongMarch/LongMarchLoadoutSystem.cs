@@ -7,6 +7,7 @@ using Robust.Shared.IoC;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager.Attributes;
+using Robust.Shared.Utility;
 
 namespace Content.Moshpit.Shared.LongMarch;
 
@@ -15,6 +16,7 @@ namespace Content.Moshpit.Shared.LongMarch;
 public sealed partial class LongMarchLoadoutPrototype : IPrototype
 {
     [IdDataField] public string ID { get; private set; } = default!;
+    [DataField(required: true)] public SpriteSpecifier Icon = default!;
     [DataField(required: true)] public ProtoId<RoleLoadoutPrototype> Role;
     [DataField(required: true)] public ProtoId<StartingGearPrototype> Gear;
 }

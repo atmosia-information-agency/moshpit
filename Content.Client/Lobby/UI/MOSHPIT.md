@@ -8,10 +8,14 @@ editor's length check in sync with the server when merging upstream.
 # Game mode loadouts
 
 `HumanoidProfileEditor.Roles.cs` raises `PopulateRoleLoadoutsEvent` above the job list. `CreateRoleRow`
-shares the normal priority selector and Loadout button with SpaceBlock. Each team row shows its saved
-shade. Only one team can have High priority at a time, independently of station jobs. The former
-preferred-team dropdown under the character name is gone. `HumanoidProfileEditor.xaml.cs` labels
-the existing fallback option with both its SpaceBlock and station behavior.
+shares the normal priority selector and Loadout button with SpaceBlock. Each team badge shows its saved
+shade under a white letter. Only one team can have High priority at a time, independently of station jobs.
+Everyone in Long March plays Explorer, so `CreateRoleRow` uses `RequirementsSelector.SetupAction` in
+`Roles/RequirementsSelector.xaml.cs` to place Loadout in the priority column. Both row types use the
+same title width, guide slot and icon placement. Keep those aligned when changing the selector.
+
+The former preferred-team dropdown under the character name is gone. `HumanoidProfileEditor.xaml.cs`
+labels the existing fallback option with both its SpaceBlock and station behavior.
 
 `Loadouts/LoadoutWindow.xaml` accepts a shade selector above the normal groups. The editor dresses its
 preview dummy with the active role's choices and honors Show clothes. Closing the window or changing

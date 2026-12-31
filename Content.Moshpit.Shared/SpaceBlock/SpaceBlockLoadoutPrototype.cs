@@ -5,6 +5,7 @@ using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager.Attributes;
+using Robust.Shared.Utility;
 
 namespace Content.Moshpit.Shared.SpaceBlock;
 
@@ -13,6 +14,8 @@ namespace Content.Moshpit.Shared.SpaceBlock;
 public sealed partial class SpaceBlockLoadoutPrototype : IPrototype
 {
     [IdDataField] public string ID { get; private set; } = default!;
+    [DataField(required: true)] public SpriteSpecifier Badge = default!;
+    [DataField(required: true)] public Dictionary<SpaceBlockTeam, SpriteSpecifier> Icons = new();
     [DataField(required: true)] public Dictionary<SpaceBlockTeam, ProtoId<RoleLoadoutPrototype>> Roles = new();
     [DataField(required: true)] public ProtoId<RoleLoadoutPrototype> LegacyRole;
     [DataField(required: true)] public ProtoId<LoadoutGroupPrototype> PriorityGroup;

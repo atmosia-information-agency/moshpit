@@ -4,6 +4,7 @@ using Content.Client.Lobby.UI;
 using Content.Client.Lobby.UI.Roles;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Shared.Preferences;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -17,6 +18,7 @@ namespace Content.Moshpit.Client.SpaceBlock;
 
 public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
 {
+    [Dependency] private SpriteSystem _sprites = default!;
     [Dependency] private SpaceBlockLoadoutSystem _outfits = default!;
     [Dependency] private ISharedPlayerManager _players = default!;
 
@@ -41,12 +43,24 @@ public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
         foreach (var team in new[] { SpaceBlockTeam.Red, SpaceBlockTeam.Blue })
         {
             var outfit = _outfits.GetOutfit(profile, _players.LocalSession, team);
-            var chip = new StyleBoxFlat(_outfits.OutfitColor(outfit, team));
+            var badge = new TextureRect
+            {
+                Texture = _sprites.Frame0(_outfits.Catalog.Badge),
+                TextureScale = new Vector2(2),
+                ModulateSelfOverride = _outfits.OutfitColor(outfit, team),
+            };
             var icon = new PanelContainer
             {
-                MinSize = new Vector2(16, 16),
                 VerticalAlignment = Control.VAlignment.Center,
-                PanelOverride = chip,
+                Children =
+                {
+                    badge,
+                    new TextureRect
+                    {
+                        Texture = _sprites.Frame0(_outfits.Catalog.Icons[team]),
+                        TextureScale = new Vector2(2),
+                    },
+                },
             };
             var name = Loc.GetString(team == SpaceBlockTeam.Red ? "spaceblock-red" : "spaceblock-blue");
             var (row, selector, loadout) = HumanoidProfileEditor.CreateRoleRow(name, Loc.GetString("spaceblock-team-tooltip"), icon);
@@ -70,12 +84,12 @@ public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
                 editor.ReloadPreview();
             };
             loadout.Name = $"SpaceBlock{team}Loadout";
-            loadout.OnPressed += _ => Open(editor, team, name, chip);
+            loadout.OnPressed += _ => Open(editor, team, name, badge);
             args.List.AddChild(row);
         }
     }
 
-    private void Open(HumanoidProfileEditor editor, SpaceBlockTeam team, string name, StyleBoxFlat chip)
+    private void Open(HumanoidProfileEditor editor, SpaceBlockTeam team, string name, TextureRect badge)
     {
         if (editor.Profile is not { } profile)
             return;
@@ -91,7 +105,7 @@ public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
                 selected.BorderThickness = default;
             selected = style;
             selected.BorderThickness = new Thickness(3);
-            chip.BackgroundColor = style.BackgroundColor;
+            badge.ModulateSelfOverride = style.BackgroundColor;
         }
 
         var selectedShade = _outfits.Choice(outfit, _outfits.Catalog.ShadeGroup);

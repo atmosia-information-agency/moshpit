@@ -1,9 +1,11 @@
+using System.Numerics;
 using Content.Client.Lobby.UI;
-using Content.Client.Stylesheets;
 using Content.Moshpit.Client.SpaceBlock;
 using Content.Moshpit.Shared.LongMarch;
 using Content.Shared.Station.Systems;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
@@ -14,6 +16,7 @@ namespace Content.Moshpit.Client.LongMarch;
 
 public sealed partial class LongMarchLoadoutUiSystem : EntitySystem
 {
+    [Dependency] private SpriteSystem _sprites = default!;
     [Dependency] private LongMarchLoadoutSystem _loadouts = default!;
     [Dependency] private ISharedPlayerManager _players = default!;
     [Dependency] private StationSpawningSystem _spawning = default!;
@@ -33,7 +36,15 @@ public sealed partial class LongMarchLoadoutUiSystem : EntitySystem
         });
 
         var name = Loc.GetString("long-march-loadout-explorer");
-        var button = new Button { Name = "LongMarchExplorerLoadout", Text = Loc.GetString("loadout-window") };
+        var icon = new TextureRect
+        {
+            Texture = _sprites.Frame0(_loadouts.Catalog.Icon),
+            TextureScale = new Vector2(2),
+            VerticalAlignment = Control.VAlignment.Center,
+        };
+        var (row, _, button) = HumanoidProfileEditor.CreateRoleRow(name,
+            Loc.GetString("long-march-loadout-hint"), icon, showPriority: false);
+        button.Name = "LongMarchExplorerLoadout";
         button.OnPressed += _ =>
         {
             if (editor.Profile is not { } profile || _players.LocalSession is not { } session)
@@ -44,21 +55,6 @@ public sealed partial class LongMarchLoadoutUiSystem : EntitySystem
             editor.OpenLoadout(null, outfit, role, name, uid => _spawning.EquipRoleLoadout(uid, outfit, role));
         };
 
-        // Everyone is an explorer. There is no priority to set for this role.
-        args.List.AddChild(new BoxContainer
-        {
-            Margin = new Thickness(5, 3, 0, 0),
-            Children =
-            {
-                new Label { Text = name, Margin = new Thickness(0, 0, 12, 0) },
-                new Label
-                {
-                    Text = Loc.GetString("long-march-loadout-hint"),
-                    StyleClasses = { StyleClass.LabelSubText },
-                    HorizontalExpand = true,
-                },
-                button,
-            },
-        });
+        args.List.AddChild(row);
     }
 }

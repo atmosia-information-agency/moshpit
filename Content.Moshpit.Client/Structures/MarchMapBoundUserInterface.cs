@@ -52,6 +52,7 @@ public sealed class MarchMapBoundUserInterface(EntityUid owner, Enum uiKey) : Bo
                 },
             });
         }
-        _window.SetChart(Loc.GetString("long-march-title"), chart, key);
+
+        _window.SetChart(Loc.GetString("long-march-title"), chart, key, Loc.GetString("march-map-survey-ring"));
     }
 }

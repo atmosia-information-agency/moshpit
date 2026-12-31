@@ -83,11 +83,11 @@ view of the walls and passages alone. Scroll to zoom and drag to pan. The cyan d
 **Recenter** returns to the map's original location, even on a handheld. Both kinds work without
 station power.
 
-A faint circle marks the area surveyed within 50 tiles of **where the map spawned**. Zoom out
-to see the whole circle. Beyond it, the chart projects known branches and local architecture.
+The gold ring marks the area surveyed within 50 tiles of **where the map spawned**. Zoom out
+to see the whole ring. The note below the map warns that the layout beyond it may be inaccurate.
 Pick up a new map as you travel. The old one keeps the same drawing.
 
-![Long March map on seed 42 with colored rooms, green walls and a department key](gamemodes/long-march-map.png)
+![Long March map on seed 42 with a gold survey ring and a warning below the map](gamemodes/long-march-map.png)
 
 ### Scavenging and power
 

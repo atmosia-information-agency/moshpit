@@ -26,6 +26,10 @@
 - type: spaceBlockLoadout
   id: SpaceBlock
   roles: { Red: SpaceBlockRed, Blue: SpaceBlockBlue }
+  badge: { sprite: /Textures/_Moshpit/roles.rsi, state: badge }
+  icons:
+    Red: { sprite: /Textures/_Moshpit/roles.rsi, state: red }
+    Blue: { sprite: /Textures/_Moshpit/roles.rsi, state: blue }
   legacyRole: SpaceBlock
   priorityGroup: SpaceBlockPriority
   shadeGroup: SpaceBlockShade

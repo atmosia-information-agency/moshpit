@@ -252,6 +252,9 @@ The match roster keeps the assigned team through respawns and reconnects.
 
 The single `spaceBlockLoadout` prototype in `SpaceBlock/loadouts.yml` maps team roles, legacy profiles,
 priority choices and paired shades by their saved IDs. The lobby needs this catalogue before a rule exists.
+The Jobs tab tints a shared badge with the saved team shade and draws a white R or B over it.
+Keep the dark border and transparent corners of the standard job sprites. Tinting only the badge
+keeps the letters readable as the player changes shades.
 The client and server invalidate their cached reference on prototype reload. Each role saves its own shade and
 single-slot choices. `SpaceBlockLoadoutSystem` validates choices against their groups, fills required
 defaults and dresses the preview and each spawned body. Cosmetic coats use plain clothing without
@@ -461,8 +464,16 @@ team has started, send a joiner with no viable rally point to observation. Prese
 Explorer outfit when late-join character randomization replaces the profile.
 Dead explorers use the same locked ghosts as SpaceBlock with the full survivor list. Preserve the
 usual lobby observer and admin paths. `LongMarchLoadoutUiSystem` adds Explorer to the Jobs tab via
-`PopulateRoleLoadoutsEvent`. The server validates the selected outfit each life. The hidden
-`LongMarchRation` group follows the backpack and uses species restrictions to issue one edible snack.
+`PopulateRoleLoadoutsEvent`. Its catalogue supplies the compass icon. Explorer has no priority
+choice, so its Loadout button occupies the usual priority column. The server validates the selected
+outfit each life.
+
+`long_march_loadout.yml` combines the existing Explorer choices, visible Passenger options and the
+uniform printer's wearable results that cost no durathread. Review the normal and emag recipe packs
+when updating the list. Include the plain winter coat through Passenger. Reuse whole groups where
+possible and inherit groups that need Explorer labels. Keep the tank harness ahead of outerwear and
+the fallback breath tool after the mask, as in Passenger. A Vox needs the harness for suit storage.
+The hidden `LongMarchRation` group follows the backpack and uses species restrictions to issue one edible snack.
 Include new playable species in a compatible ration loadout. Scavenged food uses ordinary digestion.
 Keep the starter gauze in `long_march_loadout.yml` next to the crowbar so new explorers, late
 joiners and dawn replacements receive the same first aid.
@@ -707,9 +718,12 @@ that chart. The existing department toggle controls every room fill, including s
 the origin. `MarchMapChart` batches horizontal runs of floor under the wall outlines, then draws
 the moving player dot. Check the fill colors against the swatches after engine updates because
 the flat primitive drawing path currently converts colors twice. Recenter on the survey origin.
-Pass `surveyRadius` with the chart cells in `MarchMapState`. Draw the faint survey ring in chart
-coordinates between the room fills and walls so it scales with zoom, survives the department toggle
-and stays at the original survey point when a player carries the map.
+Pass `surveyRadius` with the chart cells in `MarchMapState`. `MarchMapChart` draws a gold ring
+between the room fills and walls. Rebuild its triangle strip only when the scale changes so the stroke
+stays two pixels wide. Keep the ring at the original survey point when a player carries the map.
+`StationMapWindow.xaml` names the existing left footer label so `SetChart` in `StationMapWindow.xaml.cs`
+can display a small gray caption below the chart. `MarchMapBoundUserInterface` supplies the survey
+warning there to keep it visible independently of the department list. Ordinary maps retain their footer.
 
 For this preview, compare the section's original floors and generated entities before eviction.
 A changed tile, missing or modified fixture, occupied object or new anchored entity keeps the section

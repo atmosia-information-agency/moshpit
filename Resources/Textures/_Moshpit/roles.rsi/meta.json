@@ -1,0 +1,12 @@
+{
+    "version": 1,
+    "license": "CC-BY-SA-3.0",
+    "copyright": "Original Moshpit role icons by Moshpit contributors",
+    "size": { "x": 8, "y": 8 },
+    "states": [
+        { "name": "badge" },
+        { "name": "red" },
+        { "name": "blue" },
+        { "name": "explorer" }
+    ]
+}

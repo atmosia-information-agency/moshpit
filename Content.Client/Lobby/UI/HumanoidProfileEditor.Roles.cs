@@ -131,24 +131,29 @@ public sealed partial class HumanoidProfileEditor
     }
 
     public static (BoxContainer Row, RequirementsSelector Selector, Button Loadout) CreateRoleRow(
-        string name, string? description, Control icon, JobPrototype? job = null)
+        string name, string? description, Control icon, JobPrototype? job = null, bool showPriority = true)
     {
+        const int titleWidth = 200;
         var selector = new RequirementsSelector { Margin = new Thickness(3f, 3f, 3f, 0f) };
+        var loadout = new Button
+        {
+            Text = Loc.GetString("loadout-window"),
+            VerticalAlignment = VAlignment.Center,
+        };
+        if (!showPriority)
+        {
+            selector.SetupAction(loadout, name, titleWidth, description, icon);
+            return (new BoxContainer { Children = { selector } }, selector, loadout);
+        }
+
         selector.Setup([
             ("humanoid-profile-editor-job-priority-never-button", (int)JobPriority.Never),
             ("humanoid-profile-editor-job-priority-low-button", (int)JobPriority.Low),
             ("humanoid-profile-editor-job-priority-medium-button", (int)JobPriority.Medium),
             ("humanoid-profile-editor-job-priority-high-button", (int)JobPriority.High),
-        ], name, 200, description, guides: job?.Guides);
-        selector.AddChild(icon);
-        icon.SetPositionFirst();
-        var loadout = new Button
-        {
-            Text = Loc.GetString("loadout-window"),
-            HorizontalAlignment = HAlignment.Right,
-            VerticalAlignment = VAlignment.Center,
-            Margin = new Thickness(3f, 3f, 0f, 0f),
-        };
+        ], name, titleWidth, description, icon, job?.Guides);
+        loadout.HorizontalAlignment = HAlignment.Right;
+        loadout.Margin = new Thickness(3f, 3f, 0f, 0f);
         return (new BoxContainer { Children = { selector, loadout } }, selector, loadout);
     }
 

@@ -13,10 +13,15 @@ namespace Content.Moshpit.Client.Structures;
 /// <summary>Cache room fills and wall outlines in survey coordinates. Only the player dot moves.</summary>
 internal sealed class MarchMapChart : INavMapChart
 {
+    private const int RingSegments = 192;
+    private static readonly Color SurveyColor = Color.ToSrgb(new Color(255, 228, 107, 235));
+
     private readonly IEntityManager _entities = IoCManager.Resolve<IEntityManager>();
     private readonly IPlayerManager _players = IoCManager.Resolve<IPlayerManager>();
     private readonly MarchMapState _map;
     private readonly Vector2[] _lines;
+    private readonly Vector2[] _surveyRing = new Vector2[2 * (RingSegments + 1)];
+    private float _ringScale;
     private readonly List<(Color Color, Vector2[] Vertices)> _rooms = new();
     public readonly List<(string Name, Color Color)> Key = new();
 
@@ -56,8 +61,7 @@ internal sealed class MarchMapChart : INavMapChart
             foreach (var (color, vertices) in _rooms)
                 DrawBatches(handle, DrawPrimitiveTopology.TriangleList, vertices, color);
         }
-        // Keep the survey boundary behind walls and centered on the map's original location.
-        handle.DrawCircle(Vector2.Zero, _map.SurveyRadius, Color.White.WithAlpha(0.16f), filled: false);
+        DrawSurveyRing(handle, scale);
         DrawBatches(handle, DrawPrimitiveTopology.LineList, _lines, walls);
         handle.SetTransform(previous);
 
@@ -68,6 +72,24 @@ internal sealed class MarchMapChart : INavMapChart
         var offset = position - _map.Origin - new Vector2(0.5f);
         if (Math.Max(Math.Abs(offset.X), Math.Abs(offset.Y)) <= _map.Radius + 0.5f)
             handle.DrawCircle(center + new Vector2(offset.X, -offset.Y) * scale, MathF.Sqrt(scale) * 2f, Color.Cyan);
+    }
+
+    private void DrawSurveyRing(DrawingHandleScreen handle, float scale)
+    {
+        // Keep the stroke two screen pixels wide, behind walls and fixed to the survey origin.
+        if (_ringScale != scale)
+        {
+            _ringScale = scale;
+            var halfWidth = 1f / scale;
+            for (var i = 0; i <= RingSegments; i++)
+            {
+                var (sin, cos) = MathF.SinCos(i * MathF.Tau / RingSegments);
+                var direction = new Vector2(cos, sin);
+                _surveyRing[2 * i] = direction * (_map.SurveyRadius - halfWidth);
+                _surveyRing[2 * i + 1] = direction * (_map.SurveyRadius + halfWidth);
+            }
+        }
+        handle.DrawPrimitives(DrawPrimitiveTopology.TriangleStrip, _surveyRing, SurveyColor);
     }
 
     private static Vector2[] Walls(MarchMapState map)

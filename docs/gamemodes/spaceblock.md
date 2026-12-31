@@ -50,7 +50,7 @@ winter hood under Headwear or keep the hard hat for its working lamp. You can we
 a gas mask or a replica oxygen tank. The tank takes up the backpack slot. Breathing equipment and
 welding masks are optional.
 
-Close the window and click **Save**. Both team rows show their saved shades. Each life uses the
+Close the window and click **Save**. The **R** and **B** icons show the saved team shades. Each life uses the
 outfit for your assigned team. The free clothing does not count toward the sudden-death tiebreaker.
 
 ### Team paint

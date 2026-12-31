@@ -426,8 +426,10 @@ extraction. A popup names each target. The arrow follows a fallen teammate’s b
 at dawn, then switches to their new body. If the body is destroyed, the signal disappears until
 they return. Alt-click toggles power.
 
-1. Open **Customize → Jobs → Long March → Explorer → Loadout**. Choose clothes, shoes and a bag.
-   Hats and scarves are optional. Save and ready up. You can play solo.
+1. In [**Customize → Jobs**](moshpit-jobs.png), look for the compass beside **Explorer** and open **Loadout**.
+   Choose from Passenger outfits and uniform printer clothing, including the plain winter coat.
+   Expand the arrows for color variants. You can bring one assistive item and up to three trinkets.
+   Vox wear a tank harness in the outerwear slot. Save and ready up. You can play solo.
 2. Your second pocket holds a lantern. Your bag holds a crowbar, five gauze and one ration.
    Check [supply closets and medical storage](../structures.md#scavenging-and-power) for more first aid.
    Moths get a cotton bagel, Reptilians get a nutribrick and everyone else gets an energy bar.
@@ -435,7 +437,8 @@ they return. Alt-click toggles power.
    medical and crew worktops or in maintenance closets. Normal dietary restrictions apply to anything you scavenge.
 3. Check the [station map](../structures.md#reading-a-station-map) before leaving the starting room.
    Use the color key to identify rooms. If there’s no suitable wall within six steps, look on the
-   floor for one shared handheld. Both types are accurate within 50 tiles of where they spawned.
+   floor for one shared handheld. The gold ring marks the 50-tile survey around the map's original
+   location. Beyond the ring, the layout is an estimate.
    Search maintenance closets for fresh maps as you travel. A long bank of corridors can have
    several aligned side passages.
 4. Dead players follow surviving teammates. Use **Ghost Warp** to switch views. Everyone waiting
@@ -525,6 +528,13 @@ clearer. A count of entrances alone misses how those systems change the value of
 
 Keep the spontaneous extremes visible. If an explicit biome only gives a name to a pattern the
 building already produces, the more useful experiment may be changing what players can find there.
+
+## Possible feature for a later playtest
+
+Power monitors can give the impression of a chart that grows as the team explores. Try a separate
+expedition map that records corridors explorers have actually seen. Would sharing a scout's route help
+the team regroup? Compare it with a personal trail on the same route. Keep the distinction between
+visited ground and a station map's predictions clear, especially when they disagree.
 
 ## Questions for the mobile base playtest
 

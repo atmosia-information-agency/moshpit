@@ -1,5 +1,6 @@
 - type: longMarchLoadout
   id: LongMarchExplorer
+  icon: { sprite: /Textures/_Moshpit/roles.rsi, state: explorer }
   role: LongMarchExplorer
   gear: LongMarchExplorerGear
 
@@ -29,16 +30,38 @@
 - type: roleLoadout
   id: LongMarchExplorer
   groups:
+  # Match Passenger ordering so a Vox tank harness takes priority over an optional coat.
+  - GroupTankHarness
   - LongMarchUniform
   - CommonBackpack
   - LongMarchRation
   - LongMarchShoes
   - LongMarchHead
   - LongMarchNeck
-  # Leave the outer clothing and mask slots free for Vox internals.
-  - GroupTankHarness
+  - LongMarchMask
+  - LongMarchGloves
+  - LongMarchOuter
+  - Glasses
+  - AssistiveItems
+  - Trinkets
   - GroupEVATankVox
   - GroupSpeciesBreathTool
+
+# Use the station choices under the Explorer's own tab names.
+- type: loadoutGroup
+  parent: PassengerFace
+  id: LongMarchMask
+  name: long-march-loadout-mask
+
+- type: loadoutGroup
+  parent: PassengerGloves
+  id: LongMarchGloves
+  name: long-march-loadout-gloves
+
+- type: loadoutGroup
+  parent: PassengerOuterClothing
+  id: LongMarchOuter
+  name: long-march-loadout-outer
 
 # Apply after the bag so each explorer starts with one ration they can digest.
 - type: loadoutGroup
@@ -76,6 +99,8 @@
   storage:
     back: [FoodBagelCotton]
 
+# Combine Passenger choices with printer clothing that needs no durathread, including the
+# emag packs unlocked in Long March. Keep the original defaults first in each group.
 - type: loadoutGroup
   id: LongMarchUniform
   name: long-march-loadout-uniform
@@ -87,26 +112,320 @@
   - BotanistOveralls
   - GreyJumpsuit
   - GreyJumpskirt
+  - AncientJumpsuit
+  - RainbowJumpsuit
+  - RainbowJumpskirt
+  - LongMarchLightBrownJumpskirt
+  - LongMarchLoungewear
+  - LongMarchElegantDressBlack
+  - LongMarchElegantDressBlue
+  - LongMarchElegantDressGreen
+  - LongMarchElegantDressPurple
+  - LongMarchElegantDressRed
+  - LongMarchStripedDressCyan
+  - LongMarchStripedDressGreen
+  - LongMarchStripedDressOrange
+  - LongMarchStripedDressPink
+  - LongMarchStripedDressRed
+  - LongMarchTurtleneckDressBlue
+  - LongMarchTurtleneckDressGreen
+  - LongMarchTurtleneckDressPurple
+  - LongMarchTurtleneckDressRed
+  - LongMarchTurtleneckDressYellow
+  - LongMarchOldDressYellow
+  # Station uniforms
+  - BartenderJumpsuit
+  - BartenderJumpskirt
+  - BotanistJumpsuit
+  - BotanistJumpskirt
+  - LongMarchBrigmedicJumpsuit
+  - LongMarchBrigmedicJumpskirt
+  - CargoTechnicianJumpsuit
+  - CargoTechnicianJumpskirt
+  - ChaplainJumpsuit
+  - ChaplainJumpskirt
+  - ChefJumpsuit
+  - ChefJumpskirt
+  - ChemistJumpsuit
+  - ChemistJumpskirt
+  - ClownSuit
+  - ClownSkirt
+  - DetectiveJumpsuit
+  - DetectiveJumpskirt
+  - JanitorJumpsuit
+  - JanitorJumpskirt
+  - LawyerJumpsuit
+  - LawyerJumpskirt
+  - LibrarianJumpsuit
+  - MedicalDoctorJumpsuit
+  - MedicalDoctorJumpskirt
+  - MimeJumpsuit
+  - MimeJumpskirt
+  - MusicianJumpsuit
+  - ParamedicJumpsuit
+  - ParamedicJumpskirt
+  - LongMarchPrisonerJumpsuit
+  - LongMarchPrisonerJumpskirt
+  - LongMarchSalvageSpecialistJumpsuit
+  - ScientistJumpsuit
+  - ScientistJumpskirt
+  - SecurityJumpsuit
+  - SecurityJumpskirt
+  - LongMarchSeniorEngineerJumpsuit
+  - LongMarchSeniorEngineerJumpskirt
+  - LongMarchSeniorOfficerJumpsuit
+  - LongMarchSeniorOfficerJumpskirt
+  - LongMarchSeniorPhysicianJumpsuit
+  - LongMarchSeniorPhysicianJumpskirt
+  - LongMarchSeniorResearcherJumpsuit
+  - LongMarchSeniorResearcherJumpskirt
+  - StationEngineerJumpsuit
+  - StationEngineerJumpskirt
+  - TramDriverJumpsuit
+  - TramDriverJumpskirt
+  - WardenJumpsuit
+  - WardenJumpskirt
+  # Syndicate
+  - LongMarchOperativeJumpsuit
+  - LongMarchOperativeJumpskirt
+  - LongMarchSyndicateFormalSuit
+  - LongMarchSyndicateFormalDress
+  - LongMarchSyndicatePyjamasBlack
+  - LongMarchSyndicatePyjamasPink
+  - LongMarchSyndicatePyjamasRed
 
 - type: loadout
   id: LongMarchCasualBlue
   equipment:
     jumpsuit: ClothingUniformJumpsuitCasualBlue
+  groupBy: "casualJumpsuit"
 
 - type: loadout
   id: LongMarchCasualSkirtBlue
   equipment:
     jumpsuit: ClothingUniformJumpskirtCasualBlue
+  groupBy: "casualJumpskirt"
 
 - type: loadout
   id: LongMarchCasualGreen
   equipment:
     jumpsuit: ClothingUniformJumpsuitCasualGreen
+  groupBy: "casualJumpsuit"
 
 - type: loadout
   id: LongMarchCasualSkirtGreen
   equipment:
     jumpsuit: ClothingUniformJumpskirtCasualGreen
+  groupBy: "casualJumpskirt"
+
+- type: loadout
+  id: LongMarchLightBrownJumpskirt
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtColorLightBrown
+
+- type: loadout
+  id: LongMarchLoungewear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitLoungewear
+
+- type: loadout
+  id: LongMarchElegantDressBlack
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtBlackElegantDress
+  groupBy: "elegantDress"
+
+- type: loadout
+  id: LongMarchElegantDressBlue
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtBlueElegantDress
+  groupBy: "elegantDress"
+
+- type: loadout
+  id: LongMarchElegantDressGreen
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtGreenElegantDress
+  groupBy: "elegantDress"
+
+- type: loadout
+  id: LongMarchElegantDressPurple
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtPurpleElegantDress
+  groupBy: "elegantDress"
+
+- type: loadout
+  id: LongMarchElegantDressRed
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtRedElegantDress
+  groupBy: "elegantDress"
+
+- type: loadout
+  id: LongMarchStripedDressCyan
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtCyanStripedDress
+  groupBy: "stripedDress"
+
+- type: loadout
+  id: LongMarchStripedDressGreen
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtGreenStripedDress
+  groupBy: "stripedDress"
+
+- type: loadout
+  id: LongMarchStripedDressOrange
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtOrangeStripedDress
+  groupBy: "stripedDress"
+
+- type: loadout
+  id: LongMarchStripedDressPink
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtPinkStripedDress
+  groupBy: "stripedDress"
+
+- type: loadout
+  id: LongMarchStripedDressRed
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtRedStripedDress
+  groupBy: "stripedDress"
+
+- type: loadout
+  id: LongMarchTurtleneckDressBlue
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtBlueTurtleneckDress
+  groupBy: "turtleneckDress"
+
+- type: loadout
+  id: LongMarchTurtleneckDressGreen
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtGreenTurtleneckDress
+  groupBy: "turtleneckDress"
+
+- type: loadout
+  id: LongMarchTurtleneckDressPurple
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtPurpleTurtleneckDress
+  groupBy: "turtleneckDress"
+
+- type: loadout
+  id: LongMarchTurtleneckDressRed
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtRedTurtleneckDress
+  groupBy: "turtleneckDress"
+
+- type: loadout
+  id: LongMarchTurtleneckDressYellow
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtYellowTurtleneckDress
+  groupBy: "turtleneckDress"
+
+- type: loadout
+  id: LongMarchOldDressYellow
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtYellowOldDress
+
+- type: loadout
+  id: LongMarchBrigmedicJumpsuit
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitBrigmedic
+
+- type: loadout
+  id: LongMarchBrigmedicJumpskirt
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtBrigmedic
+
+- type: loadout
+  id: LongMarchPrisonerJumpsuit
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitPrisoner
+
+- type: loadout
+  id: LongMarchPrisonerJumpskirt
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtPrisoner
+
+- type: loadout
+  id: LongMarchSalvageSpecialistJumpsuit
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitSalvageSpecialist
+
+# The station loadouts for these uniforms require job playtime. Explorers can wear them freely.
+- type: loadout
+  id: LongMarchSeniorEngineerJumpsuit
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitSeniorEngineer
+
+- type: loadout
+  id: LongMarchSeniorEngineerJumpskirt
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtSeniorEngineer
+
+- type: loadout
+  id: LongMarchSeniorOfficerJumpsuit
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitSeniorOfficer
+
+- type: loadout
+  id: LongMarchSeniorOfficerJumpskirt
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtSeniorOfficer
+
+- type: loadout
+  id: LongMarchSeniorPhysicianJumpsuit
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitSeniorPhysician
+
+- type: loadout
+  id: LongMarchSeniorPhysicianJumpskirt
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtSeniorPhysician
+
+- type: loadout
+  id: LongMarchSeniorResearcherJumpsuit
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitSeniorResearcher
+
+- type: loadout
+  id: LongMarchSeniorResearcherJumpskirt
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtSeniorResearcher
+
+- type: loadout
+  id: LongMarchOperativeJumpsuit
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitOperative
+
+- type: loadout
+  id: LongMarchOperativeJumpskirt
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtOperative
+
+- type: loadout
+  id: LongMarchSyndicateFormalSuit
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitSyndieFormal
+
+- type: loadout
+  id: LongMarchSyndicateFormalDress
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtSyndieFormalDress
+
+- type: loadout
+  id: LongMarchSyndicatePyjamasBlack
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitPyjamaSyndicateBlack
+  groupBy: "syndicatePyjamas"
+
+- type: loadout
+  id: LongMarchSyndicatePyjamasPink
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitPyjamaSyndicatePink
+  groupBy: "syndicatePyjamas"
+
+- type: loadout
+  id: LongMarchSyndicatePyjamasRed
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitPyjamaSyndicateRed
+  groupBy: "syndicatePyjamas"
 
 - type: loadoutGroup
   id: LongMarchShoes
@@ -116,6 +435,7 @@
   - WorkBoots
   - BlackShoes
   - BrownShoes
+  - WinterBoots
 
 - type: loadoutGroup
   id: LongMarchHead
@@ -125,11 +445,65 @@
   - BotanistHead
   - CargoTechnicianHead
   - LongMarchBeanie
+  - LongMarchBrigmedicBeret
+  - ParamedicHead
+  - LongMarchSeniorPhysicianBeret
+  - SecurityBeret
+  - LongMarchSyndicateHat
+  - LongMarchMasterAtArmsHat
+  - LongMarchSyndicatePyjamaHatBlack
+  - LongMarchSyndicatePyjamaHatPink
+  - LongMarchSyndicatePyjamaHatRed
+  - LongMarchTowel
 
 - type: loadout
   id: LongMarchBeanie
   equipment:
     head: ClothingHeadHatCanadaBeanie
+
+- type: loadout
+  id: LongMarchBrigmedicBeret
+  equipment:
+    head: ClothingHeadHatBeretBrigmedic
+
+- type: loadout
+  id: LongMarchSeniorPhysicianBeret
+  equipment:
+    head: ClothingHeadHatBeretSeniorPhysician
+
+- type: loadout
+  id: LongMarchSyndicateHat
+  equipment:
+    head: ClothingHeadHatSyndie
+
+- type: loadout
+  id: LongMarchMasterAtArmsHat
+  equipment:
+    head: ClothingHeadHatSyndieMAA
+
+- type: loadout
+  id: LongMarchSyndicatePyjamaHatBlack
+  equipment:
+    head: ClothingHeadPyjamaSyndicateBlack
+  groupBy: "syndicatePyjamaHat"
+
+- type: loadout
+  id: LongMarchSyndicatePyjamaHatPink
+  equipment:
+    head: ClothingHeadPyjamaSyndicatePink
+  groupBy: "syndicatePyjamaHat"
+
+- type: loadout
+  id: LongMarchSyndicatePyjamaHatRed
+  equipment:
+    head: ClothingHeadPyjamaSyndicateRed
+  groupBy: "syndicatePyjamaHat"
+
+# Offer the towel once as headwear. The station trinket puts it in the backpack.
+- type: loadout
+  id: LongMarchTowel
+  equipment:
+    head: TowelColorWhite
 
 - type: loadoutGroup
   id: LongMarchNeck
@@ -139,18 +513,131 @@
   - LongMarchScarfRed
   - LongMarchScarfBlue
   - LongMarchScarfGreen
+  - Mantle
+  - SpaceBlockScarf
+  - LongMarchScarfBrown
+  - LongMarchScarfLightBlue
+  - LongMarchScarfOrange
+  - LongMarchScarfPurple
+  - LongMarchTieRed
+  - DetectiveTie
+  - ScientistTie
+  - SpaceBlockTie
+  - LongMarchBedsheetBlack
+  - LongMarchBedsheetBlue
+  - LongMarchBedsheetBrown
+  - LongMarchBedsheetGreen
+  - LongMarchBedsheetGrey
+  - LongMarchBedsheetOrange
+  - LongMarchBedsheetPurple
+  - LongMarchBedsheetRed
+  - LongMarchBedsheetWhite
+  - LongMarchBedsheetYellow
 
+# The shared black scarf has no groupBy, so its loadout ID is the group key.
 - type: loadout
   id: LongMarchScarfRed
   equipment:
     neck: ClothingNeckScarfStripedRed
+  groupBy: "SpaceBlockScarf"
 
 - type: loadout
   id: LongMarchScarfBlue
   equipment:
     neck: ClothingNeckScarfStripedBlue
+  groupBy: "SpaceBlockScarf"
 
 - type: loadout
   id: LongMarchScarfGreen
   equipment:
     neck: ClothingNeckScarfStripedGreen
+  groupBy: "SpaceBlockScarf"
+
+- type: loadout
+  id: LongMarchScarfBrown
+  equipment:
+    neck: ClothingNeckScarfStripedBrown
+  groupBy: "SpaceBlockScarf"
+
+- type: loadout
+  id: LongMarchScarfLightBlue
+  equipment:
+    neck: ClothingNeckScarfStripedLightBlue
+  groupBy: "SpaceBlockScarf"
+
+- type: loadout
+  id: LongMarchScarfOrange
+  equipment:
+    neck: ClothingNeckScarfStripedOrange
+  groupBy: "SpaceBlockScarf"
+
+- type: loadout
+  id: LongMarchScarfPurple
+  equipment:
+    neck: ClothingNeckScarfStripedPurple
+  groupBy: "SpaceBlockScarf"
+
+- type: loadout
+  id: LongMarchTieRed
+  equipment:
+    neck: ClothingNeckTieRed
+
+- type: loadout
+  id: LongMarchBedsheetBlack
+  equipment:
+    neck: BedsheetBlack
+  groupBy: "bedsheets"
+
+- type: loadout
+  id: LongMarchBedsheetBlue
+  equipment:
+    neck: BedsheetBlue
+  groupBy: "bedsheets"
+
+- type: loadout
+  id: LongMarchBedsheetBrown
+  equipment:
+    neck: BedsheetBrown
+  groupBy: "bedsheets"
+
+- type: loadout
+  id: LongMarchBedsheetGreen
+  equipment:
+    neck: BedsheetGreen
+  groupBy: "bedsheets"
+
+- type: loadout
+  id: LongMarchBedsheetGrey
+  equipment:
+    neck: BedsheetGrey
+  groupBy: "bedsheets"
+
+- type: loadout
+  id: LongMarchBedsheetOrange
+  equipment:
+    neck: BedsheetOrange
+  groupBy: "bedsheets"
+
+- type: loadout
+  id: LongMarchBedsheetPurple
+  equipment:
+    neck: BedsheetPurple
+  groupBy: "bedsheets"
+
+- type: loadout
+  id: LongMarchBedsheetRed
+  equipment:
+    neck: BedsheetRed
+  groupBy: "bedsheets"
+
+- type: loadout
+  id: LongMarchBedsheetWhite
+  equipment:
+    neck: BedsheetWhite
+  groupBy: "bedsheets"
+
+- type: loadout
+  id: LongMarchBedsheetYellow
+  equipment:
+    neck: BedsheetYellow
+  groupBy: "bedsheets"
