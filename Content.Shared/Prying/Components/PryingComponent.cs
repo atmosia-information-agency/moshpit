@@ -91,15 +91,11 @@ public readonly record struct PriedEvent(EntityUid User)
 /// Multiply PryTimeModifier by the desired amount.
 /// </summary>
 [ByRefEvent]
-public record struct GetPryTimeModifierEvent
+public record struct GetPryTimeModifierEvent(EntityUid User, bool UsingTool)
 {
-    public readonly EntityUid User;
+    public readonly EntityUid User = User;
+    public readonly bool UsingTool = UsingTool;
     public float PryTimeModifier = 1.0f;
     public TimeSpan BaseTime = TimeSpan.FromSeconds(5);
-
-    public GetPryTimeModifierEvent(EntityUid user)
-    {
-        User = user;
-    }
 }
 

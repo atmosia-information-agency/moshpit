@@ -8,6 +8,7 @@ namespace Content.Shared.Prying.Components;
 [RegisterComponent, NetworkedComponent]
 public sealed partial class PryUnpoweredComponent : Component
 {
+    /// <summary>Hand-prying speed relative to the door's base pry time.</summary>
     [DataField]
-    public float PryModifier = 0.1f;
+    public float PryModifier = 1f;
 }

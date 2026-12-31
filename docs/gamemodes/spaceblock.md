@@ -451,7 +451,7 @@ Both teams can board, fight for cover, strip the hull or tow it away.
 
 Look for breaches in the reinforced outer walls of larger wrecks. Exterior windows use reinforced glass.
 Interior windows can be ordinary or reinforced. Click an unpowered airlock with an empty hand to pry it
-open in 15 seconds. A basic crowbar takes 1.5 seconds.
+open in 1.5 seconds. A crowbar starts the opening animation immediately.
 Larger wrecks are more common near midfield.
 
 Wrecks use a [mix of floor plans](../structures.md#mixing-wreck-layouts). Look for entrances tucked

@@ -74,7 +74,9 @@ public abstract partial class SharedFirelockSystem : EntitySystem
     {
         WarnPlayer((uid, component), args.User);
 
-        if (component.IsLocked)
+        if (args.UsingTool)
+            args.PryTimeModifier = 0f;
+        else if (component.IsLocked)
             args.PryTimeModifier *= component.LockedPryTimeModifier;
     }
 

@@ -104,6 +104,8 @@ public abstract partial class SharedAirlockSystem : EntitySystem
 
         if (DoorSystem.IsBolted(uid))
             args.PryTimeModifier *= component.BoltedPryModifier;
+        else if (!component.Powered && args.UsingTool)
+            args.PryTimeModifier = 0f;
     }
 
     /// <summary>

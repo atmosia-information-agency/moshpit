@@ -306,6 +306,16 @@ The edge guard popup timer also follows the entity's pause. Edge guard toggles a
 setter. The server verifies the active hand, interaction and cooldown.
 `SpaceBlockSpectatorSystem` vetoes `RepeatScanAttemptEvent` for watchers, so scanning needs no roster.
 
+## Door prying
+
+To keep a power outage from slowing travel across every room, `PryUnpoweredComponent` defaults
+hand prying to the door's base time (1.5 seconds on standard airlocks and windoors). Firelocks keep
+their own hand speed and hazard penalty. `PryingSystem` tells `GetPryTimeModifierEvent` when the
+user has a separate prying tool. `SharedAirlockSystem` removes the tool delay only while unpowered
+and unbolted. `SharedFirelockSystem` removes it even during an alarm and still warns about pressure
+or heat. Keep the zero-duration action on the normal pry path so permission checks, sounds, door
+animations and the firelock cooldown still apply in every mode.
+
 ## Infinite building preview
 
 `infinitebuilding <seed>` tests continuous generation on a separate paused planet. See the
@@ -606,7 +616,8 @@ AirlockShuttle graphs distinct from security plating changes.
 
 `SpaceBlockWreckSystem.PlaceWreck` directly spawns ordinary airlocks with their APC receivers intact.
 It keeps `PryUnpoweredComponent` so salvagers can open an unpowered airlock by hand when they lack a
-crowbar. Normal door activation starts the slower pry. Power, bolts and welds still prevent hand prying.
+crowbar. Normal door activation uses the [shared pry timing](#door-prying). Power, bolts and welds
+still prevent hand prying.
 Rebuilding the door assigns team access through the normal construction events.
 
 ## SpaceBlock team radio

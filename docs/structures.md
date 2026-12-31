@@ -58,7 +58,8 @@ run of similar rooms can give way to a different mix. See the [station examples]
 About a quarter of eligible hall junctions get doors. At department entrances the chance is 80%.
 Room doors usually take their color from a neighboring department. Some have glass panels. Hall
 junctions and one in five room doors draw from plain airlocks, maintenance airlocks and wooden
-doors. About a third start open. The preview removes ID checks, but power and animations stay paused.
+doors. About a third start open. The preview removes ID checks. Power, timed actions and door
+animations stay paused, so test prying on a running map.
 On seed 42, `tp 0.5 2.5 <map>` puts you in an open science airlock.
 
 Use normal ghost lighting to see the [fixtures](../Resources/Prototypes/_Moshpit/long_march_lighting.yml).
