@@ -50,7 +50,7 @@ public sealed partial class HumanoidProfileEditor
     /// </summary>
     public void RefreshLoadouts()
     {
-        _loadoutWindow?.Dispose();
+        _loadoutWindow?.Orphan();
         _loadoutWindow = null;
         _loadoutPreview = null;
         JobOverride = null;
@@ -74,7 +74,7 @@ public sealed partial class HumanoidProfileEditor
         _loadoutPreview = preview;
         var session = _playerManager.LocalSession;
 
-        _loadoutWindow = new LoadoutWindow(Profile, roleLoadout, roleLoadoutProto, _playerManager.LocalSession, collection)
+        _loadoutWindow = new LoadoutWindow(Profile, roleLoadout, roleLoadoutProto, session, collection)
         {
             Title = Loc.GetString("loadout-window-title-loadout", ("job", roleName ?? jobProto?.LocalizedName ?? string.Empty)),
         };
@@ -82,8 +82,6 @@ public sealed partial class HumanoidProfileEditor
         if (header != null)
             _loadoutWindow.ExtraControls.AddChild(header);
 
-        // Refresh the buttons etc.
-        _loadoutWindow.RefreshLoadouts(roleLoadout, session, collection);
         _loadoutWindow.OpenCenteredLeft();
 
         _loadoutWindow.OnNameChanged += name =>
@@ -119,8 +117,7 @@ public sealed partial class HumanoidProfileEditor
 
         _loadoutWindow.OnClose += () =>
         {
-            _loadoutPreview = null;
-            JobOverride = null;
+            RefreshLoadouts();
             ReloadPreview();
         };
 

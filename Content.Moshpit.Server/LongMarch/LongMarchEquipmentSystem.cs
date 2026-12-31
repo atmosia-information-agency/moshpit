@@ -16,7 +16,7 @@ using Robust.Shared.Player;
 namespace Content.Moshpit.Server.LongMarch;
 
 /// <summary>Track the explorer across bodies. Only the resulting bearing goes to clients.</summary>
-[RegisterComponent]
+[RegisterComponent, Access(typeof(LongMarchEquipmentSystem))]
 public sealed partial class LongMarchPinpointerComponent : Component
 {
     public EntityUid Beacon;
@@ -32,14 +32,6 @@ public sealed partial class LongMarchEquipmentSystem : EntitySystem
     [Dependency] private GameTicker _ticker = default!;
     [Dependency] private PopupSystem _popup = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<LongMarchPinpointerComponent, ActivateInWorldEvent>(OnUse, before: [typeof(PinpointerSystem)]);
-        SubscribeLocalEvent<LongMarchPinpointerComponent, GetVerbsEvent<AlternativeVerb>>(OnPowerVerb);
-        SubscribeLocalEvent<LongMarchPinpointerComponent, ExaminedEvent>(OnExamine);
-    }
-
     public void Equip(EntityUid mob, HumanoidCharacterProfile profile, ICommonSession session, EntityUid beacon)
     {
         var outfit = _loadouts.GetOutfit(profile, session);
@@ -50,17 +42,26 @@ public sealed partial class LongMarchEquipmentSystem : EntitySystem
         var pockets = _inventory.GetSlotEnumerator(mob, SlotFlags.POCKET);
         while (pockets.NextItem(out var item))
         {
-            if (!TryComp<PinpointerComponent>(item, out var pin))
+            if (!TryComp<LongMarchPinpointerComponent>(item, out var tracker) ||
+                !TryComp<PinpointerComponent>(item, out var pin))
                 continue;
 
-            if (TryComp<LongMarchPinpointerComponent>(item, out var tracker))
-                tracker.Beacon = beacon;
+            tracker.Beacon = beacon;
             _pinpointers.SetTarget((item, pin), beacon);
             if (!pin.IsActive)
                 _pinpointers.TogglePinpointer((item, pin));
         }
     }
 
+    [SubscribeLocalEvent]
+    private void OnShutdown(Entity<LongMarchPinpointerComponent> tracker, ref ComponentShutdown args)
+    {
+        if (!TerminatingOrDeleted(tracker) && tracker.Comp.Beacon != EntityUid.Invalid &&
+            TryComp<PinpointerComponent>(tracker, out var pin))
+            _pinpointers.SetTarget((tracker.Owner, pin), null);
+    }
+
+    [SubscribeLocalEvent(before: [typeof(PinpointerSystem)])]
     private void OnUse(Entity<LongMarchPinpointerComponent> ent, ref ActivateInWorldEvent args)
     {
         if (args.Handled || !args.Complex || _ticker.RunLevel != GameRunLevel.InRound ||
@@ -107,12 +108,14 @@ public sealed partial class LongMarchEquipmentSystem : EntitySystem
         ? Loc.GetString("long-march-track-extraction")
         : Loc.GetString("long-march-track-explorer", ("name", member.Profile.Name));
 
+    [SubscribeLocalEvent]
     private void OnExamine(Entity<LongMarchPinpointerComponent> ent, ref ExaminedEvent args)
     {
         if (args.IsInDetailsRange && Exists(ent.Comp.Beacon))
             args.PushText(TargetLabel(ent.Comp.Selected));
     }
 
+    [SubscribeLocalEvent]
     private void OnPowerVerb(Entity<LongMarchPinpointerComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
     {
         if (!args.CanAccess || !args.CanInteract || !args.CanComplexInteract || !TryComp<PinpointerComponent>(ent, out var pin))
@@ -121,7 +124,11 @@ public sealed partial class LongMarchEquipmentSystem : EntitySystem
         args.Verbs.Add(new AlternativeVerb
         {
             Text = Loc.GetString(pin.IsActive ? "item-toggle-deactivate" : "item-toggle-activate"),
-            Act = () => _pinpointers.TogglePinpointer((ent.Owner, pin)),
+            Act = () =>
+            {
+                if (TryComp<PinpointerComponent>(ent, out var current))
+                    _pinpointers.TogglePinpointer((ent.Owner, current));
+            },
         });
     }
 
@@ -131,16 +138,24 @@ public sealed partial class LongMarchEquipmentSystem : EntitySystem
         var pointers = AllEntityQuery<LongMarchPinpointerComponent, PinpointerComponent>();
         while (pointers.MoveNext(out var uid, out var tracker, out var pin))
         {
-            if (tracker.Beacon != match.Beacon || tracker.Selected is not { } member)
+            if (tracker.Beacon != match.Beacon)
                 continue;
-            if (!ending && member != removed)
+            if (ending)
             {
-                if (member.Body is { } body)
-                    _pinpointers.SetTarget((uid, pin), body);
+                tracker.Beacon = EntityUid.Invalid;
+                tracker.Selected = null;
+                _pinpointers.SetTarget((uid, pin), null);
                 continue;
             }
-            tracker.Selected = null;
-            _pinpointers.SetTarget((uid, pin), ending ? null : match.Beacon);
+            if (tracker.Selected is not { } member)
+                continue;
+            if (member == removed)
+            {
+                tracker.Selected = null;
+                _pinpointers.SetTarget((uid, pin), match.Beacon);
+            }
+            else if (member.Body is { } body)
+                _pinpointers.SetTarget((uid, pin), body);
         }
     }
 }

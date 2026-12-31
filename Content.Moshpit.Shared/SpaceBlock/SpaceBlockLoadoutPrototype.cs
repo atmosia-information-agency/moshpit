@@ -1,9 +1,12 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using Content.Shared.Preferences;
 using Content.Shared.Preferences.Loadouts;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.Manager.Attributes;
 using Robust.Shared.Utility;
 
@@ -11,7 +14,7 @@ namespace Content.Moshpit.Shared.SpaceBlock;
 
 /// <summary>Profiles save ordinary loadout IDs. Their meaning is shared by the lobby and the match.</summary>
 [Prototype]
-public sealed partial class SpaceBlockLoadoutPrototype : IPrototype
+public sealed partial class SpaceBlockLoadoutPrototype : IPrototype, ISerializationHooks
 {
     [IdDataField] public string ID { get; private set; } = default!;
     [DataField(required: true)] public SpriteSpecifier Badge = default!;
@@ -22,6 +25,15 @@ public sealed partial class SpaceBlockLoadoutPrototype : IPrototype
     [DataField(required: true)] public ProtoId<LoadoutGroupPrototype> ShadeGroup;
     [DataField(required: true)] public Dictionary<JobPriority, ProtoId<LoadoutPrototype>> Priorities = new();
     [DataField(required: true)] public Dictionary<ProtoId<LoadoutPrototype>, SpaceBlockShade> Shades = new();
+
+    void ISerializationHooks.AfterDeserialization()
+    {
+        foreach (var team in Enum.GetValues<SpaceBlockTeam>())
+        {
+            if (!Roles.ContainsKey(team) || !Icons.ContainsKey(team))
+                throw new InvalidDataException($"SpaceBlock loadout {ID} requires a role and an icon for {team}.");
+        }
+    }
 }
 
 [DataDefinition]

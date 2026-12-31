@@ -6,9 +6,7 @@
   entityWhitelist:
     components: [LongMarchStatus]
   conditions:
-  - !type:TileNotBlocked
-    filterMobs: true
-  - !type:NoUnstackableInTile
+  - !type:MarchBarricadePlacement
   targetNode: trap
 
 - type: construction

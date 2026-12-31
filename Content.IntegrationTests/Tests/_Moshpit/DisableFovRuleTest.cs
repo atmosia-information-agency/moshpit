@@ -82,6 +82,17 @@ public sealed class DisableFovRuleTest : GameTest
                 Assert.That(SComp<EyeComponent>(original).DrawFov, Is.True);
             });
             await Check(false);
+            await Server.WaitAssertion(() =>
+            {
+                var third = StartRule();
+                SEntMan.RemoveComponentDeferred<DisableFovRuleComponent>(second);
+                Assert.That(SComp<EyeComponent>(replacement).DrawFov, Is.False);
+                SEntMan.RemoveComponentDeferred<DisableFovRuleComponent>(third);
+                Assert.That(SComp<EyeComponent>(replacement).DrawFov, Is.True);
+            });
+            await Check(true);
+            await Server.WaitPost(() => SEntMan.AddComponent<DisableFovRuleComponent>(second));
+            await Check(false);
             await Server.WaitAssertion(() => Assert.That(ticker.EndGameRule(second), Is.True));
             await Check(true);
             await Server.WaitAssertion(() =>

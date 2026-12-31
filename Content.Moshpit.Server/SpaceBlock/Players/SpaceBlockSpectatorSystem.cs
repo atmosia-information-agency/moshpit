@@ -9,7 +9,6 @@ using Content.Server.Mind;
 using Content.Server.Suicide;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
-using Content.Shared.Implants.Components;
 using Content.Shared.Interaction.Events;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
@@ -28,16 +27,6 @@ public sealed partial class SpaceBlockSpectatorSystem : EntitySystem
     [Dependency] private SuicideSystem _suicide = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<PlayerAttachedEvent>(OnObserver);
-        SubscribeLocalEvent<GhostAttemptHandleEvent>(OnGhostAttempt);
-        SubscribeLocalEvent<SpaceBlockPlayerComponent, SuicideGhostEvent>(OnGiveUp, before: [typeof(SuicideSystem)]);
-        SubscribeLocalEvent<SpaceBlockPlayerComponent, WreckGuardTargetAttemptEvent>(OnGuardTarget);
-        SubscribeLocalEvent<SpaceBlockPlayerComponent, RepeatScanAttemptEvent>(OnRepeatScan);
-    }
-
     [SubscribeLocalEvent]
     private void OnSpectatorRadio(Entity<SpaceBlockPlayerComponent> ghost, ref CanSpectatorHearRadioEvent args)
     {
@@ -47,18 +36,19 @@ public sealed partial class SpaceBlockSpectatorSystem : EntitySystem
         foreach (var rule in _ticker.GetActiveGameRules<SpaceBlockRuleComponent>())
         {
             if (rule.Comp.Base(team).RadioImplant is { } implant &&
-                ProtoMan.Index(implant).TryComp<RadioImplantComponent>(out var radio, Factory) &&
-                radio.RadioChannels.Contains(args.Channel))
+                implant.Get(ProtoMan, Factory).RadioChannels.Contains(args.Channel))
                 args.Allowed = true;
         }
     }
 
+    [SubscribeLocalEvent]
     private void OnGuardTarget(Entity<SpaceBlockPlayerComponent> player, ref WreckGuardTargetAttemptEvent args)
     {
         if (player.Comp.Watching)
             args.Cancelled = true;
     }
 
+    [SubscribeLocalEvent]
     private void OnRepeatScan(Entity<SpaceBlockPlayerComponent> player, ref RepeatScanAttemptEvent args)
     {
         if (player.Comp.Watching)
@@ -69,6 +59,7 @@ public sealed partial class SpaceBlockSpectatorSystem : EntitySystem
     private bool HandlesDeath(SpaceBlockPlayerComponent player) =>
         !player.Watching && _ticker.RunLevel == GameRunLevel.InRound && _ticker.IsGameRuleActive<SpaceBlockRuleComponent>();
 
+    [SubscribeLocalEvent]
     private void OnGhostAttempt(GhostAttemptHandleEvent args)
     {
         if (args.Handled || args.Forced || args.Mind.OwnedEntity is not { } body ||
@@ -80,6 +71,7 @@ public sealed partial class SpaceBlockSpectatorSystem : EntitySystem
         args.Result = args.ViaCommand && !args.Mind.IsVisitingEntity && _suicide.Suicide(body);
     }
 
+    [SubscribeLocalEvent(before: [typeof(SuicideSystem)])]
     private void OnGiveUp(Entity<SpaceBlockPlayerComponent> player, ref SuicideGhostEvent args)
     {
         // /suicide normally creates a free ghost before dealing damage. Our death handler sets up the locked observer.
@@ -87,6 +79,7 @@ public sealed partial class SpaceBlockSpectatorSystem : EntitySystem
             args.Handled = true;
     }
 
+    [SubscribeLocalEvent]
     private void OnObserver(PlayerAttachedEvent args)
     {
         if (_ticker.RunLevel != GameRunLevel.InRound || !TryComp<GhostComponent>(args.Entity, out var ghost))

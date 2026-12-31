@@ -531,6 +531,10 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
     protected virtual EntityCoordinates GetMeleeTargetCoordinates(EntityUid target, ICommonSession? session) =>
         Transform(target).Coordinates;
 
+    // Match the inclusive range check in InRangeUnobstructed. MapCoordinates.InRange excludes the endpoint.
+    protected static bool InCenterRange(MapCoordinates origin, MapCoordinates target, float range) =>
+        origin.MapId == target.MapId && (target.Position - origin.Position).Length() <= range;
+
     private bool InLightAttackRange(EntityUid user, EntityUid target, float range, ICommonSession? session,
         GetMeleeReachEvent reach)
     {
@@ -702,8 +706,8 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
         // heavy attack obstruction check even for weapons with a center range override.
         var origin = new MapCoordinates(userPos, userXform.MapID);
         entities.RemoveWhere(entity => TerminatingOrDeleted(entity) ||
-            centerRange is { } limit &&
-            !origin.InRange(TransformSystem.ToMapCoordinates(GetMeleeTargetCoordinates(entity, session)), limit) ||
+            (centerRange is { } limit &&
+             !InCenterRange(origin, TransformSystem.ToMapCoordinates(GetMeleeTargetCoordinates(entity, session)), limit)) ||
             !ArcRaySuccessful(entity, userPos, direction.ToWorldAngle(), component.Angle,
                 centerRange ?? component.Range, userXform.MapID, user, session));
 

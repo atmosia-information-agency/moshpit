@@ -6,7 +6,7 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace Content.Moshpit.Server.Structures.LongMarch;
 
-[RegisterComponent, UnsavedComponent]
+[RegisterComponent, UnsavedComponent, Access(typeof(MarchMapSystem))]
 public sealed partial class MarchDrawingComponent : Component
 {
     public MarchSurvey? Survey;
@@ -17,17 +17,25 @@ public sealed partial class MarchMapSystem : EntitySystem
 {
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<MarchMapComponent, BoundUIOpenedEvent>(OnOpen);
-    }
-
+    [SubscribeLocalEvent]
     private void OnOpen(Entity<MarchMapComponent> ent, ref BoundUIOpenedEvent args)
     {
         if (!args.UiKey.Equals(StationMapUiKey.Key) || _ui.TryGetUiState<MarchMapState>(ent.Owner, args.UiKey, out _))
             return;
         EnsureComp<MarchDrawingComponent>(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnShutdown(Entity<MarchMapComponent> ent, ref ComponentShutdown args)
+    {
+        if (TerminatingOrDeleted(ent))
+            return;
+
+        // The drawing keeps the original building alive and drops out of the update query
+        // with its map component. Neither it nor a finished chart can outlive that origin.
+        RemCompDeferred<MarchDrawingComponent>(ent);
+        _ui.CloseUi(ent.Owner, StationMapUiKey.Key);
+        _ui.SetUiState(ent.Owner, StationMapUiKey.Key, null);
     }
 
     public override void Update(float frameTime)

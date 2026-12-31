@@ -741,6 +741,10 @@ public sealed partial class ServerGameTicker
     {
         _roundStartCountdownHasNotStartedYetDueToNoPlayers = false;
         _roundStartTime = Timing.CurTime + LobbyDuration;
+        // Resuming must only add time spent paused in this countdown.
+        if (Paused)
+            _pauseTime = Timing.CurTime;
+
         var ev = new LobbyCountdownStartedEvent(Preset, LobbyDuration);
         RaiseLocalEvent(ref ev);
         _lobbyVote = ev.Vote;
@@ -769,12 +773,15 @@ public sealed partial class ServerGameTicker
             return;
         }
 
+        // Both paths commit the preset. VoteManager tallies after the ticker, even on a shared deadline.
+        if (_lobbyVote is { Finished: false })
+            return;
+
         if (_roundStartTime < Timing.CurTime)
         {
             StartRound();
         }
-        // LoadMaps commits the preset rules. A short lobby can enter the preload window mid-vote.
-        else if (_lobbyVote is not { Finished: false } && _roundStartTime - RoundPreloadTime < Timing.CurTime)
+        else if (_roundStartTime - RoundPreloadTime < Timing.CurTime)
         {
             LoadMaps();
         }
@@ -850,7 +857,7 @@ public sealed partial class ServerGameTicker
     }
 }
 
-/// <summary>Raised once when the populated lobby starts its countdown. An active vote defers map preload.</summary>
+/// <summary>Raised once per populated lobby countdown. An active vote defers preload and automatic start.</summary>
 [ByRefEvent]
 public record struct LobbyCountdownStartedEvent(GamePresetPrototype? Preset, TimeSpan Duration)
 {

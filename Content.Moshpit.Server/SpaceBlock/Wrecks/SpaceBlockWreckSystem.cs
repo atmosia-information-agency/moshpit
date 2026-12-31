@@ -91,12 +91,7 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
     [Dependency] private ITileDefinitionManager _tiles = default!;
     private static readonly Vector2 WreckCenter = (Vector2) SpaceBlockWreckPlan.Center + new Vector2(0.5f);
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<SpaceBlockWrecksComponent, SpaceBlockArenaReadyEvent>(OnArenaReady);
-    }
-
+    [SubscribeLocalEvent]
     private void OnArenaReady(Entity<SpaceBlockWrecksComponent> rule, ref SpaceBlockArenaReadyEvent args)
     {
         var sites = rule.Comp;
@@ -157,19 +152,25 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
             return;
 
         var field = sites.Field;
-        if (Timing.CurTime >= field.NextSurvey)
+        var survey = Timing.CurTime >= field.NextSurvey;
+        if (!survey && field.Pending.Count == 0)
+            return;
+
+        // A drifting player can enter a queued site between the survey and construction.
+        field.Viewers.Clear();
+        foreach (var member in Comp<SpaceBlockRuleComponent>(uid).Members.Values)
+        {
+            if (member.Body is not { } body || Gone(body))
+                continue;
+            var location = _transform.GetMapCoordinates(body);
+            if (location.MapId == _ticker.DefaultMap)
+                field.Viewers.Add(location.Position);
+        }
+
+        if (survey)
         {
             field.NextSurvey = Timing.CurTime + TimeSpan.FromSeconds(0.25);
             RestockWrecks(sites);
-            field.Viewers.Clear();
-            foreach (var member in Comp<SpaceBlockRuleComponent>(uid).Members.Values)
-            {
-                if (member.Body is not { } body || Gone(body))
-                    continue;
-                var location = _transform.GetMapCoordinates(body);
-                if (location.MapId == _ticker.DefaultMap)
-                    field.Viewers.Add(location.Position);
-            }
             field.Survey();
             var unloadSquared = field.UnloadRadius * field.UnloadRadius;
             foreach (var (slot, wreck) in field.Loaded)
@@ -205,6 +206,8 @@ public sealed partial class SpaceBlockWreckSystem : GameRuleSystem<SpaceBlockWre
         // tick's one construction opportunity or starving farther sites on the next survey.
         while (field.Pending.TryDequeue(out var site, out _))
         {
+            if (!survey && !field.TryGetLoadDistanceSquared(site, out _))
+                continue;
             if (!IsSiteClear(site.Position, site.Width + 2 * field.GridClearance))
                 continue;
             var grid = PlaceWreck(sites, site.Kind, site.Position, site.Seed, site.Size, site.Guarded,

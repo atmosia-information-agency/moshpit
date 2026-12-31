@@ -6,7 +6,8 @@ using Robust.Shared.Maths;
 namespace Content.Moshpit.Server.NPC.Hunting;
 
 internal readonly record struct HuntStep(Vector2i Cell, EntityUid? Obstacle);
-internal readonly record struct HuntCost(float Work, float Crowding, EntityUid? Obstacle);
+internal readonly record struct HuntTraffic(float Crowding, float Help);
+internal readonly record struct HuntCost(float Work, HuntTraffic Traffic, EntityUid? Obstacle);
 
 /// <summary>
 /// Resumable A* over loaded floor. Walking and obstacle work are both priced in seconds.
@@ -42,13 +43,13 @@ internal sealed class HuntSearch
 
     // A long search may have priced a corridor before a packmate committed to it.
     // Refresh at most once, still within the shared planning budget.
-    public bool NeedsRefresh(List<HuntStep> route, Func<Vector2i, float> crowding)
+    public bool NeedsRefresh(List<HuntStep> route, Func<Vector2i, EntityUid?, HuntTraffic> traffic)
     {
         if (_refreshed)
             return false;
         foreach (var step in route)
         {
-            if (step.Cell != Goal && _cells[step.Cell].Tile.Crowding != crowding(step.Cell))
+            if (step.Cell != Goal && _cells[step.Cell].Tile.Traffic != traffic(step.Cell, step.Obstacle))
                 return true;
         }
         return false;
@@ -94,7 +95,7 @@ internal sealed class HuntSearch
                 }
                 var clear = cell.Tile.Obstacle == null && float.IsFinite(cell.Tile.Work);
                 var walk = (diagonal ? MathF.Sqrt(2) : 1) * _step;
-                var cost = current.Cost + walk * (1 + cell.Tile.Crowding) + cell.Tile.Work;
+                var cost = current.Cost + walk * (1 + cell.Tile.Traffic.Crowding) + cell.Tile.Work;
                 if (cell.Closed || cost >= cell.Cost || diagonal && !clear)
                     return clear;
 

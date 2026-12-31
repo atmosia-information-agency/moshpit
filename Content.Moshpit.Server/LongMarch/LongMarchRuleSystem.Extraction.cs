@@ -25,11 +25,13 @@ public sealed partial class LongMarchRuleSystem
     private readonly HashSet<Vector2i> _surveyed = new();
     private readonly List<Vector2i> _floor = new();
 
+    [SubscribeLocalEvent]
     private void OnStartExtraction(Entity<MarchBeaconComponent> beacon, ref ActivateInWorldEvent args)
     {
         if (args.Handled || !args.Complex || GameTicker.RunLevel != GameRunLevel.InRound ||
             Match() is not { } match || match.Beacon != beacon.Owner || match.Charged != null ||
-            !Transform(beacon).Anchored || !TryComp<ActorComponent>(args.User, out var actor) ||
+            EntityManager.IsQueuedForDeletion(beacon) || !Transform(beacon).Anchored ||
+            !TryComp<ActorComponent>(args.User, out var actor) ||
             !match.Members.TryGetValue(actor.PlayerSession.UserId, out var member) || member.Body != args.User ||
             member.ReconnectUntil != null || !CanLead(match, member, args.User))
             return;
@@ -50,7 +52,8 @@ public sealed partial class LongMarchRuleSystem
     private bool UpdateExtraction(LongMarchRuleComponent match, int connected, float frameTime)
     {
         match.Charging = false;
-        if (!TryComp<MarchBeaconComponent>(match.Beacon, out var beacon) || !Transform(match.Beacon).Anchored)
+        if (!TryComp<MarchBeaconComponent>(match.Beacon, out var beacon) ||
+            EntityManager.IsQueuedForDeletion(match.Beacon) || !Transform(match.Beacon).Anchored)
             return false;
 
         // Doors can change reachability without the defenders moving. Replicate only changes.
@@ -58,7 +61,7 @@ public sealed partial class LongMarchRuleSystem
         var finalTick = next >= match.Waves.ChargeTime;
         var surveyed = Timing.CurTime >= match.NextSurvey;
         if (surveyed)
-            Survey(match, beacon);
+            Survey(match, (match.Beacon, beacon));
         if (next == null)
             return false;
 
@@ -75,7 +78,7 @@ public sealed partial class LongMarchRuleSystem
             // Recheck the winning tile against any gate changes since the last survey.
             if (finalTick && !surveyed)
             {
-                Survey(match, beacon);
+                Survey(match, (match.Beacon, beacon));
                 surveyed = true;
                 if (Array.IndexOf(beacon.Floor, cell) < 0)
                     continue;
@@ -104,11 +107,11 @@ public sealed partial class LongMarchRuleSystem
         return false;
     }
 
-    private void Survey(LongMarchRuleComponent match, MarchBeaconComponent beacon)
+    private void Survey(LongMarchRuleComponent match, Entity<MarchBeaconComponent> beacon)
     {
-        match.NextSurvey = Timing.CurTime + TimeSpan.FromMilliseconds(250);
+        match.NextSurvey = Timing.CurTime + match.Waves.SurveyInterval;
         var grid = Comp<MapGridComponent>(match.Grid);
-        var origin = Transform(match.Beacon).LocalPosition.Floored();
+        var origin = Transform(beacon).LocalPosition.Floored();
         _surveyed.Clear();
         _floor.Clear();
         _surveyed.Add(origin);
@@ -126,10 +129,10 @@ public sealed partial class LongMarchRuleSystem
                 Visit(cell - Vector2i.Up);
             }
         }
-        if (CollectionsMarshal.AsSpan(_floor).SequenceEqual(beacon.Floor))
+        if (CollectionsMarshal.AsSpan(_floor).SequenceEqual(beacon.Comp.Floor))
             return;
-        beacon.Floor = _floor.ToArray();
-        Dirty(match.Beacon, beacon);
+        beacon.Comp.Floor = _floor.ToArray();
+        Dirty(beacon);
 
         void Visit(Vector2i cell)
         {

@@ -191,23 +191,15 @@ public abstract partial class SharedMobCollisionSystem : EntitySystem
         if (!CfgManager.GetCVar(CCVars.MovementMobPushing))
             return;
 
-        // Length too short to do anything.
-        var pushing = true;
+        var lengthSquared = direction.LengthSquared();
+        if (!float.IsFinite(lengthSquared) || !float.IsFinite(speedMod))
+            return;
 
-        if (direction.LengthSquared() < _minimumPushSquared)
-        {
-            pushing = false;
+        var pushing = lengthSquared > 0 && lengthSquared >= _minimumPushSquared;
+        if (!pushing)
             direction = Vector2.Zero;
-            speedMod = 1f;
-        }
-        else if (float.IsNaN(direction.X) || float.IsNaN(direction.Y))
-        {
-            direction = Vector2.Zero;
-        }
 
-        speedMod = Math.Clamp(speedMod, 0f, 1f);
-
-        SetColliding(entity, pushing, speedMod);
+        SetColliding(entity, pushing, pushing ? Math.Clamp(speedMod, 0f, 1f) : 1f);
 
         if (direction == entity.Comp1.Direction)
             return;

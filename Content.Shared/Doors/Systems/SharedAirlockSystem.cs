@@ -97,14 +97,14 @@ public abstract partial class SharedAirlockSystem : EntitySystem
             args.Cancel();
     }
 
-    private void OnGetPryMod(EntityUid uid, AirlockComponent component, ref GetPryTimeModifierEvent args)
+    private void OnGetPryMod(Entity<AirlockComponent> ent, ref GetPryTimeModifierEvent args)
     {
-        if (component.Powered)
-            args.PryTimeModifier *= component.PoweredPryModifier;
+        if (ent.Comp.Powered)
+            args.PryTimeModifier *= ent.Comp.PoweredPryModifier;
 
-        if (DoorSystem.IsBolted(uid))
-            args.PryTimeModifier *= component.BoltedPryModifier;
-        else if (!component.Powered && args.UsingTool)
+        if (DoorSystem.IsBolted(ent))
+            args.PryTimeModifier *= ent.Comp.BoltedPryModifier;
+        else if (!ent.Comp.Powered && args.UsingTool)
             args.PryTimeModifier = 0f;
     }
 

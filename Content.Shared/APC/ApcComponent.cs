@@ -39,5 +39,5 @@ public sealed partial class ApcComponent : Component
     public bool NeedStateUpdate;
 
     public const float HighPowerThreshold = 0.9f;
-    public static TimeSpan VisualsChangeDelay = TimeSpan.FromSeconds(1);
+    public static readonly TimeSpan VisualsChangeDelay = TimeSpan.FromSeconds(1);
 }

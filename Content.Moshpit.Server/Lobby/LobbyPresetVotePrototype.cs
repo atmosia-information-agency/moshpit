@@ -15,7 +15,8 @@ public sealed partial class LobbyPresetVotePrototype : IPrototype, ISerializatio
 
     void ISerializationHooks.AfterDeserialization()
     {
-        if (Presets.Length < 2 || Presets.Distinct().Count() != Presets.Length)
-            throw new InvalidDataException($"Lobby vote {ID} needs at least two distinct presets.");
+        // MsgVoteData encodes the option count in one byte.
+        if (Presets.Length is < 2 or > byte.MaxValue || Presets.Distinct().Count() != Presets.Length)
+            throw new InvalidDataException($"Lobby vote {ID} needs 2 to {byte.MaxValue} distinct presets.");
     }
 }

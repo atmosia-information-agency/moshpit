@@ -151,8 +151,10 @@ public sealed partial class PryingSystem : EntitySystem
 
     private bool StartPry(EntityUid target, EntityUid user, EntityUid? tool, float toolModifier, [NotNullWhen(true)] out DoAfterId? id)
     {
-        var modEv = new GetPryTimeModifierEvent(user, tool != null && tool != user);
+        var attempt = new PryAttemptEvent(user);
+        RaiseLocalEvent(target, ref attempt);
 
+        var modEv = new GetPryTimeModifierEvent(user, tool != null && tool != user);
         RaiseLocalEvent(target, ref modEv);
         var doAfterArgs = new DoAfterArgs(EntityManager, user, modEv.BaseTime * modEv.PryTimeModifier / toolModifier, new DoorPryDoAfterEvent(), target, target, tool)
         {
@@ -179,7 +181,9 @@ public sealed partial class PryingSystem : EntitySystem
         if (args.Target is null)
             return;
 
-        TryComp<PryingComponent>(args.Used, out var comp);
+        PryingComponent? comp = null;
+        if (args.Used is { } tool && (!TryComp(tool, out comp) || !comp.Enabled))
+            return;
 
         if (!CanPry(uid, args.User, out var message, comp))
         {

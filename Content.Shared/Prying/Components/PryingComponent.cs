@@ -77,6 +77,10 @@ public record struct BeforePryEvent(EntityUid User, bool PryPowered, bool Force,
     public bool Cancelled;
 }
 
+/// <summary>Raised on the target of an allowed pry attempt, before the do-after starts.</summary>
+[ByRefEvent]
+public readonly record struct PryAttemptEvent(EntityUid User);
+
 /// <summary>
 /// Raised directed on an entity that has been pried.
 /// </summary>

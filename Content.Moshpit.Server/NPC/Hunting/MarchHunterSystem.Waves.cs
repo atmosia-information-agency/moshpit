@@ -16,6 +16,8 @@ using Robust.Shared.IoC;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 
 namespace Content.Moshpit.Server.NPC.Hunting;
@@ -28,7 +30,7 @@ public sealed partial class MarchHunterSystem
     [Dependency] private ITileDefinitionManager _tiles = default!;
 
     private static readonly Vector2i[] Steps = [Vector2i.Right, Vector2i.Up, Vector2i.Left, Vector2i.Down];
-    private static readonly (int Layer, int Mask) WaveBody = ((int) CollisionGroup.MobLayer, (int) CollisionGroup.MobMask);
+    private static readonly (int Layer, int Mask) SpawnClearance = ((int) CollisionGroup.MobLayer, (int) CollisionGroup.MobMask);
     private readonly Dictionary<Vector2i, Vector2i> _towardFocus = new();
     private readonly Queue<(Vector2i Cell, int Distance)> _frontier = new();
     private readonly PriorityQueue<Vector2i, (int Rank, double Roll)> _entries = new();
@@ -46,10 +48,12 @@ public sealed partial class MarchHunterSystem
         var prototype = ProtoMan.Index(drone);
         if (_map.GetTileRef(floor, focus).Tile.IsEmpty || !prototype.TryComp<MeleeWeaponComponent>(out var claws, Factory) ||
             !prototype.TryComp<MarchHunterComponent>(out var hunter, Factory) ||
+            !prototype.TryComp<FixturesComponent>(out var fixtures, Factory) ||
             !prototype.TryComp<MovementSpeedModifierComponent>(out var speed, Factory) || speed.BaseSprintSpeed <= 0)
             return false;
         prototype.TryComp<PryingComponent>(out var pry, Factory);
-        var traversal = new Traversal(this, floor, claws, pry, hunter);
+        var body = SharedPhysicsSystem.GetHardCollision(fixtures);
+        var traversal = new Traversal(this, floor, body, claws, pry, hunter);
 
         // A single reverse flood finds the cardinal path length to every candidate. Check
         // anchored fixtures through the grid's cheap index, then verify selected paths against
@@ -120,7 +124,7 @@ public sealed partial class MarchHunterSystem
         }
         return false;
 
-        bool Impassable(EntityUid uid) => Blocks(uid, WaveBody) && !float.IsFinite(traversal.ObstacleCost(uid));
+        bool Impassable(EntityUid uid) => Blocks(uid, body) && !float.IsFinite(traversal.ObstacleCost(uid));
 
         bool CanCross(Vector2i cell, out bool occupied)
         {
@@ -195,7 +199,7 @@ public sealed partial class MarchHunterSystem
     // fixtures alone miss explorers, loose obstacles and objects spanning multiple tiles.
     internal bool CanSpawnAt(Entity<MapGridComponent> grid, Vector2i cell) =>
         !_map.GetTileRef(grid, cell).Tile.IsEmpty && !_map.GetAnchoredEntities(grid, cell).MoveNext(out _) &&
-        Blocker(grid, cell, WaveBody, spawning: true) == null;
+        Blocker(grid, cell, SpawnClearance, spawning: true) == null;
 
     private bool WaveSite(Entity<MapGridComponent> grid, Vector2i cell, IReadOnlyList<EntityUid> explorers,
         int clearance, out bool covered)

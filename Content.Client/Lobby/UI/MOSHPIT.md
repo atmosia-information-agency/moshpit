@@ -20,3 +20,9 @@ labels the existing fallback option with both its SpaceBlock and station behavio
 `Loadouts/LoadoutWindow.xaml` accepts a shade selector above the normal groups. The editor dresses its
 preview dummy with the active role's choices and honors Show clothes. Closing the window or changing
 profiles clears the preview override. Selections go through the normal character Save and Reset flow.
+
+`Loadouts/LoadoutContainer.xaml.cs` creates each preview entity on tree entry and deletes it on exit.
+Changing a choice detaches the old rows without disposing them. Tying the entity to the row's time in
+the tree keeps repeated changes and reopening large catalogues from accumulating client entities.
+`HumanoidProfileEditor.Roles.cs` lets the group constructors populate the initial rows once and drops
+the window reference and preview override together when the editor closes it.

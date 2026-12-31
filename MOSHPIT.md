@@ -349,7 +349,9 @@ setter. The server verifies the active hand, interaction and cooldown.
 `movement.mob_pushing` off in every mode. The upstream development preset enabled it in Tools builds.
 Disabling pushing mid-contact used to freeze the speed penalty because both hosts stop ticking the
 collision buffer. `Content.Shared/Movement/Systems/SharedMobCollisionSystem.cs` clears pending pushes
-and refreshes movement speed on disable. Ignore late push messages while disabled. When merging,
+and refreshes movement speed on disable. Ignore late push messages while disabled. Check the squared
+length and speed for finite values before caching either input, since even a finite vector can overflow
+when squared. A zero push clears the modifier even with a zero minimum. When merging,
 check that switching off during contact restores normal movement with unrelated modifiers intact.
 
 ## APC breakers
@@ -360,6 +362,7 @@ power. `Content.Server/Power/EntitySystems/ServerApcSystem.cs` still handles man
 UI and charge state. Leave actual generation, storage and distribution limits to the power solver.
 
 `Content.Shared/APC/ApcComponent.cs` and `ApcSystem.cs` no longer store or clear overload state.
+The shared UI refresh delay is read-only so one world cannot change it for another.
 Keep the state enums and UI message in `SharedApc.cs` in sync with `Content.Client/Power/APC/`
 `ApcVisualsComponent.cs` and `UI/ApcMenu.xaml.cs`. The sprite tables omit tripped states and
 `Resources/Locale/en-US/ui/power-apc.ftl` shows delivered watts without a breaker threshold.
@@ -374,6 +377,11 @@ user has a separate prying tool. `SharedAirlockSystem` removes the tool delay on
 and unbolted. `SharedFirelockSystem` removes it even during an alarm and still warns about pressure
 or heat. Keep the zero-duration action on the normal pry path so permission checks, sounds, door
 animations and the firelock cooldown still apply in every mode.
+
+`Content.Shared/Prying/Components/PryingComponent.cs` defines `PryAttemptEvent`. Raise it in
+`PryingSystem.StartPry` for the firelock warning. Hunters also query pry duration during pathfinding,
+so keep `GetPryTimeModifierEvent` free of popups. Recheck that the original tool still supports
+prying when the action finishes. A disabled or removed tool must cancel the action.
 
 ## Infinite building preview
 
@@ -447,11 +455,14 @@ selects a repeatable route for the next round. Zero requests a new seed.
 stock `PinpointerSystem` power toggle. Keep power on the alternative verb. Use the roster entry
 for selection and the name shown on examine, since a replacement body can still have a placeholder
 identity at dawn. A dead member’s remains stay trackable without making them a survivor. Refresh
-all matching devices after dawn or roster removal, including ones left on the floor.
+all matching devices after dawn or roster removal, including ones left on the floor. Bind only devices
+with the March tracker. Clear their targets and roster references on teardown, including when a live
+rule loses its mode component. Pause phase and survey deadlines with the rule. Reconnect grace follows
+server time so session changes still take effect during a pause.
 
 Check for a wipe before the final charge tick and resolve extraction before dawn respawns.
 Activation starts a separate schedule based on defended time. Flood cardinally from the anchored
-beacon four times a second, ignoring creatures and respecting hard collisions. Use the same cells
+beacon every `waves.surveyInterval`, ignoring creatures and respecting hard collisions. Use the same cells
 for the green overlay and the eligibility check. Recheck the winning tile before ending the round.
 Only connected survivors on that floor advance the charge. While advancing, discard ordinary
 night arrivals. Withdrawal pauses extraction and leaves future night groups on their usual clock.
@@ -481,7 +492,8 @@ joiners and dawn replacements receive the same first aid.
 `Content.Server/Storage/EntitySystems/EntityStorageSystem.cs` uses `GetEntryMixture` to take and
 release gas at the storage entrance, including its offset. Pass both the grid and the map to
 `GetTileMixture`. A simulated station tile takes priority. A grid using planetary air needs the
-map fallback, otherwise closed lockers start with vacuum even on breathable floor. Keep the
+map fallback, otherwise closed lockers start with vacuum even on breathable floor. Pass the resolved
+storage entity and its component together so both paths transform the same local offset. Keep the
 airtight check on both operations so leaky storage still uses the surrounding atmosphere.
 
 `Content.Shared/Nutrition/EntitySystems/IngestionSystem.API.cs` checks whether a consumer can ingest
@@ -499,7 +511,8 @@ Remove the streamer and extraction beacon when the rule ends or postround begins
 access, occupants, jobs and generator state again. Inserting the machine into the named kit's
 slot unanchors it and disconnects power. Declare the slot on the kit prototype for map saves.
 Close interfaces, mute ambience and pause the machine until removal. Unfold on clear sturdy floor,
-preserving orientation and allowing cables.
+preserving orientation and allowing cables. If a live kit loses its component, eject the machine
+while the container removal handler can still restore its pause and sound state.
 Check board and inventory identity, network disconnection and reconnection when adding a machine.
 `MarchEngineeringSupplies` rolls for insulated gloves in addition to the general spare parts table.
 
@@ -508,7 +521,9 @@ Gates change fixture hardness in place so damage persists. They have no door log
 open or pry. Check the tile again before raising one. Barricade salvage reads the construction
 step, aborts on a hit and refunds less when damaged. Traps keep their ingredients and use step
 triggers. A second snare cannot refresh the first snare's status effect. Keep the beacon clear
-with the Unstackable tag and the shared defense placement check.
+with the Unstackable tag and the shared defense placement check. Apply that check to traps too.
+Repeated fold or reset inputs preserve the original action. Only the matching reset completion can
+arm a snare, after rechecking the operator and access.
 
 `Content.Shared/Weapons/Melee/SharedMeleeWeaponSystem.cs` raises `GetMeleeReachEvent` so a
 weapon can request center-to-center reach for light and heavy attacks. Apply the result to the
@@ -516,7 +531,9 @@ lunge, the client’s click and arc selection in `Content.Client/Weapons/Melee/M
 and the debug arc in `Content.Client/Weapons/Melee/MeleeArcOverlay.cs`. `ClientHeavyAttack` is
 internal so integration tests can exercise predicted selection. Use the lag-compensated coordinates
 from `Content.Server/Weapons/Melee/MeleeWeaponSystem.cs` to reject hits beyond the center limit,
-including a ray that only clips the edge of a target. Preserve ordinary range checks on other weapons.
+including a ray that only clips the edge of a target. Both hosts include the exact endpoint. Check
+the target center even if the click fell on the far edge of its sprite, and drop out-of-range heavy
+hits before they can consume a target slot. Preserve ordinary range checks on other weapons.
 
 `Resources/Prototypes/Entities/Objects/Weapons/Melee/spear.yml` opts the base spear into
 `MarchSpear`. Only a wielded spear used by a Long March explorer has this reach. Only a light
@@ -535,7 +552,8 @@ Disarm on ejection or empty. Destruction drops the magazine and leaves passable 
 The live rule requires `MarchEncounters`. `StartMarch` keeps the beacon, original destination
 and encounter settings together on the building. A preview has none of them. At round start,
 reject relentless hunters in the map pool and sight-based hunters in the wave schedule. Only
-scheduled hunters have a pursuit lifetime managed by the rule.
+scheduled hunters have a pursuit lifetime managed by the rule. End pursuit when freeing a dead
+hunter’s slot, since the dawn sweep no longer visits it if it revives.
 
 When a live section finishes, anchor its beacon first, then roll the section once using its own
 seed. The safe area uses section coordinates. Scale from zero to base odds by radial distance
@@ -574,7 +592,11 @@ break a reinforced wall. Apply it in `DamageModifyEvent` only during a hunter’
 its targeted destructible obstacle. Exclude mobs and respect global damage modifiers. Use the
 same floor for dispatch and A*. Leave indestructible obstacles impassable. Skip the constant
 cost of breaking into the destination locker after checking that it can be destroyed. Replan
-when a wall turns into a girder or a player replaces a section.
+when a wall turns into a girder or a player replaces a section. Check the configured hunter’s hard
+fixtures when testing routes from wave entry points. Cache failed destinations separately by tile
+until their retry deadlines so two isolated explorers cannot starve a reachable third. Pause memory
+and retry deadlines with the hunter. After a search or pry, compare the actual route goal to the last
+known position using `repathRatio`.
 
 `breachHelp` and `routeCrowding` are per-hunter weights. Count committed routes from active
 hunters when planning, adding each new route immediately. Count a wide obstacle once per route.
@@ -627,7 +649,8 @@ lighting areas and considers neighboring sections when spacing corridor tubes. U
 and furniture queries as the plan. Check both sides of the mounting edge. A solid backing wall can
 still have a glass partition in front of it. Only a configured worktop can share the tube's floor
 tile. Use the stock `LightPostSmall` on empty interior tiles without a suitable wall, keeping posts
-away from entrances and the spawn tile. Track lights separately for rotation and eviction.
+away from entrances and the spawn tile. A solid post in a furnished room must leave its open sides
+connected around the surrounding eight tiles. Track lights separately for rotation and eviction.
 Blend four seeded samples of the blackout profile in world coordinates. Thin the chosen fittings
 before testing for crowding, then compare each piece's shared circuit roll and each fitting's
 individual roll with the local failure rates. This lets a long corridor cross several lighting
@@ -677,8 +700,10 @@ contents recursively while removing one item preserves the section.
 `MarchPower` substitutes intact consoles and industrial equipment on reserved fixture sites before
 worktop selection. Draw surviving consoles without replacement per bay to break up rows of the
 same computer. Each room use can reserve one remaining accessible site for a stock lathe or
-techfab. The whole bay routes HV through the RTG, substation and monitor, MV from the substation
-to the APC and LV from the APC to the monitor and any lathe.
+techfab. Select candidates from the original furniture and remove each occupied site as equipment is
+installed so a fabricator cannot replace a circuit terminal. The whole bay routes HV through the RTG,
+substation and monitor, MV from the substation to the APC and LV from the APC to the monitor and
+any lathe.
 
 `MarchWiring` extends these circuits to individual APC receivers within `wiringRange` cardinal steps.
 Use the closest APC, breaking ties by X then Y. Keep dedicated local terminals on their original feed.
@@ -710,6 +735,8 @@ Translate whole nearby rectangles onto a private growth front. Taper off known b
 survey, stopping at a change of dominant biome. New proposals hold the origin's regional mix, drift
 and domain offsets fixed while sampling the continuous shape fields in world coordinates. Budget
 forecast work across ticks. Opening a chart must never advance the real plan or consume its draws.
+Removing the map component closes the UI and drops the pending survey and cached chart so neither
+can keep the old building alive or reappear with a different origin.
 
 `Content.Client/Pinpointer/UI/StationMapWindow.xaml.cs` and `NavMapControl.cs` accept an optional
 `INavMapChart` to display a fixed plan without a live station grid. Ordinary station maps retain
@@ -779,9 +806,10 @@ Keep the one-grid-per-tick limit and allow the field to finish loading in travel
 The wreck field and boundary independently take the original midpoint and hub separation as center and radius.
 `SpaceBlockWreckField.SitesFor` rejects sites with outlying corners. The approach circle covers the whole
 deck even at zero extra range. At setup, check the midpoint fits in the arena and clears existing grids.
-During play, test the actual grids at each site. Skip blocked sites until the next survey so a bridge
-or base spanning several slots cannot stall construction elsewhere. The boundary has its own check
-interval, warning distance and return settings.
+During play, test the actual grids at each site. Recheck live player positions before constructing a
+queued wreck because a player can drift into the hull between surveys. Skip blocked sites until the
+next survey so a bridge or base spanning several slots cannot stall construction elsewhere. The boundary
+has its own check interval, warning distance and return settings.
 `SpaceBlockBoundarySystem` checks physical grid centers and the roster ten times a second.
 Correct overshoot and redirect outward motion so holding thrust cannot
 escape. Only the warning flag goes to the attached player. Test long-distance sector unloading with
@@ -952,7 +980,9 @@ find or build without setting up a research network. Check the active rule at re
 menu and the server's print checks agree, including for machines in newly streamed sections.
 `ExtraLatheRecipesRuleSystem` refreshes open menus when a recipe rule starts or ends. Only extra packs
 require a material filter refresh because the stock filter already includes locked recipes. Include
-paused machines and recompute from all active rules so overlapping packs stay available.
+paused machines and recompute from all active rules so overlapping packs stay available. Adding or removing
+a modifier on a live rule also requires a refresh. Exclude every stopping provider from the query,
+including deferred removals still visible during the same tick. The FOV override follows the same rule.
 See the [lathe UI notes](Content.Client/Lathe/UI/MOSHPIT.md) for selections after a category disappears.
 
 `Content.Shared/Research/Prototypes/LatheRecipePrototype.cs` provides an optional localized `searchAlias`.

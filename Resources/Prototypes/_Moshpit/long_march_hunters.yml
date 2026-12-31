@@ -17,6 +17,7 @@
     retryInterval: 1
     stuckTimeout: 1
     waypointTolerance: 0.13
+    repathRatio: 0.5
 
 - type: entity
   parent: [MobXenoDrone, BaseMarchHunter]

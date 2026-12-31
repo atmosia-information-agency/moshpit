@@ -186,10 +186,17 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
         var userPos = TransformSystem.GetWorldPosition(userXform);
         var direction = targetMap.Position - userPos;
 
-        // This should really be improved. GetEntitiesInArc uses pos instead of bounding boxes.
-        // Server will validate it with InRangeUnobstructed.
-        var range = GetMeleeReach(meleeUid, user, light: false).CenterRange ?? component.Range;
-        var entities = GetNetEntitySet(ArcRayCast(userPos, direction.ToWorldAngle(), component.Angle, range, userXform.MapID, user));
+        var centerRange = GetMeleeReach(meleeUid, user, light: false).CenterRange;
+        var hits = ArcRayCast(userPos, direction.ToWorldAngle(), component.Angle,
+            centerRange ?? component.Range, userXform.MapID, user);
+        if (centerRange is { } limit)
+        {
+            // A clipped edge outside center reach must not take up a target slot.
+            var origin = new MapCoordinates(userPos, userXform.MapID);
+            hits.RemoveWhere(uid => !InCenterRange(origin, TransformSystem.GetMapCoordinates(uid), limit));
+        }
+
+        var entities = GetNetEntitySet(hits);
         entities = entities.Take(Math.Min(MaxTargets, entities.Count)).ToHashSet();
         RaisePredictiveEvent(new HeavyAttackEvent(GetNetEntity(meleeUid), entities, GetNetCoordinates(coordinates)));
     }
@@ -208,14 +215,20 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
     {
         var attackerPos = TransformSystem.GetMapCoordinates(attacker);
 
-        var range = GetMeleeReach(weaponUid, attacker, light: true).CenterRange ?? meleeComponent.Range;
-        if (mousePos.MapId != attackerPos.MapId || (attackerPos.Position - mousePos.Position).Length() > range)
+        var centerRange = GetMeleeReach(weaponUid, attacker, light: true).CenterRange;
+        if (mousePos.MapId != attackerPos.MapId ||
+            centerRange == null && (attackerPos.Position - mousePos.Position).Length() > meleeComponent.Range)
             return;
 
         EntityUid? target = null;
 
         if (_stateManager.CurrentState is GameplayStateBase screen)
             target = screen.GetClickedEntity(mousePos);
+
+        // At the limit the far half of a reachable target's sprite can be outside the radius.
+        if (centerRange is { } limit &&
+            !InCenterRange(attackerPos, target is { } uid ? TransformSystem.GetMapCoordinates(uid) : mousePos, limit))
+            return;
 
         // Don't light-attack if interaction will be handling this instead
         if (Interaction.CombatModeCanHandInteract(attacker, target))

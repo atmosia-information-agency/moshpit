@@ -24,12 +24,7 @@ public sealed partial class LobbyVoteSystem : EntitySystem
     [Dependency] private IConfigurationManager _config = default!;
     [Dependency] private IVoteManager _votes = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<LobbyCountdownStartedEvent>(OnCountdownStarted);
-    }
-
+    [SubscribeLocalEvent]
     private void OnCountdownStarted(ref LobbyCountdownStartedEvent args)
     {
         var id = _config.GetCVar(LobbyVoteCVars.Pool);
@@ -48,8 +43,11 @@ public sealed partial class LobbyVoteSystem : EntitySystem
 
         var available = args.Duration.TotalSeconds - Math.Max(0, _config.GetCVar(LobbyVoteCVars.Reserve));
         var duration = Math.Min(available, _config.GetCVar(CCVars.VoteTimerPreset));
-        if (duration > 0)
-            args.Vote = _votes.CreateLobbyPresetVote(pool.Presets.Select(preset => ProtoMan.Index(preset)),
-                TimeSpan.FromSeconds(duration));
+        if (duration <= 0)
+            return;
+
+        args.Vote = _votes.CreateLobbyPresetVote(
+            pool.Presets.Select(preset => ProtoMan.Index(preset)),
+            TimeSpan.FromSeconds(duration));
     }
 }

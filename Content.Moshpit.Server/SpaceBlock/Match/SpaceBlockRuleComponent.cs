@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Shared.Access;
 using Content.Shared.Guidebook;
+using Content.Shared.Implants.Components;
 using Content.Shared.Maps;
 using Content.Shared.NPC.Prototypes;
 using Content.Shared.Preferences;
@@ -76,7 +77,7 @@ public sealed partial class SpaceBlockBase
     [DataField] public Dictionary<EntProtoId<SpaceBlockTeamMarkerComponent>, EntProtoId> Markers = new();
     [DataField] public ProtoId<AccessLevelPrototype>? Access;
     [DataField(required: true)] public ProtoId<StartingGearPrototype> Gear;
-    [DataField] public EntProtoId? RadioImplant;
+    [DataField] public EntProtoId<RadioImplantComponent>? RadioImplant;
 
     public EntityUid Grid;
     public EntityUid Hub;

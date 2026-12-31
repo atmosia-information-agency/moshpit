@@ -55,6 +55,10 @@ namespace Content.Server.GameTicking
                         session.Data.ContentDataUncast = data;
                     }
 
+                    // PlayerJoinLobby can send the first countdown status while the database lookup is pending.
+                    if (LobbyEnabled && RunLevel == GameRunLevel.PreRoundLobby && _roundStartCountdownHasNotStartedYetDueToNoPlayers)
+                        StartLobbyCountdown();
+
                     // Make the player actually join the game.
                     // timer time must be > tick length
                     Timer.Spawn(0, () => _playerManager.JoinGame(args.Session));
@@ -73,9 +77,6 @@ namespace Content.Server.GameTicking
                         Audio.PlayGlobal(new SoundPathSpecifier("/Audio/Effects/newplayerping.ogg"),
                             Filter.Empty().AddPlayers(_adminManager.ActiveAdmins), false,
                             audioParams: new AudioParams { Volume = -5f });
-
-                    if (LobbyEnabled && RunLevel == GameRunLevel.PreRoundLobby && _roundStartCountdownHasNotStartedYetDueToNoPlayers)
-                        StartLobbyCountdown();
 
                     break;
                 }

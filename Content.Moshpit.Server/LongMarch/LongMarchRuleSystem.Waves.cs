@@ -129,8 +129,15 @@ public sealed partial class LongMarchRuleSystem
                 for (var i = assault.Hunters.Count - 1; i >= 0; i--)
                 {
                     var hunter = assault.Hunters[i];
-                    if (TerminatingOrDeleted(hunter) || _mobs.IsDead(hunter))
-                        assault.Hunters.RemoveAt(i);
+                    if (!TerminatingOrDeleted(hunter))
+                    {
+                        if (!_mobs.IsDead(hunter))
+                            continue;
+
+                        // A hunter removed from this list will miss the cleanup at dawn if revived.
+                        _hunters.EndWave(hunter);
+                    }
+                    assault.Hunters.RemoveAt(i);
                 }
                 size = Math.Min(size, assault.Limit - assault.Hunters.Count);
             }

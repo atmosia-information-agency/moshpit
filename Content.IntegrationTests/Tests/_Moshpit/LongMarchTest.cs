@@ -204,6 +204,8 @@ public sealed class LongMarchTest : GameTest
                 pattern: Edge
                 density: 0.15
                 fixtures: [Table, ReinforcedWindow, CrateGenericSteel]
+                # Only installed circuits supply this monitor, never the original room furniture.
+                fabrication: { chance: 1, sites: [TestMarchMonitor], machines: [Autolathe] }
                 layouts: []
             largeThreshold: 0
             largeChance: 0
@@ -361,7 +363,7 @@ public sealed class LongMarchTest : GameTest
             var fixtures = new Dictionary<Vector2i, EntProtoId>();
             var mounts = new List<Vector2i>();
             var crossesBoundary = false;
-            var posts = 0;
+            var posts = new HashSet<Vector2i>();
             for (var y = -2; y <= 2; y++)
             for (var x = -2; x <= 2; x++)
             {
@@ -380,7 +382,7 @@ public sealed class LongMarchTest : GameTest
                     {
                         Assert.That(center + cell, Is.Not.EqualTo(Vector2i.Zero));
                         Assert.That(section.Plan.Fixtures.ContainsKey(cell), Is.False);
-                        posts++;
+                        posts.Add(center + cell);
                         continue;
                     }
                     if (section.Plan.Fixtures.TryGetValue(cell, out var fixture))
@@ -391,10 +393,31 @@ public sealed class LongMarchTest : GameTest
                 }
             }
             Assert.That(fixtures.Values, Does.Contain(layout.Window));
-            Assert.That(posts, Is.Positive);
+            Assert.That(posts, Is.Not.Empty);
             Assert.That(crossesBoundary, Is.True);
             foreach (var mount in mounts)
                 Assert.That(fixtures[mount], Is.EqualTo(layout.Wall), $"Light mounted at {mount}");
+
+            // A post has collision. Every approach must still be reachable without walking
+            // through the post, even when the path around it crosses a section boundary.
+            var steps = new[] { Vector2i.Left, Vector2i.Right, Vector2i.Up, Vector2i.Down };
+            foreach (var post in posts)
+            {
+                var approaches = steps.Select(step => post + step).Where(at => !fixtures.ContainsKey(at)).ToArray();
+                Assert.That(approaches, Is.Not.Empty, $"Enclosed post at {post}");
+                var bounds = new Box2i(post - Vector2i.One, post + Vector2i.One);
+                var reached = new HashSet<Vector2i>();
+                var pending = new Queue<Vector2i>();
+                pending.Enqueue(approaches[0]);
+                while (pending.TryDequeue(out var at))
+                {
+                    if (!bounds.Contains(at) || fixtures.ContainsKey(at) || posts.Contains(at) || !reached.Add(at))
+                        continue;
+                    foreach (var step in steps)
+                        pending.Enqueue(at + step);
+                }
+                Assert.That(approaches, Is.SubsetOf(reached), $"Post blocks a path at {post}");
+            }
         });
     }
 
@@ -656,6 +679,7 @@ public sealed class LongMarchTest : GameTest
             var layout = SProtoMan.Index(preview.Layout);
             var plan = new MarchPlan(-37, preview, layout, SProtoMan, SEntMan.ComponentFactory);
             var sections = new Dictionary<Vector2i, MarchSection>();
+            EntProtoId fabricator = preview.Furnishing.Uses[RoomTheme.General].Single().Fabrication!.Machines.Single();
             var apcs = new HashSet<Vector2i>();
             var lv = new HashSet<Vector2i>();
             var hv = new HashSet<Vector2i>();
@@ -669,6 +693,8 @@ public sealed class LongMarchTest : GameTest
                 var center = index * layout.Size;
                 var section = plan.Advance(index, int.MaxValue)!;
                 sections.Add(index, section);
+                Assert.That(section.Plan.Fixtures.Values, Does.Not.Contain(fabricator),
+                    "Fabricator replaced a dedicated monitor");
                 foreach (var (offset, entity) in section.Utilities)
                 {
                     Assert.That(section.Plan.Tiles.ContainsKey(offset), Is.True);
@@ -783,7 +809,9 @@ public sealed class LongMarchTest : GameTest
             Assert.That(chart!.Origin, Is.EqualTo(origin));
             Assert.That(chart.SurveyRadius, Is.EqualTo(preview.Maps!.SurveyRadius));
             Assert.That(chart.Cells, Does.Not.Contain((byte) MarchMapTile.Unknown));
-            ui.CloseUi(tablet, key, viewer);
+            SEntMan.RemoveComponent<MarchMapComponent>(tablet);
+            Assert.That(ui.IsUiOpen(tablet, key), Is.False);
+            Assert.That(ui.TryGetUiState<MarchMapState>(tablet, key, out _), Is.False);
             xform.SetWorldPosition(viewer, start);
         });
         await Pair.RunTicksSync(64);

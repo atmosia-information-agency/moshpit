@@ -1,4 +1,3 @@
-using Content.Server.GameTicking;
 using Content.Server.Lathe;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.Lathe;
@@ -8,14 +7,18 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager.Attributes;
+using Robust.Shared.ViewVariables;
 
 namespace Content.Moshpit.Server.GameRules;
 
 [RegisterComponent]
 public sealed partial class ExtraLatheRecipesRuleComponent : Component
 {
-    [DataField(required: true)] public ProtoId<LatheRecipePackPrototype> RequiredPack;
-    [DataField(required: true)] public ProtoId<LatheRecipePackPrototype>[] ExtraPacks = [];
+    [DataField(required: true), ViewVariables(VVAccess.ReadOnly)]
+    public ProtoId<LatheRecipePackPrototype> RequiredPack;
+
+    [DataField(required: true), ViewVariables(VVAccess.ReadOnly)]
+    public ProtoId<LatheRecipePackPrototype>[] ExtraPacks = [];
 }
 
 [RegisterComponent]
@@ -23,16 +26,9 @@ public sealed partial class UnlockLatheRecipesRuleComponent : Component;
 
 public sealed partial class ExtraLatheRecipesRuleSystem : EntitySystem
 {
-    [Dependency] private ServerGameTicker _ticker = default!;
     [Dependency] private LatheSystem _lathes = default!;
     [Dependency] private SharedMaterialStorageSystem _materials = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
-
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<LatheComponent, LatheGetRecipesEvent>(AddRecipes, before: [typeof(LatheSystem)]);
-    }
 
     [SubscribeLocalEvent]
     private void OnStarted(Entity<ExtraLatheRecipesRuleComponent> rule, ref GameRuleStartedEvent args)
@@ -53,6 +49,35 @@ public sealed partial class ExtraLatheRecipesRuleSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnUnlockEnded(Entity<UnlockLatheRecipesRuleComponent> rule, ref GameRuleEndedEvent args) =>
         RefreshLathes();
+
+    // Adding or removing a modifier on a live rule doesn't restart the rule.
+    [SubscribeLocalEvent]
+    private void OnStartup(Entity<ExtraLatheRecipesRuleComponent> rule, ref ComponentStartup args)
+    {
+        if (HasComp<ActiveGameRuleComponent>(rule))
+            RefreshLathes(rule.Comp.RequiredPack);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnUnlockStartup(Entity<UnlockLatheRecipesRuleComponent> rule, ref ComponentStartup args)
+    {
+        if (HasComp<ActiveGameRuleComponent>(rule))
+            RefreshLathes();
+    }
+
+    [SubscribeLocalEvent]
+    private void OnShutdown(Entity<ExtraLatheRecipesRuleComponent> rule, ref ComponentShutdown args)
+    {
+        if (HasComp<ActiveGameRuleComponent>(rule))
+            RefreshLathes(rule.Comp.RequiredPack);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnUnlockShutdown(Entity<UnlockLatheRecipesRuleComponent> rule, ref ComponentShutdown args)
+    {
+        if (HasComp<ActiveGameRuleComponent>(rule))
+            RefreshLathes();
+    }
 
     private void RefreshLathes(ProtoId<LatheRecipePackPrototype>? requiredPack = null)
     {
@@ -80,16 +105,28 @@ public sealed partial class ExtraLatheRecipesRuleSystem : EntitySystem
         }
     }
 
-    private void AddRecipes(EntityUid uid, LatheComponent lathe, LatheGetRecipesEvent args)
+    [SubscribeLocalEvent(before: [typeof(LatheSystem)])]
+    private void AddRecipes(Entity<LatheComponent> lathe, ref LatheGetRecipesEvent args)
     {
         // Request each lathe's own research and emag packs before LatheSystem enumerates them.
-        if (!args.GetUnavailable && _ticker.IsGameRuleActive<UnlockLatheRecipesRuleComponent>())
-            args.GetUnavailable = true;
+        if (!args.GetUnavailable)
+        {
+            var unlocks = EntityQueryEnumerator<UnlockLatheRecipesRuleComponent, ActiveGameRuleComponent>();
+            while (unlocks.MoveNext(out var unlock, out _))
+            {
+                // ComponentShutdown runs while the provider is still in the query.
+                if (unlock.LifeStage >= ComponentLifeStage.Stopping)
+                    continue;
+
+                args.GetUnavailable = true;
+                break;
+            }
+        }
 
         var rules = EntityQueryEnumerator<ExtraLatheRecipesRuleComponent, ActiveGameRuleComponent>();
         while (rules.MoveNext(out var rule, out _))
         {
-            if (lathe.StaticPacks.Contains(rule.RequiredPack))
+            if (rule.LifeStage < ComponentLifeStage.Stopping && lathe.Comp.StaticPacks.Contains(rule.RequiredPack))
                 _lathes.AddRecipesFromPacks(args.Recipes, rule.ExtraPacks);
         }
     }

@@ -20,7 +20,7 @@ public sealed class LongMarchCVars
     public static readonly CVarDef<int> Seed = CVarDef.Create("longmarch.seed", 0, CVar.SERVERONLY);
 }
 
-[RegisterComponent]
+[RegisterComponent, AutoGenerateComponentPause]
 public sealed partial class LongMarchRuleComponent : Component
 {
     [DataField(required: true)] public ProtoId<GameMapPrototype> Arena;
@@ -34,8 +34,8 @@ public sealed partial class LongMarchRuleComponent : Component
     public int Seed;
     public EntityUid Grid;
     public EntityUid Beacon;
-    public TimeSpan NextNight;
-    public TimeSpan NextDawn;
+    [AutoPausedField] public TimeSpan NextNight;
+    [AutoPausedField] public TimeSpan NextDawn;
     public int Nights;
     public int NextWarning;
     public bool Night;
@@ -45,7 +45,7 @@ public sealed partial class LongMarchRuleComponent : Component
     public readonly MarchAssault ExtractionAttack = new();
     public TimeSpan? Charged;
     public bool Charging;
-    public TimeSpan NextSurvey;
+    [AutoPausedField] public TimeSpan NextSurvey;
     public readonly Dictionary<NetUserId, LongMarchMember> Members = new();
     public int Respawns;
     public string? ExtractedBy;
@@ -57,5 +57,6 @@ public sealed class LongMarchMember(HumanoidCharacterProfile profile)
     public readonly HumanoidCharacterProfile Profile = profile;
     public EntityUid? Body;
     public EntityUid? Remains;
+    // Session grace uses server time, not the pause state of the body or match.
     public TimeSpan? ReconnectUntil;
 }

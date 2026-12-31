@@ -43,26 +43,34 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
 
     private LongMarchFoldingPrototype Settings => ProtoMan.EnumeratePrototypes<LongMarchFoldingPrototype>().Single();
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<GetVerbsEvent<Verb>>(GetVerbs);
-        SubscribeLocalEvent<LongMarchStatusComponent, LongMarchFoldMachineEvent>(OnFold);
-        SubscribeLocalEvent<LongMarchMachineKitComponent, AfterInteractEvent>(OnUnfold);
-    }
-
     [SubscribeLocalEvent]
     private void OnInit(Entity<LongMarchMachineKitComponent> kit, ref ComponentInit args)
     {
         kit.Comp.Slot = (ContainerSlot) _containers.GetContainer(kit, "machine");
     }
 
+    [SubscribeLocalEvent]
+    private void OnShutdown(Entity<LongMarchMachineKitComponent> kit, ref ComponentShutdown args)
+    {
+        // A live kit can lose its component while the container still owns a paused machine.
+        // Eject it while OnRemoved can still restore ambience and simulation.
+        if (!TerminatingOrDeleted(kit) && kit.Comp.Slot.ContainedEntity is { } machine && !TerminatingOrDeleted(machine))
+            _containers.Remove(machine, kit.Comp.Slot, force: true, localRotation: kit.Comp.Facing);
+    }
+
     private bool Explorer(EntityUid user) => TryComp<LongMarchStatusComponent>(user, out var status) && !status.Waiting;
 
-    private bool Eligible(EntityUid machine) => !TerminatingOrDeleted(machine) && !EntityManager.IsQueuedForDeletion(machine) &&
-        !Paused(machine) && Transform(machine).ParentUid == Transform(machine).GridUid &&
-        MetaData(machine).EntityPrototype is { } prototype && Settings.Machines.Contains(prototype);
+    private bool Eligible(EntityUid machine)
+    {
+        if (TerminatingOrDeleted(machine) || EntityManager.IsQueuedForDeletion(machine) || Paused(machine))
+            return false;
 
+        var transform = Transform(machine);
+        return transform.ParentUid == transform.GridUid && MetaData(machine).EntityPrototype is { } prototype &&
+               Settings.Machines.Contains(prototype);
+    }
+
+    [SubscribeLocalEvent]
     private void GetVerbs(GetVerbsEvent<Verb> args)
     {
         if (!args.CanAccess || !args.CanInteract || !args.CanComplexInteract || args.Hands == null ||
@@ -81,6 +89,7 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
                 BreakOnDamage = true,
                 BreakOnMove = true,
                 NeedHand = true,
+                CancelDuplicate = false,
             }),
         });
     }
@@ -113,6 +122,7 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
         return false;
     }
 
+    [SubscribeLocalEvent]
     private void OnFold(Entity<LongMarchStatusComponent> user, ref LongMarchFoldMachineEvent args)
     {
         if (args.Cancelled || args.Handled || user.Comp.Waiting || args.User != user.Owner ||
@@ -164,6 +174,7 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
         _ambient.SetAmbience(args.Entity, kit.Comp.Ambience);
     }
 
+    [SubscribeLocalEvent]
     private void OnUnfold(Entity<LongMarchMachineKitComponent> kit, ref AfterInteractEvent args)
     {
         if (args.Handled || args.Target is { } target && !HasComp<CableComponent>(target) ||

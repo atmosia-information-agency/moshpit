@@ -17,7 +17,6 @@ using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.GameTicking.Rules;
 using Content.Shared.Ghost.Components;
-using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Preferences;
@@ -59,15 +58,6 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<MarchBeaconComponent, ActivateInWorldEvent>(OnStartExtraction);
-        SubscribeLocalEvent<LoadingMapsEvent>(OnLoadingMaps);
-        SubscribeLocalEvent<RulePlayerSpawningEvent>(OnSpawning);
-        SubscribeLocalEvent<PlayerBeforeSpawnEvent>(OnLateJoin);
-        SubscribeLocalEvent<PlayerRespawnResetEvent>(OnReset);
-        SubscribeLocalEvent<EraseEvent>(OnErase);
-        SubscribeLocalEvent<GhostAttemptHandleEvent>(OnGhostAttempt);
-        SubscribeLocalEvent<LongMarchStatusComponent, SuicideGhostEvent>(OnGiveUp, before: [typeof(SuicideSystem)]);
-        SubscribeLocalEvent<GameRunLevelChangedEvent>(OnRunLevel);
         _players.PlayerStatusChanged += OnPlayerStatus;
     }
 
@@ -77,12 +67,19 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         base.Shutdown();
     }
 
-    private LongMarchRuleComponent? Match()
+    private LongMarchRuleComponent? Match(bool includePaused = false)
     {
-        var rules = QueryActiveRules();
-        return rules.MoveNext(out _, out var match, out _, out _) ? match : null;
+        // Disconnects, roster resets and round cleanup still apply while the rule is paused.
+        var rules = AllEntityQuery<LongMarchRuleComponent, ActiveGameRuleComponent, GameRuleComponent>();
+        while (rules.MoveNext(out var uid, out var match, out _, out _))
+        {
+            if (includePaused || !Paused(uid))
+                return match;
+        }
+        return null;
     }
 
+    [SubscribeLocalEvent]
     private void OnLoadingMaps(LoadingMapsEvent args)
     {
         // A development map override can bypass the preset pool.
@@ -96,6 +93,8 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
     protected override void Started(Entity<LongMarchRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
     {
         var match = rule.Comp1;
+        if (match.ReconnectGrace < TimeSpan.Zero)
+            throw new InvalidOperationException("Long March reconnect grace cannot be negative.");
         if (match.Distance <= match.Waves.ChargeRange)
             throw new InvalidOperationException("Long March requires a distant extraction point.");
 
@@ -119,6 +118,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         Log.Info($"Long March seed {match.Seed}, extraction near {target}");
     }
 
+    [SubscribeLocalEvent]
     private void OnSpawning(RulePlayerSpawningEvent args)
     {
         if (Match() is not { } match)
@@ -132,6 +132,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         args.PlayerPool.Clear();
     }
 
+    [SubscribeLocalEvent]
     private void OnLateJoin(PlayerBeforeSpawnEvent args)
     {
         if (args.Handled || Match() is not { } match)
@@ -188,7 +189,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
 
     private void OnPlayerStatus(object? sender, SessionStatusEventArgs args)
     {
-        if (Match() is not { } match || !match.Members.TryGetValue(args.Session.UserId, out var member))
+        if (Match(includePaused: true) is not { } match || !match.Members.TryGetValue(args.Session.UserId, out var member))
             return;
         if (args.NewStatus is SessionStatus.Disconnected or SessionStatus.Zombie)
             member.ReconnectUntil ??= Timing.CurTime + match.ReconnectGrace;
@@ -196,18 +197,22 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
             member.ReconnectUntil = null;
     }
 
+    [SubscribeLocalEvent]
     private void OnReset(ref PlayerRespawnResetEvent args) => RemoveMember(args.UserId);
+
+    [SubscribeLocalEvent]
     private void OnErase(ref EraseEvent args) => RemoveMember(args.PlayerNetUserId);
 
     private void RemoveMember(NetUserId id)
     {
-        if (Match() is { } match && match.Members.Remove(id, out var member))
+        if (Match(includePaused: true) is { } match && match.Members.Remove(id, out var member))
         {
             _equipment.RefreshPointers(match, removed: member);
             Release(id, member);
         }
     }
 
+    [SubscribeLocalEvent]
     private void OnGhostAttempt(GhostAttemptHandleEvent args)
     {
         if (args.Handled || args.Forced || GameTicker.RunLevel != GameRunLevel.InRound ||
@@ -218,6 +223,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         args.Result = args.ViaCommand && !args.Mind.IsVisitingEntity && _suicide.Suicide(body);
     }
 
+    [SubscribeLocalEvent(before: [typeof(SuicideSystem)])]
     private void OnGiveUp(Entity<LongMarchStatusComponent> player, ref SuicideGhostEvent args)
     {
         if (!player.Comp.Waiting && GameTicker.RunLevel == GameRunLevel.InRound && Match() != null)
@@ -273,7 +279,8 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         if (UpdateExtraction(match, connected, frameTime))
             return;
         UpdateNight(match, dawn);
-        var rally = _transform.GetWorldPosition(dawn ? LargestGroup(match, connected) : _survivors[0]);
+        var candidates = connected > 0 ? connected : _survivors.Count;
+        var rally = _transform.GetWorldPosition(dawn ? LargestGroup(match, candidates) : _survivors[0]);
         foreach (var (id, member) in match.Members)
         {
             if (member.Body is { } body)
@@ -313,15 +320,26 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         Dirty(uid, status);
     }
 
+    [SubscribeLocalEvent]
     private void OnRunLevel(GameRunLevelChangedEvent args)
     {
-        if (args.New == GameRunLevel.PostRound && Match() is { } match)
+        if (args.New == GameRunLevel.PostRound && Match(includePaused: true) is { } match)
             Clear(match);
     }
 
     protected override void Ended(Entity<LongMarchRuleComponent> rule, ref GameRuleEndedEvent args)
     {
-        if (GameTicker.RunLevel == GameRunLevel.InRound && !EntityManager.ShuttingDown)
+        if (GameTicker.RunLevel == GameRunLevel.InRound && !EntityManager.ShuttingDown &&
+            rule.Comp.Beacon != EntityUid.Invalid)
+            Clear(rule.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRuleShutdown(Entity<LongMarchRuleComponent> rule, ref ComponentShutdown args)
+    {
+        // Removing the mode component alone does not raise GameRuleEndedEvent.
+        if (GameTicker.RunLevel == GameRunLevel.InRound && !EntityManager.ShuttingDown &&
+            HasComp<ActiveGameRuleComponent>(rule))
             Clear(rule.Comp);
     }
 

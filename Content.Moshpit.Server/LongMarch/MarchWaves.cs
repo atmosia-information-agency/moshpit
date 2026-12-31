@@ -24,6 +24,7 @@ public sealed partial class MarchWaves : ISerializationHooks
     [DataField(required: true)] public MarchWave[] Nights = [];
     [DataField(required: true)] public TimeSpan ChargeTime;
     [DataField(required: true)] public int ChargeRange;
+    [DataField] public TimeSpan SurveyInterval = TimeSpan.FromMilliseconds(250);
     [DataField(required: true)] public MarchWave[] Extraction = [];
     [DataField(required: true)] public float GroupRadius;
     [DataField(required: true)] public int MinRange;
@@ -41,7 +42,8 @@ public sealed partial class MarchWaves : ISerializationHooks
     void ISerializationHooks.AfterDeserialization()
     {
         if (Day <= TimeSpan.Zero || MainAt <= TimeSpan.Zero || ClosingAt <= MainAt || Night <= ClosingAt ||
-            ChargeTime <= TimeSpan.Zero || ChargeRange < 1 || GroupRadius <= 0 || Clearance < 1 ||
+            ChargeTime <= TimeSpan.Zero || ChargeRange < 1 || SurveyInterval <= TimeSpan.Zero ||
+            !float.IsFinite(GroupRadius) || GroupRadius <= 0 || Clearance < 1 ||
             MinRange < Clearance || MaxRange < MinRange || MaxRange > MarchHunterSystem.MaxWaveRange ||
             RetryInterval <= TimeSpan.Zero || RetryWindow < RetryInterval || GroupSpacing <= RetryWindow ||
             LightDivisor < 3 || Nights.Length == 0 || Extraction.Length == 0)

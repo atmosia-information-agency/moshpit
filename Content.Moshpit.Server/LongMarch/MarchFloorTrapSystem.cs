@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Content.Moshpit.Shared.LongMarch;
+using Content.Shared.ActionBlocker;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
 using Content.Shared.DoAfter;
@@ -48,6 +49,7 @@ public sealed partial class MarchFloorTrapComponent : Component, ISerializationH
 
 public sealed partial class MarchFloorTrapSystem : EntitySystem
 {
+    [Dependency] private ActionBlockerSystem _blocker = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private ItemToggleSystem _toggle = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
@@ -113,8 +115,12 @@ public sealed partial class MarchFloorTrapSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnReset(Entity<MarchFloorTrapComponent> ent, ref ResetMarchTrapEvent args)
     {
+        if (args.DoAfter.Id != ent.Comp.Reset)
+            return;
+
+        ent.Comp.Reset = null;
         if (args.Cancelled || args.Handled || !CanOperate(ent, args.User) || !Transform(ent).Anchored ||
-            !_interaction.InRangeUnobstructed(args.User, ent.Owner))
+            !_blocker.CanComplexInteract(args.User) || !_interaction.InRangeAndAccessible(args.User, ent.Owner))
             return;
 
         args.Handled = true;

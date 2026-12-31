@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Moshpit.Shared.LongMarch;
 using Content.Shared.Damage.Components;
@@ -74,6 +75,23 @@ public sealed class MarchFloorTrapTest : InteractionTest
     }
 
     [Test]
+    public async Task TrapRequiresAnActiveExplorerAndAnUnoccupiedTile()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var placement = new MarchBarricadePlacement();
+            bool CanBuild() => placement.Condition(SPlayer, At(1), Direction.South);
+            var status = SComp<LongMarchStatusComponent>(SPlayer);
+            status.Waiting = true;
+            Assert.That(CanBuild(), Is.False);
+            status.Waiting = false;
+            Assert.That(CanBuild());
+            SEntMan.SpawnAttachedTo("MobHuman", At(1));
+            Assert.That(CanBuild(), Is.False);
+        });
+    }
+
+    [Test]
     public async Task RunnerCrossesTwoSnaresWithoutStackingOrExtending()
     {
         EntityUid runner = default, first = default, second = default;
@@ -122,6 +140,23 @@ public sealed class MarchFloorTrapTest : InteractionTest
         await SpawnTarget("TestMarchDebris");
         await Move(DirectionFlag.East, 0.4f);
         await Server.WaitAssertion(() => Assert.That(Piercing(SPlayer), Is.EqualTo(8)));
+    }
+
+    [Test]
+    public async Task RepeatedResetKeepsProgressAndCanRetryAfterCancellation()
+    {
+        await SpawnTarget("TestMarchSnare");
+        var trap = STarget!.Value;
+        await Activate();
+        Assert.That(ItemToggleSys.IsActivated(trap), Is.False);
+        await Activate(awaitDoAfters: false);
+        var reset = ActiveDoAfters.Single().Id;
+        await Activate(awaitDoAfters: false);
+        Assert.That(ActiveDoAfters.Single().Id, Is.EqualTo(reset));
+        await CancelDoAfters();
+        Assert.That(ItemToggleSys.IsActivated(trap), Is.False);
+        await Activate();
+        Assert.That(ItemToggleSys.IsActivated(trap));
     }
 
     [Test]

@@ -1060,6 +1060,33 @@ public sealed class SpaceBlockWreckTest : GameTest
     }
 
     [Test]
+    public async Task QueuedWreckRechecksPlayerClearance()
+    {
+        await Start(explore: true);
+        var transform = Server.System<SharedTransformSystem>();
+        WreckSite target = default;
+        await Server.WaitAssertion(() =>
+        {
+            var field = Sites.Field;
+            field.NextSurvey = TimeSpan.MaxValue;
+            field.Viewers.Clear();
+            field.Viewers.Add(new Vector2(2200, -1800));
+            field.Survey();
+            target = field.Pending.Peek();
+            // Reach the site in open space before its turn in the construction queue.
+            transform.SetMapCoordinates(Player, new MapCoordinates(target.Position, transform.GetMapCoordinates(Player).MapId));
+            Assert.That(SComp<TransformComponent>(Player).GridUid, Is.Null);
+        });
+        await Pair.RunTicksSync(1);
+        await Server.WaitAssertion(() =>
+        {
+            var field = Sites.Field;
+            Assert.That(field.Loaded.ContainsKey(target.Slot), Is.False);
+            Assert.That(field.Pending.UnorderedItems.Select(pair => pair.Element.Slot), Does.Not.Contain(target.Slot));
+        });
+    }
+
+    [Test]
     public async Task ExploreAndReturn()
     {
         await Start(explore: true);

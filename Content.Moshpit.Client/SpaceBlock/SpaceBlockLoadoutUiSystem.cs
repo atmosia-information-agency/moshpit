@@ -22,12 +22,7 @@ public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
     [Dependency] private SpaceBlockLoadoutSystem _outfits = default!;
     [Dependency] private ISharedPlayerManager _players = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<PopulateRoleLoadoutsEvent>(OnPopulate);
-    }
-
+    [SubscribeLocalEvent]
     private void OnPopulate(ref PopulateRoleLoadoutsEvent args)
     {
         var editor = args.Editor;
@@ -40,7 +35,7 @@ public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
             Children = { new Label { Text = Loc.GetString("spaceblock-title"), Margin = new Thickness(5, 0, 0, 0) } },
         });
         var selectors = new Dictionary<SpaceBlockTeam, RequirementsSelector>();
-        foreach (var team in new[] { SpaceBlockTeam.Red, SpaceBlockTeam.Blue })
+        foreach (var team in Enum.GetValues<SpaceBlockTeam>())
         {
             var outfit = _outfits.GetOutfit(profile, _players.LocalSession, team);
             var badge = new TextureRect
@@ -70,6 +65,9 @@ public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
             selector.Select((int)_outfits.Priority(profile, team));
             selector.OnSelected += value =>
             {
+                if (editor.Profile is not { } edited)
+                    return;
+
                 editor.RefreshLoadouts();
                 foreach (var (side, control) in selectors)
                 {
@@ -77,10 +75,11 @@ public sealed partial class SpaceBlockLoadoutUiSystem : EntitySystem
                         continue;
                     var priority = side == team ? (JobPriority)value : JobPriority.Medium;
                     control.Select((int)priority);
-                    var current = _outfits.GetOutfit(editor.Profile!, _players.LocalSession, side);
+                    var current = _outfits.GetOutfit(edited, _players.LocalSession, side);
                     _outfits.SetPriority(current, priority);
-                    editor.Profile = editor.Profile!.WithLoadout(current);
+                    edited = edited.WithLoadout(current);
                 }
+                editor.Profile = edited;
                 editor.ReloadPreview();
             };
             loadout.Name = $"SpaceBlock{team}Loadout";

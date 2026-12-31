@@ -15,6 +15,7 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Doors.Components;
 using Content.Shared.Gravity;
+using Content.Shared.Movement.Components;
 using Content.Shared.Storage.Components;
 using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.GameObjects;
@@ -39,10 +40,17 @@ public sealed class MarchHunterTest : GameTest
             sight: 10
             scanInterval: 0.1
             memory: 2
+            retryInterval: 1
           - type: MovementSpeedModifier
             baseSprintSpeed: 4
+          - type: Prying
+            pryPowered: true
+            force: true
+            speedModifier: 1.5
           - type: MeleeWeapon
             attackRate: 4
+            clickDamageModifier: 1
+            range: 1.5
             damage:
               types:
                 Slash: 10
@@ -96,6 +104,11 @@ public sealed class MarchHunterTest : GameTest
               behaviors:
               - !type:DoActsBehavior
                 acts: [Destruction]
+        - type: entity
+          id: TestMarchWall
+          parent: TestMarchBarrier
+          components:
+          - type: Occluder
         - type: damageModifierSet
           id: TestMarchSlashProof
           flatReductions:
@@ -196,7 +209,7 @@ public sealed class MarchHunterTest : GameTest
         await Server.WaitAssertion(() =>
         {
             SetUpCorridor();
-            wall = SEntMan.SpawnAttachedTo("WallSolid", At(4));
+            wall = SEntMan.SpawnAttachedTo("TestMarchWall", At(4));
         });
         await RunSeconds(0.5f);
         await Server.WaitAssertion(() =>
@@ -208,7 +221,7 @@ public sealed class MarchHunterTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(Hunter.Target, Is.EqualTo(_target));
-            SEntMan.SpawnAttachedTo("WallSolid", At(5));
+            SEntMan.SpawnAttachedTo("TestMarchWall", At(5));
             Server.System<SharedTransformSystem>().SetCoordinates(_target, At(7));
         });
         await RunSeconds(0.5f);
@@ -217,7 +230,12 @@ public sealed class MarchHunterTest : GameTest
             Assert.That(Hunter.Target, Is.EqualTo(_target));
             Assert.That(Hunter.Tracking, Is.False);
             Assert.That(Hunter.LastKnown, Is.EqualTo(At(8).Position));
+            Server.System<SharedMapSystem>().SetPaused(_grid, true);
         });
+        await RunSeconds(3);
+        await Server.WaitAssertion(() => Server.System<SharedMapSystem>().SetPaused(_grid, false));
+        await RunSeconds(0.2f);
+        await Server.WaitAssertion(() => Assert.That(Hunter.Target, Is.EqualTo(_target), "Paused time must not consume memory."));
         await RunSeconds(2);
         await Server.WaitAssertion(() => Assert.That(Hunter.Target, Is.Null));
     }
@@ -233,7 +251,7 @@ public sealed class MarchHunterTest : GameTest
             // Going two tiles out of the way costs more than one swing but less than twenty.
             SetUpCorridor(height: detour ? 3 : 1);
             if (detour)
-                SEntMan.SpawnAttachedTo("WallSolid", At(4, 1));
+                SEntMan.SpawnAttachedTo("TestMarchWall", At(4, 1));
             barrier = SEntMan.SpawnAttachedTo("TestMarchBarrier", At(4));
             if (weakened)
             {
@@ -347,10 +365,13 @@ public sealed class MarchHunterTest : GameTest
             SetUpCorridor(wave: true);
             var grid = SEntity<MapGridComponent>(_grid);
             var maps = Server.System<SharedMapSystem>();
-            // The closer explorer is on an isolated tile across a gap in the loaded floor.
-            maps.SetTile(grid, new Vector2i(0, 2), maps.GetTileRef(grid, Vector2i.Zero).Tile);
-            var isolated = SEntMan.SpawnAttachedTo("MobHuman", At(0, 2));
-            SEntMan.AddComponent<LongMarchStatusComponent>(isolated);
+            // Forgetting the first failed search when the second fails would alternate forever.
+            foreach (var y in new[] { -2, 2 })
+            {
+                maps.SetTile(grid, new Vector2i(0, y), maps.GetTileRef(grid, Vector2i.Zero).Tile);
+                var isolated = SEntMan.SpawnAttachedTo("MobHuman", At(0, y));
+                SEntMan.AddComponent<LongMarchStatusComponent>(isolated);
+            }
         });
         await RunSeconds(4);
         await Server.WaitAssertion(AssertHit);
@@ -448,13 +469,27 @@ public sealed class MarchHunterTest : GameTest
     }
 
     [Test]
+    public async Task RemovingHunterStopsMovement()
+    {
+        await Server.WaitAssertion(() => SetUpCorridor());
+        await RunSeconds(0.5f);
+        await Server.WaitAssertion(() =>
+        {
+            var mover = SComp<InputMoverComponent>(_hunter);
+            Assert.That(mover.CurTickSprintMovement, Is.Not.EqualTo(Vector2.Zero));
+            SEntMan.RemoveComponent<MarchHunterComponent>(_hunter);
+            Assert.That(mover.CurTickSprintMovement, Is.EqualTo(Vector2.Zero));
+        });
+    }
+
+    [Test]
     public async Task DawnForgetsWaveTrailUntilFreshSighting()
     {
         EntityUid wall = default;
         await Server.WaitAssertion(() =>
         {
             SetUpCorridor(wave: true, height: 2);
-            wall = SEntMan.SpawnAttachedTo("WallSolid", At(5));
+            wall = SEntMan.SpawnAttachedTo("TestMarchWall", At(5));
         });
         await RunSeconds(0.35f);
         await Server.WaitAssertion(() =>

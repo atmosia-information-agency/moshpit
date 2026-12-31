@@ -31,7 +31,6 @@ public sealed partial class DisableFovRuleSystem : EntitySystem
     {
         base.Initialize();
         Subs.CVar(_config, FovCVars.DisableFov, _ => RefreshPlayers());
-        SubscribeLocalEvent<PlayerAttachedEvent>(OnAttached);
     }
 
     [SubscribeLocalEvent]
@@ -41,33 +40,40 @@ public sealed partial class DisableFovRuleSystem : EntitySystem
     private void OnEnded(Entity<DisableFovRuleComponent> rule, ref GameRuleEndedEvent args) => RefreshPlayers();
 
     [SubscribeLocalEvent]
+    private void OnRuleStartup(Entity<DisableFovRuleComponent> rule, ref ComponentStartup args)
+    {
+        if (HasComp<ActiveGameRuleComponent>(rule))
+            RefreshPlayers();
+    }
+
+    [SubscribeLocalEvent]
     private void OnRuleShutdown(Entity<DisableFovRuleComponent> rule, ref ComponentShutdown args)
     {
         if (HasComp<ActiveGameRuleComponent>(rule))
-            RefreshPlayers(rule);
+            RefreshPlayers();
     }
 
-    private bool Disabled(EntityUid? stopping = null)
+    private bool Disabled()
     {
         if (!_config.GetCVar(FovCVars.DisableFov))
             return false;
 
         var rules = EntityQueryEnumerator<DisableFovRuleComponent, ActiveGameRuleComponent>();
-        while (rules.MoveNext(out var uid, out _, out _))
+        while (rules.MoveNext(out var rule, out _))
         {
-            if (uid != stopping)
+            if (rule.LifeStage < ComponentLifeStage.Stopping)
                 return true;
         }
 
         return false;
     }
 
-    private void RefreshPlayers(EntityUid? stopping = null)
+    private void RefreshPlayers()
     {
         if (EntityManager.ShuttingDown)
             return;
 
-        var disabled = Disabled(stopping);
+        var disabled = Disabled();
         var players = AllEntityQuery<ActorComponent, EyeComponent>();
         while (players.MoveNext(out var uid, out _, out var eye))
         {
@@ -78,6 +84,7 @@ public sealed partial class DisableFovRuleSystem : EntitySystem
         }
     }
 
+    [SubscribeLocalEvent]
     private void OnAttached(PlayerAttachedEvent args)
     {
         if (Disabled() && TryComp<EyeComponent>(args.Entity, out var eye))

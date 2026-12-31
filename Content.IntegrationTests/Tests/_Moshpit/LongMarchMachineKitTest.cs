@@ -26,20 +26,43 @@ public sealed class LongMarchMachineKitTest : InteractionTest
         .SingleOrDefault(v => v.Text == Loc.GetString("long-march-fold-machine"));
 
     [Test]
+    public async Task RemovingLiveKitReleasesTheMachine()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var settings = ProtoMan.EnumeratePrototypes<LongMarchFoldingPrototype>().Single();
+            var coordinates = SEntMan.GetCoordinates(TargetCoords);
+            var machine = SEntMan.SpawnAtPosition(settings.Machines.First(), coordinates);
+            var kit = SEntMan.SpawnAtPosition(settings.Kit, coordinates);
+            var containers = Server.System<SharedContainerSystem>();
+            Assert.That(containers.Insert(machine, SComp<LongMarchMachineKitComponent>(kit).Slot));
+            Assert.That(SComp<MetaDataComponent>(machine).EntityPaused, Is.True);
+            SEntMan.RemoveComponent<LongMarchMachineKitComponent>(kit);
+            Assert.That(SComp<MetaDataComponent>(machine).EntityPaused, Is.False);
+            Assert.That(containers.IsEntityInContainer(machine), Is.False);
+        });
+    }
+
+    [Test]
     public async Task OccupantArrivingDuringFoldBlocksPacking()
     {
         EntityUid machine = default;
+        var anchored = false;
         await Server.WaitAssertion(() =>
         {
             var settings = ProtoMan.EnumeratePrototypes<LongMarchFoldingPrototype>().Single();
             machine = SEntMan.SpawnAtPosition(settings.Machines.First(), SEntMan.GetCoordinates(TargetCoords));
+            anchored = SComp<TransformComponent>(machine).Anchored;
             Assert.That(FoldVerb(machine), Is.Null);
             var status = SEntMan.AddComponent<LongMarchStatusComponent>(SPlayer);
             status.Waiting = true;
             Assert.That(FoldVerb(machine), Is.Null);
             status.Waiting = false;
-            Server.System<SharedVerbSystem>().ExecuteVerb(FoldVerb(machine)!, SPlayer, machine);
-            Assert.That(ActiveDoAfters.Count(), Is.EqualTo(1));
+            var verbs = Server.System<SharedVerbSystem>();
+            verbs.ExecuteVerb(FoldVerb(machine)!, SPlayer, machine);
+            var fold = ActiveDoAfters.Single();
+            verbs.ExecuteVerb(FoldVerb(machine)!, SPlayer, machine);
+            Assert.That(ActiveDoAfters.Single().Id, Is.EqualTo(fold.Id));
             var containers = Server.System<SharedContainerSystem>();
             var nested = SEntMan.SpawnAtPosition(null, SEntMan.GetCoordinates(TargetCoords));
             Assert.That(containers.Insert(nested, containers.EnsureContainer<ContainerSlot>(machine, "test-parts")));
@@ -49,7 +72,8 @@ public sealed class LongMarchMachineKitTest : InteractionTest
             Assert.That(FoldVerb(machine)?.Disabled, Is.True);
         });
         await AwaitDoAfters();
-        Assert.That(SComp<TransformComponent>(machine).Anchored, Is.True);
+        Assert.That(SComp<TransformComponent>(machine).Anchored, Is.EqualTo(anchored));
+        Assert.That(SComp<MetaDataComponent>(machine).EntityPaused, Is.False);
         Assert.That(HandSys.GetActiveItem(SPlayer), Is.Null);
     }
 
@@ -85,12 +109,14 @@ public sealed class LongMarchMachineKitTest : InteractionTest
                     boards = parts.BoardContainer.ContainedEntities.ToArray();
                 if (SEntMan.TryGetComponent<LatheComponent>(machine, out var lathe))
                 {
-                    var recipe = Server.System<SharedLatheSystem>().GetAllPossibleRecipes(lathe).First();
-                    lathe.Queue.AddLast(new LatheRecipeBatch(recipe, 0, 1));
+                    var recipes = Server.System<SharedLatheSystem>().GetAllPossibleRecipes(lathe);
+                    lathe.Queue.AddLast(new LatheRecipeBatch(recipes.First(), 0, 1));
                     Assert.That(FoldVerb(machine)?.Disabled, Is.True, id.Id);
                     lathe.Queue.Clear();
-                    material = ProtoMan.Index(recipe).Materials.Keys.First();
-                    Assert.That(materials.TryChangeMaterialAmount(machine, material, 43), Is.True, id.Id);
+                    material = recipes.SelectMany(recipe => ProtoMan.Index(recipe).Materials.Keys)
+                        .Select(key => key.Id).FirstOrDefault();
+                    if (material != null)
+                        Assert.That(materials.TryChangeMaterialAmount(machine, material, 43), Is.True, id.Id);
                 }
                 if (SEntMan.HasComponent<FuelGeneratorComponent>(machine))
                 {

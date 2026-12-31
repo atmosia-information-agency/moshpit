@@ -24,7 +24,6 @@ using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Player;
-using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Stopwatch = System.Diagnostics.Stopwatch;
 
@@ -51,7 +50,6 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
     [Dependency] private IConfigurationManager _config = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private ITileDefinitionManager _tiles = default!;
@@ -67,7 +65,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
 
     public MapId Create(StructurePrototype layout, int seed) => Create(layout, seed, null);
 
-    public MapId Create(LongMarchPreviewPrototype preview, int seed) => Create(_prototypes.Index(preview.Layout), seed, preview);
+    public MapId Create(LongMarchPreviewPrototype preview, int seed) => Create(ProtoMan.Index(preview.Layout), seed, preview);
 
     private MapId Create(StructurePrototype layout, int seed, LongMarchPreviewPrototype? march)
     {
@@ -93,7 +91,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
         var destination = Transform(beacon).LocalPosition - new Vector2(0.5f);
         if (destination.Length() <= encounters.RampDistance)
             throw new ArgumentException("Long March encounter ramp must end before extraction.", nameof(encounters));
-        SetUp(uid, _prototypes.Index(preset.Layout), seed, preset, new LiveMarch(beacon, encounters, destination));
+        SetUp(uid, ProtoMan.Index(preset.Layout), seed, preset, new LiveMarch(beacon, encounters, destination));
     }
 
     public void StopMarch(EntityUid grid, EntityUid beacon)
@@ -159,7 +157,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
                 if (!march.Furnishing.Uses.ContainsKey(room.Theme))
                     throw new ArgumentException($"{march.ID} has no room uses for {room.Theme} in {layout.ID}.");
             }
-            building.March = new MarchPlan(seed, march, layout, _prototypes, Factory);
+            building.March = new MarchPlan(seed, march, layout, ProtoMan, Factory);
         }
         Load((uid, grid), building, Vector2i.Zero, immediate: true);
     }
@@ -170,9 +168,9 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
         // Streaming can remove whole circuits. Rebuild their node groups before the power
         // solver reads any network that referenced a removed battery this tick.
         UpdatesBefore.Add(typeof(NodeGroupSystem));
-        SubscribeLocalEvent<PortableGeneratorComponent, BoundUIOpenedEvent>(OnGeneratorOpened);
     }
 
+    [SubscribeLocalEvent]
     private void OnGeneratorOpened(Entity<PortableGeneratorComponent> ent, ref BoundUIOpenedEvent args)
     {
         // The normal portable generator UI updates only on simulation ticks. Show the real

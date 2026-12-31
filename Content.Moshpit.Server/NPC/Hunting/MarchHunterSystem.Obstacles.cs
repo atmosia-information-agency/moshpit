@@ -68,10 +68,10 @@ public sealed partial class MarchHunterSystem
 
     // DamageModifyEvent runs after the material's flat reduction, before global damage scaling.
     [SubscribeLocalEvent]
-    private void OnBreach(EntityUid uid, DestructibleComponent component, DamageModifyEvent args)
+    private void OnBreach(Entity<DestructibleComponent> obstacle, ref DamageModifyEvent args)
     {
-        if (TryComp<MarchHunterComponent>(args.Origin, out var hunter) && hunter.Striking == uid &&
-            !HasComp<MobStateComponent>(uid))
+        if (TryComp<MarchHunterComponent>(args.Origin, out var hunter) && hunter.Striking == obstacle.Owner &&
+            !HasComp<MobStateComponent>(obstacle))
             args.Damage = BreachDamage(args.Damage, hunter.MinimumBreachDamage);
     }
 
@@ -98,9 +98,9 @@ public sealed partial class MarchHunterSystem
 
         // Dispatch has no entity to query yet. Use the configured click attack; the live
         // hunter will apply its own event modifiers and check the obstacles again.
-        public Traversal(MarchHunterSystem system, Entity<MapGridComponent> grid,
+        public Traversal(MarchHunterSystem system, Entity<MapGridComponent> grid, (int Layer, int Mask) collision,
             MeleeWeaponComponent claws, PryingComponent? pry, MarchHunterComponent hunter)
-            : this(system, grid, WaveBody)
+            : this(system, grid, collision)
         {
             _minimum = hunter.MinimumBreachDamage;
             _hit = claws.Damage * claws.ClickDamageModifier;
@@ -109,32 +109,36 @@ public sealed partial class MarchHunterSystem
             _pry = pry;
         }
 
-        public float Crowding(Vector2i cell)
+        public HuntTraffic Traffic(Vector2i cell, EntityUid? obstacle)
         {
+            if (_hunter is not { } hunter)
+                return default;
             var others = system._traffic.GetValueOrDefault((grid.Owner, cell));
-            return (_hunter?.Comp.RouteCrowding ?? 0) * others * others;
+            var helpers = obstacle is { } uid ? system._breaches.GetValueOrDefault(uid) : 0;
+            return new HuntTraffic(hunter.Comp.RouteCrowding * others * others, hunter.Comp.BreachHelp * helpers);
         }
 
         public HuntCost Cost(Vector2i cell)
         {
             if (_hunter is { } live && live.Comp.Avoid == cell && live.Comp.AvoidUntil > system._timing.CurTime ||
                 system._map.GetTileRef(grid, cell).Tile.IsEmpty)
-                return new HuntCost(float.PositiveInfinity, 0, null);
+                return new HuntCost(float.PositiveInfinity, default, null);
 
             var goal = _hunter?.Comp.Search?.Goal == cell;
-            var crowding = goal ? 0 : Crowding(cell);
-            if (system.Blocker(grid, cell, body) is not { } obstacle)
-                return new HuntCost(0, crowding, null);
+            var blocker = system.Blocker(grid, cell, body);
+            var traffic = goal ? default : Traffic(cell, blocker);
+            if (blocker is not { } obstacle)
+                return new HuntCost(0, traffic, null);
 
             // Every approach pays the same final breach cost. Charging it here would make
             // A* search the whole neighborhood for a cheaper way into a closed locker.
-            var cost = ObstacleCost(obstacle, crowding);
+            var cost = ObstacleCost(obstacle, traffic);
             if (goal && float.IsFinite(cost))
                 cost = 0;
-            return new HuntCost(cost, crowding, obstacle);
+            return new HuntCost(cost, traffic, obstacle);
         }
 
-        public float ObstacleCost(EntityUid obstacle, float crowding = 0)
+        public float ObstacleCost(EntityUid obstacle, HuntTraffic traffic = default)
         {
             if (system.TryComp<DoorComponent>(obstacle, out var door))
             {
@@ -142,15 +146,11 @@ public sealed partial class MarchHunterSystem
                     ? system.DoorTime(hunter.Owner, (obstacle, door))
                     : system.WaveDoorTime((obstacle, door), _pry);
                 if (time != null)
-                    return time.Value * (1 + crowding);
+                    return time.Value * (1 + traffic.Crowding);
             }
             var solo = BreachTime(obstacle);
-            if (_hunter is not { } live || !float.IsFinite(solo))
-                return solo;
-
             // Helping divides the work. Overlapping the same path has a separate, increasing cost.
-            var helpers = system._breaches.GetValueOrDefault(obstacle);
-            return solo * (1 / (1 + live.Comp.BreachHelp * helpers) + crowding);
+            return solo * (1 / (1 + traffic.Help) + traffic.Crowding);
         }
 
         private float BreachTime(EntityUid obstacle)
@@ -200,7 +200,7 @@ public sealed partial class MarchHunterSystem
                 perHit = system._damage.ApplyUniversalAllModifiers(_bypass ? hit : BreachDamage(hit, _minimum)).GetTotal().Float();
             }
 
-            var remaining = (threshold - system.StructuralDamage(obstacle, damageable)).Float();
+            var remaining = (threshold - system.StructuralDamage((obstacle, damageable))).Float();
             return perHit > 0 && _rate > 0 && remaining > 0
                 ? MathF.Ceiling(remaining / perHit) / _rate
                 : float.PositiveInfinity;
@@ -210,8 +210,7 @@ public sealed partial class MarchHunterSystem
     // DamageTrigger uses this same total. Reading the cached value avoids copying a damage
     // dictionary for every wall examined by a search.
 #pragma warning disable CS0618
-    private FixedPoint2 StructuralDamage(EntityUid uid, DamageableComponent damageable) =>
-        _damage.GetTotalDamage((uid, damageable));
+    private FixedPoint2 StructuralDamage(Entity<DamageableComponent> ent) => _damage.GetTotalDamage(ent.AsNullable());
 #pragma warning restore CS0618
 
     private float? DoorTime(EntityUid user, Entity<DoorComponent> door)
@@ -278,28 +277,28 @@ public sealed partial class MarchHunterSystem
             return false;
         if (claws.NextAttack > _timing.CurTime)
             return true;
-        var before = StructuralDamage(obstacle, damageable);
-        if (Strike(hunter, obstacle, claws) && !TerminatingOrDeleted(obstacle) &&
-            !EntityManager.IsQueuedForDeletion(obstacle) && StructuralDamage(obstacle, damageable) <= before)
+        var before = StructuralDamage((obstacle, damageable));
+        if (Strike((hunter.Owner, hunter.Comp, claws), obstacle) && !TerminatingOrDeleted(obstacle) &&
+            !EntityManager.IsQueuedForDeletion(obstacle) && StructuralDamage((obstacle, damageable)) <= before)
             Avoid(hunter.Comp, cell);
         return true;
     }
 
-    private bool Strike(Entity<MarchHunterComponent> hunter, EntityUid target, MeleeWeaponComponent claws)
+    private bool Strike(Entity<MarchHunterComponent, MeleeWeaponComponent> hunter, EntityUid target)
     {
-        var uid = hunter.Owner;
+        var (uid, controller, claws) = hunter;
         if (claws.NextAttack > _timing.CurTime || !TryComp<CombatModeComponent>(uid, out var mode))
             return false;
         var previous = mode.IsInCombatMode;
         _combat.SetInCombatMode(uid, true, mode);
-        hunter.Comp.Striking = target;
+        controller.Striking = target;
         try
         {
             return _melee.AttemptLightAttack(uid, uid, claws, target);
         }
         finally
         {
-            hunter.Comp.Striking = null;
+            controller.Striking = null;
             if (!previous)
                 _combat.SetInCombatMode(uid, false, mode);
         }

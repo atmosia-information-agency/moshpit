@@ -58,8 +58,16 @@ internal static class MarchPower
         var bounds = new Box2i(origin, origin + size - Vector2i.One);
         var generators = new List<Vector2i>();
         var sites = new List<Vector2i>();
+        var fabricationSites = new List<Vector2i>();
         foreach (var (at, prop) in props)
         {
+            // Select from the original footprints. An installed monitor or generator may
+            // itself be a valid furniture type, but cannot be replaced a second time.
+            if (fabrication != null && fabrication.Sites.Contains(prop.Entity) && at != Vector2i.Zero &&
+                (Open(at + Vector2i.Up) || Open(at + Vector2i.Down) ||
+                 Open(at + Vector2i.Left) || Open(at + Vector2i.Right)))
+                fabricationSites.Add(at);
+
             // Every approach to a door or neighboring bay is on the perimeter. Leave at
             // least one open side for interaction and for pulling portable generators out.
             if (!bounds.Contains(at, false) || at == Vector2i.Zero ||
@@ -78,26 +86,15 @@ internal static class MarchPower
         if (portable && generators.Count > 0)
             Replace(Pick(generators), Pick(settings.Portables));
         // Use leftover accessible footprints so fabrication never displaces a working circuit.
-        if (fabrication != null && random.Next() < fabrication.Chance)
+        if (fabrication != null && random.Next() < fabrication.Chance && fabricationSites.Count > 0)
         {
-            var available = new List<Vector2i>();
-            foreach (var (at, prop) in props)
+            var at = Pick(fabricationSites);
+            var machine = Pick(fabrication.Machines);
+            Replace(at, machine);
+            if (bay.Circuit is { } source)
             {
-                if (fabrication.Sites.Contains(prop.Entity) && at != Vector2i.Zero &&
-                    (Open(at + Vector2i.Up) || Open(at + Vector2i.Down) ||
-                     Open(at + Vector2i.Left) || Open(at + Vector2i.Right)))
-                    available.Add(at);
-            }
-            if (available.Count > 0)
-            {
-                var at = Pick(available);
-                var machine = Pick(fabrication.Machines);
-                Replace(at, machine);
-                if (bay.Circuit is { } source)
-                {
-                    source.Local.Add(at, machine);
-                    Wire(source.Apc, at, settings.LowVoltage);
-                }
+                source.Local.Add(at, machine);
+                Wire(source.Apc, at, settings.LowVoltage);
             }
         }
         // Keep only accessible footprints left over after portables and fabricators.
@@ -147,6 +144,7 @@ internal static class MarchPower
         {
             sites.Remove(at);
             generators.Remove(at);
+            fabricationSites.Remove(at);
             props[at] = (entity, Angle.Zero);
         }
 

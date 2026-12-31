@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Moshpit.Server.LongMarch;
 using Content.Moshpit.Server.NPC.Hunting;
 using Content.Moshpit.Server.Structures;
@@ -12,19 +13,90 @@ using Content.Server.GameTicking;
 using Content.Server.Interaction;
 using Content.Shared.Follower.Components;
 using Content.Shared.GameTicking;
+using Content.Shared.GameTicking.Prototypes;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Pinpointer;
+using Robust.Shared;
 using Robust.Shared.GameObjects;
 
 namespace Content.IntegrationTests.Tests.Moshpit;
 
+[EnsureCVar(Side.Server, typeof(LongMarchCVars), nameof(LongMarchCVars.Seed), 42)]
 public sealed class LongMarchRoundTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { InLobby = true, Dirty = true, Map = "" };
 
     private LongMarchRuleComponent Match => SEntMan.AllEntities<LongMarchRuleComponent>().Single().Comp;
     private LongMarchMember Local => Match.Members[Pair.Player!.UserId];
+
+    private void StartMarch(ServerGameTicker ticker, bool readyAll = false)
+    {
+        var preset = SProtoMan.EnumeratePrototypes<GamePresetPrototype>().First(p =>
+            p.Rules.Any(id => SProtoMan.Index(id).HasComp<LongMarchRuleComponent>(SEntMan.ComponentFactory)));
+        ticker.SetGamePreset(preset);
+        if (readyAll)
+            ticker.ToggleReadyAll(true);
+        else
+            ticker.ToggleReady(Pair.Player!, true);
+        ticker.StartRound();
+    }
+
+    [Test]
+    [EnsureCVar(Side.Server, typeof(CVars), nameof(CVars.NetPVS), true)]
+    public async Task RulePauseAndLiveRemoval()
+    {
+        await Server.AddDummySessions(1);
+        await Pair.RunUntilSynced();
+        var ticker = Server.System<ServerGameTicker>();
+        var metadata = Server.System<MetaDataSystem>();
+        EntityUid rule = default, beacon = default, grid = default;
+        NetEntity other = default;
+        TimeSpan remaining = default;
+        await Server.WaitPost(() =>
+        {
+            StartMarch(ticker, readyAll: true);
+            rule = SEntMan.AllEntities<LongMarchRuleComponent>().Single().Owner;
+            beacon = Match.Beacon;
+            grid = Match.Grid;
+            other = SEntMan.GetNetEntity(Match.Members.Values.Single(m => m != Local).Body!.Value);
+            remaining = Match.NextNight - Server.Timing.CurTime;
+            metadata.SetEntityPaused(rule, true);
+        });
+        await Pair.RunTicksSync(16);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.HasComponent<LongMarchStatusComponent>(Client.AttachedEntity), Is.True);
+            Assert.That(CEntMan.TryGetEntity(other, out var teammate), Is.True);
+            Assert.That(CEntMan.HasComponent<LongMarchStatusComponent>(teammate), Is.False);
+        });
+        await Server.WaitAssertion(() =>
+        {
+            metadata.SetEntityPaused(rule, false);
+            Assert.That(Match.NextNight - Server.Timing.CurTime, Is.EqualTo(remaining));
+            Server.System<MobStateSystem>().ChangeMobState(Local.Body!.Value, MobState.Dead);
+        });
+        await Pair.RunTicksSync(6);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<SpectatorLockComponent>(Pair.Player!.AttachedEntity), Is.True);
+            var trackers = SEntMan.AllEntities<LongMarchPinpointerComponent>()
+                .Where(device => device.Comp.Beacon == beacon).ToArray();
+            SEntMan.RemoveComponent<LongMarchRuleComponent>(rule);
+            foreach (var tracker in trackers)
+            {
+                Assert.That(tracker.Comp.Beacon, Is.EqualTo(EntityUid.Invalid));
+                Assert.That(SComp<PinpointerComponent>(tracker.Owner).Target, Is.Null);
+            }
+            Assert.That(SEntMan.Count<SpectatorLockComponent>(), Is.Zero);
+            Assert.That(SEntMan.Count<LongMarchStatusComponent>(), Is.Zero);
+            Assert.That(SEntMan.HasComponent<InfiniteBuildingComponent>(grid), Is.False);
+        });
+        await Pair.RunTicksSync(4);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(beacon), Is.True));
+        await Client.WaitAssertion(() => Assert.That(CEntMan.Count<LongMarchStatusComponent>(), Is.Zero));
+    }
 
     [Test]
     public async Task LateJoinsRespectTheLastSurvivor()
@@ -35,9 +107,7 @@ public sealed class LongMarchRoundTest : GameTest
         var transform = Server.System<SharedTransformSystem>();
         await Server.WaitAssertion(() =>
         {
-            ticker.SetGamePreset("MoshpitLongMarch");
-            ticker.ToggleReady(Pair.Player!, true);
-            ticker.StartRound();
+            StartMarch(ticker);
             var leader = Local.Body!.Value;
             var rally = new Vector2(6.5f, 0.5f);
             transform.SetWorldPosition(leader, rally);
@@ -61,13 +131,7 @@ public sealed class LongMarchRoundTest : GameTest
     public async Task NightPacksAndDawn()
     {
         var ticker = Server.System<ServerGameTicker>();
-        await Server.WaitPost(() =>
-        {
-            Server.CfgMan.SetCVar(LongMarchCVars.Seed, 42);
-            ticker.SetGamePreset("MoshpitLongMarch");
-            ticker.ToggleReady(Pair.Player!, true);
-            ticker.StartRound();
-        });
+        await Server.WaitPost(() => StartMarch(ticker));
         await Pair.RunTicksSync(48);
         await Server.WaitAssertion(() =>
         {
@@ -76,6 +140,10 @@ public sealed class LongMarchRoundTest : GameTest
             Match.Waves.MainAt = TimeSpan.FromSeconds(15);
             Match.Waves.GroupSpacing = TimeSpan.FromSeconds(8);
             Match.Waves.ClosingAt = TimeSpan.FromSeconds(30);
+            Match.Waves.MinRange = 18;
+            Match.Waves.MaxRange = 36;
+            Match.Waves.Clearance = 10;
+            Match.Waves.RetryWindow = TimeSpan.FromSeconds(4);
             Match.Waves.RetryInterval = TimeSpan.FromMilliseconds(20);
             Match.NextNight = Server.Timing.CurTime;
         });
@@ -89,12 +157,16 @@ public sealed class LongMarchRoundTest : GameTest
             Assert.That(SComp<MarchHunterComponent>(first).Relentless, Is.True);
             Assert.That(attack.Pending.Select(pack => pack.Size), Is.EqualTo(new[] { 3, 2, 1 }));
             Assert.That(attack.Pending.Peek().Runners, Is.EqualTo(1));
+            Server.System<MobStateSystem>().ChangeMobState(first, MobState.Dead);
             Match.NextNight = Server.Timing.CurTime - Match.Waves.MainAt;
         });
         await Pair.RunTicksSync(20);
         await Server.WaitAssertion(() =>
         {
             Assert.That(Match.NightAttack.Hunters.Count, Is.GreaterThan(1));
+            Assert.That(Match.NightAttack.Hunters, Does.Not.Contain(first));
+            Assert.That(SComp<MarchHunterComponent>(first).Relentless, Is.False);
+            first = Match.NightAttack.Hunters[0];
             Match.NextDawn = Server.Timing.CurTime;
         });
         await Pair.RunTicksSync(4);
@@ -115,13 +187,7 @@ public sealed class LongMarchRoundTest : GameTest
         await Server.AddDummySessions(1);
         await Pair.RunUntilSynced();
         var ticker = Server.System<ServerGameTicker>();
-        await Server.WaitPost(() =>
-        {
-            Server.CfgMan.SetCVar(LongMarchCVars.Seed, 42);
-            ticker.SetGamePreset("MoshpitLongMarch");
-            ticker.ToggleReadyAll(true);
-            ticker.StartRound();
-        });
+        await Server.WaitPost(() => StartMarch(ticker, readyAll: true));
         await Pair.RunTicksSync(16);
         await Client.WaitAssertion(() =>
             Assert.That(CEntMan.GetComponent<LongMarchStatusComponent>(Client.AttachedEntity!.Value).Waiting, Is.False));
@@ -188,6 +254,7 @@ public sealed class LongMarchRoundTest : GameTest
             {
                 Assert.That(Match.Charged, Is.Null, "Arriving should leave time for preparation");
                 Match.Waves.ChargeTime = TimeSpan.FromSeconds(1);
+                Match.Waves.ChargeRange = 2;
                 Match.Waves.Extraction = [new MarchWave { PerExplorer = 1 }];
                 var use = Server.System<InteractionSystem>();
                 Assert.That(use.InteractionActivate(teammate, Match.Beacon), Is.False);

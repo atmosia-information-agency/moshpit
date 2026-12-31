@@ -57,6 +57,7 @@
       - { perExplorer: 8, groups: 4, runners: 1 }
       chargeTime: 120
       chargeRange: 5
+      surveyInterval: 0.25
       extraction:
       - { at: 0, perExplorer: 1 }
       - { at: 30, perExplorer: 1 }

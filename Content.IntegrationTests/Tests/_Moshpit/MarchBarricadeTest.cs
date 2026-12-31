@@ -68,8 +68,11 @@ public sealed class MarchBarricadeTest : InteractionTest
 
         - type: entity
           id: TestMarchBreachDrone
-          parent: MarchXenoDrone
+          parent: MobXenoDrone
           components:
+          - type: MarchHunter
+            sight: 6
+            scanInterval: 0.1
           - type: MeleeWeapon
             attackRate: 1
             damage:
@@ -80,8 +83,12 @@ public sealed class MarchBarricadeTest : InteractionTest
           id: TestMarchThrustSpear
           parent: Spear
           components:
+          - type: MeleeWeapon
+            attackRate: 1
+            range: 1.25
+            angle: 0
           - type: MarchSpear
-            reach: 2.3
+            reach: 2.375
         """;
 
     private const string Gate = "TestMarchGate";
@@ -244,12 +251,15 @@ public sealed class MarchBarricadeTest : InteractionTest
         Assert.That(SEntMan.AllEntities<StackComponent>().Any(e => e.Comp.StackTypeId == "Steel"), Is.False);
     }
 
-    [Test]
-    public async Task WieldedHeavyThrustReachesInTheOpen()
+    [TestCase(2.375f, true)]
+    [TestCase(2.4375f, false)]
+    public async Task WieldedHeavyThrustReachesInTheOpen(float distance, bool inReach)
     {
         await Explorer();
         await SetTile(Plating, Beyond, MapData.Grid);
-        var victim = await SpawnTarget("MobHuman", Beyond);
+        // Both rays clip the fixture, but only the first target's center is in reach, exactly at the limit.
+        var position = new NetCoordinates(PlayerCoords.NetEntity, PlayerCoords.Position + Vector2.UnitX * distance);
+        var victim = await SpawnTarget("MobHuman", position);
         var spear = await PlaceInHands("TestMarchThrustSpear");
         await SetCombatMode(true);
         await RunSeconds(1.5f);
@@ -258,7 +268,7 @@ public sealed class MarchBarricadeTest : InteractionTest
         await Server.WaitAssertion(() => Assert.That(Server.System<SharedWieldableSystem>().TryWield(ToServer(spear), SPlayer)));
         await RunSeconds(1.5f);
         await Swing();
-        Assert.That(Damaged(ToServer(victim)));
+        Assert.That(Damaged(ToServer(victim)), Is.EqualTo(inReach));
 
         async Task Swing()
         {

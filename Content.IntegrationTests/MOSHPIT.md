@@ -15,7 +15,8 @@ the dummy ticker ignores preset changes.
 `Tests/_Moshpit/LobbyPresetVoteTest.cs` uses a test pool to exercise the boundary between the vote
 manager and the ticker. Send a client vote during the preload window, then restart to check cancellation.
 Resolve ballots with and without a vote and check the actual round preset. The vote deadline uses real
-time, so keep simulation ticks stopped until it elapses.
+time, so keep simulation ticks stopped until it elapses. Make both deadlines due on one update to
+check the tally wins the race with automatic start. Explicit preset selection and `startround` cancel it.
 
 `Tests/_Moshpit/InfiniteBuildingTest.cs` checks that independently generated sections have connected
 floor and matching crossings on both axes. It compares the unfurnished and finished walls, checks for solid
@@ -69,9 +70,10 @@ puts a controlled sustained load on a charged APC, then opens the breaker and ch
 replication, result windows and round cleanup. The test moves the runner next to the button for a winning press
 and shortens the deadline for the timeout. Walking the actual course remains a playtest.
 
-`Tests/GameRules/AllGamePresetsStartTest.cs` expects zero `StationCentcommComponent` instances for
-SpaceBlock and Long March. Both replace the fixture station with an arena that has no evacuation.
-Keep all start and spawn assertions and the single CentCom expectation for the other presets.
+`Tests/GameRules/AllGamePresetsStartTest.cs` requires a station and derives the expected CentCom
+count from the loaded station prototypes. A preset can replace the fixture station with an arena
+without evacuation. Keep the start and spawn assertions independent of the names in the rotation.
+
 `LongMarchRoundTest` runs two explorers through death and a shared dawn. Check the locked ghost,
 the new body and team extraction, then the case where the last survivor dies on the dawn tick.
 Move the beacon to a nearby ungenerated section to exercise streaming and anchoring at test scale.
@@ -79,20 +81,24 @@ Check that arrival alone does nothing, activation replicates the marked floor, w
 charge and a different explorer can finish. Drive a controlled night through the main attack and
 check that surviving hunters lose relentless pursuit at dawn. Check cleanup after both outcomes.
 Exercise joins on either side of reconnect grace expiry in the same tick to catch a late spawn
-reviving a wiped team.
+reviving a wiped team. Pause the rule and check the remaining time on resume. Remove the mode from
+a live rule to check pinpointer, ghost, streamer and beacon cleanup. With PVS enabled, verify the local
+client sees its own HUD state and the nearby teammate without that teammate’s private status.
 
 `MarchHunterTest` checks approach eligibility and the switch back to roaming. The defense fixtures
 exercise real light attacks, client heavy selection at extended range, server obstruction checks,
 projectile travel, gate clearance, interrupted salvage, trap release and sentry targeting. Change fixture inputs to test behavior independently of playtest tuning.
 `LongMarchMachineKitTest` round-trips the configured machines through a backpack and checks the
-original entities, contents and power connections. Also try adding an occupant during a fold.
+original entities, contents and power connections. Also try adding an occupant during a fold and
+removing the component from a packed kit. The machine must resume simulation.
 
 `Tests/_Moshpit` groups construction and interaction checks separately from SpaceBlock. Keep the fixture
 names stable so test filters survive moves. `RuleCompositionTest` starts and ends test-only recipe and cartridge
 rules independently. It checks pack eligibility, live material acceptance and menu filters, one cleanup
 budget per grid, and the client view of a cartridge after its rule ends. `DisableFovRuleTest` checks
 server and client eyes across CVar changes, overlapping rules and transfers to another body. It also
-checks lighting and preserves eyes with FOV already disabled.
+checks lighting and preserves eyes with FOV already disabled. Remove and reattach both the recipe
+and FOV modifiers on running rules, including overlapping removals in a single tick.
 
 `SpectatorSystemTest` exercises the shared observer lock outside SpaceBlock, including retargeting,
 release and mind transfer. `SpaceBlockTest.Observers.cs` checks normal Ghost Warp choices and denied

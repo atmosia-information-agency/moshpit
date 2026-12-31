@@ -127,12 +127,17 @@ public sealed partial class SpaceBlockWreckField
                 {
                     if (Visited.Contains(site.Slot) || Loaded.ContainsKey(site.Slot))
                         continue;
-                    var distance = NearestSquared(site.Position);
-                    if (distance <= LoadRadius * LoadRadius && distance > site.Approach * site.Approach)
+                    if (TryGetLoadDistanceSquared(site, out var distance))
                         Pending.Enqueue(site, distance);
                 }
             }
         }
+    }
+
+    public bool TryGetLoadDistanceSquared(WreckSite site, out float distance)
+    {
+        distance = NearestSquared(site.Position);
+        return distance <= LoadRadius * LoadRadius && distance > site.Approach * site.Approach;
     }
 
     public float NearestSquared(Vector2 point)

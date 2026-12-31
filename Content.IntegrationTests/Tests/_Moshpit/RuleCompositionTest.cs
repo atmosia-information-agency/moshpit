@@ -163,6 +163,24 @@ public sealed class RuleCompositionTest : GameTest
             Check(false, true);
             Assert.That(ticker.EndGameRule(substitution!.Value.Owner), Is.True);
             Check(false, false);
+
+            // Removing just the modifier leaves the rule entity alive. Other providers still count.
+            Assert.That(ticker.StartGameRule(Recipes, out var first), Is.True);
+            Assert.That(ticker.StartGameRule(Recipes, out var second), Is.True);
+            SEntMan.RemoveComponent<ExtraLatheRecipesRuleComponent>(first!.Value.Owner);
+            Check(true, false);
+            Assert.That(materials.IsMaterialWhitelisted(lathe, extraMaterial), Is.True);
+            var owner = second!.Value.Owner;
+            SEntMan.RemoveComponent<ExtraLatheRecipesRuleComponent>(owner);
+            Check(false, false);
+            Assert.That(materials.IsMaterialWhitelisted(lathe, extraMaterial), Is.False);
+            SEntMan.AddComponent(owner, new ExtraLatheRecipesRuleComponent
+            {
+                RequiredPack = "TestMoshpitRequiredPack",
+                ExtraPacks = ["TestMoshpitExtraPack"],
+            });
+            Check(true, false);
+            Assert.That(materials.IsMaterialWhitelisted(lathe, extraMaterial), Is.True);
             maps.DeleteMap(id);
         });
     }

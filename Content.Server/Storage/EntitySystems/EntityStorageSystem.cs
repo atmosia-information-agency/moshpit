@@ -40,7 +40,7 @@ public sealed partial class EntityStorageSystem : SharedEntityStorageSystem
         if (!_containerAir.TryGetAirtightAir(uid, out var air))
             return;
 
-        if (GetEntryMixture(uid, component) is { } environment)
+        if (GetEntryMixture((uid, component)) is { } environment)
             _atmos.Merge(air, environment.RemoveVolume(air.Volume));
     }
 
@@ -49,20 +49,20 @@ public sealed partial class EntityStorageSystem : SharedEntityStorageSystem
         if (!_containerAir.TryGetAirtightAir(uid, out var air))
             return;
 
-        if (GetEntryMixture(uid, component) is { } environment)
+        if (GetEntryMixture((uid, component)) is { } environment)
         {
             _atmos.Merge(environment, air);
             air.Clear();
         }
     }
 
-    private GasMixture? GetEntryMixture(EntityUid uid, EntityStorageComponent component)
+    private GasMixture? GetEntryMixture(Entity<EntityStorageComponent> storage)
     {
-        var entry = TransformSystem.ToMapCoordinates(new EntityCoordinates(uid, component.EnteringOffset));
+        var entry = TransformSystem.ToMapCoordinates(new EntityCoordinates(storage, storage.Comp.EnteringOffset));
         if (!_mapSystem.TryFindGridAt(entry, out var gridId, out var grid))
             return null;
 
         var tile = _mapSystem.CoordinatesToTile(gridId, grid, entry);
-        return _atmos.GetTileMixture(gridId, Transform(uid).MapUid, tile, excite: true);
+        return _atmos.GetTileMixture(gridId, Transform(storage).MapUid, tile, excite: true);
     }
 }

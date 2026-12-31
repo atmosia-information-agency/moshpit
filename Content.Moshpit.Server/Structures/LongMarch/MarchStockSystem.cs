@@ -29,11 +29,8 @@ public sealed partial class MarchStockSystem : EntitySystem
     // Recipe packs are shared across containers. Rebuild only when the prototypes change.
     private readonly Dictionary<MarchWardrobe, (List<EntProtoId> Ordinary, List<EntProtoId> Premium)> _clothing = new();
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<PrototypesReloadedEventArgs>(_ => _clothing.Clear());
-    }
+    [SubscribeLocalEvent]
+    private void OnPrototypesReloaded(PrototypesReloadedEventArgs args) => _clothing.Clear();
 
     public IReadOnlyList<EntityUid> Fill(EntityUid container, EntProtoId fixture, MarchStockPrototype stock,
         int seed, Vector2i cell, MarchPlan planner)

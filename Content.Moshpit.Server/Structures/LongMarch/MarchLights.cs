@@ -105,6 +105,8 @@ internal static class MarchLights
             }
             if (candidates.TryGetValue(key, out var best) && score >= best.Score)
                 continue;
+            if (back == -1 && piece.Theme >= 0 && !CanWalkAroundPost(at, owner))
+                continue;
             candidates[key] = new Fitting(at, back, score, owner, width * height);
         }
 
@@ -194,6 +196,26 @@ internal static class MarchLights
         }
 
         hallways?.Place(center, bounds, section.Plan, occupied);
+
+        // A solid post must not cut the last path through a furnished bay. The eight
+        // surrounding tiles are inside this lighting area, so no other post can occupy them.
+        bool CanWalkAroundPost(Vector2i at, int owner)
+        {
+            var approaches = 0;
+            var links = 0;
+            for (var i = 0; i < Backs.Length; i++)
+            {
+                var side = Backs[i];
+                if (prop(at + side, owner) != null)
+                    continue;
+                approaches++;
+                var next = Backs[(i + 1) % Backs.Length];
+                if (prop(at + side + next, owner) == null && prop(at + next, owner) == null)
+                    links++;
+            }
+            // The approaches form a cycle. All must still connect via the open corners.
+            return approaches > 0 && links >= approaches - 1;
+        }
 
         // A promising wall competes with nearby walls on either side of the section edge.
         // Rank bare walls first, before lights or a blocked approach can veto a winner.

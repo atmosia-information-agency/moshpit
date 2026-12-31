@@ -23,6 +23,7 @@ public abstract partial class SharedFirelockSystem : EntitySystem
         // Access/Prying
         SubscribeLocalEvent<FirelockComponent, BeforeDoorOpenedEvent>(OnBeforeDoorOpened);
         SubscribeLocalEvent<FirelockComponent, BeforePryEvent>(OnBeforePry);
+        SubscribeLocalEvent<FirelockComponent, PryAttemptEvent>(OnPryAttempt);
         SubscribeLocalEvent<FirelockComponent, GetPryTimeModifierEvent>(OnDoorGetPryTimeModifier);
         SubscribeLocalEvent<FirelockComponent, PriedEvent>(OnAfterPried);
 
@@ -70,14 +71,14 @@ public abstract partial class SharedFirelockSystem : EntitySystem
         args.Cancelled = true;
     }
 
-    private void OnDoorGetPryTimeModifier(EntityUid uid, FirelockComponent component, ref GetPryTimeModifierEvent args)
-    {
-        WarnPlayer((uid, component), args.User);
+    private void OnPryAttempt(Entity<FirelockComponent> ent, ref PryAttemptEvent args) => WarnPlayer(ent, args.User);
 
+    private void OnDoorGetPryTimeModifier(Entity<FirelockComponent> ent, ref GetPryTimeModifierEvent args)
+    {
         if (args.UsingTool)
             args.PryTimeModifier = 0f;
-        else if (component.IsLocked)
-            args.PryTimeModifier *= component.LockedPryTimeModifier;
+        else if (ent.Comp.IsLocked)
+            args.PryTimeModifier *= ent.Comp.LockedPryTimeModifier;
     }
 
     private void WarnPlayer(Entity<FirelockComponent> ent, EntityUid user)

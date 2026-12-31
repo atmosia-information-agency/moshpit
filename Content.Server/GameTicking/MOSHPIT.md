@@ -40,7 +40,10 @@ method on the first connection to an empty lobby and on restarts with players pr
 `LobbyCountdownStartedEvent` there so a server can request one preset vote per countdown. The vote
 manager owns the ballots. The ticker keeps the handle to coordinate loading before any game rule exists.
 
-`LoadMaps` commits the preset and its rules, so defer preloading while the ballot is open. This matters
-when the lobby is shorter than the preload window. Starting early, restarting or selecting a preset
+Start the timer before waiting for the first player's database lookup so lobby status already carries
+a deadline. Reset the pause timestamp when starting a paused countdown. `LoadMaps` commits the preset
+and its rules, so defer preloading and automatic start while the ballot is open. The vote manager runs
+after the ticker and can still be tallying on the expiry tick. Shortening the timer with `delaystart`
+respects that ballot. Using `startround`, restarting or selecting a preset
 explicitly in `ServerGameTicker.GamePreset.cs` cancels a pending ballot so its result cannot override
 the new selection. The stock vote manager marks a vote finished before applying its winner.

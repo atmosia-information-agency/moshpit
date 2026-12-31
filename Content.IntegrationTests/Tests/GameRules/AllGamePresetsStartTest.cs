@@ -10,6 +10,8 @@ using Content.Shared.Antag.Components;
 using Content.Shared.CCVar;
 using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Prototypes;
+using Content.Shared.Station.Components;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
 
@@ -157,9 +159,12 @@ public sealed class AllGamePresetsStartTest : AntagTest
             // Maps now exist
             Assert.That(SEntMan.Count<MapComponent>(), Is.GreaterThan(0));
             Assert.That(SEntMan.Count<MapGridComponent>(), Is.GreaterThan(0));
-            // These arenas replace the fixture station and have no evacuation shuttle.
-            var arena = presetId is "MoshpitSpaceBlock" or "MoshpitLongMarch";
-            Assert.That(SEntMan.Count<StationCentcommComponent>(), Is.EqualTo(arena ? 0 : 1));
+            // Presets can replace the fixture station. Check the stations requested by their maps.
+            var stations = SEntMan.AllEntities<StationDataComponent>().ToArray();
+            Assert.That(stations, Is.Not.Empty);
+            var expected = stations.Count(station => SComp<MetaDataComponent>(station.Owner).EntityPrototype!
+                .HasComp<StationCentcommComponent>(SEntMan.ComponentFactory));
+            Assert.That(SEntMan.Count<StationCentcommComponent>(), Is.EqualTo(expected));
         }
 
         // Clear game preset and return to lobby
