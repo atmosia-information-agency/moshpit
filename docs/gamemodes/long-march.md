@@ -415,7 +415,9 @@ dotnet run --project Content.Moshpit.Server -- --config-file "$PWD/Resources/Con
   --cvar game.defaultpreset=MoshpitLongMarch --cvar game.map_pool=MoshpitLongMarchPool
 ```
 
-In an existing lobby use `setgamepreset MoshpitLongMarch`. For a repeatable route add
+This selects Long March as the default. Players can still vote for either mode. In an existing lobby,
+use `setgamepreset MoshpitLongMarch` during the vote to cancel it and select Long March.
+For a repeatable route add
 `--cvar longmarch.seed=42` at launch or enter `cvar longmarch.seed 42` before starting the round.
 Zero selects a fresh seed. The round summary shows the seed, elapsed time and number of respawns.
 

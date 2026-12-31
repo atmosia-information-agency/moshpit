@@ -74,11 +74,8 @@ namespace Content.Server.GameTicking
                             Filter.Empty().AddPlayers(_adminManager.ActiveAdmins), false,
                             audioParams: new AudioParams { Volume = -5f });
 
-                    if (LobbyEnabled && _roundStartCountdownHasNotStartedYetDueToNoPlayers)
-                    {
-                        _roundStartCountdownHasNotStartedYetDueToNoPlayers = false;
-                        _roundStartTime = Timing.CurTime + LobbyDuration;
-                    }
+                    if (LobbyEnabled && RunLevel == GameRunLevel.PreRoundLobby && _roundStartCountdownHasNotStartedYetDueToNoPlayers)
+                        StartLobbyCountdown();
 
                     break;
                 }

@@ -32,3 +32,15 @@ A lobby can accept players before the first round exists, especially with a dumm
 players when it creates the round, so deferring registration until a round exists preserves the roster.
 `AddPlayerToDb` also checks the session's `AuthType.HasStaticUserId()` before calling `AddRoundPlayers`.
 Temporary guests have no player row to link. Round creation already selects only existing player rows.
+
+# Lobby mode vote
+
+`ServerGameTicker.Player.cs` and `ServerGameTicker.RoundFlow.cs` start the countdown through the same
+method on the first connection to an empty lobby and on restarts with players present. Raise
+`LobbyCountdownStartedEvent` there so a server can request one preset vote per countdown. The vote
+manager owns the ballots. The ticker keeps the handle to coordinate loading before any game rule exists.
+
+`LoadMaps` commits the preset and its rules, so defer preloading while the ballot is open. This matters
+when the lobby is shorter than the preload window. Starting early, restarting or selecting a preset
+explicitly in `ServerGameTicker.GamePreset.cs` cancels a pending ballot so its result cannot override
+the new selection. The stock vote manager marks a vote finished before applying its winner.

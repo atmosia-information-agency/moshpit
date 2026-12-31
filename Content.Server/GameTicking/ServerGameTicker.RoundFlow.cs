@@ -4,11 +4,13 @@ using System.Threading;
 using Content.Server.Announcements;
 using Content.Server.Discord;
 using Content.Server.Roles;
+using Content.Server.Voting;
 using Content.Server.Voting.Managers;
 using Content.Shared.CCVar;
 using Content.Shared.Database;
 using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Events;
+using Content.Shared.GameTicking.Prototypes;
 using Content.Shared.Maps;
 using Content.Shared.Mind;
 using Content.Shared.Players;
@@ -56,6 +58,7 @@ public sealed partial class ServerGameTicker
     private bool _startingRound;
 
     private CancellationTokenSource? _voteTokenSource;
+    private IVoteHandle? _lobbyVote;
 
     private RoundEndMessageEvent.RoundEndPlayerInfo[]? _replayRoundPlayerInfo;
 
@@ -316,6 +319,7 @@ public sealed partial class ServerGameTicker
             return;
 
         _startingRound = true;
+        CancelLobbyVote();
 
         if (RoundId == 0)
             IncrementRoundNumber();
@@ -621,6 +625,8 @@ public sealed partial class ServerGameTicker
         if (_serverUpdates.RoundEnded())
             return;
 
+        CancelLobbyVote();
+
         // Check if the GamePreset needs to be reset
         TryResetPreset();
 
@@ -647,7 +653,7 @@ public sealed partial class ServerGameTicker
             if (_playerManager.PlayerCount == 0)
                 _roundStartCountdownHasNotStartedYetDueToNoPlayers = true;
             else
-                _roundStartTime = Timing.CurTime + LobbyDuration;
+                StartLobbyCountdown();
 
             SendStatusToAll();
             UpdateInfoText();
@@ -731,6 +737,22 @@ public sealed partial class ServerGameTicker
         return true;
     }
 
+    private void StartLobbyCountdown()
+    {
+        _roundStartCountdownHasNotStartedYetDueToNoPlayers = false;
+        _roundStartTime = Timing.CurTime + LobbyDuration;
+        var ev = new LobbyCountdownStartedEvent(Preset, LobbyDuration);
+        RaiseLocalEvent(ref ev);
+        _lobbyVote = ev.Vote;
+    }
+
+    private void CancelLobbyVote()
+    {
+        if (_lobbyVote is { Finished: false } vote)
+            vote.Cancel();
+        _lobbyVote = null;
+    }
+
     private void UpdateRoundFlow(float frameTime)
     {
         if (RunLevel == GameRunLevel.InRound)
@@ -751,8 +773,8 @@ public sealed partial class ServerGameTicker
         {
             StartRound();
         }
-        // Preload maps so we can start faster
-        else if (_roundStartTime - RoundPreloadTime < Timing.CurTime)
+        // LoadMaps commits the preset rules. A short lobby can enter the preload window mid-vote.
+        else if (_lobbyVote is not { Finished: false } && _roundStartTime - RoundPreloadTime < Timing.CurTime)
         {
             LoadMaps();
         }
@@ -826,6 +848,13 @@ public sealed partial class ServerGameTicker
         _voteTokenSource = null;
         _voteManager.CreateStandardVote(null, StandardVoteType.Map);
     }
+}
+
+/// <summary>Raised once when the populated lobby starts its countdown. An active vote defers map preload.</summary>
+[ByRefEvent]
+public record struct LobbyCountdownStartedEvent(GamePresetPrototype? Preset, TimeSpan Duration)
+{
+    public IVoteHandle? Vote;
 }
 
 /// <summary>

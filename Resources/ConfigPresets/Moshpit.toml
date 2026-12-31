@@ -29,8 +29,10 @@ name_case = false
 flavor_text = false
 punctuation = false
 
-# Enable lobby voting once Moshpit has multiple full modes. Button Race is a test preset.
+# Only the server starts the mode vote. Leave unrestricted player-called preset votes off.
 [vote]
+lobby_preset_pool = "Moshpit"
+timerpreset = 60
 preset_enabled = false
 
 # Neither arena needs dungeon templates or shuttle grids.

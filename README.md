@@ -9,10 +9,11 @@ round-based games. Each server runs one match at a time. Roleplay is neither exp
 | --- | --- | --- |
 | [SpaceBlock](docs/gamemodes/spaceblock.md) | Default playtest | Follow the pinpointer, destroy the enemy hub and eliminate the survivors or hold your hub for two minutes. |
 | [Button Race](docs/gamemodes/button-race.md) | Test mode | Race through Switchback and press the finish button before the 60-second timer expires. |
-| [Long March](docs/gamemodes/long-march.md) | [Cooperative playtest](docs/gamemodes/long-march.md#local-playtest) | Scavenge and follow your pocket pinpointer to extraction. One explorer at the beacon wins for everyone. |
+| [Long March](docs/gamemodes/long-march.md) | [Cooperative playtest](docs/gamemodes/long-march.md#local-playtest) | Pack machines, survive night attacks and defend the extraction beacon for two minutes to win together. |
 
-Once Moshpit has several full game modes, players will choose one by vote in the lobby. Button Race is a
-round lifecycle test and stays out of that vote.
+When the lobby countdown starts, vote for **SpaceBlock** or **Long March** in the upper left.
+You can join a vote already in progress. A tie is broken at random. If nobody votes, the server keeps
+its selected mode, initially SpaceBlock. Button Race stays available separately for testing.
 
 ## Host a private playtest
 
@@ -23,7 +24,7 @@ public hub advertising.
 ## Run a local match
 
 Install Git and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). From the root of a fresh
-checkout, initialize the engine and start the SpaceBlock server.
+checkout, initialize the engine and start the Moshpit server.
 
 ```sh
 git submodule update --init --recursive
@@ -37,7 +38,10 @@ Once the server is ready, open a second terminal in the same directory and conne
 dotnet run --project Content.Moshpit.Client -- --connect --connect-address 127.0.0.1:1212
 ```
 
-Ready up during the 15-second lobby. SpaceBlock assigns teams automatically. Try a second client with
+This quick start gives you 10 seconds to vote and 15 seconds total to ready up. For a full minute to
+vote, append `--cvar game.lobbyduration=90` to the server command.
+
+SpaceBlock assigns teams automatically. Try a second client with
 `--username Player2` appended to the client command for an opponent. The command above accepts
 connections from this machine only. Choose your character name in the editor. Digits, underscores
 and mixed case are welcome.

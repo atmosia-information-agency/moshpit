@@ -12,6 +12,11 @@ normally retains that selection between rounds. Without the reset, a station tes
 test can start the arena instead of its requested station. Clear it while the ticker is active because
 the dummy ticker ignores preset changes.
 
+`Tests/_Moshpit/LobbyPresetVoteTest.cs` uses a test pool to exercise the boundary between the vote
+manager and the ticker. Send a client vote during the preload window, then restart to check cancellation.
+Resolve ballots with and without a vote and check the actual round preset. The vote deadline uses real
+time, so keep simulation ticks stopped until it elapses.
+
 `Tests/_Moshpit/InfiniteBuildingTest.cs` checks that independently generated sections have connected
 floor and matching crossings on both axes. It compares the unfurnished and finished walls, checks for solid
 2×2 blocks across joins, and checks glazing, door clearance and supplies using rectangular test layouts.

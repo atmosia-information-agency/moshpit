@@ -110,6 +110,8 @@ public sealed partial class ServerGameTicker
         if (DummyTicker)
             return;
 
+        // An explicit choice in the lobby supersedes its pending automatic ballot.
+        CancelLobbyVote();
         if (resetDelay is not null)
         {
             ResetCountdown = resetDelay.Value;

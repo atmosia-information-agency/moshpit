@@ -22,6 +22,11 @@ keys in place. Explicit settings in this file take priority over the preset.
 | `[whitelist]` | `enabled = true` to admit invited accounts |
 | `[build]` | `fork_id = "moshpit"` for the launcher cache |
 
+The first player starts the lobby countdown. Each populated lobby opens a SpaceBlock or Long March
+vote for up to 60 seconds (`vote.timerpreset`), leaving at least five seconds for setup. With the
+90-second lobby above, players have 30 seconds after voting to ready up. Pausing the lobby leaves
+the vote timer running. To host only the selected mode, set `lobby_preset_pool = ""` under `[vote]`.
+
 Leave `status.enabled` on and `hub.advertise` off. Start the server from the checkout with
 
 ```sh
@@ -43,7 +48,8 @@ status and download Content. The whitelist controls who can join the game. Back 
    in the launcher. The first `/info` request builds the client manifest. The server supplies the matching
    client files automatically. Restart after changing resources. Rebuild both sides after code changes.
 3. For [3v3 or 4v4](gamemodes/spaceblock.md#local-playtest), enter `delaystart` in the lobby to pause while
-   people download. Enter it again to resume, or use `startround` once everyone is ready. `restartround`
+   people download. Enter it again to resume, or use `startround` once everyone is ready. Starting
+   early cancels an open ballot and uses the selected mode. `restartround`
    ends a live round and returns everyone to the lobby. Use `shutdown` when finished.
 
 ## Proxy and public listing

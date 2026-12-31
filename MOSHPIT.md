@@ -74,9 +74,19 @@ For example, a patch to `Content.Server/Voting/Managers/VoteManager.DefaultVotes
 
 ## Game modes and code organization
 
-Use SS14's lobby, game presets, map pools, game rules, and round cleanup. Keep voting disabled until a second
-full mode exists. Run the mode vote during the lobby, before map loading, and limit choices to playable Moshpit
-modes. Button Race stays available for tests only.
+Use SS14's lobby, game presets, map pools, game rules, and round cleanup. `Resources/ConfigPresets/Moshpit.toml`
+selects the `lobbyPresetVote` pool in `Resources/Prototypes/_Moshpit/lobby.yml` and sets `vote.timerpreset`
+to 60 seconds. `LobbyVoteSystem` reserves five seconds at the end of short lobbies (`vote.lobby_reserve`).
+An empty `vote.lobby_preset_pool` or a selected preset outside the pool leaves the lobby alone, so hosts
+can still run Button Race separately. `Content.Client/Entry/EntryPoint.cs` ignores the server-only pool
+alongside `gamePreset`. The client gets localized options through the existing voting protocol.
+
+`Content.Server/Voting/Managers/IVoteManager.cs` and `VoteManager.DefaultVotes.cs` expose the standard
+preset ballot for a supplied pool and duration. Use pool membership in place of `showInVote` for this
+ballot so station modes stay out and the two arcade presets can stay hidden from unrestricted votes.
+Keep the player-count checks, vote eligibility, random tiebreak and winner announcement shared. An empty
+automatic vote leaves the selection intact. Player-called preset votes remain disabled in Moshpit.
+See [the ticker notes](Content.Server/GameTicking/MOSHPIT.md) for preload and cancellation.
 
 Each mode owns its player setup, objectives, win conditions, and results. Extract shared features when multiple
 modes need them. Keep match state on the server and make its lifetime explicit, including disconnects, respawns,

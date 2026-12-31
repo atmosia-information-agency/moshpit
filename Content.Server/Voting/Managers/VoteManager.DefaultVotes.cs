@@ -61,7 +61,7 @@ namespace Content.Server.Voting.Managers
                     CreateRestartVote(initiator);
                     break;
                 case StandardVoteType.Preset:
-                    CreatePresetVote(initiator);
+                    CreatePresetVote(initiator, GetGamePresets());
                     break;
                 case StandardVoteType.Map:
                     CreateMapVote(initiator);
@@ -216,17 +216,24 @@ namespace Content.Server.Voting.Managers
                 Loc.GetString("ui-vote-restart-fail-not-enough-ghost-players", ("ghostPlayerRequirement", ghostPercentageRequirement)));
         }
 
-        private void CreatePresetVote(ICommonSession? initiator)
+        public IVoteHandle? CreateLobbyPresetVote(IEnumerable<GamePresetPrototype> pool, TimeSpan duration)
         {
-            var presets = GetGamePresets();
+            var presets = GetGamePresets(pool);
+            if (presets.Count < 2 || duration <= TimeSpan.Zero)
+                return null;
 
+            return CreatePresetVote(null, presets, duration);
+        }
+
+        private IVoteHandle CreatePresetVote(ICommonSession? initiator, Dictionary<string, string> presets,
+            TimeSpan? lobbyVoteDuration = null)
+        {
             var alone = _playerManager.PlayerCount == 1 && initiator != null;
             var options = new VoteOptions
             {
                 Title = Loc.GetString("ui-vote-gamemode-title"),
-                Duration = alone
-                    ? TimeSpan.FromSeconds(_cfg.GetCVar(CCVars.VoteTimerAlone))
-                    : TimeSpan.FromSeconds(_cfg.GetCVar(CCVars.VoteTimerPreset))
+                Duration = lobbyVoteDuration ?? TimeSpan.FromSeconds(
+                    _cfg.GetCVar(alone ? CCVars.VoteTimerAlone : CCVars.VoteTimerPreset))
             };
 
             if (alone)
@@ -243,6 +250,10 @@ namespace Content.Server.Voting.Managers
 
             vote.OnFinished += (_, args) =>
             {
+                // A silent lobby keeps the current selection. Only a real tie needs a random pick.
+                if (lobbyVoteDuration != null && vote.CastVotes.Count == 0)
+                    return;
+
                 string picked;
                 if (args.Winner == null)
                 {
@@ -260,6 +271,7 @@ namespace Content.Server.Voting.Managers
                 var ticker = _entityManager.EntitySysManager.GetEntitySystem<ServerGameTicker>();
                 ticker.SetGamePreset(picked);
             };
+            return vote;
         }
 
         private void CreateMapVote(ICommonSession? initiator)
@@ -593,13 +605,13 @@ namespace Content.Server.Voting.Managers
             DirtyCanCallVoteAll();
         }
 
-        private Dictionary<string, string> GetGamePresets()
+        private Dictionary<string, string> GetGamePresets(IEnumerable<GamePresetPrototype>? lobbyPool = null)
         {
             var presets = new Dictionary<string, string>();
 
-            foreach (var preset in _prototypeManager.EnumeratePrototypes<GamePresetPrototype>())
+            foreach (var preset in lobbyPool ?? _prototypeManager.EnumeratePrototypes<GamePresetPrototype>())
             {
-                if(!preset.ShowInVote)
+                if (lobbyPool == null && !preset.ShowInVote)
                     continue;
 
                 if(_playerManager.PlayerCount < (preset.MinPlayers ?? int.MinValue))
