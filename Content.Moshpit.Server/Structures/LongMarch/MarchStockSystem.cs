@@ -53,8 +53,9 @@ public sealed partial class MarchStockSystem : EntitySystem
             slot = StorageComponent.ContainerId;
         }
 
+        var stockSeed = unchecked((seed ^ 0x1e67d9b) + cell.X * 73856093 + cell.Y * 19349663);
         var random = new RobustRandom();
-        random.SetSeed(unchecked((seed ^ 0x1e67d9b) + cell.X * 73856093 + cell.Y * 19349663));
+        random.SetSeed(stockSeed);
         var items = new List<EntityUid>();
         var maxSize = ProtoMan.Index(stock.MaxItemSize);
         if (pool.Contents != null)
@@ -67,8 +68,30 @@ public sealed partial class MarchStockSystem : EntitySystem
 
         // Roll the room's original finds first. Mundane supplies only use remaining space,
         // so adding clothing or scrap doesn't dilute the catalogue or displace a rare find.
-        var finds = Roll(stock.Rolls, planner.StockChance(cell, stock));
-        if (finds > 0)
+        var chance = planner.StockChance(cell, stock);
+        var finds = Roll(stock.Rolls, chance);
+        if (pool.ExtraChanceMultiplier > 1)
+        {
+            // Even a zero-find container can get an extra. Keep the original stream for its other loot.
+            var bonus = new RobustRandom();
+            bonus.SetSeed(stockSeed ^ 0x25a3ce71);
+            var candidates = Candidates(pool, finds > 0 ? random : bonus);
+            var eligible = 0;
+            foreach (var id in candidates)
+            {
+                if (Fits(id))
+                    eligible++;
+            }
+            Draw(candidates, finds);
+            var retry = ExtraRetryChance(stock.Rolls, chance, eligible, pool.ExtraChanceMultiplier);
+            foreach (var extra in pool.Extras)
+            {
+                // Draw removes attempted items. Give each remaining extra just one retry.
+                if (candidates.Remove(extra) && bonus.NextDouble() < retry)
+                    Insert(extra);
+            }
+        }
+        else if (finds > 0)
             Draw(Candidates(pool, random), finds);
         if (pool.Cache is { } cache && random.NextDouble() < cache.Chance)
             Insert(cache.Stacks[random.Next(cache.Stacks.Length)], keepStack: true);
@@ -106,11 +129,14 @@ public sealed partial class MarchStockSystem : EntitySystem
                 Insert(random.PickAndTake(candidates));
         }
 
+        bool Fits(EntProtoId id, bool allowBulky = false) =>
+            ProtoMan.Index(id).TryComp(out ItemComponent? item, Factory) && (allowBulky || ProtoMan.Index(item.Size) <= maxSize);
+
         void Insert(EntProtoId id, bool keepStack = false, bool allowBulky = false)
         {
             if (locker != null && (locker.Open || locker.Contents.ContainedEntities.Count >= locker.Capacity))
                 return;
-            if (!ProtoMan.Index(id).TryComp(out ItemComponent? item, Factory) || !allowBulky && ProtoMan.Index(item.Size) > maxSize)
+            if (!Fits(id, allowBulky))
                 return;
             foreach (var existing in items)
             {
@@ -123,6 +149,29 @@ public sealed partial class MarchStockSystem : EntitySystem
                 _stacks.SetCount((child.Value, stack), stock.MaxStack);
             items.Add(child.Value);
         }
+    }
+
+    private static double ExtraRetryChance(int rolls, double chance, int choices, double multiplier)
+    {
+        if (choices == 0 || multiplier <= 1)
+            return 0;
+
+        // A distinct candidate's probability is the expected number of finds divided by the pool size.
+        var probability = rolls * chance / choices;
+        if (rolls > choices && chance < 1)
+        {
+            // The pool can run out. Subtract the expected fraction left over for each short draw.
+            probability = 1;
+            var mass = Math.Pow(1 - chance, rolls);
+            for (var found = 0; found < choices; found++)
+            {
+                probability -= mass * (choices - found) / choices;
+                mass *= (rolls - found) * chance / ((found + 1) * (1 - chance));
+            }
+        }
+
+        // Solve probability + (1 - probability) * retry = probability * multiplier.
+        return probability * multiplier >= 1 ? 1 : probability * (multiplier - 1) / (1 - probability);
     }
 
     private EntProtoId Garment(MarchWardrobe wardrobe, IRobustRandom random)

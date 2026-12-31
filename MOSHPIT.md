@@ -431,6 +431,13 @@ premium materials separately and discard this cache on prototype reload. The `co
 hallway closets independently of room area. This lets safety equipment keep its normal size and
 stack count. Use loose supplies for emergency kits that would need map initialization to fill.
 
+`extraChanceMultiplier` increases each room extra's probability of appearing at least once, capped
+at 100%. For handheld maps, count distinct candidates passing the size limit, including the map.
+The ordinary probability is the expected number of successful draws capped by pool size, divided
+by that size. To double a probability `p`, add a map on `p / (1 - p)` of misses. Include containers
+with zero successful draws and use a separate random stream so other loot keeps its original rolls.
+Maintenance closets use their own single weighted draw instead.
+
 `MarchRoutes` compares the walk through a find with the walk between the farthest local
 exits. It uses the original floor plan so rearranging furniture or loading a neighboring section
 cannot change the reward. Boost the main draws and add a separate worktop roll where the route

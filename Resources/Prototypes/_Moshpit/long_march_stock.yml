@@ -49,7 +49,7 @@
       contents: !type:GroupSelector
         children:
         - !type:GroupSelector
-          weight: 85
+          weight: 65
           children:
           - id: FoodPacketChipsTrash
           - id: FoodTinBeansTrash
@@ -59,7 +59,7 @@
           - id: PaperScrap
           - id: CigaretteSpent
         - !type:GroupSelector
-          weight: 10
+          weight: 20
           children:
           - id: Gauze1
           - id: FoodSnackEnergy
@@ -69,7 +69,7 @@
           - id: Wirecutter
           - id: Crowbar
         - id: MarchHandheldMap
-          weight: 5
+          weight: 15
 
     # The paused map skips MapInit for nested kits. Keep normal oxygen and inflatable
     # rolls but supply loose tools, food and medicine in place of empty boxes.
@@ -109,19 +109,23 @@
     FilingCabinet:
       filled: FilingCabinetRandom
       extras: [MarchHandheldMap]
+      extraChanceMultiplier: &marchMapMultiplier 2
       common: &marchDocuments [Paper, PaperScrap, Pen, BoxFolderGreyEmpty, CrayonBlue, BoxFolderYellowEmpty]
     FilingCabinetDrawer:
       filled: FilingCabinetDrawerRandom
       extras: [MarchHandheldMap]
+      extraChanceMultiplier: *marchMapMultiplier
       common: *marchDocuments
     FilingCabinetTall:
       filled: FilingCabinetTallRandom
       extras: [MarchHandheldMap]
+      extraChanceMultiplier: *marchMapMultiplier
       common: *marchDocuments
     Dresser:
       clothingChance: 0.95
       filled: DresserFilled
       extras: [MarchHandheldMap]
+      extraChanceMultiplier: *marchMapMultiplier
       common: &marchClothing [ClothingHeadHatGreysoft, ClothingShoesColorBlack, ClothingUniformJumpsuitColorGrey, ClothingNeckTieRed, ClothingHandsGlovesColorBlue, MaterialCloth1]
     Bookshelf:
       filled: BookshelfFilled
@@ -182,12 +186,14 @@
       # CrateFoodMRE contains only boxed meals. Take loose items from one ration instead.
       filled: BoxMRE
       extras: [MarchHandheldMap]
+      extraChanceMultiplier: *marchMapMultiplier
       common: [MaterialCloth1, FoodPacketChipsTrash, FoodTinBeansTrash, FoodCondimentPacketSalt, DrinkColaCanEmpty, PaperScrap, SheetPlastic10, SheetGlass10]
       cache: { chance: 0.16, stacks: [SheetPlastic10, SheetGlass10, MaterialCloth10] }
     WardrobeCargo:
       clothingChance: 0.8
       filled: WardrobeCargoFilled
       extras: [MarchHandheldMap]
+      extraChanceMultiplier: *marchMapMultiplier
       common: [ClothingUniformJumpsuitCargo, ClothingHeadHatCargosoft, ClothingShoesColorBrown, ClothingHandsGlovesFingerless, HandLabeler]
     WardrobeSalvage:
       bonus: !type:NestedSelector { tableId: MarchSpareParts }

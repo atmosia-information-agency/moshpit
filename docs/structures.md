@@ -85,9 +85,10 @@ to the map's original location, even on a handheld. Both kinds work without stat
 ### Scavenging and power
 
 Look along straight corridor walls for maintenance, oxygen and fire closets. A two-tile hall
-keeps one lane clear and wider halls keep two. Most maintenance closets hold a single piece of
-junk. Some contain a basic supply or a handheld map. Emergency closets carry a breathing mask
-and oxygen tank. Fire closets use the standard firefighting gear and an oxygen or nitrogen tank.
+keeps one lane clear and wider halls keep two. Each maintenance closet holds one item, with a
+15% chance of a handheld map, a 20% chance of basic supplies and a 65% chance of junk.
+Emergency closets carry a breathing mask and oxygen tank. Fire closets use the standard
+firefighting gear and an oxygen or nitrogen tank.
 For a better haul, check rooms with worktops and storage, especially down a dead end. Department
 lockers are unlocked.
 

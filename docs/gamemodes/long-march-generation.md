@@ -71,6 +71,11 @@ Then close `70% × detour score` of the remaining gap to 85% on each draw. A 15%
 each bay an independent chance of a higher-value department bundle. A worktop can get both finds
 even when it straddles a section boundary with the rest of the bay.
 
+Filing cabinets, dressers, plastic crates and cargo wardrobes double the chance of a handheld map,
+up to 100%. For example, two 25% draws from five eligible items give a 10% chance of a map. A
+second chance on misses brings that to 20% without replacing an existing find. Only one map fits
+in the draw, even when both rolls succeed.
+
 Make three more rolls at 58% each from the fixture's everyday contents. Place these last so
 crowded shelves keep the valuable items. The [SpaceBlock pools](../../Resources/Prototypes/_Moshpit/SpaceBlock/loot.yml)
 suggested individual items such as cable and stock parts for electrical crates, syringes and body
@@ -82,8 +87,8 @@ and 29% at a practice range.
 
 Corridor walls get a 5% roll per eligible tile before clearance and spacing checks. Select a closet
 independently of its placement rank so the lowest roll in a cluster has the same mix as a lone site.
-Maintenance closets account for 70% of placements and make one draw with 85% junk, 10% basic supplies
-and 5% handheld maps. The other placements are oxygen closets (20%) and fire closets (10%). These
+Maintenance closets account for 70% of placements and make one draw with 65% junk, 20% basic supplies
+and 15% handheld maps. The other placements are oxygen closets (20%) and fire closets (10%). These
 keep their safety equipment even in busy thoroughfares.
 
 ### First route study

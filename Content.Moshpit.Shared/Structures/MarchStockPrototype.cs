@@ -40,6 +40,9 @@ public sealed partial class MarchStockPrototype : IPrototype, ISerializationHook
         foreach (var (fixture, pool) in Fixtures)
         {
             var catalogue = pool.Filled != null || pool.Extras.Length != 0 || pool.Common.Length != 0;
+            if (!double.IsFinite(pool.ExtraChanceMultiplier) || pool.ExtraChanceMultiplier < 1 ||
+                pool.ExtraChanceMultiplier > 1 && pool.Extras.Length == 0)
+                throw new InvalidDataException($"Invalid extra chance multiplier for {fixture} on {ID}.");
             if (pool.Cache is { } cache && (cache.Chance is not (>= 0 and <= 1) || cache.Stacks.Length == 0))
                 throw new InvalidDataException($"Invalid material cache for {fixture} on {ID}.");
             if (pool.ClothingChance is not (>= 0 and <= 1) || pool.ClothingChance > 0 && Wardrobe == null)
@@ -60,6 +63,8 @@ public sealed partial class MarchStockPool
     [DataField] public MarchMaterialCache? Cache;
     [DataField] public EntProtoId<EntityTableContainerFillComponent>? Filled;
     [DataField] public EntProtoId<ItemComponent>[] Extras = [];
+    /// <summary>Boost each extra's chance of appearing once without replacing the main finds.</summary>
+    [DataField] public double ExtraChanceMultiplier = 1;
     [DataField] public EntProtoId<ItemComponent>[] Common = [];
 }
 
