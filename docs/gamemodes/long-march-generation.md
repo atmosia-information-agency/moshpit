@@ -126,6 +126,17 @@ roll for boards, modular parts and beakers. A machine shop with an accessible si
 of an autolathe. The equivalent chances are 60% in robotics, 48% in surgery, 36% at equipment issue
 and 29% at a practice range.
 
+Aim for one rare material stack per three basic stacks across the building. Fabrication storage
+gets a separate 23% roll for a single refined material. Dressers and grey wardrobes have an 8%
+chance of durathread. Some industrial and electronics worktop bundles pair a rare material with
+a basic stack, so a player can spot supplies without opening containers.
+
+To measure the mix, count worktop drops and stacks actually inserted by `MarchStockSystem.Fill`
+in sections −4 through 4 on both axes. Across seeds 42, 3, 9, 45, 103, 432, 1, 7, 23, 67, 123, 271,
+888 and 1449, the sample contained 833 single units of gold, silver, plasma, plasteel, uranium,
+diamond or durathread and 2,489 stacks of steel, glass, plastic, cloth or wood. Exclude ores,
+cables, machinery and fuel already inside generators. Individual districts vary with room mix.
+
 Corridor walls get a 5% roll per eligible tile before clearance and spacing checks. Select a closet
 independently of its placement rank so the lowest roll in a cluster has the same mix as a lone site.
 Maintenance closets account for 70% of placements and make one draw with 65% junk, 20% basic supplies

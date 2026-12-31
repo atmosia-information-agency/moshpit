@@ -107,14 +107,20 @@ On seed 42, try these locations as an admin ghost.
 | `tp 20.5 41.5 <map>` | An oxygen closet one tile north with inflatables |
 | `tp -8.5 60.5 <map>` | A fire closet one tile south with an extinguisher |
 | `tp 37.5 53.5 <map>` | An electrical crate one tile north with a protolathe board |
+| `tp 28.5 44.5 <map>` | One uranium sheet beside ten steel sheets on the worktop one tile north |
+| `tp 43.5 54.5 <map>` | An electrical crate one tile north with a refined diamond |
 
 The [storage catalogue](../Resources/Prototypes/_Moshpit/long_march_stock.yml) samples ordinary
 filled lockers, cabinets, crates and other storage. Small isolated rooms have better odds of
 useful finds. A separate set of rolls adds everyday contents such as uniforms, loose cable,
 empty packaging or paperwork. Ordinary stacks in containers are capped at three. Tool closets,
-electrical crates and freight can also hold caches of ten sheets or cloth. Specialty materials
-such as gold and plasma usually turn up one unit at a time. Filing cabinets, dressers, plastic
-crates and cargo wardrobes can also contain handheld maps.
+electrical crates and freight can also hold caches of ten sheets or cloth. Filing cabinets,
+dressers, plastic crates and cargo wardrobes can also contain handheld maps.
+
+For **gold, silver, plasma, plasteel, uranium and diamonds**, check electrical crates, tool closets,
+welding lockers and steel freight crates. Look on electronics worktops for gold with glass or silver
+with plastic. Industrial worktops can pair plasma with plastic or uranium with steel. For durathread,
+search dressers and grey wardrobes. Each rare stack contains one unit.
 
 Dressers and wardrobes are the best places to find unusual clothing. The pool includes wearable
 outputs from the uniform printer's ordinary and emag packs, including bedsheets you can wear as

@@ -69,7 +69,9 @@ can run up to 24 tiles to nearby machines and airlocks. A working console at one
 doesn't guarantee power at the other end.
 
 Every lathe you find or build has its full catalogue unlocked, including recipes that normally
-require research or an emag. You still need the right machine, power and materials.
+require research or an emag. You still need the right machine, power and materials. Look for
+single units of rare materials on industrial and electronics worktops and inside workshop and
+freight storage. Dressers and grey wardrobes can supply durathread.
 
 For the [paused preview](../structures.md#long-march-preview), run `longmarch 42` in the admin
 console. The [generation notes](long-march-generation.md) compare the current layouts with earlier

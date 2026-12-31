@@ -122,6 +122,7 @@
       extraChanceMultiplier: *marchMapMultiplier
       common: *marchDocuments
     Dresser:
+      cache: &marchTextile { chance: 0.08, stacks: [MaterialDurathread1] }
       clothingChance: 0.95
       filled: DresserFilled
       extras: [MarchHandheldMap]
@@ -131,6 +132,7 @@
       filled: BookshelfFilled
       common: [BookRandomStory, BookChemicalCompendium, BookHowToSurvive, BookIanLostWolfPup, BookIanDesert]
     WardrobeGrey:
+      cache: *marchTextile
       clothingChance: 0.95
       filled: WardrobeGreyFilled
       common: *marchClothing
@@ -299,3 +301,14 @@
         - id: GasRecyclerMachineCircuitboard
         - id: TelecomServerCircuitboard
         - id: JukeboxCircuitBoard
+    # Alongside worktops, textiles and catalogue finds, aim for one rare stack per three basic stacks.
+    # Roll separately from boards and parts. Favor gold for electronics.
+    - !type:GroupSelector
+      prob: 0.23
+      children:
+      - { id: IngotGold1, weight: 4 }
+      - { id: SheetUranium1, weight: 3 }
+      - { id: IngotSilver1, weight: 2 }
+      - { id: SheetPlasma1, weight: 2 }
+      - id: SheetPlasteel1
+      - id: MaterialDiamond1

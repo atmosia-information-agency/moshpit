@@ -533,9 +533,14 @@ never reach the passable phase. Cancel any pending auto-close.
 combines distinct choices with optional extras and inserts only a few real items. Use a loose-item
 source for a nested kit. Finish the main draw before using spare space for `common` items so
 mundane contents never reduce the odds of a useful find. A material `cache` preserves the stack's
-original size. The `bonus` table supplies boards and machine parts. Derive a sorted clothing pool
-from the printer's normal and emag recipe packs plus extra wearables. Deduplicate by result, weight
-premium materials separately and discard this cache on prototype reload. The `contents` table fills
+original size. The `bonus` table supplies boards, machine parts and a separate roll for one rare
+material. Keep that draw after the board selection to preserve the same seeded boards. Include
+worktop bundles, clothing caches and existing catalogue finds when tuning the overall ratio of rare
+to basic stacks. See [scavenging and power](docs/structures.md#scavenging-and-power).
+
+Derive a sorted clothing pool from the printer's normal and emag recipe packs plus extra
+wearables. Deduplicate by result, weight premium materials separately and discard this cache on
+prototype reload. The `contents` table fills
 hallway closets independently of room area. This lets safety equipment keep its normal size and
 stack count. Use loose supplies for emergency kits that would need map initialization to fill.
 

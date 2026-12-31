@@ -348,7 +348,7 @@
       Industrial:
       - { weight: 4, items: [SheetSteel10, SheetGlass10] }
       - { weight: 2, items: [SheetPlastic10, IngotSilver1] }
-      - { weight: 1, items: [SheetPlasteel10] }
+      - { weight: 1, items: [SheetPlasteel1, MaterialDiamond1] }
       Electronics:
       - { weight: 3, items: [PowerCellHigh, Multitool] }
       - { weight: 2, items: [IngotGold1, SheetGlass10] }
@@ -384,9 +384,11 @@
     - weight: 5
       items: [SheetGlass10]
     - weight: 5
-      items: [SheetPlastic10]
-    - weight: 15
+      items: [SheetPlastic10, SheetPlasma1]
+    - weight: 10
       items: [SheetSteel10]
+    - weight: 5
+      items: [SheetSteel10, SheetUranium1]
     - weight: 15
       items: [Crowbar]
     - weight: 15
@@ -417,9 +419,9 @@
     - weight: 20
       items: [FlashlightLantern]
     - weight: 5
-      items: [SheetGlass10]
+      items: [SheetGlass10, IngotGold1]
     - weight: 5
-      items: [SheetPlastic10]
+      items: [SheetPlastic10, IngotSilver1]
     - weight: 20
       items: [PowerCellMedium]
     - weight: 15
