@@ -68,6 +68,9 @@ Look for industrial workshops with a power monitor. Their [cables](../structures
 can run up to 24 tiles to nearby machines and airlocks. A working console at one end of a room
 doesn't guarantee power at the other end.
 
+Every lathe you find or build has its full catalogue unlocked, including recipes that normally
+require research or an emag. You still need the right machine, power and materials.
+
 For the [paused preview](../structures.md#long-march-preview), run `longmarch 42` in the admin
 console. The [generation notes](long-march-generation.md) compare the current layouts with earlier
 ones. Live matches keep visited sections running, so a longer route consumes more server memory.

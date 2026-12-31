@@ -33,6 +33,7 @@
   parent: BaseGameRule
   id: MoshpitLongMarchRule
   components:
+  - type: UnlockLatheRecipesRule
   - type: LongMarchRule
     arena: MoshpitLongMarchArena
     building: LongMarch

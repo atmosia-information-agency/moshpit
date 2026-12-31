@@ -128,7 +128,7 @@ rule entities so ending one leaves the other rules alone.
 | Directional scanners | Add `MoshpitScannerRecipes` or issue a `DirectionalScanner` item | `ExtraLatheRecipesRule` adds packs at recipe lookup on machines with the required static pack. The item controls range, cooldown, hit pitch and arc persistence. |
 | Deck cleanup | Add `MoshpitDeckCleanup` and mark each eligible grid `CleanupDeck` | Only loose items and spills on marked grids participate. |
 | Fixed machinery | Add `FixedStarterMachine` to a self-powered machine | Removes construction, anchoring, panel and extension cable interactions at map init. Power and damage settings stay on the prototype. |
-| Unlocked recipes | Add `UnlockedLathe` to a standard lathe | Requests unavailable recipes before `LatheSystem` handles `LatheGetRecipesEvent` and optionally supplies extra packs. Material costs still apply. |
+| Unlocked recipes | Add `UnlockedLathe` to one lathe or `UnlockLatheRecipesRule` to a game rule | Both request the machine's research and emag packs before `LatheSystem` handles `LatheGetRecipesEvent`. Only the machine component supplies optional extra packs. Material costs still apply. |
 | Open-deck survival | Add any of `VacuumSurvival`, `ColdSurvival`, `NoHunger`, `SpawnSprintSpeed` and `EyeProtection` to a fresh body | The first four make one-time changes on map init. `SpawnSprintSpeed.speed` leaves walking speed alone. |
 | Guard AI | Use `WreckGuard` and its [HTN task](Resources/Prototypes/_Moshpit/wreck_guard.yml) | The guard sets its sight, leash, pursuit, melee and detour settings. Hostility follows NPC factions. A potential target can veto `WreckGuardTargetAttemptEvent`. |
 
@@ -823,8 +823,12 @@ recover the machine's parts. Keep the industrial reagent grinder's own board ove
 
 ## Lathe search
 
-`ExtraLatheRecipesRuleSystem` refreshes material filters and open lathe menus when a recipe rule starts or
-ends. Include paused machines and recompute from all active rules so overlapping packs stay available.
+Long March uses `UnlockLatheRecipesRule` so explorers can use the full catalogue of each machine they
+find or build without setting up a research network. Check the active rule at recipe lookup so the
+menu and the server's print checks agree, including for machines in newly streamed sections.
+`ExtraLatheRecipesRuleSystem` refreshes open menus when a recipe rule starts or ends. Only extra packs
+require a material filter refresh because the stock filter already includes locked recipes. Include
+paused machines and recompute from all active rules so overlapping packs stay available.
 See the [lathe UI notes](Content.Client/Lathe/UI/MOSHPIT.md) for selections after a category disappears.
 
 `Content.Shared/Research/Prototypes/LatheRecipePrototype.cs` provides an optional localized `searchAlias`.
