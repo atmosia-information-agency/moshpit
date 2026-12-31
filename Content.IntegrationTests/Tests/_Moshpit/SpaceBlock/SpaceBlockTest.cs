@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Moshpit.Server.SpaceBlock;
 using Content.Moshpit.Shared.SpaceBlock;
+using Content.Moshpit.Shared.Spectating;
 using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
 using Content.Server.Destructible;
@@ -120,13 +121,12 @@ public sealed partial class SpaceBlockTest : GameTest
         {
             Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
             Assert.That(Local.RespawnAt, Is.Null);
-            var camera = Pair.Player!.AttachedEntity!.Value;
-            Assert.That(SComp<SpaceBlockPlayerComponent>(camera).Watching, Is.True);
+            Assert.That(Server.System<GhostSystem>().CanGhostWarp(Pair.Player!, out var ghost), Is.True);
+            Assert.That(SComp<SpaceBlockPlayerComponent>(ghost).Watching, Is.True);
+            Assert.That(SEntMan.HasComponent<SpectatorLockComponent>(ghost), Is.True);
             var teammates = Match.Members.Values.Where(m => m.Team == Local.Team && m.Body != null).ToArray();
             Assert.That(teammates, Has.Length.EqualTo(size - 1));
-            Assert.That(Server.System<GhostSystem>().CanGhostWarp(Pair.Player, out var ghost), Is.True);
-            Assert.That(ghost, Is.EqualTo(camera));
-            Assert.That(teammates.Select(m => m.Body), Does.Not.Contain(SComp<TransformComponent>(camera).ParentUid));
+            Assert.That(teammates.Select(m => m.Body), Does.Contain(SComp<TransformComponent>(ghost).ParentUid));
             var other = Local.Team == SpaceBlockTeam.Red ? Match.Blue : Match.Red;
             Server.System<SharedTransformSystem>().SetCoordinates(ghost, new EntityCoordinates(other.Grid, other.HubPosition));
             SEntMan.DeleteEntity(other.Hub);
@@ -135,8 +135,7 @@ public sealed partial class SpaceBlockTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var ghost = Pair.Player!.AttachedEntity!.Value;
-            var other = Local.Team == SpaceBlockTeam.Red ? Match.Blue : Match.Red;
-            Assert.That(SComp<TransformComponent>(ghost).GridUid, Is.EqualTo(other.Grid));
+            Assert.That(SComp<TransformComponent>(ghost).GridUid, Is.EqualTo(Match.Base(Local.Team).Grid));
             Assert.That(SComp<SpaceBlockStatusComponent>(ghost).Deadline, Is.EqualTo(Match.Deadline));
             foreach (var survivor in Match.Members.Values.Where(m => m.Team == Local.Team && m.Body != null))
                 SEntMan.DeleteEntity(survivor.Body!.Value);

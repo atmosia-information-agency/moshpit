@@ -25,8 +25,7 @@ namespace Content.Client.Pinpointer.UI;
 /// <summary>A fixed plan in coordinates relative to its own center, independent of the live grid.</summary>
 public interface INavMapChart
 {
-    IReadOnlyList<NavMapSystem.NavMapBeacon> Beacons { get; }
-    void Draw(DrawingHandleScreen handle, Vector2 center, float scale, Color floor, Color walls);
+    void Draw(DrawingHandleScreen handle, Vector2 center, float scale, Color floor, Color walls, bool showDepartments);
 }
 
 /// <summary>
@@ -194,12 +193,7 @@ public partial class NavMapControl : MapGridControl
 
     public void CenterToCoordinates(EntityCoordinates coordinates)
     {
-        if (Chart != null)
-        {
-            Recentering = false;
-            Offset = coordinates.Position;
-        }
-        else if (_physics != null)
+        if (_physics != null)
             Offset = new Vector2(coordinates.X, coordinates.Y) - _physics.LocalCenter;
 
         _recenter.Disabled = false;
@@ -289,8 +283,8 @@ public partial class NavMapControl : MapGridControl
         if (Chart != null)
         {
             UpdateControls();
-            Chart.Draw(handle, ScalePosition(new Vector2(-Offset.X, Offset.Y)), MinimapScale, TileColor, WallColor);
-            DrawBeacons(handle, Offset, Chart.Beacons);
+            Chart.Draw(handle, ScalePosition(new Vector2(-Offset.X, Offset.Y)), MinimapScale, TileColor, WallColor,
+                _beacons.Pressed);
             return;
         }
 

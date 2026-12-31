@@ -3,6 +3,7 @@ using Content.Server.GameTicking;
 using Content.Server.Ghost;
 using Content.Server.Mind;
 using Content.Shared.Administration;
+using Content.Shared.Follower;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Ghost.Systems;
 using Content.Shared.Mind;
@@ -93,8 +94,9 @@ public sealed partial class AGhostCommand : LocalizedCommands
                 return;
         }
 
-        var canReturn = mind.CurrentEntity != null
-                        && !_entities.HasComponent<GhostComponent>(mind.CurrentEntity);
+        var canReturn = mind.CurrentEntity is { } current &&
+                        (!_entities.HasComponent<GhostComponent>(current) ||
+                         _entities.System<FollowerSystem>().GetFollowTargets(current) != null);
 
         if (player!.AttachedEntity == null
             || !transformSystem.TryGetMapOrGridCoordinates(player.AttachedEntity.Value, out var coordinates))

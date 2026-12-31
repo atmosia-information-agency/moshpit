@@ -54,6 +54,9 @@ namespace Content.Server.Administration.Commands
                     return;
                 }
 
+                if (_entManager.System<FollowerSystem>().GetFollowTargets(playerEntity) != null)
+                    return;
+
                 var currentMap = _entManager.GetComponent<TransformComponent>(playerEntity).MapID;
                 var currentGrid = _entManager.GetComponent<TransformComponent>(playerEntity).GridUid;
 

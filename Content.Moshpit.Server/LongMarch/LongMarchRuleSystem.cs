@@ -1,0 +1,339 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Content.Moshpit.Server.Spectating;
+using Content.Moshpit.Server.Structures;
+using Content.Moshpit.Server.Structures.LongMarch;
+using Content.Moshpit.Shared.LongMarch;
+using Content.Server.Administration.Systems;
+using Content.Server.Chat.Managers;
+using Content.Server.GameTicking;
+using Content.Server.GameTicking.Events;
+using Content.Server.Ghost;
+using Content.Server.Mind;
+using Content.Server.RoundEnd;
+using Content.Server.Suicide;
+using Content.Shared.GameTicking;
+using Content.Shared.GameTicking.Components;
+using Content.Shared.GameTicking.Rules;
+using Content.Shared.Ghost.Components;
+using Content.Shared.Interaction.Events;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Preferences;
+using Content.Shared.Station.Systems;
+using Robust.Shared.Configuration;
+using Robust.Shared.Enums;
+using Robust.Shared.GameObjects;
+using Robust.Shared.IoC;
+using Robust.Shared.Localization;
+using Robust.Shared.Map;
+using Robust.Shared.Network;
+using Robust.Shared.Player;
+using Robust.Shared.Utility;
+
+namespace Content.Moshpit.Server.LongMarch;
+
+public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleComponent>
+{
+    [Dependency] private ServerGameTicker _ticker = default!;
+    [Dependency] private RoundEndSystem _roundEnd = default!;
+    [Dependency] private InfiniteBuildingSystem _buildings = default!;
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private IConfigurationManager _config = default!;
+    [Dependency] private ISharedPlayerManager _players = default!;
+    [Dependency] private StationSpawningSystem _spawning = default!;
+    [Dependency] private LongMarchEquipmentSystem _equipment = default!;
+    [Dependency] private LongMarchLoadoutSystem _loadouts = default!;
+    [Dependency] private MobStateSystem _mobs = default!;
+    [Dependency] private MindSystem _minds = default!;
+    [Dependency] private SpectatorSystem _spectators = default!;
+    [Dependency] private SuicideSystem _suicide = default!;
+    [Dependency] private IChatManager _chat = default!;
+
+    private static readonly Vector2 Start = new(0.5f);
+    private readonly List<EntityUid> _survivors = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<LoadingMapsEvent>(OnLoadingMaps);
+        SubscribeLocalEvent<RulePlayerSpawningEvent>(OnSpawning);
+        SubscribeLocalEvent<PlayerBeforeSpawnEvent>(OnLateJoin);
+        SubscribeLocalEvent<PlayerRespawnResetEvent>(OnReset);
+        SubscribeLocalEvent<EraseEvent>(OnErase);
+        SubscribeLocalEvent<GhostAttemptHandleEvent>(OnGhostAttempt);
+        SubscribeLocalEvent<LongMarchStatusComponent, SuicideGhostEvent>(OnGiveUp, before: [typeof(SuicideSystem)]);
+        SubscribeLocalEvent<GameRunLevelChangedEvent>(OnRunLevel);
+        _players.PlayerStatusChanged += OnPlayerStatus;
+    }
+
+    public override void Shutdown()
+    {
+        _players.PlayerStatusChanged -= OnPlayerStatus;
+        base.Shutdown();
+    }
+
+    private LongMarchRuleComponent? Match()
+    {
+        var rules = QueryActiveRules();
+        return rules.MoveNext(out _, out var match, out _, out _) ? match : null;
+    }
+
+    private void OnLoadingMaps(LoadingMapsEvent args)
+    {
+        // A development map override can bypass the preset pool.
+        foreach (var rule in _ticker.GetAddedGameRules<LongMarchRuleComponent>())
+        {
+            args.Maps[0] = ProtoMan.Index(rule.Comp.Arena);
+            break;
+        }
+    }
+
+    protected override void Started(Entity<LongMarchRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
+    {
+        var match = rule.Comp1;
+        if (match.DawnInterval <= TimeSpan.Zero || match.Radius <= 0 || match.Distance <= match.Radius)
+            throw new InvalidOperationException("Long March requires a positive dawn interval and a distant extraction point.");
+
+        var seed = _config.GetCVar(LongMarchCVars.Seed);
+        match.Seed = seed == 0 ? RobustRandom.Next(1, int.MaxValue) : seed;
+        match.Grid = _map.GetMap(_ticker.DefaultMap);
+        var angle = new MarchRandom(match.Seed ^ 0x349ac71).Next() * Math.Tau;
+        var target = Start + new Vector2((float) Math.Cos(angle), (float) Math.Sin(angle)) * match.Distance;
+        match.Beacon = SpawnAttachedTo(match.Extraction, new EntityCoordinates(match.Grid, target));
+        _buildings.StartMarch(match.Grid, ProtoMan.Index(match.Building), match.Seed, match.Beacon);
+        match.NextDawn = Timing.CurTime + match.DawnInterval;
+        Log.Info($"Long March seed {match.Seed}, extraction near {target}");
+    }
+
+    private void OnSpawning(RulePlayerSpawningEvent args)
+    {
+        if (Match() is not { } match)
+            return;
+
+        foreach (var player in args.PlayerPool)
+        {
+            Join(match, player, args.Profiles[player.UserId], Start);
+            GameTicker.PlayerJoinGame(player, silent: true);
+        }
+        args.PlayerPool.Clear();
+    }
+
+    private void OnLateJoin(PlayerBeforeSpawnEvent args)
+    {
+        if (args.Handled || Match() is not { } match)
+            return;
+        args.Handled = true;
+        if (match.Members.ContainsKey(args.Player.UserId) ||
+            _minds.TryGetMind(args.Player.UserId, out _, out var mind) && HasComp<GhostComponent>(mind.CurrentEntity))
+            return;
+
+        EntityUid? rally = null;
+        foreach (var member in match.Members.Values)
+        {
+            if (member.Body is not { } body || !CanLead(match, member, body))
+                continue;
+            rally = body;
+            if (member.ReconnectUntil == null)
+                break;
+        }
+        // A join can arrive between the last explorer dying and the next rule tick.
+        if (GameTicker.RunLevel == GameRunLevel.PostRound || rally == null && match.Members.Count > 0)
+        {
+            _ticker.SpawnObserver(args.Player);
+            return;
+        }
+
+        // The ticker may have randomized the late joiner's species. Equip validates the
+        // saved outfit against the new profile, including the ration and breathing gear.
+        var profile = args.Profile;
+        var selected = _ticker.GetPlayerProfile(args.Player);
+        if (selected != profile && selected.Loadouts.TryGetValue(_loadouts.Catalog.Role, out var saved))
+            profile = profile.WithLoadout(saved);
+        Join(match, args.Player, profile, rally is { } leader ? _transform.GetWorldPosition(leader) : Start);
+    }
+
+    private void Join(LongMarchRuleComponent match, ICommonSession session, HumanoidCharacterProfile profile, Vector2 position)
+    {
+        var member = new LongMarchMember(profile);
+        match.Members.Add(session.UserId, member);
+        SpawnMember(match, session, member, position);
+        _chat.DispatchServerMessage(session, Loc.GetString("long-march-welcome"));
+    }
+
+    private void SpawnMember(LongMarchRuleComponent match, ICommonSession session, LongMarchMember member, Vector2 position)
+    {
+        var mob = _spawning.SpawnPlayerMob(new EntityCoordinates(match.Grid, position), null, member.Profile, null);
+        _equipment.Equip(mob, member.Profile, session, match.Beacon);
+        member.Body = mob;
+        UpdateStatus(match, mob, waiting: false);
+        var mind = _minds.GetOrCreateMind(session.UserId);
+        mind.Comp.CharacterName = member.Profile.Name;
+        _minds.TransferTo(mind.Owner, mob);
+    }
+
+    private void OnPlayerStatus(object? sender, SessionStatusEventArgs args)
+    {
+        if (Match() is not { } match || !match.Members.TryGetValue(args.Session.UserId, out var member))
+            return;
+        if (args.NewStatus is SessionStatus.Disconnected or SessionStatus.Zombie)
+            member.ReconnectUntil ??= Timing.CurTime + match.ReconnectGrace;
+        else if (args.NewStatus == SessionStatus.InGame)
+            member.ReconnectUntil = null;
+    }
+
+    private void OnReset(ref PlayerRespawnResetEvent args) => RemoveMember(args.UserId);
+    private void OnErase(ref EraseEvent args) => RemoveMember(args.PlayerNetUserId);
+
+    private void RemoveMember(NetUserId id)
+    {
+        if (Match() is { } match && match.Members.Remove(id, out var member))
+            Release(id, member);
+    }
+
+    private void OnGhostAttempt(GhostAttemptHandleEvent args)
+    {
+        if (args.Handled || args.Forced || GameTicker.RunLevel != GameRunLevel.InRound ||
+            args.Mind.OwnedEntity is not { } body || !TryComp<LongMarchStatusComponent>(body, out var explorer) ||
+            explorer.Waiting || Match() == null)
+            return;
+        args.Handled = true;
+        args.Result = args.ViaCommand && !args.Mind.IsVisitingEntity && _suicide.Suicide(body);
+    }
+
+    private void OnGiveUp(Entity<LongMarchStatusComponent> player, ref SuicideGhostEvent args)
+    {
+        if (!player.Comp.Waiting && GameTicker.RunLevel == GameRunLevel.InRound && Match() != null)
+            args.Handled = true;
+    }
+
+    private bool CanLead(LongMarchRuleComponent match, LongMarchMember member, EntityUid body) =>
+        (member.ReconnectUntil == null || member.ReconnectUntil > Timing.CurTime) &&
+        !TerminatingOrDeleted(body) && !EntityManager.IsQueuedForDeletion(body) &&
+        _mobs.IsAlive(body) && Transform(body).MapUid == match.Grid;
+
+    protected override void ActiveTick(EntityUid uid, LongMarchRuleComponent match, GameRuleComponent rule, float frameTime)
+    {
+        if (GameTicker.RunLevel != GameRunLevel.InRound || match.Wiped || match.ExtractedBy != null)
+            return;
+
+        var dawn = Timing.CurTime >= match.NextDawn;
+        if (dawn)
+            match.NextDawn += match.DawnInterval;
+
+        // Resolve deaths and extraction from the same snapshot before granting any new lives.
+        var destination = TryComp(match.Beacon, out TransformComponent? beacon) && beacon.Anchored
+            ? _transform.GetWorldPosition(beacon)
+            : (Vector2?) null;
+        _survivors.Clear();
+        var connected = 0;
+        foreach (var member in match.Members.Values)
+        {
+            if (member.Body is not { } body)
+                continue;
+            if (TerminatingOrDeleted(body) || EntityManager.IsQueuedForDeletion(body) || _mobs.IsDead(body))
+            {
+                member.Body = null;
+                if (!TerminatingOrDeleted(body))
+                    RemComp<LongMarchStatusComponent>(body);
+                continue;
+            }
+            if (dawn)
+                UpdateStatus(match, body, waiting: false);
+            if (!CanLead(match, member, body))
+                continue;
+            if (member.ReconnectUntil != null)
+            {
+                _survivors.Add(body);
+                continue;
+            }
+            // Prefer a connected explorer for respawns and the initial ghost view.
+            _survivors.Insert(connected++, body);
+            if (destination is { } point &&
+                Vector2.DistanceSquared(_transform.GetWorldPosition(body), point) <= match.Radius * match.Radius)
+            {
+                match.ExtractedBy = member.Profile.Name;
+                _roundEnd.EndRound();
+                return;
+            }
+        }
+        if (_survivors.Count == 0)
+        {
+            if (match.Members.Count > 0)
+            {
+                match.Wiped = true;
+                _roundEnd.EndRound();
+            }
+            return;
+        }
+
+        var rally = _transform.GetWorldPosition(_survivors[0]);
+        foreach (var (id, member) in match.Members)
+        {
+            if (member.Body != null)
+                continue;
+            if (dawn && member.ReconnectUntil == null && _players.TryGetSessionById(id, out var session))
+            {
+                SpawnMember(match, session, member, rally);
+                match.Respawns++;
+                continue;
+            }
+            if (_minds.TryGetMind(id, out var mind) &&
+                _spectators.Watch(mind.Value, new EntityCoordinates(match.Grid, rally), _survivors) is { } view)
+                UpdateStatus(match, view, waiting: true);
+        }
+    }
+
+    private void UpdateStatus(LongMarchRuleComponent match, EntityUid uid, bool waiting)
+    {
+        var status = EnsureComp<LongMarchStatusComponent>(uid);
+        if (status.NextDawn == match.NextDawn && status.Waiting == waiting)
+            return;
+        status.NextDawn = match.NextDawn;
+        status.Waiting = waiting;
+        Dirty(uid, status);
+    }
+
+    private void OnRunLevel(GameRunLevelChangedEvent args)
+    {
+        if (args.New == GameRunLevel.PostRound && Match() is { } match)
+            Clear(match);
+    }
+
+    protected override void Ended(Entity<LongMarchRuleComponent> rule, ref GameRuleEndedEvent args)
+    {
+        if (GameTicker.RunLevel == GameRunLevel.InRound && !EntityManager.ShuttingDown)
+            Clear(rule.Comp);
+    }
+
+    private void Clear(LongMarchRuleComponent match)
+    {
+        _buildings.StopMarch(match.Grid, match.Beacon);
+        foreach (var (id, member) in match.Members)
+            Release(id, member);
+    }
+
+    private void Release(NetUserId id, LongMarchMember member)
+    {
+        if (member.Body is { } body && !TerminatingOrDeleted(body))
+            RemComp<LongMarchStatusComponent>(body);
+        if (_minds.TryGetMind(id, out _, out var mind) && mind.OwnedEntity is { } ghost && HasComp<GhostComponent>(ghost))
+        {
+            _spectators.Release(ghost);
+            RemComp<LongMarchStatusComponent>(ghost);
+        }
+    }
+
+    protected override void AppendRoundEndText(Entity<LongMarchRuleComponent> rule, ref RoundEndTextAppendEvent args)
+    {
+        var match = rule.Comp;
+        if (match.ExtractedBy is { } name)
+            args.AddLine(Loc.GetString("long-march-victory", ("name", FormattedMessage.EscapeText(name))));
+        else if (match.Wiped)
+            args.AddLine(Loc.GetString("long-march-wipe"));
+        var elapsed = GameTicker.GetRoundTime();
+        args.AddLine(Loc.GetString("long-march-report", ("seed", match.Seed.ToString()),
+            ("time", $"{(int) elapsed.TotalMinutes}:{elapsed.Seconds:00}"), ("respawns", match.Respawns)));
+    }
+}

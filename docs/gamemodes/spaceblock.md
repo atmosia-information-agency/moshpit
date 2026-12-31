@@ -241,7 +241,7 @@ locations.
 - At round start, balance teams within one player, honoring exclusive choices first and drawing lots
   for tied priorities. Late joiners fill the smaller roster. When teams are
   equal, use the character's preference or pick randomly if they have none. The first hub loss closes both
-  teams to new players. Reconnecting players keep their team and current body or camera.
+  teams to new players. Reconnecting players keep their team and current body or ghost.
 - Death or body destruction ends a life. A critical player can still be rescued, but cannot keep a team
   in the match alone after its hub falls. An otherwise healthy player who disconnects counts for another
   30 seconds. These same rules determine who counts at timeout. For a tie, add up the appraisal gun values
@@ -250,8 +250,10 @@ locations.
   pending respawns. Players can take damage immediately on every spawn.
 - Respawn with basic clothing, team identification and minimal tools. Leave equipment on the body for recovery
   or theft. Teams manufacture replacement weapons. Cheap defensive weapons are available from the outset.
-- While waiting to respawn, view the friendly hub. Once your hub falls, eliminated players can fly freely,
-  warp to players and follow either team. This includes anyone whose pending respawn was cancelled.
+- While dead, use Ghost Warp to choose a living teammate to follow. You keep that view until you choose
+  another teammate or the target stops counting as a survivor. If nobody qualifies, you watch your own hub
+  until someone recovers or respawns. You cannot fly away or warp elsewhere, even after losing your hub.
+  You hear nearby speech, Common and your team's radio channel.
 - Dedicated spectators start near a player and can fly anywhere, warp to players and follow either team.
   Move to stop following. Spectators sit out the match and do not count toward team balance.
 - The admin `respawn` command removes the player from the roster and cancels any pending respawn.
@@ -278,7 +280,7 @@ liquids in the same spill remain subject to normal chemistry.
 
 The circular arena stays centered on the **original midpoint** even if both bases move. Its radius is the
 initial hub separation. In the last 12 m a HUD warning tells you to turn back. Crossing the edge pushes
-players and ships inward without a damage penalty. Spectators remain free to move.
+players and ships inward without a damage penalty. Dedicated spectators remain free to move.
 
 ### Enemy hub pinpointer
 

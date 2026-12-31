@@ -72,7 +72,7 @@ internal sealed partial class MarchFields
 
     public MarchProposal Propose(int x, int y, int dir, MarchPiece parent, MarchRandom random)
     {
-        // A station map holds the regional mixture, drift and enclosed jumps fixed. The
+        // A station map holds the regional mixture, drift and jumps fixed. The
         // continuous noise that shapes each proposal still uses the original world coordinates.
         var local = _survey ?? Sample(x, y);
         var field = Diffusion(x + _origin.X, y + _origin.Y);
@@ -83,25 +83,16 @@ internal sealed partial class MarchFields
         var bias = (field.Circulation - 0.5) * _settings.CirculationBias;
         if (parentHall)
             bias += end ? _settings.EndBias : _settings.FlankBias;
-        var roll = random.Next();
-        var hall = roll < rate + bias * rate * (1 - rate);
-        var horizontal = parentHall ? normalX : field.Axis > 0.5;
-        if (hall)
-        {
-            var preference = local[MarchParameter.Bias];
-            if (SpatialRandom(_seed ^ 0x7f4a7c15, x + _origin.X, y + _origin.Y).Next() * 100 < Math.Abs(preference))
-                horizontal = preference > 0;
-
-            // Strong regional alignment can turn every side branch into another parallel hall.
-            // Cap that case only. End extensions and perpendicular branches keep their full odds.
-            if (parentHall && parent.Width != parent.Height && !end && horizontal != normalX)
-                hall = roll * 100 < _settings.ParallelHallCap;
-        }
-
+        var hall = random.Next() < rate + bias * rate * (1 - rate);
         int across;
         int depth;
         if (hall)
         {
+            var horizontal = parentHall ? normalX : field.Axis > 0.5;
+            var preference = local[MarchParameter.Bias];
+            if (SpatialRandom(_seed ^ 0x7f4a7c15, x + _origin.X, y + _origin.Y).Next() * 100 < Math.Abs(preference))
+                horizontal = preference > 0;
+
             var limit = Round(local[MarchParameter.HallWidth]);
             var lanes = end && horizontal == normalX
                 ? Math.Min(Math.Min(parent.Width, parent.Height), limit)

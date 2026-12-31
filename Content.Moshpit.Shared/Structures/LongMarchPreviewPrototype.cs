@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using Content.Shared.Doors.Components;
@@ -8,7 +9,7 @@ using Robust.Shared.Serialization.Manager.Attributes;
 
 namespace Content.Moshpit.Shared.Structures;
 
-/// <summary>Server planning inputs for a paused Long March exploration map.</summary>
+/// <summary>Server planning inputs shared by Long March matches and paused previews.</summary>
 [Prototype]
 public sealed partial class LongMarchPreviewPrototype : IPrototype, ISerializationHooks
 {
@@ -109,15 +110,21 @@ public sealed partial class MarchHallwayClosets : ISerializationHooks
 public sealed partial class MarchMaps : ISerializationHooks
 {
     [DataField(required: true)] public EntProtoId<MarchMapComponent> Wall;
+    [DataField(required: true)] public EntProtoId<MarchMapComponent> Handheld;
+    /// <summary>Maximum walking distance to a map in the starting room, including the wall tile.</summary>
+    [DataField(required: true)] public int SpawnRange;
     [DataField(required: true)] public double Chance;
     [DataField] public int Separation;
     [DataField(required: true)] public int Radius;
     [DataField(required: true)] public int SurveyRadius;
 
+    public int TraceRadius => Math.Min(2 * SurveyRadius + 2, Radius + 2);
+
     void ISerializationHooks.AfterDeserialization()
     {
         // Bound both the on-demand simulation and its single byte-per-tile UI message.
-        if (Chance is not (>= 0 and <= 1) || Separation < 0 || Separation > Radius ||
+        if (SpawnRange < 1 || SpawnRange > SurveyRadius ||
+            Chance is not (>= 0 and <= 1) || Separation < 0 || Separation > Radius ||
             SurveyRadius < 1 || SurveyRadius >= Radius || Radius > 127)
             throw new InvalidDataException("Invalid Long March station map chance or radii.");
     }

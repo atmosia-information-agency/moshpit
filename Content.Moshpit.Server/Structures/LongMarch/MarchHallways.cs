@@ -24,8 +24,8 @@ internal sealed class MarchHallways(int seed, MarchHallwayClosets settings, Marc
         var hall = new Box2i(piece.X, piece.Y, piece.X + piece.Width - 1, piece.Y + piece.Height - 1);
         var lanes = width == 2 ? 1 : 2;
         if (!hall.Contains(at - back * lanes - along) || !hall.Contains(at - back * lanes + along) ||
-            growth.Tiles.GetValueOrDefault(at + back - along, -1) != 0 ||
-            growth.Tiles.GetValueOrDefault(at + back + along, -1) != 0)
+            growth.Tiles[at + back - along] != 0 ||
+            growth.Tiles[at + back + along] != 0)
             return;
         _sites.Add(at, (back, lanes, roll));
     }

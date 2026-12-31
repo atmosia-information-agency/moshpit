@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Content.Moshpit.Server.Spectating;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Shared.Access;
 using Content.Shared.Guidebook;
@@ -26,7 +25,6 @@ public sealed partial class SpaceBlockRuleComponent : Component
     [DataField] public double RosterGapCompensation;
     [DataField] public double MaxRosterBonus;
     [DataField] public ComponentRegistry PlayerComponents = new();
-    [DataField(required: true)] public EntProtoId<SpectatorCameraComponent> SpectatorCamera;
     [DataField] public ProtoId<GuideEntryPrototype>? Guide;
     [DataField] public TimeSpan ShopSignDuration;
     [DataField(required: true)] public TimeSpan RespawnDelay;

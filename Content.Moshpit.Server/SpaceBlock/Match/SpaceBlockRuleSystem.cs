@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Cargo.Systems;
 using Content.Server.Chat.Managers;
@@ -54,7 +55,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         foreach (var (id, member) in rule.Comp.Members)
         {
             member.RespawnAt = null;
-            _spectators.ReleaseCamera(id, member);
+            _spectators.ReleaseMember(id);
         }
         _status.ClearPlayers();
         if (rule.Comp.JoiningClosed)
@@ -89,6 +90,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
 
         // Resolve both sides from one snapshot. A second loss on the deadline tick takes priority over expiry.
         var changed = UpdateHubs(match);
+        var watching = false;
         var redAlive = 0;
         var blueAlive = 0;
         foreach (var (id, member) in match.Members)
@@ -106,7 +108,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
 
             if (member.Body is not { } living)
             {
-                _spectators.RefreshMember(match, id, member);
+                watching = true;
                 continue;
             }
 
@@ -120,6 +122,9 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
                 blueAlive++;
         }
 
+        // Wait until every death and respawn has resolved before choosing follow targets.
+        if (watching)
+            RefreshSpectators(match);
         if (changed)
             _spectators.RefreshObservers(match);
         if (!match.JoiningClosed)
@@ -138,6 +143,39 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
         _sentries.Disable(match.Red);
         _sentries.Disable(match.Blue);
         _roundEnd.EndRound();
+    }
+
+    private void RefreshSpectators(SpaceBlockRuleComponent match)
+    {
+        List<EntityUid>? red = null, blue = null;
+        foreach (var (id, member) in match.Members)
+        {
+            if (member.Body != null)
+                continue;
+
+            var targets = member.Team == SpaceBlockTeam.Red
+                ? red ??= LivingTeammates(match, SpaceBlockTeam.Red)
+                : blue ??= LivingTeammates(match, SpaceBlockTeam.Blue);
+            _spectators.RefreshMember(match, id, member, targets);
+        }
+    }
+
+    private List<EntityUid> LivingTeammates(SpaceBlockRuleComponent match, SpaceBlockTeam team)
+    {
+        var targets = new List<EntityUid>();
+        var connected = 0;
+        foreach (var member in match.Members.Values)
+        {
+            if (member.Team != team || member.Body is not { } body || !IsSurvivor(member, body))
+                continue;
+
+            // Prefer a connected player for the initial view, but allow bodies still in reconnect grace.
+            if (member.ReconnectUntil == null)
+                targets.Insert(connected++, body);
+            else
+                targets.Add(body);
+        }
+        return targets;
     }
 
     // Critical players can still be rescued but can stay down indefinitely in vacuum.

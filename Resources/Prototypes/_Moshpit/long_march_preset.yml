@@ -1,0 +1,60 @@
+- type: gamePreset
+  id: MoshpitLongMarch
+  alias: [longmarch]
+  name: long-march-title
+  description: long-march-description
+  showInVote: false
+  supportedMaps: MoshpitLongMarchPool
+  rules:
+  - MoshpitLongMarchRule
+
+- type: gameMapPool
+  id: MoshpitLongMarchPool
+  maps: [MoshpitLongMarchArena]
+
+- type: gameMap
+  id: MoshpitLongMarchArena
+  mapName: Long March
+  mapPath: /Maps/_Moshpit/long_march.yml
+  minPlayers: 0
+  randomRotation: false
+  maxRandomOffset: 0
+  stations:
+    LongMarch:
+      stationProto: StandardStationArena
+      components:
+      - type: StationNameSetup
+        mapNameTemplate: Long March
+      - type: StationJobs
+        availableJobs:
+          Passenger: [ -1, -1 ]
+
+- type: entity
+  parent: BaseGameRule
+  id: MoshpitLongMarchRule
+  components:
+  - type: LongMarchRule
+    arena: MoshpitLongMarchArena
+    building: LongMarch
+    extraction: MoshpitExtractionBeacon
+    distance: 1500
+    radius: 0.65
+    dawnInterval: 180
+    reconnectGrace: 30
+
+- type: entity
+  id: MoshpitExtractionBeacon
+  name: extraction beacon
+  description: Step onto the green beacon to extract your whole team.
+  categories: [HideSpawnMenu]
+  components:
+  - type: Sprite
+    sprite: Objects/Tools/fulton.rsi
+    state: extraction_point
+    noRot: true
+    drawdepth: SmallObjects
+  - type: PointLight
+    color: "#60FF98"
+    radius: 5
+    energy: 3
+  - type: Clickable

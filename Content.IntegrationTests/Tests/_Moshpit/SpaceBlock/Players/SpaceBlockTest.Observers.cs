@@ -7,8 +7,8 @@ using Content.Client.Guidebook.Controls;
 using Content.Client.UserInterface.Systems.Viewport;
 using Content.Moshpit.Client.SpaceBlock;
 using Content.Moshpit.Server.SpaceBlock;
-using Content.Moshpit.Server.Spectating;
 using Content.Moshpit.Shared.SpaceBlock;
+using Content.Moshpit.Shared.Spectating;
 using Content.Server.Administration.Systems;
 using Content.Server.Database;
 using Content.Server.GameTicking;
@@ -16,18 +16,25 @@ using Content.Server.Ghost;
 using Content.Server.Mind;
 using Content.Shared.Actions;
 using Content.Shared.CCVar;
+using Content.Shared.Follower;
+using Content.Shared.Follower.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Ghost.Systems;
 using Content.Shared.Interaction.Events;
+using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Components;
 using Content.Shared.Station.Components;
+using Content.Shared.Verbs;
+using Content.Shared.Warps;
 using Robust.Client.Graphics;
 using Robust.Client.State;
 using Robust.Client.UserInterface;
 using Robust.Server.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
@@ -89,9 +96,139 @@ public sealed partial class SpaceBlockTest
             Assert.That(mobs.IsDead(body), Is.True);
             Assert.That(Local.Body, Is.Null);
             var view = player.AttachedEntity!.Value;
-            Assert.That(SEntMan.HasComponent<SpectatorCameraComponent>(view), Is.EqualTo(!hubLost));
-            Assert.That(SEntMan.HasComponent<GhostComponent>(view), Is.EqualTo(hubLost));
+            Assert.That(SEntMan.HasComponent<SpectatorLockComponent>(view), Is.True);
+            Assert.That(SComp<GhostComponent>(view).CanReturnToBody, Is.False);
+            var teammate = Match.Members.Values.Single(member => member.Team == Local.Team && member.Body != null);
+            Assert.That(SComp<FollowerComponent>(view).Following, Is.EqualTo(teammate.Body));
             Assert.That(Local.RespawnAt.HasValue, Is.EqualTo(!hubLost));
+        });
+    }
+
+    [Test]
+    public async Task LockedGhostChoosesLivingTeammatesOnly()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var ghosts = Client.System<Content.Client.Ghost.GhostSystem>();
+        var player = Pair.Player!;
+        await Server.AddDummySessions(5);
+        await RunUntilSynced();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            Match.RespawnDelay = TimeSpan.FromMinutes(1);
+            SEntMan.DeleteEntity(Local.Body!.Value);
+        });
+        await RunUntilSynced();
+        var ghost = player.AttachedEntity!.Value;
+        EntityUid first = default, second = default;
+        NetEntity enemy = default, location = default;
+        await Server.WaitAssertion(() =>
+        {
+            var teammates = Match.Members.Values.Where(m => m.Team == Local.Team && m.Body != null).ToArray();
+            first = teammates[0].Body!.Value;
+            second = teammates[1].Body!.Value;
+            var opponent = Match.Members.Values.First(m => m.Team != Local.Team);
+            var body = opponent.Body!.Value;
+            enemy = SEntMan.GetNetEntity(body);
+            var point = Match.Base(opponent.Team).Hub;
+            SEntMan.EnsureComponent<WarpPointComponent>(point);
+            location = SEntMan.GetNetEntity(point);
+            Assert.That(SComp<FollowerComponent>(ghost).Following, Is.EqualTo(first));
+            var verbs = Server.System<SharedVerbSystem>();
+            var follow = Loc.GetString("verb-follow-text");
+            Assert.That(verbs.GetLocalVerbs(second, ghost, typeof(AlternativeVerb)).Any(v => v.Text == follow), Is.True);
+            Assert.That(verbs.GetLocalVerbs(body, ghost, typeof(AlternativeVerb)).Any(v => v.Text == follow), Is.False);
+            Server.System<FollowerSystem>().StartFollowingEntity(ghost, body);
+            Assert.That(SComp<FollowerComponent>(ghost).Following, Is.EqualTo(first));
+        });
+
+        var firstNet = SEntMan.GetNetEntity(first);
+        var secondNet = SEntMan.GetNetEntity(second);
+        GhostWarpsResponseEvent? menu = null;
+        void Capture(GhostWarpsResponseEvent response) => menu = response;
+        await Client.WaitPost(() =>
+        {
+            ghosts.GhostWarpsResponse += Capture;
+            ghosts.RequestWarps();
+        });
+        await RunTicksSync(5);
+        await Client.WaitAssertion(() =>
+        {
+            ghosts.GhostWarpsResponse -= Capture;
+            Assert.That(menu!.Warps.Select(w => w.Entity), Is.EquivalentTo(new[] { firstNet, secondNet }));
+            var view = Client.AttachedEntity!.Value;
+            var followers = Client.System<FollowerSystem>();
+            Assert.That(followers.CanFollow(view, CEntMan.GetEntity(secondNet)), Is.True);
+            Assert.That(followers.CanFollow(view, CComp<TransformComponent>(view).GridUid!.Value), Is.False);
+            var net = Client.ResolveDependency<IEntityNetworkManager>();
+            net.SendSystemNetworkMessage(new GhostWarpToTargetRequestEvent(secondNet));
+            net.SendSystemNetworkMessage(new GhostWarpToTargetRequestEvent(location));
+            net.SendSystemNetworkMessage(new GhostWarpToTargetRequestEvent(enemy));
+            net.SendSystemNetworkMessage(new GhostChatWarpRequest(enemy));
+            net.SendSystemNetworkMessage(new GhostnadoRequestEvent(warp: true));
+            net.SendSystemNetworkMessage(new WarpToRandomFollowedRequestEvent(warp: true));
+        });
+        await RunTicksSync(5);
+        await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Down);
+        await RunTicksSync(10);
+        await Client.WaitAssertion(() =>
+        {
+            var view = Client.AttachedEntity!.Value;
+            Assert.That(CComp<InputMoverComponent>(view).CanMove, Is.False);
+            Assert.That(CComp<TransformComponent>(view).ParentUid, Is.EqualTo(CEntMan.GetEntity(secondNet)));
+        });
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<TransformComponent>(ghost).ParentUid, Is.EqualTo(second));
+            Assert.That(SComp<FollowerComponent>(ghost).Following, Is.EqualTo(second));
+            Server.ResolveDependency<IServerConsoleHost>().ExecuteCommand(player, "aghost");
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            var admin = player.AttachedEntity!.Value;
+            Assert.That(SComp<GhostComponent>(admin).CanGhostInteract, Is.True);
+            Assert.That(SComp<InputMoverComponent>(admin).CanMove, Is.True);
+            var opponent = SEntMan.GetEntity(enemy);
+            Server.System<FollowerSystem>().StartFollowingEntity(admin, opponent);
+            Assert.That(SComp<FollowerComponent>(admin).Following, Is.EqualTo(opponent));
+            var console = Server.ResolveDependency<IServerConsoleHost>();
+            console.ExecuteCommand(player, "ghost");
+            Assert.That(player.AttachedEntity, Is.EqualTo(admin));
+            Assert.That(SComp<FollowerComponent>(ghost).Following, Is.EqualTo(second));
+            console.ExecuteCommand(player, "aghost");
+            Assert.That(player.AttachedEntity, Is.EqualTo(ghost));
+            Assert.That(SComp<FollowerComponent>(ghost).Following, Is.EqualTo(second));
+            SEntMan.DeleteEntity(second);
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<FollowerComponent>(ghost).Following, Is.EqualTo(first));
+            Server.System<MobStateSystem>().ChangeMobState(first, MobState.Critical);
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<FollowerComponent>(ghost), Is.False);
+            var home = Match.Base(Local.Team);
+            Assert.That(SComp<TransformComponent>(ghost).Coordinates, Is.EqualTo(new EntityCoordinates(home.Grid, home.HubPosition)));
+            Server.System<MobStateSystem>().ChangeMobState(first, MobState.Alive);
+        });
+        await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Up);
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<FollowerComponent>(ghost).Following, Is.EqualTo(first));
+            Local.RespawnAt = TimeSpan.Zero;
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(ghost), Is.False);
+            Assert.That(player.AttachedEntity, Is.EqualTo(Local.Body).And.Not.Null);
         });
     }
 
@@ -195,7 +332,7 @@ public sealed partial class SpaceBlockTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(player.AttachedEntity, Is.EqualTo(ghost));
-            Assert.That(SEntMan.Count<SpectatorCameraComponent>(), Is.Zero);
+            Assert.That(SEntMan.Count<SpectatorLockComponent>(), Is.Zero);
             SEntMan.DeleteEntity(Match.Red.Hub);
         });
         await Pair.RunTicksSync(5);
@@ -303,9 +440,11 @@ public sealed partial class SpaceBlockTest
         });
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task EraseRemovesMemberWithoutTeamRespawn(bool disconnected)
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    public async Task EraseRemovesMemberWithoutTeamRespawn(bool disconnected, bool waiting)
     {
         var ticker = Server.System<ServerGameTicker>();
         var target = await Server.AddDummySession();
@@ -318,6 +457,12 @@ public sealed partial class SpaceBlockTest
         });
         await RunUntilSynced();
         var id = target.UserId;
+        if (waiting)
+        {
+            await Server.WaitPost(() => SEntMan.DeleteEntity(Match.Members[id].Body!.Value));
+            await RunTicksSync(5);
+            await Server.WaitAssertion(() => Assert.That(SEntMan.HasComponent<SpectatorLockComponent>(target.AttachedEntity), Is.True));
+        }
         if (disconnected)
             await Server.RemoveDummySession(target);
         await Server.WaitAssertion(() =>
@@ -338,7 +483,7 @@ public sealed partial class SpaceBlockTest
             Assert.That(target.UserId, Is.EqualTo(id));
             Assert.That(Match.Members.ContainsKey(id), Is.False);
             Assert.That(Match.Red.Members + Match.Blue.Members, Is.EqualTo(1));
-            Assert.That(SEntMan.Count<SpectatorCameraComponent>(), Is.Zero);
+            Assert.That(SEntMan.Count<SpectatorLockComponent>(), Is.Zero);
             if (!disconnected)
             {
                 Assert.That(Server.System<GhostSystem>().CanGhostWarp(target, out var ghost), Is.True);
@@ -419,7 +564,7 @@ public sealed partial class SpaceBlockTest
             Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
             Assert.That(ticker.DisallowLateJoin, Is.True);
             Assert.That(Local.RespawnAt.HasValue, Is.EqualTo(waiting));
-            Assert.That(SEntMan.HasComponent<SpectatorCameraComponent>(Pair.Player!.AttachedEntity), Is.EqualTo(waiting));
+            Assert.That(SEntMan.HasComponent<SpectatorLockComponent>(Pair.Player!.AttachedEntity), Is.EqualTo(waiting));
         });
     }
 
@@ -443,7 +588,7 @@ public sealed partial class SpaceBlockTest
             Assert.That(Server.System<GhostSystem>().CanGhostWarp(player, out var ghost), Is.True);
             Assert.That(SComp<SpaceBlockPlayerComponent>(ghost).Team, Is.Null);
             Assert.That(SComp<SpaceBlockStatusComponent>(ghost).Deadline, Is.EqualTo(Match.Deadline));
-            Assert.That(SEntMan.Count<SpectatorCameraComponent>(), Is.Zero);
+            Assert.That(SEntMan.Count<SpectatorLockComponent>(), Is.Zero);
         });
     }
 
@@ -484,11 +629,11 @@ public sealed partial class SpaceBlockTest
 
     [TestCase(false)]
     [TestCase(true)]
-    public async Task EndingRuleReleasesCameraAndClearsPlayerState(bool visiting)
+    public async Task EndingRuleReleasesGhostAndClearsPlayerState(bool visiting)
     {
         await StartClosedMatch(waiting: true);
         var player = Pair.Player!;
-        var camera = player.AttachedEntity!.Value;
+        var lockedGhost = player.AttachedEntity!.Value;
         var observer = await Server.AddDummySession("spectator");
         await RunUntilSynced();
         var ticker = Server.System<ServerGameTicker>();
@@ -502,7 +647,7 @@ public sealed partial class SpaceBlockTest
             if (visiting)
                 console.ExecuteCommand(player, "aghost");
             var view = player.AttachedEntity;
-            Assert.That(view != camera, Is.EqualTo(visiting));
+            Assert.That(view != lockedGhost, Is.EqualTo(visiting));
             var rule = ticker.GetActiveGameRules<SpaceBlockRuleComponent>().Single();
             Assert.That(ticker.EndGameRule(rule.Owner), Is.True);
             if (visiting)
@@ -517,7 +662,9 @@ public sealed partial class SpaceBlockTest
             Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
             Assert.That(ticker.DisallowLateJoin, Is.False);
             Assert.That(Local.RespawnAt, Is.Null);
-            Assert.That(SEntMan.EntityExists(camera), Is.False);
+            Assert.That(player.AttachedEntity, Is.EqualTo(lockedGhost));
+            Assert.That(SEntMan.HasComponent<SpectatorLockComponent>(lockedGhost), Is.False);
+            Assert.That(SComp<InputMoverComponent>(lockedGhost).CanMove, Is.True);
             Assert.That(Server.System<GhostSystem>().CanGhostWarp(player, out var ghost), Is.True);
             Assert.That(SComp<GhostComponent>(ghost).CanGhostInteract, Is.False);
             Assert.That(observer.AttachedEntity, Is.EqualTo(existingGhost));
@@ -539,6 +686,8 @@ public sealed partial class SpaceBlockTest
         await Client.WaitAssertion(() =>
         {
             Assert.That(CEntMan.HasComponent<GhostComponent>(Client.AttachedEntity), Is.True);
+            Assert.That(CEntMan.HasComponent<SpectatorLockComponent>(Client.AttachedEntity), Is.False);
+            Assert.That(CComp<InputMoverComponent>(Client.AttachedEntity!.Value).CanMove, Is.True);
             Assert.That(CEntMan.HasComponent<SpaceBlockPlayerComponent>(Client.AttachedEntity), Is.False);
             Assert.That(CEntMan.HasComponent<SpaceBlockStatusComponent>(Client.AttachedEntity), Is.False);
         });

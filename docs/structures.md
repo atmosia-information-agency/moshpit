@@ -32,21 +32,21 @@ inspect the result. Live SpaceBlock rules and wreck stock are unchanged.
 ## Long March preview
 
 Run `longmarch 42` with Mapping permission, enter `aghost` and paste the printed `tp 0.5 0.5 <map>`.
-Try `zoom 2.5` for an overview or `zoom 1` for the items on a work surface. Fly east to see long
-corridors, or compare the dense security rooms near the origin of `longmarch 9`. Leave the preview
-before using `rmmap <map>`. That command discards the plan and all changes.
+Try `zoom 2.5` for an overview or `zoom 1` for the items on a work surface. Compare the long
+halls of seed 42 with the department blocks of `longmarch 3` and the security wing of `longmarch 9`.
+Leave the preview before using `rmmap <map>`. That command discards the plan and all changes.
 
 This paused planet uses the [Long March](gamemodes/long-march.md) version of continuous diffusion.
 A single plan grows outward in seed order, with half-Cauchy spans, six weighted regional presets,
-smooth drift, enclosed domains and clustered room themes. The server reserves each fitted rectangle
+smooth drift, domain walls and clustered room themes. The server reserves each fitted rectangle
 immediately. It draws tiles near the growth front and furnishes rooms one work area at a time, so a
 long wing can extend past the visible map.
 
 To see [crossings through parallel halls](gamemodes/long-march-generation.md#crossing-parallel-halls),
-try `tp -91.5 120.5 <map>` on seed 42 at `zoom 2.5`. Follow a row of openings north or south.
+try `tp -118.5 11.5 <map>` on seed 42 at `zoom 2.5`. Follow a row of openings north or south.
 Rooms are more likely to branch from the sides of long halls than from their ends. The regional
-theme gets a 60% chance to override the next department in the shuffled deck.
-Try `longmarch 127` to see the effect of an extreme roll. The starting room is 12 × 16,053 tiles.
+theme gets a 75% chance to override the next department in the shuffled deck.
+Try `longmarch 127` to see the effect of an extreme roll. The starting room is 10 × 11,218 tiles.
 Fly north along it to inspect the aisles and repeated work areas, or east to find the side wall.
 
 The five themes have 19 room uses. Medical bays can become wards, waiting rooms, operating theatres
@@ -55,11 +55,11 @@ carpeted seating groups. Each bay rolls independently. Every 48 tiles, a seeded 
 theme can increase one use's weight up to sixfold. The influence blends between those points, so a
 run of similar rooms can give way to a different mix. See the [station examples](gamemodes/long-march-generation.md#how-stations-make-repeated-rooms-recognizable).
 
-About a quarter of eligible hall junctions get doors. At department entrances the chance is 80%.
-Room doors usually take their color from a neighboring department. Some have glass panels. Hall
-junctions and one in five room doors draw from plain airlocks, maintenance airlocks and wooden
-doors. About a third start open. The preview removes ID checks. Power, timed actions and door
-animations stay paused, so test prying on a running map.
+Hall junctions stay open. Eligible department entrances have an 80% chance of getting a door.
+Most doors take their color from a neighboring department. Some have glass panels. One in five
+comes from a pool of plain airlocks, maintenance airlocks and wooden doors. About a third start
+open. Both modes remove ID checks. Power, timed actions and door animations stay paused in the
+preview, so test prying in a live match.
 On seed 42, `tp 0.5 2.5 <map>` puts you in an open science airlock.
 
 Use normal ghost lighting to see the [fixtures](../Resources/Prototypes/_Moshpit/long_march_lighting.yml).
@@ -70,17 +70,24 @@ medical and electronics get cool light, and security gets brighter LEDs.
 The starting piece stays lit. Elsewhere, lighting varies gradually between working districts and
 blackouts. In a bright district, each circuit has a 2.5% chance of failing and each fitting a 3.5%
 chance. At the darkest extreme, only 30% of sites have a fitting, 80% of circuits fail and 40% of
-remaining fittings burn out. Try `tp -64.5 0.5 <map>` on seed 42. Working fixtures supply their own
-light on this paused map. Room Lab does not simulate lighting.
+remaining fittings burn out. Working fixtures supply their own light on this paused map. Room Lab
+does not simulate lighting.
 
 ### Reading a station map
 
-On seed 42, use `tp -6.5 7.5 <map>` and click the wall map one tile north. Scroll to zoom,
-drag to pan and use the search box to find departments. Click a name to center it or turn off
-**Show departments** to see the passages underneath. The cyan dot follows you. **Recenter** returns
-to the map's original location, even on a handheld. Both kinds work without station power.
+Look for a map in the starting room. On seed 42 the wall map is one tile west and two north of
+spawn. On seed 45 the team shares a handheld on the floor one tile west of spawn.
 
-![Long March station map on seed 42 with green wall outlines and searchable departments](gamemodes/long-march-map.png)
+Match each room's color to the department key on the right. Turn off **Show departments** for a
+view of the walls and passages alone. Scroll to zoom and drag to pan. The cyan dot follows you.
+**Recenter** returns to the map's original location, even on a handheld. Both kinds work without
+station power.
+
+Both kinds are accurate within 50 tiles of **where the map spawned**. Farther away, the chart
+projects known branches and local architecture.
+Pick up a new map as you travel. The old one keeps the same drawing.
+
+![Long March map on seed 42 with colored rooms, green walls and a department key](gamemodes/long-march-map.png)
 
 ### Scavenging and power
 
@@ -96,10 +103,10 @@ On seed 42, try these locations as an admin ghost.
 
 | Teleport | Look for |
 | --- | --- |
-| `tp -36.5 -11.5 <map>` | A maintenance closet one tile north with a handheld map |
-| `tp -69.5 -5.5 <map>` | An oxygen closet one tile north with inflatables |
-| `tp -79.5 45.5 <map>` | A fire closet one tile south with an extinguisher |
-| `tp -14.5 48.5 <map>` | An electrical crate one tile north with an autolathe board |
+| `tp 0.5 -54.5 <map>` | A maintenance closet one tile north with a handheld map |
+| `tp 20.5 41.5 <map>` | An oxygen closet one tile north with inflatables |
+| `tp -8.5 60.5 <map>` | A fire closet one tile south with an extinguisher |
+| `tp 37.5 53.5 <map>` | An electrical crate one tile north with a protolathe board |
 
 The [storage catalogue](../Resources/Prototypes/_Moshpit/long_march_stock.yml) samples ordinary
 filled lockers, cabinets, crates and other storage. Small isolated rooms have better odds of
@@ -118,8 +125,8 @@ Workshop, electrical, robotics, salvage and steel freight storage each get a 25%
 board. Of those draws, 40% give a fabricator board. The rest split evenly between power equipment,
 computers and other machinery. Look for modular machine parts and beakers in the same containers.
 
-Machine shops can have an autolathe. On seed 42, look four tiles east and two tiles south of the
-wall map above. Robotics labs can have a protolathe or circuit imprinter. Check operating theatres
+Machine shops can have an autolathe. On seed 42, try `tp 16.5 47.5 <map>`.
+Robotics labs can have a protolathe or circuit imprinter. Check operating theatres
 for medical techfabs, practice ranges for ammo techfabs and security supply rooms for either an
 ammo or security techfab. Machines need power. An autolathe in a workshop with an APC comes wired
 to it.
@@ -127,7 +134,7 @@ to it.
 About 40% of eligible broken computers in security and electronics become intact departmental
 consoles. Each work area goes through its department's choices before repeating a model. Consoles
 use normal power and still need any relevant station services. On seed 42, try
-`tp -35.5 125.5 <map>` for a power monitor, RTG, substation, APC and nearby autolathe. Some
+`tp -3.5 83.5 <map>` for a power monitor, RTG, substation, APC and nearby autolathe. Some
 industrial bays have only a portable. The smaller model uses welding fuel and low-voltage cable.
 The larger one uses plasma sheets and can switch between medium and high voltage. Both start
 unanchored with a little fuel. The [power settings](../Resources/Prototypes/_Moshpit/long_march_power.yml)
@@ -136,11 +143,12 @@ require a running simulation.
 
 ### Streaming and worktop supplies
 
-Only nearby sections and edited sections need live entities. A removed item stays gone on a return
+In a paused preview, only nearby and edited sections need live entities. A removed item stays gone on a return
 visit. The planner retains the explored disk, so memory use grows roughly with the square of the
 farthest distance reached. Start near the center. A long teleport can show empty space while the
 plan catches up. The preview skips normal map initialization, including loading items into weapon
-slots. Use it to judge routes and supply placement. Combat and the day/night cycle are still proposals.
+slots. The [live playtest](gamemodes/long-march.md#local-playtest) initializes items and keeps visited
+sections running. Enemy waves and the day/night cycle are still proposals.
 
 [The preview prototype](../Resources/Prototypes/_Moshpit/long_march.yml) sets the architecture,
 lighting, room weights, [furniture groups](../Resources/Prototypes/_Moshpit/long_march_furniture.yml)
@@ -230,7 +238,7 @@ To try the [Long March](gamemodes/long-march.md) experiment, append this fragmen
 HTML file's URL and reload. Turn **Biomes** off to compare the original generator on the same seed.
 
 ```text
-#method=ContinuousDiffusion&distribution=cauchy&mergeChance=10&corridorDoors=false&corridorWindows=false&wideChance=80&biomes=true&biomeView=regions&hallChance=98
+#method=ContinuousDiffusion&distribution=cauchy&mergeChance=10&corridorDoors=false&corridorWindows=false&wideChance=80&biomes=true&jumpModel=contours&wallSpan=320&jumpSize=70&hallChance=98
 ```
 
 Select a colored preset to edit its baseline. Its number is a relative weight for picking a region.
@@ -282,8 +290,8 @@ Under **Drift and jumps**, try each effect separately and then combine them.
   readout gives the local values and the effect of any jump. At overview zoom nearby tiles share
   color samples. Hover still samples the exact tile.
 
-To open the Long March example with enclosed domains, change `biomeView=regions` in the fragment
-above to `biomeView=jumps&jumpModel=bounded`. Use `jumpModel=contours` to compare unbounded walls.
+The example uses **Domain walls**. Switch to **Enclosed domains** to compare local loops.
+Choose the **Jumps** overlay to inspect the contours.
 Click **Overview** to follow the boundaries across regions. These lines affect the settings where
 pieces start growing. They add no physical barriers.
 

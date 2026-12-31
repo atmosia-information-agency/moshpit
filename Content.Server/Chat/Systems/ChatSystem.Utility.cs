@@ -213,7 +213,7 @@ public sealed partial class ChatSystem
             if (transformEntity.MapID != sourceMapId)
                 continue;
 
-            var observer = _ghostHearingQuery.HasComponent(playerEntity);
+            var observer = _ghostHearingQuery.HasComponent(playerEntity) && _followers.GetFollowTargets(playerEntity) == null;
 
             // even if they are a ghost hearer, in some situations we still need the range
             if (sourceCoords.TryDistance(EntityManager, transformEntity.Coordinates, out var distance) && distance < voiceGetRange)

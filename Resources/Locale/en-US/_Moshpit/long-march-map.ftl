@@ -1,5 +1,7 @@
-march-map-medical = Medical { $number }
-march-map-industrial = Industrial { $number }
-march-map-security = Security { $number }
-march-map-electronics = Electronics { $number }
-march-map-crew = Crew { $number }
+march-map-medical = Medical
+march-map-industrial = Industrial
+march-map-security = Security
+march-map-electronics = Electronics
+march-map-crew = Crew
+march-map-general = General
+march-map-key = Departments

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Content.Moshpit.Server.NPC;
 using Content.Moshpit.Server.Scanning;
 using Content.Moshpit.Server.Spectating;
@@ -8,6 +9,7 @@ using Content.Server.Mind;
 using Content.Server.Suicide;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
+using Content.Shared.Implants.Components;
 using Content.Shared.Interaction.Events;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
@@ -19,12 +21,11 @@ namespace Content.Moshpit.Server.SpaceBlock;
 
 public sealed partial class SpaceBlockSpectatorSystem : EntitySystem
 {
-    [Dependency] private SpectatorCameraSystem _cameras = default!;
+    [Dependency] private SpectatorSystem _spectators = default!;
     [Dependency] private SpaceBlockStatusSystem _status = default!;
     [Dependency] private GameTicker _ticker = default!;
     [Dependency] private MindSystem _mind = default!;
     [Dependency] private SuicideSystem _suicide = default!;
-    [Dependency] private GhostSystem _ghosts = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     public override void Initialize()
@@ -35,6 +36,21 @@ public sealed partial class SpaceBlockSpectatorSystem : EntitySystem
         SubscribeLocalEvent<SpaceBlockPlayerComponent, SuicideGhostEvent>(OnGiveUp, before: [typeof(SuicideSystem)]);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, WreckGuardTargetAttemptEvent>(OnGuardTarget);
         SubscribeLocalEvent<SpaceBlockPlayerComponent, RepeatScanAttemptEvent>(OnRepeatScan);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSpectatorRadio(Entity<SpaceBlockPlayerComponent> ghost, ref CanSpectatorHearRadioEvent args)
+    {
+        if (ghost.Comp.Team is not { } team)
+            return;
+
+        foreach (var rule in _ticker.GetActiveGameRules<SpaceBlockRuleComponent>())
+        {
+            if (rule.Comp.Base(team).RadioImplant is { } implant &&
+                ProtoMan.Index(implant).TryComp<RadioImplantComponent>(out var radio, Factory) &&
+                radio.RadioChannels.Contains(args.Channel))
+                args.Allowed = true;
+        }
     }
 
     private void OnGuardTarget(Entity<SpaceBlockPlayerComponent> player, ref WreckGuardTargetAttemptEvent args)
@@ -66,7 +82,7 @@ public sealed partial class SpaceBlockSpectatorSystem : EntitySystem
 
     private void OnGiveUp(Entity<SpaceBlockPlayerComponent> player, ref SuicideGhostEvent args)
     {
-        // /suicide normally creates a free ghost before dealing damage. Our death handler owns the camera.
+        // /suicide normally creates a free ghost before dealing damage. Our death handler sets up the locked observer.
         if (HandlesDeath(player.Comp))
             args.Handled = true;
     }
@@ -118,36 +134,20 @@ public sealed partial class SpaceBlockSpectatorSystem : EntitySystem
         }
     }
 
-    public void ReleaseCamera(NetUserId id, SpaceBlockMember member)
+    public void ReleaseMember(NetUserId id)
     {
-        if (!_mind.TryGetMind(id, out var mindId, out var mind) || mind.OwnedEntity is not { } camera ||
-            !HasComp<SpectatorCameraComponent>(camera) || !HasComp<SpaceBlockPlayerComponent>(camera))
-            return;
-
-        // The ticker gives a disconnected mind without a body an observer on reconnect.
-        if (member.ReconnectUntil != null)
-            _mind.TransferTo(mindId.Value, null, createGhost: false, mind: mind);
-        else
-            _ghosts.SpawnGhost((mindId.Value, mind), camera);
+        if (_mind.TryGetMind(id, out _, out var mind) && mind.OwnedEntity is { } view)
+            _spectators.Release(view);
     }
 
-    public void RefreshMember(SpaceBlockRuleComponent match, NetUserId id, SpaceBlockMember member)
+    public void RefreshMember(SpaceBlockRuleComponent match, NetUserId id, SpaceBlockMember member, IReadOnlyList<EntityUid> targets)
     {
-        var home = match.Base(member.Team);
-        if ((home.Lost && member.ReconnectUntil != null) || !_mind.TryGetMind(id, out var mindId, out var mind))
+        if (!_mind.TryGetMind(id, out var mind))
             return;
 
-        // A temporary admin visit changes CurrentEntity. The team's view belongs to the underlying mind.
-        var position = new EntityCoordinates(home.Grid, home.HubPosition);
-        EntityUid view;
-        if (!home.Lost)
-            view = _cameras.Watch((mindId.Value, mind), position, match.SpectatorCamera);
-        else if (mind.OwnedEntity is { } ghost && HasComp<GhostComponent>(ghost) &&
-                 !TerminatingOrDeleted(ghost) && !EntityManager.IsQueuedForDeletion(ghost))
-            view = ghost;
-        else if (_ghosts.SpawnGhost((mindId.Value, mind), position) is { } spawned)
-            view = spawned;
-        else
+        var home = match.Base(member.Team);
+        var fallback = new EntityCoordinates(home.Grid, home.HubPosition);
+        if (_spectators.Watch(mind.Value, fallback, targets) is not { } view)
             return;
 
         if (TryComp<SpaceBlockStatusComponent>(view, out var status) &&

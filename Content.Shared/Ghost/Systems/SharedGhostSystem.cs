@@ -129,7 +129,8 @@ public abstract partial class SharedGhostSystem : EntitySystem
     /// </summary>
     protected bool CheckCanChatWarp(EntityUid entity, EntityUid warpTarget)
     {
-        return _admin.IsAdmin(entity) || !_tag.HasTag(warpTarget, FollowerSystem.PreventGhostnadoWarpTag); //tag is used on any ghost that shouldn't be teleported to
+        return _follower.CanFollow(entity, warpTarget) &&
+               (_admin.IsAdmin(entity) || !_tag.HasTag(warpTarget, FollowerSystem.PreventGhostnadoWarpTag));
     }
 }
 

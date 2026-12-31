@@ -10,6 +10,7 @@ internal sealed partial class MarchFields
     private readonly double _totalWeight;
     private readonly Dictionary<Vector2i, Site> _sites = new();
     private readonly Dictionary<Vector2i, double[]> _drift = new();
+    private readonly Dictionary<Vector2i, double[]> _contours = new();
     private readonly Channel[] _channels;
 
     private sealed record Site(double X, double Y, MarchBiome Preset, int Theme);
@@ -111,24 +112,60 @@ internal sealed partial class MarchFields
 
     private static double Smooth(double t) => t * t * (3 - 2 * t);
 
-    private double[] DriftKnot(int i, int j)
+    private double[] Knot(Dictionary<Vector2i, double[]> cache, int seed, int i, int j)
     {
         var key = new Vector2i(i, j);
-        if (_drift.TryGetValue(key, out var values))
+        if (cache.TryGetValue(key, out var values))
             return values;
 
-        var draw = SpatialRandom(_seed ^ 0x318bd83d, i, j);
+        var draw = SpatialRandom(seed, i, j);
         values = new double[_channels.Length];
         for (var n = 0; n < values.Length; n++)
             values[n] = draw.Next() * 2 - 1;
-        return _drift[key] = values;
+        return cache[key] = values;
+    }
+
+    private double[] DriftKnot(int i, int j) => Knot(_drift, _seed ^ 0x318bd83d, i, j);
+
+    // Each channel has its own smooth field. Only its sign matters, so the common
+    // cubic B-spline normalization factor can be omitted.
+    private void Contours(double x, double y, Span<double> signals)
+    {
+        var i = (int) Math.Floor(x);
+        var j = (int) Math.Floor(y);
+        Span<double> u = stackalloc double[4];
+        Span<double> v = stackalloc double[4];
+        Weights(x - i, u);
+        Weights(y - j, v);
+        signals.Clear();
+        for (var b = 0; b < 4; b++)
+        for (var a = 0; a < 4; a++)
+        {
+            var knot = Knot(_contours, _seed ^ 0x4af26315, i + a - 1, j + b - 1);
+            var weight = u[a] * v[b];
+            for (var n = 0; n < signals.Length; n++)
+                signals[n] += knot[n] * weight;
+        }
+
+        static void Weights(double t, Span<double> weights)
+        {
+            var s = 1 - t;
+            weights[0] = s * s * s;
+            weights[1] = 4 - 6 * t * t + 3 * t * t * t;
+            weights[2] = 4 - 6 * s * s + 3 * s * s * s;
+            weights[3] = t * t * t;
+        }
     }
 
     private Local Sample(double x, double y, bool withJumps = true)
     {
         var region = RegionAt(x, y);
-        var domainX = x / _settings.DomainSize;
-        var domainY = y / _settings.DomainSize;
+        var span = Math.Max(_settings.ContourSpan, _settings.DomainSize);
+        var domainX = x / span;
+        var domainY = y / span;
+        Span<double> signals = stackalloc double[_channels.Length];
+        if (_settings.ContourSpan > 0)
+            Contours(domainX, domainY, signals);
         x /= _settings.DriftSpan;
         y /= _settings.DriftSpan;
         var i = (int) Math.Floor(x);
@@ -150,7 +187,12 @@ internal sealed partial class MarchFields
             foreach (var (site, weight) in region.Parts)
                 value += weight * site.Preset.Values[key];
             value = Math.Clamp(value, field.Min, field.Max);
-            if (withJumps && field.Jumps && _settings.JumpSize > 0 &&
+            if (_settings.ContourSpan > 0 && field.Jumps)
+            {
+                var half = (double) field.Unit * _settings.JumpSize / 200;
+                value = Math.Clamp(value + (signals[n] < 0 ? -half : half), field.Min, field.Max);
+            }
+            else if (withJumps && field.Jumps && _settings.JumpSize > 0 &&
                 DomainAt(channel, domainX, domainY) is { } domain && domain.Contains(domainX, domainY))
             {
                 // Choose the sign once at the center. A drifting baseline must not flip it within the loop.

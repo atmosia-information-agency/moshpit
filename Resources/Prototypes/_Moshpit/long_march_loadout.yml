@@ -1,0 +1,155 @@
+- type: longMarchLoadout
+  id: LongMarchExplorer
+  role: LongMarchExplorer
+  gear: LongMarchExplorerGear
+
+- type: startingGear
+  id: LongMarchExplorerGear
+  equipment:
+    pocket1: MoshpitExtractionPinpointer
+    pocket2: FlashlightLantern
+  storage:
+    back:
+    - Crowbar
+
+- type: entity
+  parent: PinpointerBase
+  id: MoshpitExtractionPinpointer
+  name: extraction pinpointer
+  description: The arrow points toward the green extraction beacon.
+  components:
+  - type: Pinpointer
+    updateTargetName: true
+    # Keep one arrow appearance all the way to the beacon.
+    mediumDistance: 0
+    closeDistance: 0
+    reachedDistance: 0
+
+- type: roleLoadout
+  id: LongMarchExplorer
+  groups:
+  - LongMarchUniform
+  - CommonBackpack
+  - LongMarchRation
+  - LongMarchShoes
+  - LongMarchHead
+  - LongMarchNeck
+  # Leave the outer clothing and mask slots free for Vox internals.
+  - GroupTankHarness
+  - GroupEVATankVox
+  - GroupSpeciesBreathTool
+
+# Apply after the bag so each explorer starts with one ration they can digest.
+- type: loadoutGroup
+  id: LongMarchRation
+  name: long-march-loadout-ration
+  hidden: true
+  minLimit: 1
+  maxLimit: 1
+  loadouts:
+  - LongMarchEnergyBar
+  - LongMarchNutribrick
+  - LongMarchCottonBagel
+
+- type: loadout
+  id: LongMarchEnergyBar
+  effects:
+  - !type:SpeciesLoadoutEffect
+    species: [Arachnid, Diona, Dwarf, Human, SlimePerson, Vox, Vulpkanin]
+  storage:
+    back: [FoodSnackEnergy]
+
+- type: loadout
+  id: LongMarchNutribrick
+  effects:
+  - !type:SpeciesLoadoutEffect
+    species: [Reptilian]
+  storage:
+    back: [FoodSnackNutribrick]
+
+- type: loadout
+  id: LongMarchCottonBagel
+  effects:
+  - !type:SpeciesLoadoutEffect
+    species: [Moth]
+  storage:
+    back: [FoodBagelCotton]
+
+- type: loadoutGroup
+  id: LongMarchUniform
+  name: long-march-loadout-uniform
+  loadouts:
+  - LongMarchCasualBlue
+  - LongMarchCasualSkirtBlue
+  - LongMarchCasualGreen
+  - LongMarchCasualSkirtGreen
+  - BotanistOveralls
+  - GreyJumpsuit
+  - GreyJumpskirt
+
+- type: loadout
+  id: LongMarchCasualBlue
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitCasualBlue
+
+- type: loadout
+  id: LongMarchCasualSkirtBlue
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtCasualBlue
+
+- type: loadout
+  id: LongMarchCasualGreen
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitCasualGreen
+
+- type: loadout
+  id: LongMarchCasualSkirtGreen
+  equipment:
+    jumpsuit: ClothingUniformJumpskirtCasualGreen
+
+- type: loadoutGroup
+  id: LongMarchShoes
+  name: long-march-loadout-shoes
+  loadouts:
+  - SalvageBoots
+  - WorkBoots
+  - BlackShoes
+  - BrownShoes
+
+- type: loadoutGroup
+  id: LongMarchHead
+  name: long-march-loadout-head
+  minLimit: 0
+  loadouts:
+  - BotanistHead
+  - CargoTechnicianHead
+  - LongMarchBeanie
+
+- type: loadout
+  id: LongMarchBeanie
+  equipment:
+    head: ClothingHeadHatCanadaBeanie
+
+- type: loadoutGroup
+  id: LongMarchNeck
+  name: long-march-loadout-neck
+  minLimit: 0
+  loadouts:
+  - LongMarchScarfRed
+  - LongMarchScarfBlue
+  - LongMarchScarfGreen
+
+- type: loadout
+  id: LongMarchScarfRed
+  equipment:
+    neck: ClothingNeckScarfStripedRed
+
+- type: loadout
+  id: LongMarchScarfBlue
+  equipment:
+    neck: ClothingNeckScarfStripedBlue
+
+- type: loadout
+  id: LongMarchScarfGreen
+  equipment:
+    neck: ClothingNeckScarfStripedGreen

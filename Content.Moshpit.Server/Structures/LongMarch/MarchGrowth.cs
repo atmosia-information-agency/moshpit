@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Content.Moshpit.Shared.Structures;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics;
 
 namespace Content.Moshpit.Server.Structures.LongMarch;
 
@@ -30,7 +31,8 @@ internal sealed class MarchGrowth
     private int _remaining;
 
     private readonly List<Room> _rooms = [default]; // One-based IDs; zero means no parent.
-    private readonly Dictionary<Vector2i, int> _tiles = new();
+    private readonly DynamicTree<int> _obstacleIndex;
+    private readonly MarchTiles _tiles = new();
     private readonly HashSet<Vector2i> _seams = new();
     private readonly Dictionary<int, List<Face>> _front = new();
     private readonly List<int> _deferred = new();
@@ -44,8 +46,7 @@ internal sealed class MarchGrowth
     private readonly Queue<Vector2i> _check = new();
 
     public int Radius { get; private set; }
-    public IReadOnlyDictionary<Vector2i, int> Tiles => _tiles;
-    public int Count => _rooms.Count - 1;
+    public MarchTiles Tiles => _tiles;
     public MarchPiece Piece(int id) => _rooms[id].Piece;
     public bool IsSeam(Vector2i at) => _seams.Contains(at);
 
@@ -80,6 +81,11 @@ internal sealed class MarchGrowth
 
     private MarchGrowth(int seed, MarchArchitecture settings, StructurePrototype layout, Vector2i? survey)
     {
+        _obstacleIndex = new DynamicTree<int>((in int id) =>
+        {
+            var p = Piece(id);
+            return new Box2(p.X - 1, p.Y - 1, p.X + p.Width, p.Y + p.Height);
+        });
         _seed = seed;
         _minRoom = layout.MinRoom;
         _fields = new MarchFields(seed, settings, layout, survey);
@@ -97,7 +103,7 @@ internal sealed class MarchGrowth
     {
         var forecast = new MarchGrowth(_seed, settings, layout, origin) { _extent = maps.Radius + 3 };
         var nearby = new SortedSet<int>();
-        var reach = Math.Min(2 * maps.SurveyRadius + 2, maps.Radius + 2);
+        var reach = maps.TraceRadius;
         for (var y = -reach; y <= reach; y++)
         for (var x = -reach; x <= reach; x++)
         {
@@ -124,14 +130,13 @@ internal sealed class MarchGrowth
                     new MarchRandom(unchecked(_seed ^ owner * 73856093)).Next() * maps.SurveyRadius < distance - exact)
                     continue;
             }
-            var id = forecast._rooms.Count;
-            ids.Add(owner, id);
-            forecast._rooms.Add(room with
+            var id = forecast.Register(room with
             {
                 Piece = piece with { X = piece.X - origin.X, Y = piece.Y - origin.Y },
                 Entrance = room.Entrance - origin,
                 Parent = ids.GetValueOrDefault(room.Parent),
             });
+            ids.Add(owner, id);
             forecast.Draw(id, -1);
         }
         return forecast;
@@ -216,8 +221,16 @@ internal sealed class MarchGrowth
             return;
         }
 
-        // Include each rectangle's perimeter, even if its far end hasn't been drawn yet.
-        for (var id = 1; id <= Count; id++)
+        FindReservedRooms(at, forward, side, width, depth);
+    }
+
+    // Include each rectangle's perimeter, even if its far end hasn't been drawn yet.
+    private void FindReservedRooms(Vector2i at, Vector2i forward, Vector2i side, int width, int depth)
+    {
+        var a = at - side * (width - 1);
+        var b = at + side * (width - 1) + forward * (depth - 1);
+        var bounds = new Box2(Vector2i.ComponentMin(a, b), Vector2i.ComponentMax(a, b));
+        _obstacleIndex.QueryAabb((in int id) =>
         {
             var room = Piece(id);
             var left = room.X - 1 - at.X;
@@ -233,13 +246,14 @@ internal sealed class MarchGrowth
 
             var near = Project(forward);
             if (near >= depth || near + (forward.X != 0 ? room.Width : room.Height) + 1 < 0)
-                continue;
+                return true;
 
             var low = Project(side);
             var high = low + (side.X != 0 ? room.Width : room.Height) + 1;
             if (low < width && high > -width)
                 _obstacles.Add(new Obstacle(near, low, high));
-        }
+            return true;
+        }, bounds, approx: true);
     }
 
     private (int Start, int Span, int Length) Fit(Vector2i at, Vector2i forward, Vector2i side, MarchProposal proposal)
@@ -308,14 +322,21 @@ internal sealed class MarchGrowth
             theme = proposal.PickTheme?.Invoke(x, y) ?? card;
         }
         var piece = new MarchPiece(x, y, width, height, theme);
-        var id = _rooms.Count;
-        _rooms.Add(new Room(piece, proposal.Connection, entrance, parent));
+        var id = Register(new Room(piece, proposal.Connection, entrance, parent));
         if (!Draw(id, -1))
             _deferred.Add(id);
     }
 
+    private int Register(Room room)
+    {
+        var id = _rooms.Count;
+        _rooms.Add(room);
+        _obstacleIndex.Add(id);
+        return id;
+    }
+
     private static int MaxAxis(Vector2i at) => Math.Max(Math.Abs(at.X), Math.Abs(at.Y));
-    private int Tile(Vector2i at) => _tiles.GetValueOrDefault(at, -1);
+    private int Tile(Vector2i at) => _tiles[at];
 
     // Draw only the new band of floor. Revisit old walls in perimeter order for cleanup,
     // but expose each face once, when we can also see the cell just beyond it.

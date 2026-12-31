@@ -1,20 +1,54 @@
 # Long March
 
-**Working title · Cooperative wave survival · Design proposal**
+**Cooperative exploration playtest**
 
-One team has to reach a distant, fixed extraction point inside a sprawling building. By day, the
-team navigates toward it and scavenges along the way. Before nightfall, players choose where to
-stop and barricade themselves. Enemies approach through the building until dawn. Every morning the
-team decides what to dismantle, what to carry and what to leave behind to get moving sooner.
+Reach the green beacon inside a sprawling building. One explorer stepping onto it wins for the
+whole team. Extraction is about 1,500 tiles away in a straight line. The pinpointer in your first
+pocket starts switched on. Its arrow shows the direction to the beacon without giving away the
+distance. If you hit a wall, the fastest route may take you away from the arrow for a while.
 
-Long March is a proposed [Moshpit mode](../../README.md#game-modes) separate from SpaceBlock.
-Try `longmarch 42` in the admin console to [explore the building and supplies in game](../structures.md#long-march-preview).
-Try a [wall map or handheld](../structures.md#reading-a-station-map) to plan a detour.
-The preview is paused. Use [Room Lab](../structures.md#room-lab) to compare architecture settings.
-The survival rules are still on paper.
-See the [generation notes](long-march-generation.md) for the route study, references and room experiments.
+## Local playtest
 
-## When do we stop?
+Use the [local launch instructions](../../README.md#run-a-local-match) with this server command.
+
+```sh
+dotnet run --project Content.Moshpit.Server -- --config-file "$PWD/Resources/ConfigPresets/Moshpit.toml" \
+  --cvar net.bindto=127.0.0.1 --cvar status.enabled=false \
+  --cvar game.defaultpreset=MoshpitLongMarch --cvar game.map_pool=MoshpitLongMarchPool
+```
+
+In an existing lobby use `setgamepreset MoshpitLongMarch`. For a repeatable route add
+`--cvar longmarch.seed=42` at launch or enter `cvar longmarch.seed 42` before starting the round.
+Zero selects a fresh seed. The round summary shows the seed, elapsed time and number of respawns.
+
+1. Open **Customize → Jobs → Long March → Explorer → Loadout**. Choose clothes, shoes and a bag.
+   Hats and scarves are optional. Save and ready up. You can play solo.
+2. Your second pocket holds a lantern. Your bag holds a crowbar and one ration. Moths get a cotton
+   bagel, Reptilians get a nutribrick and everyone else gets an energy bar. Use wrapped food in hand
+   to open it, then use it again to eat. Look for bottled water on medical and crew worktops or in
+   maintenance closets. Normal dietary restrictions apply to anything you scavenge.
+3. Check the [station map](../structures.md#reading-a-station-map) before leaving the starting room.
+   Use the color key to identify rooms. If there’s no suitable wall within six steps, look on the
+   floor for one shared handheld. Both types are accurate within 50 tiles of where they spawned.
+   Search maintenance closets for fresh maps as you travel. A long bank of corridors can have
+   several aligned side passages.
+4. Dead players follow surviving teammates. Use **Ghost Warp** to switch views. Everyone waiting
+   returns together next to a survivor at the next dawn, every three minutes. Late arrivals also
+   start beside a survivor. The team loses immediately if nobody is left alive and out of critical
+   condition. A disconnected explorer counts for up to 30 seconds. `/ghost` gives up your life.
+5. Check how often you lose the route, whether you can find useful supplies and how long a journey
+   takes with and without a map. Dawn is a respawn timer only. Lighting stays local to the building.
+
+For the [paused preview](../structures.md#long-march-preview), run `longmarch 42` in the admin
+console. The [generation notes](long-march-generation.md) compare the current layouts with earlier
+ones. Live matches keep visited sections running, so a longer route consumes more server memory.
+
+## Proposed night defenses
+
+A later version could add enemy waves. Before nightfall the team would choose where to stop and
+barricade themselves. At dawn they would decide what to dismantle, carry or leave behind.
+
+### When do we stop?
 
 With 45 seconds of daylight left, the team passes a small maintenance room with one entrance.
 It would take seconds to secure, but there's no second way out. Across the hall is a clinic with
@@ -25,14 +59,14 @@ Choosing a position should take judgment even when the team knows the route. A h
 minute on the march might cost more than that to fortify. A detour through furnished offices might
 supply the next two nights' worth of barricades.
 
-### First playtest timings
+### Possible timings for wave survival
 
 These are starting estimates. Try a journey of four to six nights and adjust the distance based on
 how far a team can actually travel while scouting and scavenging.
 
 | Phase | Duration | Team decisions |
 | --- | ---: | --- |
-| Day | 6 min | Follow a bearing and approximate distance to extraction. Split time between moving, scouting shelter and collecting tools, ammunition, medicine and materials. |
+| Day | 6 min | Follow the extraction bearing. Split time between moving, scouting shelter and collecting tools, ammunition, medicine and materials. |
 | Dusk | 90 s | As light fades, commit to a position. Cover approaches, plan a retreat, distribute supplies and set up lighting. |
 | Night | 3 min | Hold the position, repair breaches and fall back if an approach collapses. |
 | Dawn | 30 s | Reinforcements stop. Deal with survivors, recover equipment and decide which defenses are worth taking apart. |
@@ -121,11 +155,10 @@ clearer. A count of entrances alone misses how those systems change the value of
 Keep the spontaneous extremes visible. If an explicit biome only gives a name to a pattern the
 building already produces, the more useful experiment may be changing what players can find there.
 
-## Open questions for a first match
+## Questions for playtesting
 
-- Who needs to reach extraction for the team to win? How can downed or dead teammates rejoin the journey?
+- Does the shared dawn bring the team back together when scouts split up?
 - How far away should extraction be by walking distance, and how much route information should the team get?
 - Can enemies find believable approaches around player-built obstacles without appearing inside a secured room?
-- How much of a previous shelter needs to stay simulated? The paused preview keeps modified sections
-  loaded and rebuilds untouched sections on demand. A live match will need to account for running
-  machines, new construction and mobile enemies.
+- How much of a previous shelter needs to stay simulated? Live matches currently keep all visited sections
+  running to preserve machines and construction. Moving enemies would also need to survive a return trip.

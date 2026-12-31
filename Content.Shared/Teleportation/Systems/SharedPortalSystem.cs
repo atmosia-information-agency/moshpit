@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared.Follower;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Popups;
@@ -35,6 +36,7 @@ public abstract partial class SharedPortalSystem : EntitySystem
     [Dependency] private SharedJointSystem _joints = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private FollowerSystem _followers = default!;
     [Dependency] private TagSystem _tag = default!;
 
     private const string PortalFixture = "portalFixture";
@@ -56,7 +58,7 @@ public abstract partial class SharedPortalSystem : EntitySystem
     private void OnGetVerbs(Entity<PortalComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
     {
         // Traversal altverb for ghosts to use that bypasses normal functionality
-        if (!args.CanAccess || !_tag.HasTag(args.User, ShowTraverseVerbTag))
+        if (!args.CanAccess || !_tag.HasTag(args.User, ShowTraverseVerbTag) || _followers.GetFollowTargets(args.User) != null)
             return;
 
         // Don't use the verb with unlinked or with multi-output portals

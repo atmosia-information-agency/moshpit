@@ -102,7 +102,6 @@
       finishingNodes:
         Airlock: [electronics, glassElectronics]
         AirlockShuttle: [skeletonSilver, skeletonGlass]
-    spectatorCamera: MoshpitSpectatorCamera
     guide: SpaceBlock
     shopSignDuration: 30
     reconnectGrace: 30

@@ -8,13 +8,15 @@
     chance: 0.05
   maps:
     wall: MarchStationMap
+    handheld: MarchHandheldMap
+    spawnRange: 6
     chance: 0.0035
     separation: 16
     radius: 112
-    surveyRadius: 24
+    surveyRadius: 50
   corridorWindows: false
   doors:
-    junctionChance: 0.25
+    junctionChance: 0
     openChance: 0.333333
     utilityChance: 0.2
     utility: [Airlock, AirlockMaint, WoodDoor]
@@ -33,21 +35,18 @@
     minHall: 5
     circulationBias: 1.4
     endBias: 1.6
-    flankBias: -1.45
-    # Leave long extensions alone but break up banks of parallel halls.
-    parallelHallCap: 65
+    flankBias: -0.95
     crossingSpacing: 16
     regionSize: 112
     blend: 14
     drift: 55
     driftSpan: 42
-    domainSize: 120
-    jumpChance: 30
-    jumpSize: 110
-    themeChance: 60
+    contourSpan: 320
+    jumpSize: 70
+    themeChance: 75
     # One unit of drift or jump at 100% strength. Set jumps: false to disable a channel's domains.
     fields:
-      HallChance: { min: 0, max: 96, unit: 34 }
+      HallChance: { min: 0, max: 100, unit: 34 }
       HallLength: { min: 6, max: 90, unit: 22 }
       HallWidth: { min: 1, max: 10, unit: 3 }
       Bias: { min: -100, max: 100, unit: 65 }
@@ -60,7 +59,7 @@
     presets:
     - weight: 3 # Sprawl
       values:
-        HallChance: 94
+        HallChance: 98
         HallLength: 24
         HallWidth: 3
         Bias: 0
@@ -71,7 +70,7 @@
         WindowChance: 50
     - weight: 2 # Arteries
       values:
-        HallChance: 92
+        HallChance: 94
         HallLength: 56
         HallWidth: 5
         Bias: 88
@@ -82,7 +81,7 @@
         WindowChance: 52
     - weight: 2 # Warrens
       values:
-        HallChance: 91
+        HallChance: 95
         HallLength: 9
         HallWidth: 2
         Bias: 0
@@ -93,7 +92,7 @@
         WindowChance: 44
     - weight: 2 # Network
       values:
-        HallChance: 80
+        HallChance: 83
         HallLength: 16
         HallWidth: 3
         Bias: -32

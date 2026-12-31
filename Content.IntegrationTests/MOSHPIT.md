@@ -18,7 +18,8 @@ floor and matching crossings on both axes. It compares the unfurnished and finis
 Moving a viewer away from the origin and back verifies eviction and reproducible fixture placement.
 
 `Tests/_Moshpit/LongMarchTest.cs` uses a controlled room use, floor accent, lighting and guaranteed
-two-item find. Compare staged growth with a direct request, including lights and furniture. Request
+two-item find. Compare staged growth with a direct request, including lights and furniture, with
+and without contour jumps. Request
 windows wherever eligible and check mounting directions against the actual neighboring walls, even
 across section boundaries. Put glass partitions among the worktops to catch lamps behind windows.
 Force parallel halls with ordinary loops and merging disabled. Compare plans with and without
@@ -28,7 +29,8 @@ check the initial door state against access, collision, airflow, occlusion and t
 Connect a dead end to a parallel hall to verify that the detour bonus disappears once the shortcut opens.
 Check that posts have empty floor, then exercise the lighting on a paused map. A return trip should
 preserve removed supplies and new construction while unedited neighbors unload and regenerate.
-Compare the surveyed disk against the original partitions. Distant projections can disagree with
+Check for a nearby spawn map and compare placements with a distant section requested first.
+Compare the shared survey disk against the original partitions. Distant projections can disagree with
 the building but must remain stable as it grows. Force stocked crates and wired circuits on a test
 layout. Carry a tablet away before opening it, check its original survey point, and verify that
 unloading and rebuilding a power network reconnects its monitor.
@@ -37,9 +39,14 @@ unloading and rebuilding a power network reconnects its monitor.
 replication, result windows and round cleanup. The test moves the runner next to the button for a winning press
 and shortens the deadline for the timeout. Walking the actual course remains a playtest.
 
-`Tests/GameRules/AllGamePresetsStartTest.cs` expects zero `StationCentcommComponent` instances for SpaceBlock.
-Its rule replaces the fixture station with two platforms on an arena map that has no evacuation. Keep all
-start and spawn assertions and the single CentCom expectation for the other presets.
+`Tests/GameRules/AllGamePresetsStartTest.cs` expects zero `StationCentcommComponent` instances for
+SpaceBlock and Long March. Both replace the fixture station with an arena that has no evacuation.
+Keep all start and spawn assertions and the single CentCom expectation for the other presets.
+`LongMarchRoundTest` runs two explorers through death and a shared dawn. Check the locked ghost,
+the new body and team extraction, then the case where the last survivor dies on the dawn tick.
+Move the beacon to a nearby ungenerated section to exercise streaming and anchoring at test scale.
+Check cleanup after both outcomes. Exercise joins on either side of reconnect grace expiry in the
+same tick to catch a late spawn reviving a wiped team.
 
 `Tests/_Moshpit` groups construction and interaction checks separately from SpaceBlock. Keep the fixture
 names stable so test filters survive moves. `RuleCompositionTest` starts and ends test-only recipe and cartridge
@@ -48,7 +55,13 @@ budget per grid, and the client view of a cartridge after its rule ends. `Disabl
 server and client eyes across CVar changes, overlapping rules and transfers to another body. It also
 checks lighting and preserves eyes with FOV already disabled.
 
-`SpaceBlock/SpaceBlockTest.cs` and its Arena, Bases and Players partials exercise body and camera transitions, deadlines,
+`SpectatorSystemTest` exercises the shared observer lock outside SpaceBlock, including retargeting,
+release and mind transfer. `SpaceBlockTest.Observers.cs` checks normal Ghost Warp choices and denied
+requests, movement on both hosts, loss of a target and the return from a fixed hub view. Issue
+`ghost` during an admin visit and check that the original ghost survives. `SpaceBlockTest.Radio.cs`
+checks the client's actual speech, radio and whisper history while locked, visiting and released.
+
+`SpaceBlock/SpaceBlockTest.cs` and its Arena, Bases and Players partials exercise body and ghost transitions, deadlines,
 results and cleanup across successive rounds. It shortens timers and uses actual hub damage as well as forced
 deletions for simultaneous events. The Teams and Loadouts partials cover saved team priorities, declined
 seats and retries, independent outfits, respawn and client visuals. The Paint partial supplies the selected recipe's
@@ -58,7 +71,8 @@ substitutions and the connection of every mapped sentry. Firing tests add their 
 at the edge of a base so the map designer can move or remove any sentry.
 `SpaceBlockDefense` checks target acquisition separately from sustained fire. The turret starts on a
 variable planning cycle, so timing both from exposure could leave a healthy target at 98 damage.
-The edge guard tests use `ClearJumpLane` to pause field loading and clear the measured gap.
+The edge guard tests use `ClearJumpLane` to pause field loading and clear the measured gap, including
+possible landing sites along the diagonal impulse. A random wreck there legitimately allows the step.
 `HubAcceptsOnlyWholeAffordableUnitsFromTeammates` exercises real item interactions, including a partial
 stack, an enemy, an unmarked item, a custom value, repeated use before deletion and a hub without income.
 The arena, wreck and furnishing checks exercise the configured population tiers, midpoint stock, encounter

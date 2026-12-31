@@ -10,6 +10,7 @@ using Content.Shared.Access.Components;
 using Content.Shared.Atmos;
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
+using Content.Shared.Ghost.Components;
 using Content.Shared.Gravity;
 using Content.Shared.Power;
 using Content.Shared.Power.Components;
@@ -35,6 +36,8 @@ public sealed partial class InfiniteBuildingComponent : Component
     public StructurePrototype Layout = default!;
     public readonly Dictionary<Vector2i, List<EntityUid>> Loaded = new();
     internal MarchPlan? March;
+    internal EntityUid? Beacon;
+    internal bool Live => Beacon != null;
     // A changed Long March section loses its eviction snapshot and remains loaded until map deletion.
     internal readonly Dictionary<Vector2i, MarchSnapshot> Evictable = new();
 }
@@ -42,7 +45,7 @@ public sealed partial class InfiniteBuildingComponent : Component
 internal sealed record MarchSnapshot(GameTick Created, List<(Vector2i, Tile)> Floors,
     Dictionary<EntityUid, IReadOnlyList<EntityUid>> Contents);
 
-/// <summary>Disposable, paused map grid. Stream nearby sections and keep edited Long March sections.</summary>
+/// <summary>Stream nearby sections on preview and live map grids.</summary>
 public sealed partial class InfiniteBuildingSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _config = default!;
@@ -70,34 +73,9 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
         var uid = _map.CreateMap(out var mapId, runMapInit: false);
         try
         {
-            var grid = EnsureComp<MapGridComponent>(uid);
-            // Supply planetary gravity and air without a competing biome tile streamer or daylight cycle.
-            var gravity = EnsureComp<GravityComponent>(uid);
-            gravity.Enabled = gravity.Inherent = true;
-            Dirty(uid, gravity);
-            var air = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C };
-            air.AdjustMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
-            air.AdjustMoles(Gas.Nitrogen, Atmospherics.NitrogenMolesStandard);
-            _atmos.SetMapAtmosphere(uid, false, air);
             if (march == null)
                 _map.SetAmbientLight(mapId, Color.White);
-
-            var building = AddComp<InfiniteBuildingComponent>(uid);
-            building.Seed = seed;
-            building.Layout = layout;
-            if (march != null)
-            {
-                if (layout.Size.X <= 0 || layout.Size.Y <= 0 || layout.Size.X % 2 == 0 || layout.Size.Y % 2 == 0 ||
-                    layout.Rooms.Length == 0 || layout.Supplies == null)
-                    throw new ArgumentException($"{layout.ID} needs odd dimensions, rooms and worktops for Long March.");
-                foreach (var room in layout.Rooms)
-                {
-                    if (!march.Furnishing.Uses.ContainsKey(room.Theme))
-                        throw new ArgumentException($"{march.ID} has no room uses for {room.Theme} in {layout.ID}.");
-                }
-                building.March = new MarchPlan(seed, march, layout, _prototypes);
-            }
-            Load((uid, grid), building, Vector2i.Zero, immediate: true);
+            SetUp(uid, layout, seed, march, null);
             return mapId;
         }
         catch
@@ -105,6 +83,78 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
             _map.DeleteMap(mapId);
             throw;
         }
+    }
+
+    public void StartMarch(EntityUid uid, LongMarchPreviewPrototype preset, int seed, EntityUid beacon) =>
+        SetUp(uid, _prototypes.Index(preset.Layout), seed, preset, beacon);
+
+    public void StopMarch(EntityUid grid, EntityUid beacon)
+    {
+        if (!TryComp(grid, out InfiniteBuildingComponent? building) || building.Beacon != beacon)
+            return;
+        RemComp<InfiniteBuildingComponent>(grid);
+        QueueDel(beacon);
+    }
+
+    // The pinpointers can track the target immediately. Growing all intervening rooms here
+    // would block round start, so finalize the beacon when its section streams in.
+    private void AnchorBeacon(Entity<MapGridComponent> grid, InfiniteBuildingComponent building,
+        Vector2i center, StructurePlan plan)
+    {
+        if (building.Beacon is not { } beacon || !TryComp(beacon, out TransformComponent? transform) ||
+            transform.Anchored)
+            return;
+
+        var target = transform.LocalPosition;
+        var half = building.Layout.Size / 2;
+        if (!new Box2i(center - half, center + half).Contains(target.Floored()))
+            return;
+
+        var best = float.PositiveInfinity;
+        var destination = Vector2i.Zero;
+        foreach (var offset in plan.Tiles.Keys)
+        {
+            var cell = center + offset;
+            var distance = Vector2.DistanceSquared((Vector2) cell + new Vector2(0.5f), target);
+            if (distance >= best || plan.Fixtures.ContainsKey(offset) || _map.GetAnchoredEntities(grid, cell).MoveNext(out _))
+                continue;
+            best = distance;
+            destination = cell;
+        }
+        if (float.IsPositiveInfinity(best) || !_transform.AnchorEntity((beacon, transform, null), grid, destination))
+            throw new InvalidOperationException($"No extraction site near {target}, seed {building.Seed}.");
+    }
+
+    private void SetUp(EntityUid uid, StructurePrototype layout, int seed,
+        LongMarchPreviewPrototype? march, EntityUid? beacon)
+    {
+        var grid = EnsureComp<MapGridComponent>(uid);
+        // Supply planetary gravity and air without a competing biome tile streamer or daylight cycle.
+        var gravity = EnsureComp<GravityComponent>(uid);
+        gravity.Enabled = gravity.Inherent = true;
+        Dirty(uid, gravity);
+        var air = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C };
+        air.AdjustMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
+        air.AdjustMoles(Gas.Nitrogen, Atmospherics.NitrogenMolesStandard);
+        _atmos.SetMapAtmosphere(uid, false, air);
+
+        var building = AddComp<InfiniteBuildingComponent>(uid);
+        building.Beacon = beacon;
+        building.Seed = seed;
+        building.Layout = layout;
+        if (march != null)
+        {
+            if (layout.Size.X <= 0 || layout.Size.Y <= 0 || layout.Size.X % 2 == 0 || layout.Size.Y % 2 == 0 ||
+                layout.Rooms.Length == 0 || layout.Supplies == null)
+                throw new ArgumentException($"{layout.ID} needs odd dimensions, rooms and worktops for Long March.");
+            foreach (var room in layout.Rooms)
+            {
+                if (!march.Furnishing.Uses.ContainsKey(room.Theme))
+                    throw new ArgumentException($"{march.ID} has no room uses for {room.Theme} in {layout.ID}.");
+            }
+            building.March = new MarchPlan(seed, march, layout, _prototypes);
+        }
+        Load((uid, grid), building, Vector2i.Zero, immediate: true);
     }
 
     public override void Initialize()
@@ -142,12 +192,18 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
         _retain.Clear();
         Vector2i? next = null;
         var nearest = float.PositiveInfinity;
+        var observerOnly = true;
         var actors = AllEntityQuery<ActorComponent, TransformComponent>();
         while (actors.MoveNext(out var actor, out _, out var transform))
         {
             if (transform.MapUid != grid.Owner)
                 continue;
 
+            // A spectator can fly much faster than the party. Always finish sections
+            // needed by players before spending a tick on a distant observer's view.
+            var observer = building.Live && HasComp<GhostComponent>(actor);
+            if (observer && !observerOnly)
+                continue;
             var eye = CompOrNull<EyeComponent>(actor);
             var position = _transform.GetWorldPosition(transform) + (eye?.Offset ?? Vector2.Zero);
             var viewer = (position - new Vector2(0.5f)) / (Vector2) size;
@@ -167,8 +223,9 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
             {
                 var section = new Vector2i(x, y);
                 var distance = Vector2.DistanceSquared(viewer, section);
-                if (distance >= nearest || building.Loaded.ContainsKey(section))
+                if (building.Loaded.ContainsKey(section) || observer == observerOnly && distance >= nearest)
                     continue;
+                observerOnly = observer;
                 nearest = distance;
                 next = section;
             }
@@ -177,6 +234,11 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
             next = Vector2i.Zero;
         if (next is { } missing)
             Load(grid, building, missing);
+
+        // Running machines, dropped supplies and construction must survive a return trip. A snapshot
+        // of a paused fixture cannot distinguish ordinary simulation from player edits.
+        if (building.Live)
+            return;
 
         foreach (var (section, fixtures) in building.Loaded)
         {
@@ -314,7 +376,8 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
         _doors.SetNextStateChange(uid, null, door);
     }
 
-    private void Load(Entity<MapGridComponent> grid, InfiniteBuildingComponent building, Vector2i section, bool immediate = false)
+    private void Load(Entity<MapGridComponent> grid, InfiniteBuildingComponent building, Vector2i section,
+        bool immediate = false)
     {
         StructurePlan plan;
         MarchSection? finished = null;
@@ -382,15 +445,12 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
                 var position = _map.GridTileToLocal(grid, grid.Comp, center + offset);
                 fixtures.Add(SpawnAttachedTo(entity, position));
             }
-            if (building.March?.Maps is { } maps)
+            foreach (var (offset, display) in finished.Displays)
             {
-                foreach (var (offset, angle) in finished.Displays)
-                {
-                    var position = _map.GridTileToLocal(grid, grid.Comp, center + offset);
-                    var display = SpawnAttachedTo(maps.Wall, position, rotation: angle);
-                    fixtures.Add(display);
-                    SetOrigin(display, center + offset);
-                }
+                var position = _map.GridTileToLocal(grid, grid.Comp, center + offset);
+                var chart = SpawnAttachedTo(display.Entity, position, rotation: display.Rotation);
+                fixtures.Add(chart);
+                SetOrigin(chart, center + offset);
             }
             foreach (var (offset, light) in finished.Lights)
             {
@@ -399,8 +459,9 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
             }
         }
         building.Loaded.Add(section, fixtures);
-        if (building.March != null)
+        if (building.March != null && !building.Live)
             building.Evictable.Add(section, new MarchSnapshot(_timing.CurTick, tiles, contents));
+        AnchorBeacon(grid, building, center, plan);
 
         void SetOrigin(EntityUid uid, Vector2i cell)
         {

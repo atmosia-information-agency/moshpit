@@ -153,7 +153,8 @@ public sealed partial class SpaceBlockTest
         Sites.Field.Pending.Clear();
         var matrix = Server.System<SharedTransformSystem>().GetWorldMatrix(home);
         var start = Vector2.Transform(new Vector2(17, 7), matrix);
-        var end = Vector2.Transform(new Vector2(37, 11), matrix);
+        // Include the corner test's sideways impulse along the full landing search.
+        var end = Vector2.Transform(new Vector2(37, 13), matrix);
         var grids = new List<Entity<MapGridComponent>>();
         Server.System<SharedMapSystem>().FindGridsIntersecting(SComp<TransformComponent>(home).MapID,
             Box2.FromTwoPoints(start, end), ref grids, includeMap: false);
@@ -348,6 +349,7 @@ public sealed partial class SpaceBlockTest
             ticker.ToggleReadyAll(true);
             ticker.StartRound();
             var home = Match.Base(Local.Team);
+            ClearJumpLane(home.Grid);
             transform.SetCoordinates(Local.Body!.Value, new EntityCoordinates(home.Grid, 16.5f, 8.5f));
         });
         await RunUntilSynced();
@@ -376,6 +378,7 @@ public sealed partial class SpaceBlockTest
             ticker.SetGamePreset("MoshpitSpaceBlock");
             ticker.ToggleReadyAll(true);
             ticker.StartRound();
+            ClearJumpLane(Match.Base(Local.Team).Grid);
         });
         await RunUntilSynced();
         await MovementKey(EngineKeyFunctions.MoveRight, BoundKeyState.Down);
@@ -408,6 +411,7 @@ public sealed partial class SpaceBlockTest
             ticker.SetGamePreset("MoshpitSpaceBlock");
             ticker.ToggleReadyAll(true);
             ticker.StartRound();
+            ClearJumpLane(Match.Base(Local.Team).Grid);
         });
         await RunUntilSynced();
         if (moving)
@@ -465,7 +469,7 @@ public sealed partial class SpaceBlockTest
     }
 
     [Test]
-    public async Task DeadDriftingBodyLosesCamera()
+    public async Task DeadDriftingBodyWatchesHomeHub()
     {
         var ticker = Server.System<ServerGameTicker>();
         var transform = Server.System<SharedTransformSystem>();
@@ -490,9 +494,11 @@ public sealed partial class SpaceBlockTest
         {
             Assert.That(mobs.IsDead(body), Is.True);
             Assert.That(Local.RespawnAt, Is.Not.Null);
-            var camera = Pair.Player!.AttachedEntity!.Value;
-            Assert.That(SEntMan.HasComponent<GhostComponent>(camera), Is.False);
-            Assert.That(SComp<TransformComponent>(camera).ParentUid, Is.EqualTo(Match.Base(Local.Team).Grid));
+            var ghost = Pair.Player!.AttachedEntity!.Value;
+            Assert.That(SComp<GhostComponent>(ghost).CanReturnToBody, Is.False);
+            Assert.That(SComp<InputMoverComponent>(ghost).CanMove, Is.False);
+            var home = Match.Base(Local.Team);
+            Assert.That(SComp<TransformComponent>(ghost).Coordinates, Is.EqualTo(new EntityCoordinates(home.Grid, home.HubPosition)));
             transform.SetWorldPosition(body, transform.GetWorldPosition(body) + new Vector2(20, 0));
         });
         await RunUntilSynced();

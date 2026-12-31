@@ -138,7 +138,7 @@ namespace Content.Server.Ghost
                 if (session.AttachedEntity is not { Valid: true } uid || !_ghostQuery.HasComp(uid))
                     continue;
 
-                RaiseNetworkEvent(new GhostnadoResponseEvent(hasFollowedPlayers), session);
+                RaiseNetworkEvent(new GhostnadoResponseEvent(hasFollowedPlayers && _follower.GetFollowTargets(uid) == null), session);
             }
         }
 
@@ -153,6 +153,9 @@ namespace Content.Server.Ghost
 
         private void OnGhostHearingAction(EntityUid uid, GhostComponent component, ToggleGhostHearingActionEvent args)
         {
+            if (_follower.GetFollowTargets(uid) != null)
+                return;
+
             args.Handled = true;
 
             if (HasComp<GhostHearingComponent>(uid))
@@ -257,7 +260,9 @@ namespace Content.Server.Ghost
 
         private void OnPlayerDetached(EntityUid uid, GhostComponent component, PlayerDetachedEvent args)
         {
-            DeleteEntity(uid);
+            // A locked view belongs to the mind through disconnects and temporary admin visits.
+            if (_follower.GetFollowTargets(uid) == null)
+                DeleteEntity(uid);
         }
 
         private void DeleteEntity(EntityUid uid)
@@ -321,7 +326,11 @@ namespace Content.Server.Ghost
                 return;
             }
 
-            var response = new GhostWarpsResponseEvent(GetPlayerWarps(player).Concat(GetLocationWarps()).ToList());
+            var targets = _follower.GetFollowTargets(player);
+            var warps = GetPlayerWarps(player, targets);
+            if (targets == null)
+                warps = warps.Concat(GetLocationWarps());
+            var response = new GhostWarpsResponseEvent(warps.ToList());
             RaiseNetworkEvent(response, args.SenderSession.Channel);
         }
 
@@ -341,7 +350,11 @@ namespace Content.Server.Ghost
                 return;
             }
 
-            WarpTo(player, target);
+            // Never take the coordinate-warp path for a restricted viewer, even for a forged location.
+            if (_follower.GetFollowTargets(player) != null)
+                _follower.StartFollowingEntity(player, target);
+            else
+                WarpTo(player, target);
         }
 
         /// <summary>
@@ -378,6 +391,12 @@ namespace Content.Server.Ghost
 
         private void SendGhostnadoResponse(EntityUid player, ICommonSession session, bool warp, EntityUid? target = null)
         {
+            if (_follower.GetFollowTargets(player) != null)
+            {
+                RaiseNetworkEvent(new GhostnadoResponseEvent(false), session);
+                return;
+            }
+
             target ??= _followerSystem.GetMostGhostFollowed();
 
             if (warp && target is not null)
@@ -400,7 +419,7 @@ namespace Content.Server.Ghost
 
             var following = _followerQuery.CompOrNull(player)?.Following;
             // select player warps cuz no one wants to warp to places.
-            if (GetPlayerWarps(following).ToArray() is not {} warps)
+            if (GetPlayerWarps(following, _follower.GetFollowTargets(player)).ToArray() is not {} warps)
                 return;
             if (warps.Length == 0)
                 return;
@@ -437,14 +456,16 @@ namespace Content.Server.Ghost
             }
         }
 
-        private IEnumerable<GhostWarp> GetPlayerWarps(EntityUid? except = null)
+        private IEnumerable<GhostWarp> GetPlayerWarps(EntityUid? except, IReadOnlyList<NetEntity>? targets)
         {
-            foreach (var player in _player.Sessions)
+            // A permitted body may be temporarily disconnected or have a visiting mind.
+            var candidates = targets == null
+                ? _player.Sessions.Select(player => player.AttachedEntity)
+                : targets.Select(target => (EntityUid?) GetEntity(target));
+            foreach (var candidate in candidates)
             {
-                if (player.AttachedEntity is not {Valid: true} attached)
+                if (candidate is not { Valid: true } attached || attached == except)
                     continue;
-
-                if (attached == except) continue;
 
                 TryComp<MindContainerComponent>(attached, out var mind);
 

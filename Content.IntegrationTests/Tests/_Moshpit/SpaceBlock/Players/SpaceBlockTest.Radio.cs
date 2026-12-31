@@ -1,16 +1,21 @@
 #nullable enable
 using System.Linq;
+using Content.Client.UserInterface.Systems.Chat;
 using Content.IntegrationTests.Tests.Helpers;
+using Content.Moshpit.Server.SpaceBlock;
 using Content.Moshpit.Shared.Radio;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Chat.Systems;
 using Content.Server.GameTicking;
 using Content.Server.Radio.EntitySystems;
 using Content.Shared.Chat;
+using Content.Shared.Ghost.Components;
 using Content.Shared.Implants.Components;
 using Content.Shared.Inventory;
 using Content.Shared.Radio;
 using Content.Shared.Radio.Components;
+using Robust.Client.UserInterface;
+using Robust.Server.Console;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -32,6 +37,72 @@ public sealed partial class SpaceBlockTest
         var channels = SComp<RadioImplantComponent>(radio).RadioChannels;
         Assert.That(SComp<ActiveRadioComponent>(body).Channels, Is.EquivalentTo(channels));
         Assert.That(SComp<IntrinsicRadioTransmitterComponent>(body).Channels, Is.EquivalentTo(channels));
+    }
+
+    [Test]
+    public async Task LockedGhostHearsOnlyNearbySpeechAndTeamRadio()
+    {
+        var ticker = Server.System<ServerGameTicker>();
+        var player = Pair.Player!;
+        await Server.AddDummySessions(3);
+        await RunUntilSynced();
+        await Server.WaitPost(() =>
+        {
+            ticker.SetGamePreset("MoshpitSpaceBlock");
+            ticker.ToggleReadyAll(true);
+            ticker.StartRound();
+            Match.RespawnDelay = TimeSpan.FromMinutes(1);
+            SEntMan.DeleteEntity(Local.Body!.Value);
+        });
+        await RunUntilSynced();
+        var ghost = player.AttachedEntity!.Value;
+        var history = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<ChatUIController>().History;
+        var start = history.Count;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Local.RespawnAt, Is.Not.Null);
+            var ally = Match.Members.Values.Single(m => m.Team == Local.Team && m != Local).Body!.Value;
+            var enemy = Match.Members.Values.First(m => m.Team != Local.Team).Body!.Value;
+            var position = SComp<TransformComponent>(ally).Coordinates;
+            Server.System<SharedTransformSystem>().SetCoordinates(enemy,
+                new EntityCoordinates(position.EntityId, position.X + SharedChatSystem.VoiceRange + 5, position.Y));
+            var chat = Server.System<ChatSystem>();
+            void Say(EntityUid sender, string text) =>
+                chat.TrySendInGameICMessage(sender, text, InGameICChatType.Speak, hideChat: false);
+
+            Say(ally, "Nearby.");
+            Say(ally, ":h Friendly.");
+            Say(enemy, "; Public.");
+            Say(enemy, ":h Private.");
+            Say(enemy, "Distant.");
+            SEntMan.EventBus.RaiseLocalEvent(ghost, new ToggleGhostHearingActionEvent());
+            Say(enemy, "Switched.");
+
+            var console = Server.ResolveDependency<IServerConsoleHost>();
+            console.ExecuteCommand(player, "aghost");
+            Say(enemy, "Visiting.");
+            Say(enemy, ":h Admin.");
+            console.ExecuteCommand(player, "aghost");
+            Assert.That(player.AttachedEntity, Is.EqualTo(ghost));
+            Say(enemy, "Returned.");
+            Assert.That(ticker.EndGameRule(ticker.GetActiveGameRules<SpaceBlockRuleComponent>().Single().Owner), Is.True);
+            Say(enemy, "Released.");
+            Say(enemy, ":h Unlocked.");
+            SEntMan.EventBus.RaiseLocalEvent(ghost, new ToggleGhostHearingActionEvent());
+            Say(enemy, "Muted.");
+        });
+        await RunTicksSync(5);
+        await Client.WaitAssertion(() =>
+        {
+            var messages = history.Skip(start).Select(entry => entry.Msg).ToArray();
+            using var scope = Assert.EnterMultipleScope();
+            Assert.That(messages.Where(m => m.Channel == ChatChannel.Local).Select(m => m.Message),
+                Is.EquivalentTo(new[] { "Nearby.", "Visiting.", "Released." }));
+            Assert.That(messages.Where(m => m.Channel == ChatChannel.Radio).Select(m => m.Message),
+                Is.EquivalentTo(new[] { "Friendly.", "Public.", "Admin.", "Unlocked." }));
+            Assert.That(messages.Where(m => m.Channel == ChatChannel.Whisper).Select(m => m.Message),
+                Is.EquivalentTo(new[] { "Friendly.", "Admin.", "Unlocked." }));
+        });
     }
 
     [Test]

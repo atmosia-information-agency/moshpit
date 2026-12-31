@@ -101,7 +101,7 @@ public sealed partial class FollowerSystem : EntitySystem
         if (ev.User == ev.Target || IsClientSide(ev.Target))
             return;
 
-        if (HasComp<GhostComponent>(ev.User))
+        if (HasComp<GhostComponent>(ev.User) && CanFollow(ev.User, ev.Target))
         {
             var verb = new AlternativeVerb()
             {
@@ -134,7 +134,7 @@ public sealed partial class FollowerSystem : EntitySystem
 
     private void OnFollowerMove(EntityUid uid, FollowerComponent component, ref MoveInputEvent args)
     {
-        if (args.HasDirectionalMovement)
+        if (args.HasDirectionalMovement && GetFollowTargets(uid) == null)
             StopFollowingEntity(uid, component.Following);
     }
 
@@ -175,6 +175,17 @@ public sealed partial class FollowerSystem : EntitySystem
         TransferFollowers(entity.AsNullable(), args.NewRemoteEntity.Value);
     }
 
+    /// <summary>Null allows free movement and unrestricted following. An empty list locks the current position.</summary>
+    public IReadOnlyList<NetEntity>? GetFollowTargets(EntityUid follower)
+    {
+        var ev = new GetFollowTargetsEvent();
+        RaiseLocalEvent(follower, ref ev);
+        return ev.Targets;
+    }
+
+    public bool CanFollow(EntityUid follower, EntityUid target) =>
+        GetFollowTargets(follower) is not { } allowed || allowed.Contains(GetNetEntity(target));
+
     /// <summary>
     ///     Makes an entity follow another entity, by parenting to it.
     /// </summary>
@@ -182,7 +193,7 @@ public sealed partial class FollowerSystem : EntitySystem
     /// <param name="entity">The entity to be followed</param>
     public void StartFollowingEntity(EntityUid follower, EntityUid entity)
     {
-        if (follower == entity || TerminatingOrDeleted(entity))
+        if (follower == entity || TerminatingOrDeleted(entity) || !CanFollow(follower, entity))
             return;
 
         // No recursion for you
@@ -274,6 +285,10 @@ public sealed partial class FollowerSystem : EntitySystem
         RaiseLocalEvent(target, targetEv);
 
         if (!deparent || !TryComp(uid, out TransformComponent? xform))
+            return;
+
+        // During round cleanup the map is deleting both entities. There is nowhere to reparent.
+        if (xform.MapUid is { } map && TerminatingOrDeleted(map))
             return;
 
         _transform.AttachToGridOrMap(uid, xform);
@@ -397,6 +412,10 @@ public sealed partial class FollowerSystem : EntitySystem
         return followedEnts;
     }
 }
+
+/// <summary>Raised on the follower to request a restricted set of targets, if any.</summary>
+[ByRefEvent]
+public record struct GetFollowTargetsEvent(IReadOnlyList<NetEntity>? Targets = null);
 
 public abstract class FollowEvent : EntityEventArgs
 {

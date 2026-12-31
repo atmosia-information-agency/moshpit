@@ -2,33 +2,48 @@ using System.Collections.Generic;
 using System.Numerics;
 using Content.Client.Pinpointer.UI;
 using Content.Moshpit.Shared.Structures;
-using Content.Shared.Pinpointer;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
-using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 
 namespace Content.Moshpit.Client.Structures;
 
-/// <summary>Translate a device's fixed plan into station map linework and department beacons.</summary>
+/// <summary>Cache room fills and wall outlines in survey coordinates. Only the player dot moves.</summary>
 internal sealed class MarchMapChart : INavMapChart
 {
     private readonly IEntityManager _entities = IoCManager.Resolve<IEntityManager>();
     private readonly IPlayerManager _players = IoCManager.Resolve<IPlayerManager>();
     private readonly MarchMapState _map;
     private readonly Vector2[] _lines;
-    public IReadOnlyList<NavMapSystem.NavMapBeacon> Beacons { get; }
+    private readonly List<(Color Color, Vector2[] Vertices)> _rooms = new();
+    public readonly List<(string Name, Color Color)> Key = new();
 
     public MarchMapChart(MarchMapState map)
     {
         _map = map;
         _lines = Walls(map);
-        Beacons = Departments(map);
+        var rooms = Rooms(map);
+        Add(MarchMapTile.Medical, "march-map-medical", new Color(32, 113, 165));
+        Add(MarchMapTile.Industrial, "march-map-industrial", new Color(179, 110, 30));
+        Add(MarchMapTile.Security, "march-map-security", new Color(175, 55, 67));
+        Add(MarchMapTile.Electronics, "march-map-electronics", new Color(125, 72, 173));
+        Add(MarchMapTile.Crew, "march-map-crew", new Color(41, 118, 79));
+        Add(MarchMapTile.General, "march-map-general", new Color(82, 98, 116));
+
+        void Add(MarchMapTile tile, string name, Color color)
+        {
+            if (!rooms.TryGetValue(tile, out var vertices))
+                return;
+            // The flat DrawPrimitives overload applies FromSrgb before the screen renderer's
+            // own conversion. Compensate once so the fill matches the StyleBoxFlat swatch.
+            _rooms.Add((Color.ToSrgb(color), vertices.ToArray()));
+            Key.Add((name, color));
+        }
     }
 
-    public void Draw(DrawingHandleScreen handle, Vector2 center, float scale, Color floor, Color walls)
+    public void Draw(DrawingHandleScreen handle, Vector2 center, float scale, Color floor, Color walls, bool showDepartments)
     {
         var half = new Vector2((_map.Radius + 0.5f) * scale);
         handle.DrawRect(new UIBox2(center - half, center + half), floor);
@@ -36,9 +51,12 @@ internal sealed class MarchMapChart : INavMapChart
         handle.SetTransform(Matrix3x2.CreateScale(scale, -scale) * Matrix3x2.CreateTranslation(center) * previous);
         // DrawPrimitives uses stack space proportional to vertex count. Keep batches bounded
         // even at maximum zoom out, without allocating or transforming vertices per frame.
-        const int batch = 1024;
-        for (var i = 0; i < _lines.Length; i += batch)
-            handle.DrawPrimitives(DrawPrimitiveTopology.LineList, _lines.AsSpan(i, Math.Min(batch, _lines.Length - i)), walls);
+        if (showDepartments)
+        {
+            foreach (var (color, vertices) in _rooms)
+                DrawBatches(handle, DrawPrimitiveTopology.TriangleList, vertices, color);
+        }
+        DrawBatches(handle, DrawPrimitiveTopology.LineList, _lines, walls);
         handle.SetTransform(previous);
 
         if (!_entities.TryGetEntity(_map.Grid, out var grid) ||
@@ -87,74 +105,39 @@ internal sealed class MarchMapChart : INavMapChart
         }
     }
 
-    private static List<NavMapSystem.NavMapBeacon> Departments(MarchMapState map)
+    private static void DrawBatches(DrawingHandleScreen handle, DrawPrimitiveTopology topology, Vector2[] vertices, Color color)
     {
-        // For each connected patch, choose the actual room tile closest to the centroid.
-        // This keeps labels out of the passage in the middle of an L-shaped department.
+        const int batch = 1020; // Whole triangles and line segments.
+        for (var i = 0; i < vertices.Length; i += batch)
+            handle.DrawPrimitives(topology, vertices.AsSpan(i, Math.Min(batch, vertices.Length - i)), color);
+    }
+
+    // One quad per continuous row of room floor, including small rooms and irregular edges.
+    private static Dictionary<MarchMapTile, List<Vector2>> Rooms(MarchMapState map)
+    {
+        var rooms = new Dictionary<MarchMapTile, List<Vector2>>();
         var width = map.Radius * 2 + 1;
-        var visited = new bool[map.Cells.Length];
-        var patch = new List<int>();
-        var candidates = new List<(MarchMapTile Tile, Vector2 At)>();
-        for (var i = 0; i < map.Cells.Length; i++)
+        for (var y = 0; y < width; y++)
+        for (var x = 0; x < width;)
         {
-            var tile = (MarchMapTile) map.Cells[i];
-            if (visited[i] || tile < MarchMapTile.Medical)
+            var start = x;
+            var tile = (MarchMapTile) map.Cells[y * width + x++];
+            if (tile < MarchMapTile.General)
                 continue;
-            patch.Clear();
-            Add(i);
-            var sum = Vector2.Zero;
-            for (var j = 0; j < patch.Count; j++)
-            {
-                var cell = patch[j];
-                sum += Position(cell);
-                if (cell % width != 0) Add(cell - 1);
-                if (cell % width != width - 1) Add(cell + 1);
-                if (cell >= width) Add(cell - width);
-                if (cell < map.Cells.Length - width) Add(cell + width);
-            }
-            var center = sum / patch.Count;
-            var nearest = Position(i);
-            foreach (var cell in patch)
-            {
-                var at = Position(cell);
-                if (Vector2.DistanceSquared(at, center) < Vector2.DistanceSquared(nearest, center))
-                    nearest = at;
-            }
-            candidates.Add((tile, nearest));
-
-            void Add(int index)
-            {
-                if (visited[index] || map.Cells[index] != (byte) tile)
-                    return;
-                visited[index] = true;
-                patch.Add(index);
-            }
+            while (x < width && map.Cells[y * width + x] == (byte) tile)
+                x++;
+            if (!rooms.TryGetValue(tile, out var vertices))
+                rooms.Add(tile, vertices = new List<Vector2>());
+            var left = start - map.Radius - 0.5f;
+            var right = x - map.Radius - 0.5f;
+            var bottom = y - map.Radius - 0.5f;
+            vertices.Add(new Vector2(left, bottom));
+            vertices.Add(new Vector2(left, bottom + 1));
+            vertices.Add(new Vector2(right, bottom + 1));
+            vertices.Add(new Vector2(right, bottom + 1));
+            vertices.Add(new Vector2(right, bottom));
+            vertices.Add(new Vector2(left, bottom));
         }
-
-        // Number nearby landmarks first. Leave room for the label at the default zoom.
-        candidates.Sort((a, b) => a.At.LengthSquared().CompareTo(b.At.LengthSquared()));
-        var beacons = new List<NavMapSystem.NavMapBeacon>();
-        var counts = new Dictionary<MarchMapTile, int>();
-        foreach (var (tile, at) in candidates)
-        {
-            var (key, color) = tile switch
-            {
-                MarchMapTile.Medical => ("march-map-medical", new Color(90, 205, 255)),
-                MarchMapTile.Industrial => ("march-map-industrial", new Color(255, 175, 65)),
-                MarchMapTile.Security => ("march-map-security", new Color(255, 99, 99)),
-                MarchMapTile.Electronics => ("march-map-electronics", new Color(214, 143, 255)),
-                MarchMapTile.Crew => ("march-map-crew", new Color(133, 229, 130)),
-                _ => throw new ArgumentOutOfRangeException(nameof(tile)),
-            };
-            var number = counts.GetValueOrDefault(tile) + 1;
-            if (number > 4 || at.LengthSquared() < 36 || beacons.Exists(b =>
-                    Vector2.DistanceSquared(b.Position, at) < (b.Color == color ? 42 * 42 : 16 * 16)))
-                continue;
-            counts[tile] = number;
-            beacons.Add(new NavMapSystem.NavMapBeacon(default, color, Loc.GetString(key, ("number", number)), at));
-        }
-        return beacons;
-
-        Vector2 Position(int index) => new(index % width - map.Radius, index / width - map.Radius);
+        return rooms;
     }
 }

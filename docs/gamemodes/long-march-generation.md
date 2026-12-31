@@ -1,25 +1,66 @@
 # Long March generation notes
 
-These are observations and experiments for the [Long March proposal](long-march.md). See the
-[preview instructions](../structures.md#long-march-preview) for what runs in game today.
+See the [live playtest](long-march.md#local-playtest) or [paused preview](../structures.md#long-march-preview).
+
+## Department clusters
+
+The playtest uses Room Lab's **Domain walls** at full scale. Each architectural setting switches
+between two levels on opposite sides of its own smooth noise contour. The lattice spacing is 320
+tiles and the jump strength is 70%. The six regional presets still blend over 14 tiles. A region's
+favored room theme overrides the shuffled card 75% of the time. Corridors can start even when the
+neighboring hall already runs in the same direction.
+
+![Three 384 by 384 tile plans before and after the change. Seed 42 has large banks of corridors, seed 3 has dense department blocks and seed 9 has long security rooms.](long-march-districts.png)
+
+The comparison uses seeds 1, 2, 3, 4, 9, 42, 127 and 396. Each plan covers tiles −192 through 191
+on both axes before furnishing. Count each pair of distinct rooms once if their floor tiles are
+two cardinal steps apart. For the area samples, divide each plan into 32 × 32 squares. Count a
+square as mostly passages when rooms occupy less than 5% of its walkable floor.
+
+| Measure | Previous layout | Domain walls |
+| --- | ---: | ---: |
+| Neighboring room pairs with the same theme | 44.4% | 59.8% |
+| Squares that are mostly passages | 4.1% | 12.6% |
+| Squares over 80% room floor | 17.6% | 20.4% |
+| Rooms at least 100 tiles long | 52 | 53 |
+| Halls at least 100 tiles long | 231 | 269 |
+| Median steps from a passage to a room | 8 | 10 |
+| 90th percentile steps to a room | 22 | 41 |
+
+Walking distances use the central 257 × 257 tiles, allowing routes through the surrounding sample.
+Count cardinal steps with doors open and furniture omitted. Both map types survey a 50-tile radius
+and project the layout farther out. Every team starts near a wall map or a shared handheld.
+
+### Planning cost
+
+A Release run on seeds 42, 3 and 9 took a median of 2.79 seconds with domain walls and 2.83 seconds
+with the earlier enclosed domains (120-tile spacing, 30% chance, 110% jump). These are cumulative
+planner times for a 1,500-tile route east. The test requested sections every 25 tiles in batches of
+128 faces, rebuilt each section once and drew a survey every sixth section. It excluded spawning
+entities and simulating the live grid.
+
+The main cost on long routes was checking proposed rooms against every earlier rectangle. The
+planner now indexes the full rectangles, including their undrawn ends, and stores drawn tiles in
+blocks. With domain walls, 99% of growth batches in each run took under 0.4 ms. The slowest batch
+took 28 ms, so the 5 ms budget checked between batches is a soft limit.
 
 ## Crossing parallel halls
 
-A long corridor is useful until you need to leave it sideways. In the earlier preview, adjoining
-halls could share a long wall with only one opening near the end. Now a hall growing off the side
-of another hall has at most a 65% chance to run parallel to it. A rejected proposal tries to fit a
-department room. The original length and width distributions still apply to halls. Gaps too small
-for a room can still become passages.
+Nearby dividers share a potential crossing in each 16-tile band. Corners, existing openings and
+short overlaps can rule out a site. On seed 42, follow the openings north and south through
+`(-119, 11)`. Junctions between corridors stay open. Windows still face at least one room.
+
+### Earlier crossing experiment
+
+The earlier experiment also capped parallel branches at 65% and tried fitting a room on a rejected
+roll. A quarter of eligible hall junctions received doors. The current generator keeps the crossings
+and allows the long banks of halls to form again.
 
 ![The same 61 by 61 tiles of seed 42 before and after the change. The revised plan has several north-south crossings through the parallel east-west corridors.](long-march-crossings.png)
 
-This view shows the floor plan around `(-92, 120)` before furnishing. Nearby dividers share a
-potential crossing in each 16-tile band. The position varies by band. Corners, existing openings
-and short overlaps can rule out a site. One quarter of eligible hall junctions get doors. Windows
-still face at least one room. Their regional starting chances range from 44% to 54%, averaging 50%
-by preset weight, and vary further with drift and local jumps.
+This earlier view shows the floor plan around `(-92, 120)` before furnishing.
 
-### Walking distance check
+#### Walking distance in the earlier experiment
 
 For each seed, sample the central 257 × 257 tiles with another 39 tiles on each side for routes
 that leave the sample. From every hall or opening, count four-directional steps to the nearest
@@ -53,7 +94,7 @@ ancestry display tracks the order of growth and misses later shortcuts.
 
 ### Rewarding a side room
 
-The preview has no extraction point yet. `MarchRoutes` estimates the cost of a stop using the
+`MarchRoutes` estimates the cost of a stop using the
 original floor plan within 16 walking steps of the find. Doors count as open and furniture is
 ignored. Two breadth-first searches approximate the longest shortest walk between points on that
 boundary, staying inside the explored area. Call its length `d`. Going via the find takes 32 steps,
@@ -153,7 +194,7 @@ cache with the actual walk to its entrance using the detour measure above.
 
 In the client, the dark floors on seed 9 made the desks near the origin hard to pick out under
 ordinary tubes. Security now uses the station LED variant. Try the same position on seed 396 to see
-light posts between work areas. On seed 42, `(33, 15)` has a failed wall light near a junction.
+light posts between work areas. The original seed 42 had a failed wall light near a junction at `(33, 15)`.
 
 The first pass grew seeds 4, 9, 26, 42, 127, 396 and 1902 through section `(4, 4)`, then inspected
 sections `-3` to `3` on both axes. Across those 343 sections, 399 of 7,737 placed fixtures were dark

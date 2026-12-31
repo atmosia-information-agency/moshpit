@@ -4,7 +4,7 @@ using Robust.Shared.GameObjects;
 
 namespace Content.Moshpit.Server.SpaceBlock;
 
-/// <summary>Publish the same match snapshot to a player's current body, camera or ghost.</summary>
+/// <summary>Publish the same match snapshot to a player's current body or ghost.</summary>
 public sealed partial class SpaceBlockStatusSystem : EntitySystem
 {
     public void ClearPlayers()

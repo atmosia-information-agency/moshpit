@@ -1,13 +1,14 @@
 #nullable enable
 using System.Linq;
 using Content.Moshpit.Server.SpaceBlock;
-using Content.Moshpit.Server.Spectating;
 using Content.Moshpit.Shared.SpaceBlock;
+using Content.Moshpit.Shared.Spectating;
 using Content.Server.Cargo.Components;
 using Content.Server.Cargo.Systems;
 using Content.Server.Destructible;
 using Content.Server.GameTicking;
 using Content.Server.Ghost;
+using Content.Shared.Follower.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -55,8 +56,9 @@ public sealed partial class SpaceBlockTest
             Assert.That(mobs.IsDead(first), Is.True);
             var waiting = Match.Members.Single(p => p.Value.RespawnAt != null);
             eliminated = others.Single(session => session.UserId == waiting.Key);
-            Assert.That(SEntMan.HasComponent<SpectatorCameraComponent>(eliminated.AttachedEntity), Is.True);
+            Assert.That(SEntMan.HasComponent<SpectatorLockComponent>(eliminated.AttachedEntity), Is.True);
         });
+        var originalGhost = eliminated.AttachedEntity!.Value;
         if (disconnectWhileWaiting)
             await Server.RemoveDummySession(eliminated);
         await Server.WaitAssertion(() =>
@@ -88,15 +90,19 @@ public sealed partial class SpaceBlockTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(Server.System<GhostSystem>().CanGhostWarp(returning, out var ghost), Is.True);
+            Assert.That(ghost, Is.EqualTo(originalGhost));
             Assert.That(SComp<SpaceBlockPlayerComponent>(ghost).Team, Is.EqualTo(Match.Members[returning.UserId].Team));
             Assert.That(SComp<SpaceBlockStatusComponent>(ghost).Deadline, Is.EqualTo(Match.Deadline));
             Assert.That(SComp<SpaceBlockPlayerComponent>(ghost).Watching, Is.True);
+            Assert.That(SEntMan.HasComponent<SpectatorLockComponent>(ghost), Is.True);
+            Assert.That(SComp<FollowerComponent>(ghost).Following, Is.EqualTo(last));
             mobs.ChangeMobState(last, MobState.Dead, origin: Local.Body);
         });
         await RunTicksSync(5);
         await Server.WaitAssertion(() =>
         {
             Assert.That(mobs.IsDead(last), Is.True);
+            Assert.That(SEntMan.Count<SpectatorLockComponent>(), Is.Zero);
             Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.PostRound));
             Assert.That(Match.Result, Is.EqualTo(Local.Team == SpaceBlockTeam.Blue ? SpaceBlockResult.Blue : SpaceBlockResult.Red));
         });

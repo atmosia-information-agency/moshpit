@@ -12,8 +12,45 @@ internal static class MarchLights
     private static readonly Vector2i[] Backs = [Vector2i.Up, Vector2i.Left, Vector2i.Down, Vector2i.Right];
     private readonly record struct Fitting(Vector2i At, int Back, int Score, int Owner, int Area);
 
+    internal sealed record SpawnMap(Vector2i At, int Back, HashSet<Vector2i> Approach);
+
+    // Walk the furnished starting room, so a nearby wall behind a door or desk doesn't win.
+    // Stay inside the first section, the only one guaranteed to exist when players join.
+    public static SpawnMap FindSpawnMap(MarchMaps maps, Vector2i half, MarchGrowth growth,
+        Func<Vector2i, bool> solid, Func<Vector2i, int, EntProtoId?> prop)
+    {
+        var bounds = new Box2i(-half, half);
+        var queue = new Queue<(Vector2i At, int Steps)>();
+        var previous = new Dictionary<Vector2i, Vector2i> { [Vector2i.Zero] = Vector2i.Zero };
+        queue.Enqueue((Vector2i.Zero, 0));
+        Vector2i? fallback = null;
+        while (queue.TryDequeue(out var current))
+        {
+            for (var i = 0; i < Backs.Length; i++)
+            {
+                var next = current.At + Backs[i];
+                if (!bounds.Contains(next) || !previous.TryAdd(next, current.At))
+                    continue;
+                if (solid(next))
+                {
+                    var approach = new HashSet<Vector2i>();
+                    for (var at = current.At; at != Vector2i.Zero; at = previous[at])
+                        approach.Add(at);
+                    return new SpawnMap(next, i, approach);
+                }
+                if (!growth.Tiles.TryGetValue(next, out var owner) || owner != 1 || prop(next, owner) != null)
+                    continue;
+                fallback ??= next;
+                if (current.Steps + 1 < maps.SpawnRange)
+                    queue.Enqueue((next, current.Steps + 1));
+            }
+        }
+        return new SpawnMap(fallback ?? Vector2i.Zero, -1, []);
+    }
+
     public static void Place(int seed, LongMarchPreviewPrototype preset, StructurePrototype layout, MarchGrowth growth,
-        Vector2i center, MarchSection section, Func<Vector2i, bool> solid, Func<Vector2i, int, EntProtoId?> prop)
+        Vector2i center, MarchSection section, Func<Vector2i, bool> solid, Func<Vector2i, int, EntProtoId?> prop,
+        SpawnMap? spawn)
     {
         var settings = preset.Lighting;
         var hallways = preset.HallwayClosets is { Chance: > 0 } closets ? new MarchHallways(seed, closets, growth) : null;
@@ -28,7 +65,7 @@ internal static class MarchLights
         for (var x = scan.Left; x <= scan.Right; x++)
         {
             var at = new Vector2i(x, y);
-            if (!growth.Tiles.TryGetValue(at, out var owner) || owner <= 0 || growth.IsSeam(at))
+            if (at == spawn?.At || !growth.Tiles.TryGetValue(at, out var owner) || owner <= 0 || growth.IsSeam(at))
                 continue;
             var piece = growth.Piece(owner);
             var (left, width) = Span(x - piece.X, piece.Width, settings.Spacing);
@@ -40,7 +77,7 @@ internal static class MarchLights
             var back = -1;
             for (var i = 0; i < Backs.Length; i++)
             {
-                if (!solid(at + Backs[i]))
+                if (at + Backs[i] == spawn?.At || !solid(at + Backs[i]))
                     continue;
                 back = i;
                 break;
@@ -48,7 +85,8 @@ internal static class MarchLights
             if (back == -1)
             {
                 // Keep posts inside their lighting area, away from thresholds and the spawn tile.
-                if (at == Vector2i.Zero || Math.Abs(dx) == width - 1 || Math.Abs(dy) == height - 1)
+                if (at == Vector2i.Zero || spawn?.Approach.Contains(at) == true ||
+                    Math.Abs(dx) == width - 1 || Math.Abs(dy) == height - 1)
                     continue;
                 score += 2 * settings.Spacing * settings.Spacing;
             }
@@ -130,8 +168,14 @@ internal static class MarchLights
             section.Lights.Add(at - center, (burned ? settings.Burned : tube, Angle.FromDegrees(90 * light.Back)));
         }
 
-        if (preset.Maps is { } maps)
+        if (preset.Maps is { } maps && spawn != null)
         {
+            if (center == Vector2i.Zero)
+            {
+                section.Displays.Add(spawn.At, spawn.Back < 0
+                    ? (maps.Handheld, Angle.Zero)
+                    : (maps.Wall, Angle.FromDegrees(90 * spawn.Back)));
+            }
             foreach (var (offset, entity) in section.Plan.Fixtures)
             {
                 var wall = center + offset;
@@ -143,7 +187,7 @@ internal static class MarchLights
                     if (!growth.Tiles.TryGetValue(face, out var owner) || owner <= 0 ||
                         growth.Piece(owner).Theme >= 0 && prop(face, owner) != null)
                         continue;
-                    section.Displays.Add(offset, Angle.FromDegrees(90 * i));
+                    section.Displays.Add(offset, (maps.Wall, Angle.FromDegrees(90 * i)));
                     break;
                 }
             }
@@ -156,9 +200,9 @@ internal static class MarchLights
         bool MapSite(Vector2i at, MarchMaps displays)
         {
             var roll = Rank(at);
-            if (roll >= displays.Chance)
-                return false;
             var gap = displays.Separation;
+            if (roll >= displays.Chance || spawn != null && (at == spawn.At || (at - spawn.At).LengthSquared < gap * gap))
+                return false;
             for (var y = -gap + 1; y < gap; y++)
             for (var x = -gap + 1; x < gap; x++)
             {

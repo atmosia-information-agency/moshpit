@@ -6,7 +6,7 @@ using Robust.Shared.Serialization.Manager.Attributes;
 
 namespace Content.Moshpit.Shared.Structures;
 
-/// <summary>Continuous diffusion with half-Cauchy spans and bounded biome jumps. Chances are percentages.</summary>
+/// <summary>Continuous diffusion with half-Cauchy spans and biome jumps. Chances are percentages.</summary>
 [DataDefinition]
 public sealed partial class MarchArchitecture : ISerializationHooks
 {
@@ -19,16 +19,16 @@ public sealed partial class MarchArchitecture : ISerializationHooks
     [DataField(required: true)] public double CirculationBias;
     [DataField(required: true)] public double EndBias;
     [DataField(required: true)] public double FlankBias;
-    // Limit only the chance of starting another hall alongside the current one.
-    [DataField] public int ParallelHallCap = 100;
     // Zero disables cross-passages. Otherwise reserve space for a wall on each side.
     [DataField] public int CrossingSpacing;
     [DataField(required: true)] public int RegionSize;
     [DataField(required: true)] public int Blend;
     [DataField(required: true)] public int Drift;
     [DataField(required: true)] public int DriftSpan;
-    [DataField(required: true)] public int DomainSize;
-    [DataField(required: true)] public int JumpChance;
+    // Use either continuous contour lines or isolated, closed domains.
+    [DataField] public int ContourSpan;
+    [DataField] public int DomainSize;
+    [DataField] public int JumpChance;
     [DataField(required: true)] public int JumpSize;
     [DataField(required: true)] public int ThemeChance;
     [DataField(required: true)] public Dictionary<MarchParameter, MarchVariation> Fields = new();
@@ -37,9 +37,10 @@ public sealed partial class MarchArchitecture : ISerializationHooks
     void ISerializationHooks.AfterDeserialization()
     {
         if (Coherence <= 0 || RoomSpread < 0 || MinHall is <= 0 or > MaxSpan || RegionSize <= 0 || Blend < 0 ||
-            Blend > RegionSize || DriftSpan <= 0 || DomainSize <= 0 || Drift < 0 || JumpSize < 0 ||
-            JumpChance is < 0 or > 100 || ThemeChance is < 0 or > 100 ||
-            ParallelHallCap is < 0 or > 100 || CrossingSpacing != 0 && CrossingSpacing is < 3 or > MaxSpan ||
+            Blend > RegionSize || DriftSpan <= 0 || Drift < 0 || JumpSize < 0 ||
+            ContourSpan < 0 || DomainSize < 0 || (ContourSpan > 0) == (DomainSize > 0) ||
+            ContourSpan > 0 && JumpChance != 0 || JumpChance is < 0 or > 100 ||
+            ThemeChance is < 0 or > 100 || CrossingSpacing != 0 && CrossingSpacing is < 3 or > MaxSpan ||
             !double.IsFinite(CirculationBias) || !double.IsFinite(EndBias) || !double.IsFinite(FlankBias))
             throw new InvalidDataException("Invalid Long March architecture spans, strengths or chances.");
 

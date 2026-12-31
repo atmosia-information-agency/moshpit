@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Robust.Shared.Maths;
 
 namespace Content.Moshpit.Server.Structures.LongMarch;
@@ -25,7 +24,7 @@ public sealed class MarchRoutes
         _fromExit = new int[_queue.Length];
     }
 
-    public double Detour(IReadOnlyDictionary<Vector2i, int> tiles, Vector2i at)
+    public double Detour(MarchTiles tiles, Vector2i at)
     {
         // Flood the original floor plan, treating doors as open and ignoring movable furniture.
         // Every pair of exits on this walking-distance frontier costs 2 * radius via the find.

@@ -85,6 +85,13 @@ public sealed class LongMarchTest : GameTest
 
         """ + Parameters + "\n" + """
         - type: longMarchPreview
+          id: TestMarchContours
+
+        """ + Building + "\n" + """
+            contourSpan: 20
+            jumpSize: 150
+        """ + "\n" + Defaults + "\n" + """
+        - type: longMarchPreview
           id: TestMarchWithPower
           power: TestMarchPower
 
@@ -136,7 +143,7 @@ public sealed class LongMarchTest : GameTest
             burnedChance: 0
         """;
 
-    private const string Common = """
+    private const string Building = """
           layout: TestMarch
           doors:
             junctionChance: 1
@@ -147,6 +154,8 @@ public sealed class LongMarchTest : GameTest
           stock: TestMarchStock
           maps:
             wall: MarchStationMap
+            handheld: MarchHandheldMap
+            spawnRange: 6
             chance: 0.1
             separation: 4
             radius: 34
@@ -185,9 +194,6 @@ public sealed class LongMarchTest : GameTest
             blend: 0
             drift: 0
             driftSpan: 16
-            domainSize: 20
-            jumpChance: 0
-            jumpSize: 0
             themeChance: 0
             fields:
               HallChance: { min: 0, max: 100, unit: 1 }
@@ -199,6 +205,12 @@ public sealed class LongMarchTest : GameTest
               LoopChance: { min: 0, max: 100, unit: 1 }
               WideChance: { min: 0, max: 100, unit: 1 }
               WindowChance: { min: 0, max: 100, unit: 1 }
+        """;
+
+    private const string Common = Building + "\n" + """
+            domainSize: 20
+            jumpChance: 0
+            jumpSize: 0
         """;
 
     private const string Parallel = Common + "\n" + """
@@ -216,7 +228,9 @@ public sealed class LongMarchTest : GameTest
                 WindowChance: 0
         """;
 
-    private const string Parameters = Common + "\n" + """
+    private const string Parameters = Common + "\n" + Defaults;
+
+    private const string Defaults = """
             presets:
             - weight: 1
               values:
@@ -242,7 +256,7 @@ public sealed class LongMarchTest : GameTest
     {
         const int radius = 8;
         var routes = new MarchRoutes(radius);
-        var tiles = new Dictionary<Vector2i, int>();
+        var tiles = new MarchTiles();
         for (var i = -radius; i <= radius; i++)
         {
             tiles[new Vector2i(i, 0)] = 1;
@@ -260,12 +274,13 @@ public sealed class LongMarchTest : GameTest
         Assert.That(routes.Detour(tiles, new Vector2i(0, radius)), Is.Zero);
     }
 
-    [Test]
-    public async Task GrowthOrderAndBudgetPreserveCompletedSections()
+    [TestCase("TestMarchPreview")]
+    [TestCase("TestMarchContours")]
+    public async Task GrowthOrderAndBudgetPreserveCompletedSections(string id)
     {
         await Server.WaitAssertion(() =>
         {
-            var preview = Preview();
+            var preview = SProtoMan.Index<LongMarchPreviewPrototype>(id);
             var layout = SProtoMan.Index(preview.Layout);
             var plan = new MarchPlan(-37, preview, layout, SProtoMan);
             var direct = new MarchPlan(-37, preview, layout, SProtoMan);
@@ -273,6 +288,11 @@ public sealed class LongMarchTest : GameTest
             var origin = plan.Advance(Vector2i.Zero, int.MaxValue)!;
             Assert.That(origin.Plan.Fixtures.Keys, Does.Not.Contain(Vector2i.Zero));
             Assert.That(origin.Drops, Is.Not.Empty);
+            var maps = preview.Maps!;
+            Assert.That(origin.Displays.Any(pair => pair.Value.Entity == maps.Handheld
+                ? pair.Key.LengthSquared <= 1 && !origin.Plan.Fixtures.ContainsKey(pair.Key)
+                : pair.Key.LengthSquared <= maps.SpawnRange * maps.SpawnRange &&
+                  origin.Plan.Fixtures.GetValueOrDefault(pair.Key) == layout.Wall), Is.True);
             var expected = direct.Advance(far, int.MaxValue)!;
             var staged = plan.Advance(far, 1);
             Assert.That(staged, Is.Null);
@@ -289,6 +309,8 @@ public sealed class LongMarchTest : GameTest
             Assert.That(origin.Plan.Tiles.Values, Does.Contain(preview.Furnishing.Uses[RoomTheme.General][0].Accent));
             var again = plan.Advance(Vector2i.Zero, 0)!;
             Assert.That(again.Lights, Is.EqualTo(origin.Lights));
+            Assert.That(again.Displays, Is.EqualTo(origin.Displays));
+            Assert.That(direct.Advance(Vector2i.Zero, 0)!.Displays, Is.EqualTo(origin.Displays));
             Assert.That(again.Plan.Tiles, Is.EqualTo(origin.Plan.Tiles));
             Assert.That(again.Plan.Fixtures, Is.EqualTo(origin.Plan.Fixtures));
             Assert.That(again.DoorOpen, Is.EqualTo(origin.DoorOpen));

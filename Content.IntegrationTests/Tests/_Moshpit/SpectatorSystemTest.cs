@@ -2,15 +2,19 @@
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Moshpit.Server.Spectating;
+using Content.Moshpit.Shared.Spectating;
 using Content.Server.GameTicking;
 using Content.Server.Ghost;
 using Content.Server.Mind;
+using Content.Shared.Follower.Components;
+using Content.Shared.Ghost.Components;
+using Content.Shared.Movement.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 
 namespace Content.IntegrationTests.Tests.Moshpit;
 
-public sealed class SpectatorCameraTest : GameTest
+public sealed class SpectatorSystemTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { InLobby = true, Dirty = true, Map = "" };
 
@@ -18,7 +22,7 @@ public sealed class SpectatorCameraTest : GameTest
     public async Task WatchAndRetargetOutsideSpaceBlock()
     {
         var ticker = Server.System<ServerGameTicker>();
-        var cameras = Server.System<SpectatorCameraSystem>();
+        var spectators = Server.System<SpectatorSystem>();
         var minds = Server.System<MindSystem>();
         var ghosts = Server.System<GhostSystem>();
         var player = Pair.Player!;
@@ -30,14 +34,15 @@ public sealed class SpectatorCameraTest : GameTest
         });
         await Pair.RunTicksSync(10);
         var body = player.AttachedEntity!.Value;
-        EntityUid camera = default;
+        EntityUid ghost = default;
         await Server.WaitAssertion(() =>
         {
             var mind = minds.GetOrCreateMind(player.UserId);
             mind.Comp.PreventGhosting = false;
-            camera = cameras.Watch(mind, new EntityCoordinates(body, Vector2.Zero), "MoshpitSpectatorCamera");
-            Assert.That(player.AttachedEntity, Is.EqualTo(camera));
-            Assert.That(ghosts.CanGhostWarp(player, out _), Is.False);
+            ghost = spectators.Watch(mind, SComp<TransformComponent>(body).Coordinates, [body])!.Value;
+            Assert.That(player.AttachedEntity, Is.EqualTo(ghost));
+            Assert.That(SComp<GhostComponent>(ghost).CanReturnToBody, Is.False);
+            Assert.That(SComp<FollowerComponent>(ghost).Following, Is.EqualTo(body));
             Assert.That(ghosts.OnGhostAttempt(mind.Owner, false), Is.False);
             Assert.That(mind.Comp.PreventGhosting, Is.False);
         });
@@ -46,17 +51,26 @@ public sealed class SpectatorCameraTest : GameTest
         {
             var mind = minds.GetOrCreateMind(player.UserId);
             var point = SComp<TransformComponent>(body).Coordinates;
-            Assert.That(cameras.Watch(mind, point, "MoshpitSpectatorCamera"), Is.EqualTo(camera));
+            Assert.That(spectators.Watch(mind, point, []), Is.EqualTo(ghost));
+            Assert.That(SEntMan.HasComponent<FollowerComponent>(ghost), Is.False);
+            Assert.That(SComp<InputMoverComponent>(ghost).CanMove, Is.False);
             var moved = new EntityCoordinates(point.EntityId, point.Position + Vector2.UnitX);
-            Assert.That(cameras.Watch(mind, moved, "MoshpitSpectatorCamera"), Is.EqualTo(camera));
-            Assert.That(SComp<TransformComponent>(camera).Coordinates, Is.EqualTo(moved));
+            Assert.That(spectators.Watch(mind, moved, []), Is.EqualTo(ghost));
+            Assert.That(SComp<TransformComponent>(ghost).Coordinates, Is.EqualTo(moved));
+            Assert.That(spectators.Watch(mind, moved, [body]), Is.EqualTo(ghost));
+            Assert.That(SComp<FollowerComponent>(ghost).Following, Is.EqualTo(body));
+            spectators.Release(ghost);
+            Assert.That(SEntMan.HasComponent<SpectatorLockComponent>(ghost), Is.False);
+            Assert.That(SEntMan.HasComponent<FollowerComponent>(ghost), Is.False);
+            Assert.That(SComp<InputMoverComponent>(ghost).CanMove, Is.True);
+            spectators.Watch(mind, point, [body]);
             minds.TransferTo(mind.Owner, body);
         });
         await Pair.RunTicksSync(5);
         await Server.WaitAssertion(() =>
         {
             Assert.That(player.AttachedEntity, Is.EqualTo(body));
-            Assert.That(SEntMan.EntityExists(camera), Is.False);
+            Assert.That(SEntMan.EntityExists(ghost), Is.False);
         });
     }
 }

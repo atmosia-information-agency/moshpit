@@ -12,12 +12,12 @@ public sealed class MarchSection
     public readonly Dictionary<Vector2i, bool> DoorOpen = new();
     public readonly Dictionary<Vector2i, EntProtoId[]> Drops = new();
     public readonly List<(Vector2i At, EntProtoId Entity)> Utilities = new();
-    public readonly Dictionary<Vector2i, Angle> Displays = new();
+    public readonly Dictionary<Vector2i, (EntProtoId<MarchMapComponent> Entity, Angle Rotation)> Displays = new();
     // Wall lights share the adjacent floor cell with furniture, but have their own rotation.
     public readonly Dictionary<Vector2i, (EntProtoId Entity, Angle Rotation)> Lights = new();
 }
 
-/// <summary>One continuous plan for the lifetime of a preview. Sections only batch materialization.</summary>
+/// <summary>One continuous plan for the lifetime of a building. Sections only batch materialization.</summary>
 public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, StructurePrototype layout,
     IPrototypeManager prototypes)
 {
@@ -27,6 +27,7 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
         preset.Power is { } power ? prototypes.Index(power) : null);
     internal readonly MarchStockPrototype? Stock = preset.Stock is { } stock ? prototypes.Index(stock) : null;
     internal MarchMaps? Maps => preset.Maps;
+    private MarchLights.SpawnMap? _spawnMap;
 
     // Bound the neighborhood search so a lone locker never needs a global detour calculation.
     // Chebyshev rings stop at the nearest other room, ignoring hall pieces and reclaimed walls.
@@ -67,7 +68,7 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
 
     public MarchSurvey Survey(Vector2i origin)
     {
-        var maps = Maps ?? throw new InvalidOperationException("This preview has no station maps.");
+        var maps = Maps ?? throw new InvalidOperationException("This building has no station maps.");
         var bays = new Dictionary<(int, Vector2i), MarchBay>();
         var walls = new MarchPartitions(seed, preset, layout, _growth, Vector2i.Zero,
             (cell, id) => Prop(cell, id, bays));
@@ -82,7 +83,8 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
         var corner = new Vector2i(Math.Abs(center.X), Math.Abs(center.Y)) + layout.Size / 2;
         var survey = Maps?.SurveyRadius ?? 0;
         var furniture = 3 * preset.Furnishing.BaySize + Math.Max(2 * preset.Lighting.Spacing, survey);
-        var nearby = Math.Max(Maps?.Separation ?? 0, 2 * Math.Max(Stock?.IsolationRadius ?? 0, survey));
+        var nearby = Math.Max(Maps?.Separation ?? 0, Maps?.TraceRadius ?? 0);
+        nearby = Math.Max(nearby, 2 * (Stock?.IsolationRadius ?? 0));
         return (int)Math.Ceiling(Math.Sqrt((double)corner.X * corner.X + (double)corner.Y * corner.Y)) +
                12 + Math.Max(preset.Detours?.Radius ?? 0, Math.Max(nearby, furniture));
     }
@@ -145,7 +147,10 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
             if (vertical)
                 plan.Rotations.Add(offset, Angle.FromDegrees(90));
         }
-        MarchLights.Place(seed, preset, layout, _growth, center, result, walls.Solid, Fixture);
+        // Reserve the same site even when an adjacent section is requested before the origin.
+        if (Maps is { } maps)
+            _spawnMap ??= MarchLights.FindSpawnMap(maps, half, _growth, walls.Solid, Fixture);
+        MarchLights.Place(seed, preset, layout, _growth, center, result, walls.Solid, Fixture, _spawnMap);
 
         // The entire bay chooses its equipment and supply roll. Each section materializes its share.
         var bounds = new Box2i(center - half, center + half);

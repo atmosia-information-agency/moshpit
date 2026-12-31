@@ -129,7 +129,7 @@ public sealed partial class GhostRoleSystem : EntitySystem
     public void OpenEui(ICommonSession session)
     {
         if (session.AttachedEntity is not { Valid: true } attached ||
-            !HasComp<GhostComponent>(attached))
+            !HasComp<GhostComponent>(attached) || _followerSystem.GetFollowTargets(attached) != null)
             return;
 
         if (_openUis.ContainsKey(session))
@@ -567,6 +567,9 @@ public sealed partial class GhostRoleSystem : EntitySystem
     /// <returns>True if takeover was successful, otherwise false.</returns>
     public bool Takeover(ICommonSession player, uint identifier)
     {
+        if (player.AttachedEntity is { } viewer && _followerSystem.GetFollowTargets(viewer) != null)
+            return false;
+
         if (!_ghostRoles.TryGetValue(identifier, out var role))
             return false;
 

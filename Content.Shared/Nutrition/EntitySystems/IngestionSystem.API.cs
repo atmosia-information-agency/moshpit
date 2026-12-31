@@ -252,7 +252,7 @@ public sealed partial class IngestionSystem
         if (!CanIngest(consumer, entity))
             return 0f;
 
-        return TotalNutrition(entity);
+        return TotalHydration(entity);
     }
 
     /// <summary>

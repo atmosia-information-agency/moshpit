@@ -23,8 +23,8 @@ prototype. Keep it synchronized with `lastStand` when tuning the time defenders 
 
 Keep mode-specific design, playtest values and verification steps in [docs/gamemodes](docs/gamemodes/).
 Link each mode from the [game mode index](README.md#game-modes) and update its status as it becomes playable.
-[Long March](docs/gamemodes/long-march.md) records the cooperative survival proposal separately from
-SpaceBlock. Its Room Lab comparison documents the regional variation already present with Half-Cauchy
+[Long March](docs/gamemodes/long-march.md) covers the live exploration playtest and the proposed
+night defenses. Its Room Lab comparison documents the regional variation already present with Half-Cauchy
 sizes. Keep the seed, settings and view coordinates with the image so later generator experiments can
 be compared with the original layouts.
 
@@ -138,14 +138,14 @@ observers, and `Wrecks` handles exploration. Keep both hub losses, respawns and 
 one ordered update. A second loss on the deadline tick can change the result. Music needs that deadline
 and both rosters. Wrecks and the boundary need the original geometry and current player bodies. These
 systems run on components of the match rule. Team paint, access, radio, shop permissions and spectator
-cameras still depend on team or life state. The underlying item tint, camera, edge guard, grid gravity
+targets still depend on team or life state. The underlying item tint, spectator lock, edge guard, grid gravity
 and structure generation systems are already available to other modes.
 
 `SpaceBlockRuleSystem` adds the preset's `playerComponents` on every life without replacing an existing
 component. It raises `SpaceBlockSpawnEvent` on the team member before transferring the mind. The equipment
 system reads starting gear and the optional implant from the same side's settings that supply the
-sentry faction, access and map replacements. The rule also supplies the `spectatorCamera` template and
-optional `guide` entry. Keep disconnected players' saved outfits usable without a session.
+sentry faction, access and map replacements. The rule also supplies the optional `guide` entry.
+Keep disconnected players' saved outfits usable without a session.
 
 Generated event subscriptions depend on the `Robust.Shared.Analyzers` global import and a private
 `JetBrains.Annotations` reference in the downstream projects. The generated source uses both namespaces.
@@ -155,42 +155,63 @@ Generated event subscriptions depend on the `Robust.Shared.Analyzers` global imp
 `Content.Client/RoundEnd/RoundEndSummaryUIController.cs` closes the previous summary when entering gameplay
 or replacing it with a new result. Short lobbies can leave it covering the next match. Keep the summary
 available in the lobby and through the hotkey. Button Race and SpaceBlock no longer search the window tree
-on each player attachment, so respawning or changing cameras leaves a manually opened scoreboard alone.
+on each player attachment, so respawning or changing views leaves a manually opened scoreboard alone.
 
-## Spectator cameras
+## Locked observers
 
-`SpectatorCameraSystem.Watch` takes a camera prototype, a mind and a server-selected position. Use a grid for a fixed
-viewpoint or a body for a moving one. Calling it again moves the same camera. Transfer the mind to
-another entity to end spectating. `MindRemovedMessage` cleans up the camera. The hidden camera in
-`Resources/Prototypes/_Moshpit/spectator.yml` has an eye and a mind container. It blocks ghost attempts
-locally so the mind keeps its own policy. Ordinary ghosts can warp and followers can break away on input.
+Call `SpectatorSystem.Watch(mind, fallback, allowed)` each active tick after resolving deaths and respawns.
+Pass living bodies in preferred order. A valid choice survives roster changes. With no targets the normal,
+non-returnable observer stays at `fallback`. SpaceBlock supplies the team's hub coordinates and uses the
+same survivors as the victory check, preferring connected players. Losing a hub cancels respawns but never
+unlocks scouting. The old camera prototype and rule setting are no longer needed.
 
-SS14's mind owns the current body, spectator camera or ghost. SpaceBlock stores team membership,
-the living body and the next respawn time. For a member without a body, `SpaceBlockSpectatorSystem`
-checks `OwnedEntity` so a temporary admin visit leaves the underlying view alone. Use a locked camera
-while the hub stands. After hub loss, reuse a valid ghost or spawn one for a connected player.
-This avoids a second registry of views that could go stale on disconnect or mind wipe.
+`SpectatorLockSystem` snapshots network IDs for the owner, including targets outside view, and vetoes
+`UpdateCanMoveEvent` on both hosts. `Content.Shared/Follower/FollowerSystem.cs` queries
+`GetFollowTargetsEvent` before offering the follow verb, changing target or breaking away on input.
+Null permits free movement. An empty list means no targets. When flushing a map, let it delete followers
+with their parents instead of trying to attach them to the terminating map.
 
-SpaceBlock treats `/ghost` like `/suicide` for players controlling their own body. Keep `PreventGhosting`
+Keep the same check in `SharedGhostSystem` for chat and `SharedPortalSystem` for the traversal verb.
+`Content.Server/Ghost/GhostSystem.cs` filters the normal player list and random selection, omits locations,
+disables global Ghostnado choices and routes direct requests through follow validation, even for forged
+location IDs. `WarpCommand` and `GhostRoleSystem` must not bypass the lock through a direct teleport or
+role takeover. None of these restrictions apply to ordinary observers or admin ghosts.
+
+`Content.Server/Chat/Systems/ChatSystem.cs` and `ChatSystem.Utility.cs` check the follow restriction
+before granting map-wide hearing or clear whispers. `GhostSystem.OnGhostHearingAction` ignores the switch
+while locked so releasing the view restores the original hearing preference. Keep both checks on the
+server. The stock observer also receives every radio channel across maps. `SpectatorSystem` vetoes
+`RadioReceiveAttemptEvent` unless the channel reaches the observer's map and the mode grants access via
+`CanSpectatorHearRadioEvent`. SpaceBlock grants the home team's configured implant channels, even when
+no teammate is alive to follow. Recheck both the radio message and its local whisper when merging.
+
+`Watch` checks `OwnedEntity`, not the current visit. `AGhostCommand` visits from a locked ghost and
+`GhostSystem` keeps it on player detach so reconnecting or returning from an admin visit restores the
+same view. `SpectatorSystem` rejects non-forced ghost attempts during that visit before the stock path
+can replace the owned ghost and disrupt respawn. Mind removal still deletes the ghost on respawn or wipe.
+Use `SpectatorSystem.Release` on the owned ghost when ending a rule mid-round. Postround releases all
+locks automatically.
+
+SpaceBlock and Long March treat `/ghost` like `/suicide` for players controlling their own body. Keep `PreventGhosting`
 off the mind so Succumb and Say Last Words can pass their eligibility check and issue `/ghost`.
 `Content.Server/Ghost/GhostSystem.cs` forwards `viaCommand` and `forced` to `GhostAttemptHandleEvent`
-so `SpaceBlockSpectatorSystem.OnGhostAttempt` can route player commands to `SuicideSystem`, block automatic
-attempts and leave forced admin commands alone. `OnGiveUp` handles `SuicideGhostEvent` before damage
-so the normal death rules decide between a respawn camera and a free ghost. The console help in
-`Resources/Locale/en-US/chat/commands/ghost-command.ftl` warns about this mode's lethal outcome
+so `SpaceBlockSpectatorSystem` and `LongMarchRuleSystem` can route player commands to `SuicideSystem`,
+block automatic attempts and leave forced admin commands alone. `OnGiveUp` handles `SuicideGhostEvent` before damage
+so the normal death rules can assign the locked ghost and schedule any respawn. The console help in
+`Resources/Locale/en-US/chat/commands/ghost-command.ftl` warns about both modes' lethal outcome
 alongside the usual catatonia behavior.
 
 Dedicated spectators keep the ticker's ordinary ghost. Place it once near a player or at the red hub
 if everyone is down. Grid or map coordinates let the spectator fly freely and choose whom to follow.
 Refresh their match snapshot on attachment and hub changes. `SpaceBlockStatusSystem` publishes the same
-owner-only match information to bodies, locked cameras and ghosts.
+owner-only match information to bodies and both kinds of observers.
 
 The admin `respawn` command raises `PlayerRespawnResetEvent` after wiping the mind and before deciding
 where to send the player. Drop roster membership and any pending team respawn there. After a hub loss,
 a server without a lobby can send a player directly to observation. Ordinary reconnects keep the mind and
 team. Admin erase also removes membership, including for disconnected players. Ending a rule during play
-releases locked cameras, clears spectator restrictions, disables sentries and removes the match HUD. Existing
-bodies keep `SpaceBlockPlayer` so `GetAccessTagsEvent` still supplies the team tag to ordinary access readers.
+releases locked observers, disables sentries and removes the match HUD. Existing bodies keep
+`SpaceBlockPlayer` so `GetAccessTagsEvent` still supplies the team tag to ordinary access readers.
 The match's ghost and suicide handling ends with the rule. Late joining still respects the operator setting.
 Restart already handles mind and entity cleanup. See the [ticker notes](Content.Server/GameTicking/MOSHPIT.md).
 
@@ -370,6 +391,38 @@ system loads the nearest missing section and retires at most one distant section
 bounds include all attached players and a capped allowance for zoom. The preview supplies planetary air
 and gravity directly so biome streaming cannot replace its floors. Distant edits expire with the section.
 
+## Long March matches
+
+`MoshpitLongMarch` uses an empty station grid on the ticker's map. `LoadingMapsEvent` selects that
+arena even with a development map override. `InfiniteBuildingSystem.StartMarch` prepares the origin
+before map initialization. Growing the whole plan out to extraction at startup would stall the server.
+Pinpointers track the unanchored beacon at the seeded target while the building streams. When its
+section loads, anchor it to the nearest free tile there, excluding furniture and anchored fixtures.
+Only an anchored beacon can trigger extraction. The game rule owns the seed, beacon, roster, profiles,
+next dawn and result. Zero range thresholds keep the pocket arrow directional throughout the march.
+`LongMarchStatusComponent` replicates only waiting state and dawn time to the owner. `longmarch.seed`
+selects a repeatable route for the next round. Zero requests a new seed.
+
+Resolve extraction and the last survivor before granting dawn respawns. Disconnected bodies count
+during the reconnect grace period. Prefer connected players as rally points and follow targets.
+Use the same eligibility check for late joins, even between a death and the next tick. Once the
+team has started, send a joiner with no viable rally point to observation. Preserve the selected
+Explorer outfit when late-join character randomization replaces the profile.
+Dead explorers use the same locked ghosts as SpaceBlock with the full survivor list. Preserve the
+usual lobby observer and admin paths. `LongMarchLoadoutUiSystem` adds Explorer to the Jobs tab via
+`PopulateRoleLoadoutsEvent`. The server validates the selected outfit each life. The hidden
+`LongMarchRation` group follows the backpack and uses species restrictions to issue one edible snack.
+Include new playable species in a compatible ration loadout. Scavenged food uses ordinary digestion.
+
+`Content.Shared/Nutrition/EntitySystems/IngestionSystem.API.cs` checks whether a consumer can ingest
+an item before computing hydration. Delegate to the hydration overload here. The old call to
+`TotalNutrition` reported zero for drinkable water and counted calories as hydration.
+
+The live grid keeps all visited sections until round cleanup. Power, moving items and player edits
+make the paused eviction checks unsuitable for a running map. Watch entity count on long detours.
+Stream missing player sections before observer views so a distant ghost cannot stall the team.
+Remove the streamer and extraction beacon when the rule ends or postround begins.
+
 ## Long March preview
 
 `longmarch <seed>` uses the same paused planet and viewer tracking as `infinitebuilding`. The
@@ -379,16 +432,21 @@ supplies the room deck, aisle floors, walls, windows, doors and worktop types. L
 room uses, lighting and survival bundles separately from wreck stock and `infinitebuilding`.
 
 `InfiniteBuildingComponent` owns one `MarchPlan` per map. `MarchFields` and `MarchGrowth` implement
-Room Lab's continuous diffusion with half-Cauchy proposals and enclosed domains. Preserve the order
+Room Lab's continuous diffusion with half-Cauchy proposals and regional themes. Preserve the order
 of random draws and the numbering of original pieces when changing either implementation. Reserve
-entire rectangles for collision checks but draw only the advancing band. The million-tile span limit
-protects integer geometry against extreme samples. After the initial section, check the growth budget
-every 128 faces so distant teleports can yield to other server work. Section boundaries only determine
+entire rectangles for collision checks but draw only the advancing band. Register rooms in the same
+spatial index for live growth and private forecasts. Query overlapping rectangles and sort their
+projections by distance so fitting never needs a full scan of the building. `MarchTiles` stores
+owners in 64 × 64 blocks to avoid rehashing millions of individual tiles as the front grows.
+The million-tile span limit protects integer geometry against extreme samples. After the initial
+section, check the growth budget every 128 faces so distant teleports can yield to other server work. Section boundaries only determine
 what to spawn. Finish the surrounding bays before placing fixtures, and roll supplies over the whole
 bay so a worktop on a section edge gets the same result from either side.
 
-Long March keeps long runs but limits parallel branching to make departments reachable sideways.
-`MarchFields` reuses the proposal roll for `parallelHallCap`. `MarchGrowth` cuts crossings where
+Use `contourSpan` for Room Lab's domain walls or `domainSize` and `jumpChance` for enclosed loops.
+For contours, `MarchFields` samples a separate cubic B-spline field per channel and adds half a jump
+on one side of zero and subtracts it on the other. The playtest allows unrestricted parallel branches
+so that hall districts stay recognizable. `MarchGrowth` cuts crossings where
 the long sides of unmerged halls overlap. Use world coordinates for the shared crossing position
 and the original rectangle ends for clearance so a deferred edge or a translated chart gives the
 same answer. `MarchPartitions` applies the junction door chance separately from department doors.
@@ -417,7 +475,7 @@ before map initialization. The custom variants live in `long_march_lighting.yml`
 
 `MarchPartitions` selects the door style from either neighboring department or the utility pool.
 Roll the initial state independently of the style. `InfiniteBuildingSystem` removes access checks
-on these preview doors and uses the door system's partial-open and final-open steps together.
+on generated doors and uses the door system's partial-open and final-open steps together.
 This updates collision, occlusion, airflow and sprites immediately because a paused animation would
 never reach the passable phase. Cancel any pending auto-close.
 
@@ -456,24 +514,30 @@ section. Stream before `NodeGroupSystem` so the power solver never sees stale ba
 when a section disappears. Ignore automatic cable appearance and monitor network updates during
 eviction. A paused portable's normal UI has no simulation ticks, so read its fuel on open.
 
-`MarchLights` ranks nearby walls across section edges to space out displays. `MarchHallways` uses
+`MarchLights` searches the furnished start room up to `spawnRange` steps for the nearest solid
+wall and reserves its approach before placing lights. Otherwise it leaves one shared handheld on
+clear floor beside the team. Cache that choice on the plan so display spacing across section edges
+is independent of load order. `MarchLights` ranks other walls by seeded rolls. `MarchHallways` uses
 the same wall scan for occasional storage along straight hall walls. Reserve display faces and
 lighting first. Keep one lane clear in two-tile halls and two lanes in wider halls. Pick the closet
 type independently of the rank that determines spacing. Each generated `MarchMapComponent` keeps
 its original grid and tile. `MarchMapSystem` draws a chart on first use and caches it as UI state.
 `MarchPartitions` supplies the exact local openings for both the live plan and `MarchSurvey`.
+Handheld and wall maps share `surveyRadius`. Grow each section far enough for the survey,
+including the branch tracing distance and neighboring furnishing bays.
 Translate whole nearby rectangles onto a private growth front. Taper off known branches beyond the
 survey, stopping at a change of dominant biome. New proposals hold the origin's regional mix, drift
 and domain offsets fixed while sampling the continuous shape fields in world coordinates. Budget
 forecast work across ticks. Opening a chart must never advance the real plan or consume its draws.
 
 `Content.Client/Pinpointer/UI/StationMapWindow.xaml.cs` and `NavMapControl.cs` accept an optional
-`INavMapChart` to display a fixed plan without a live station grid. Share the standard search, zoom,
-recenter and beacon controls. Keep the original live-grid path for ordinary station maps. On merge,
-check both data sources and make sure clicking a chart beacon uses its coordinates relative to the
-chart center. `MarchMapChart` draws green wall outlines and the player's position and picks searchable
-landmarks from contiguous department floors. The client gets one plan without a survey radius. Keep
-the boundary implicit in the presentation so players can discover discrepancies by exploring.
+`INavMapChart` to display a fixed plan without a live station grid. Ordinary station maps retain
+search and beacon navigation. On a fixed chart, show a passive color key for the departments on
+that chart. The existing department toggle controls every room fill, including small rooms near
+the origin. `MarchMapChart` batches horizontal runs of floor under the wall outlines, then draws
+the moving player dot. Check the fill colors against the swatches after engine updates because
+the flat primitive drawing path currently converts colors twice. Recenter on the survey origin.
+Keep the survey boundary implicit so players can discover discrepancies by exploring.
 
 For this preview, compare the section's original floors and generated entities before eviction.
 A changed tile, missing or modified fixture, occupied object or new anchored entity keeps the section
