@@ -9,6 +9,7 @@ round-based games. Each server runs one match at a time. Roleplay is neither exp
 | --- | --- | --- |
 | [SpaceBlock](docs/gamemodes/spaceblock.md) | Default playtest | Follow the pinpointer, destroy the enemy hub and eliminate the survivors or hold your hub for two minutes. |
 | [Button Race](docs/gamemodes/button-race.md) | Test mode | Race through Switchback and press the finish button before the 60-second timer expires. |
+| [Long March](docs/gamemodes/long-march.md) | [Paused map preview](docs/structures.md#long-march-preview) | Reach extraction together. Travel by day and barricade a shelter against waves of enemies each night. |
 
 Once Moshpit has several full game modes, players will choose one by vote in the lobby. Button Race is a
 round lifecycle test and stays out of that vote.

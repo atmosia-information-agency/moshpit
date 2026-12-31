@@ -50,12 +50,12 @@ public static partial class StructureGenerator
     }
 
     internal static StructurePlan GenerateHull(StructurePrototype preset, int seed, Compartment? primary,
-        ProtoId<ContentTileDefinition>? passage, int cargoSlots = 0, int looseSlots = 0)
+        ProtoId<ContentTileDefinition>? passage, int cargoSlots = 0, int looseSlots = 0,
+        BuildingSection? section = null)
     {
-        var prototypes = IoCManager.Resolve<IPrototypeManager>();
         foreach (var tile in preset.DamagedTiles)
         {
-            if (prototypes.Index(tile).TileId == Tile.Empty.TypeId)
+            if (IoCManager.Resolve<IPrototypeManager>().Index(tile).TileId == Tile.Empty.TypeId)
                 throw new ArgumentException($"Damaged tile {tile} on {preset.ID} must preserve decking.");
         }
         var random = new Random(seed);
@@ -69,8 +69,8 @@ public static partial class StructureGenerator
         for (var attempt = 0; attempt < attempts; attempt++)
         {
             var selected = attempt < attempts - 1 ? method : StructureMethod.Partition;
-            var plan = new Builder(prototypes, preset, random, primary, passage ?? preset.Passage,
-                required, selected, weight).Build();
+            var plan = new Builder(preset, random, primary, passage ?? preset.Passage,
+                required, selected, weight).Build(section);
             if (plan == null || plan.Alcoves.Count < required)
                 continue;
             // Count the worst case: each occupied alcove could cost a clear tile, but
@@ -118,7 +118,7 @@ public static partial class StructureGenerator
         throw new ArgumentException($"No positive layout weight for {preset.ID}.");
     }
 
-    private sealed partial class Builder(IPrototypeManager prototypes, StructurePrototype preset, Random random,
+    private sealed partial class Builder(StructurePrototype preset, Random random,
         Compartment? primary, ProtoId<ContentTileDefinition> passage, int requiredSlots, StructureMethod method,
         double hallwayWeight)
     {
@@ -134,7 +134,7 @@ public static partial class StructureGenerator
         private readonly int _x = preset.Size.X / 2;
         private readonly int _y = preset.Size.Y / 2;
 
-        public StructurePlan? Build()
+        public StructurePlan? Build(BuildingSection? section)
         {
             if (preset.MinRoom < 3 || preset.MaxRoom < preset.MinRoom || preset.Rooms.Length == 0 ||
                 preset.Size.X % 2 != 1 || preset.Size.Y % 2 != 1 || preset.Entrances < 1 ||
@@ -166,8 +166,25 @@ public static partial class StructureGenerator
                 Wall(cell - Vector2i.Right);
             }
 
+            if (section is { } building)
+            {
+                CapCorners();
+                JoinSection(building);
+                if (building.WallsOnly)
+                    return _plan;
+            }
+
+            var prototypes = IoCManager.Resolve<IPrototypeManager>();
             foreach (var room in _plan.Rooms)
-                Furnish(room);
+                Furnish(room, prototypes);
+
+            if (section != null)
+            {
+                FitSectionDoors();
+                Windows(indoor: true);
+                SupplyRooms();
+                return _plan;
+            }
 
             // Some vessels took a raking hit. Other impacts are independent blast sites.
             var rake = preset.Impacts >= 3 && random.Next(3) == 0;
@@ -184,24 +201,7 @@ public static partial class StructureGenerator
                 var room = _plan.Rooms[random.Next(_plan.Rooms.Count)].Cells;
                 Impact(random.Next(2) == 0 ? room[0] : room[^1], random.Next(2, 5));
             }
-            // Close the diagonal corners only after damage. A surviving cap must still have
-            // both adjacent wall segments or it would split off as a separate grid.
-            // Work from the floor outline so L-shaped rooms get caps on both arms.
-            foreach (var cell in _inside)
-            {
-                if (!_inside.Contains(cell - Vector2i.Right))
-                    Cap(cell, -1);
-                if (!_inside.Contains(cell + Vector2i.Right))
-                    Cap(cell, 1);
-            }
-
-            void Cap(Vector2i cell, int dx)
-            {
-                if (!_inside.Contains(cell - Vector2i.Up))
-                    Corner(cell.X + dx, cell.Y - 1, -dx, 1);
-                if (!_inside.Contains(cell + Vector2i.Up))
-                    Corner(cell.X + dx, cell.Y + 1, -dx, -1);
-            }
+            CapCorners();
 
             // Leave exterior approaches open. Fit doors only where both jambs survived the blast.
             if (preset.InteriorDoor is { } door)
@@ -228,6 +228,28 @@ public static partial class StructureGenerator
             return _plan;
         }
 
+        private void CapCorners()
+        {
+            // Close the diagonal corners only after damage. A surviving cap must still have
+            // both adjacent wall segments or it would split off as a separate grid.
+            // Work from the floor outline so L-shaped rooms get caps on both arms.
+            foreach (var cell in _inside)
+            {
+                if (!_inside.Contains(cell - Vector2i.Right))
+                    Cap(cell, -1);
+                if (!_inside.Contains(cell + Vector2i.Right))
+                    Cap(cell, 1);
+            }
+
+            void Cap(Vector2i cell, int dx)
+            {
+                if (!_inside.Contains(cell - Vector2i.Up))
+                    Corner(cell.X + dx, cell.Y - 1, -dx, 1);
+                if (!_inside.Contains(cell + Vector2i.Up))
+                    Corner(cell.X + dx, cell.Y + 1, -dx, -1);
+            }
+        }
+
         private void Wall(Vector2i edge)
         {
             if (_plan.Tiles.TryAdd(edge, passage) && !_doors.Contains(edge))
@@ -241,23 +263,27 @@ public static partial class StructureGenerator
             !_plan.Tiles.ContainsKey(cell + Vector2i.Up) || !_plan.Tiles.ContainsKey(cell - Vector2i.Up) ||
             !_plan.Tiles.ContainsKey(cell + Vector2i.Right) || !_plan.Tiles.ContainsKey(cell - Vector2i.Right);
 
-        private void Windows()
+        private void Windows(bool indoor = false)
         {
             // Cut one centred bank per straight, unobstructed wall span. The two end posts
             // must survive, and later cargo may not occupy either face of any pane.
             foreach (var cell in _walls)
             {
-                var outside = Exterior(cell);
-                var across = _inside.Contains(cell + Vector2i.Up) || _inside.Contains(cell - Vector2i.Up)
-                    ? Vector2i.Up : Vector2i.Right;
+                var outside = !indoor && Exterior(cell);
+                var across = indoor
+                    ? (Post(cell - Vector2i.Right) && Post(cell + Vector2i.Right) ? Vector2i.Up : Vector2i.Right)
+                    : (_inside.Contains(cell + Vector2i.Up) || _inside.Contains(cell - Vector2i.Up) ? Vector2i.Up : Vector2i.Right);
                 var along = new Vector2i(across.Y, across.X);
                 bool Post(Vector2i pos) => _plan.Fixtures.TryGetValue(pos, out var item) &&
                     (item == preset.Wall || item == preset.ExteriorWall);
-                bool Clear(Vector2i pos) => _inside.Contains(pos) && !_plan.Fixtures.ContainsKey(pos);
+                bool Clear(Vector2i pos) => (indoor ? _plan.Tiles.ContainsKey(pos) : _inside.Contains(pos)) &&
+                    !_plan.Fixtures.ContainsKey(pos);
                 bool View(Vector2i pos)
                 {
                     var a = pos + across;
                     var b = pos - across;
+                    if (indoor)
+                        return Post(pos) && Clear(a) && Clear(b) && Clear(a + across) && Clear(b - across);
                     return Post(pos) && (outside
                         ? Clear(a) && !_plan.Tiles.ContainsKey(b) || Clear(b) && !_plan.Tiles.ContainsKey(a)
                         : !Exterior(pos) && Clear(a) && Clear(b));

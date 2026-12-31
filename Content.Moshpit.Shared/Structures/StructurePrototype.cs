@@ -13,6 +13,8 @@ public sealed partial class StructurePreviewPrototype : IPrototype
 {
     [IdDataField] public string ID { get; private set; } = default!;
     [DataField(required: true)] public ProtoId<StructurePrototype> DefaultLayout;
+    [DataField(required: true)] public ProtoId<StructurePrototype> InfiniteLayout;
+    [DataField(required: true)] public ProtoId<LongMarchPreviewPrototype> LongMarch;
     [DataField(required: true)] public ProtoId<ContentTileDefinition> Ground;
     [DataField(required: true)] public int Margin;
 }
@@ -45,6 +47,7 @@ public sealed partial class StructurePrototype : IPrototype
     [DataField] public float ThemeBias;
     [DataField] public int Workshops;
     [DataField] public WorkshopStock? Stock;
+    [DataField] public RoomSupplies? Supplies;
     [DataField] public ProtoId<RoomArrangementPrototype>[] BorrowLayouts = [];
     [DataField] public ProtoId<RoomArrangementPrototype>[] Nooks = [];
     [DataField(required: true)] public Compartment[] Rooms = [];
@@ -62,6 +65,14 @@ public sealed partial class Compartment
 }
 
 public enum RoomTheme : byte { General, Medical, Industrial, Security, Electronics, Crew }
+
+/// <summary>One small find per room with a suitable worktop.</summary>
+[DataDefinition]
+public sealed partial class RoomSupplies
+{
+    [DataField(required: true)] public HashSet<EntProtoId> Worktops = new();
+    [DataField(required: true)] public Dictionary<RoomTheme, EntProtoId[]> Items = new();
+}
 
 [DataDefinition]
 public sealed partial class WorkshopStock

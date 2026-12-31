@@ -1,0 +1,748 @@
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Content.IntegrationTests.Fixtures;
+using Content.Moshpit.Server.Structures;
+using Content.Moshpit.Server.Structures.LongMarch;
+using Content.Moshpit.Shared.Structures;
+using Content.Server.Atmos.Components;
+using Content.Server.Power.Components;
+using Content.Shared.Access.Components;
+using Content.Shared.Doors.Components;
+using Content.Shared.Hands.Components;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Pinpointer;
+using Content.Shared.Power;
+using Content.Shared.Storage.Components;
+using Robust.Shared.Containers;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Prototypes;
+using SpriteSystem = Robust.Client.GameObjects.SpriteSystem;
+
+namespace Content.IntegrationTests.Tests.Moshpit;
+
+public sealed class LongMarchTest : GameTest
+{
+    public override PoolSettings PoolSettings => new() { InLobby = true, Dirty = true, Map = "" };
+
+    [TestPrototypes]
+    private const string Layout = """
+        - type: structureLayout
+          id: TestMarch
+          size: 15,13
+          minRoom: 6
+          doorChance: 1
+          wall: WallSolid
+          window: Window
+          passage: FloorSteelMono
+          supplies:
+            worktops: [Table]
+            items: {}
+          rooms:
+          - floor: FloorSteel
+            fixtures: [Table]
+
+        - type: marchStock
+          id: TestMarchStock
+          rolls: 1
+          baseChance: 1
+          isolatedChance: 1
+          smallRoomArea: 25
+          isolationRadius: 4
+          isolationWeight: 1
+          maxItemSize: Normal
+          maxStack: 1
+          fixtures:
+            CrateGenericSteel: { extras: [MarchHandheldMap] }
+
+        - type: marchPower
+          id: TestMarchPower
+          brokenConsole: ComputerBroken
+          consoleChance: 0
+          consoles: {}
+          engineeringTheme: General
+          generatorSites: [Table, ReinforcedWindow]
+          utilitySites: []
+          portableChance: 0
+          portables: [PortableGeneratorJrPacman]
+          islandChance: 1
+          generator: GeneratorRTG
+          substation: SubstationBasic
+          pillar: WallSolid
+          apc: APCBasic
+          monitor: ComputerPowerMonitoring
+          highVoltage: CableHV
+          mediumVoltage: CableMV
+          lowVoltage: CableApcExtension
+
+        - type: longMarchPreview
+          id: TestMarchPreview
+
+        """ + Parameters + "\n" + """
+        - type: longMarchPreview
+          id: TestMarchWithPower
+          power: TestMarchPower
+
+        """ + Parameters + "\n" + """
+        - type: longMarchPreview
+          id: TestMarchWithBlackouts
+
+        """ + Parameters + "\n" + """
+            blackouts: { span: 24, chance: 0.5, fixtureChance: 0.5, outageChance: 1, burnedChance: 0 }
+
+        - type: longMarchPreview
+          id: TestMarchParallel
+
+        """ + Parallel + "\n" + Lighting + "\n" + """
+        - type: longMarchPreview
+          id: TestMarchCrossings
+
+        """ + Parallel + "\n" + """
+            crossingSpacing: 8
+        """ + "\n" + Lighting + "\n" + """
+        - type: longMarchPreview
+          id: TestMarchWithClosets
+          hallwayClosets: { fixtures: { LockerSteel: 1 }, chance: 1 }
+
+        """ + Common + "\n" + """
+            presets:
+            - weight: 1
+              values:
+                HallChance: 100
+                HallLength: 12
+                HallWidth: 6
+                Bias: 0
+                RoomScale: 100
+                MergeChance: 0
+                LoopChance: 0
+                WideChance: 0
+                WindowChance: 100
+        """ + "\n" + Lighting;
+
+    private const string Lighting = """
+          lighting:
+            tube: AlwaysPoweredWallLight
+            post: LightPostSmall
+            burned: MarchBurnedTube
+            department: {}
+            spacing: 5
+            separation: 3
+            outageChance: 0
+            burnedChance: 0
+        """;
+
+    private const string Common = """
+          layout: TestMarch
+          doors:
+            junctionChance: 1
+            openChance: 0.5
+            utilityChance: 0.25
+            utility: [WoodDoor]
+            department: { General: [AirlockSecurityLocked] }
+          stock: TestMarchStock
+          maps:
+            wall: MarchStationMap
+            chance: 0.1
+            separation: 4
+            radius: 34
+            surveyRadius: 9
+          lootChance: 1
+          loot:
+            General:
+            - weight: 1
+              items: [Pen, Crowbar]
+          furnishing:
+            baySize: 8
+            biasSpan: 30
+            localWeight: 3
+            uses:
+              General:
+              - weight: 1
+                floor: FloorSteel
+                accent: FloorWhite
+                pattern: Edge
+                density: 0.15
+                fixtures: [Table, ReinforcedWindow, CrateGenericSteel]
+                layouts: []
+            largeThreshold: 0
+            largeChance: 0
+            bankThreshold: 0
+            bankChance: 0
+            alignChance: 0
+          architecture:
+            coherence: 8
+            minHall: 5
+            roomSpread: 2
+            circulationBias: 0
+            endBias: 0
+            flankBias: 0
+            regionSize: 48
+            blend: 0
+            drift: 0
+            driftSpan: 16
+            domainSize: 20
+            jumpChance: 0
+            jumpSize: 0
+            themeChance: 0
+            fields:
+              HallChance: { min: 0, max: 100, unit: 1 }
+              HallLength: { min: 5, max: 12, unit: 1 }
+              HallWidth: { min: 1, max: 6, unit: 1 }
+              Bias: { min: -100, max: 100, unit: 1 }
+              RoomScale: { min: 0, max: 100, unit: 1 }
+              MergeChance: { min: 0, max: 100, unit: 1 }
+              LoopChance: { min: 0, max: 100, unit: 1 }
+              WideChance: { min: 0, max: 100, unit: 1 }
+              WindowChance: { min: 0, max: 100, unit: 1 }
+        """;
+
+    private const string Parallel = Common + "\n" + """
+            presets:
+            - weight: 1
+              values:
+                HallChance: 100
+                HallLength: 12
+                HallWidth: 3
+                Bias: 100
+                RoomScale: 100
+                MergeChance: 0
+                LoopChance: 0
+                WideChance: 0
+                WindowChance: 0
+        """;
+
+    private const string Parameters = Common + "\n" + """
+            presets:
+            - weight: 1
+              values:
+                HallChance: 30
+                HallLength: 10
+                HallWidth: 3
+                Bias: 0
+                RoomScale: 100
+                MergeChance: 35
+                LoopChance: 65
+                WideChance: 80
+                WindowChance: 100
+        """ + "\n" + Lighting;
+
+    private LongMarchPreviewPrototype Preview()
+    {
+        ProtoId<LongMarchPreviewPrototype> id = "TestMarchPreview";
+        return SProtoMan.Index(id);
+    }
+
+    [Test]
+    public void DetourRewardFollowsWalkingDistanceEvenWithAnotherHallBehindTheWall()
+    {
+        const int radius = 8;
+        var routes = new MarchRoutes(radius);
+        var tiles = new Dictionary<Vector2i, int>();
+        for (var i = -radius; i <= radius; i++)
+        {
+            tiles[new Vector2i(i, 0)] = 1;
+            tiles[new Vector2i(i, radius + 1)] = 0;
+            tiles[new Vector2i(i, radius + 2)] = 2;
+        }
+        for (var i = 1; i <= radius; i++)
+            tiles[new Vector2i(0, i)] = 3;
+        Assert.That(routes.Detour(tiles, Vector2i.Zero), Is.Zero);
+        Assert.That(routes.Detour(tiles, new Vector2i(0, radius / 2)), Is.EqualTo(0.5));
+        Assert.That(routes.Detour(tiles, new Vector2i(0, radius)), Is.EqualTo(1));
+
+        // Open a shortcut to the parallel hall. The same branch now provides through travel.
+        tiles[new Vector2i(0, radius + 1)] = -2;
+        Assert.That(routes.Detour(tiles, new Vector2i(0, radius)), Is.Zero);
+    }
+
+    [Test]
+    public async Task GrowthOrderAndBudgetPreserveCompletedSections()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var preview = Preview();
+            var layout = SProtoMan.Index(preview.Layout);
+            var plan = new MarchPlan(-37, preview, layout, SProtoMan);
+            var direct = new MarchPlan(-37, preview, layout, SProtoMan);
+            var far = new Vector2i(-4, 3);
+            var origin = plan.Advance(Vector2i.Zero, int.MaxValue)!;
+            Assert.That(origin.Plan.Fixtures.Keys, Does.Not.Contain(Vector2i.Zero));
+            Assert.That(origin.Drops, Is.Not.Empty);
+            var expected = direct.Advance(far, int.MaxValue)!;
+            var staged = plan.Advance(far, 1);
+            Assert.That(staged, Is.Null);
+            for (var i = 0; staged == null && i < 10000; i++)
+                staged = plan.Advance(far, 11);
+            Assert.That(staged, Is.Not.Null);
+            Assert.That(staged!.Plan.Tiles, Is.EqualTo(expected.Plan.Tiles));
+            Assert.That(staged.Plan.Fixtures, Is.EqualTo(expected.Plan.Fixtures));
+            Assert.That(staged.Plan.Rotations, Is.EqualTo(expected.Plan.Rotations));
+            Assert.That(staged.DoorOpen, Is.EqualTo(expected.DoorOpen));
+            Assert.That(staged.Drops, Is.EqualTo(expected.Drops));
+            Assert.That(staged.Lights, Is.EqualTo(expected.Lights));
+            Assert.That(origin.Lights, Is.Not.Empty);
+            Assert.That(origin.Plan.Tiles.Values, Does.Contain(preview.Furnishing.Uses[RoomTheme.General][0].Accent));
+            var again = plan.Advance(Vector2i.Zero, 0)!;
+            Assert.That(again.Lights, Is.EqualTo(origin.Lights));
+            Assert.That(again.Plan.Tiles, Is.EqualTo(origin.Plan.Tiles));
+            Assert.That(again.Plan.Fixtures, Is.EqualTo(origin.Plan.Fixtures));
+            Assert.That(again.DoorOpen, Is.EqualTo(origin.DoorOpen));
+            Assert.That(again.Drops.Keys, Is.EquivalentTo(origin.Drops.Keys));
+            foreach (var (cell, items) in again.Drops)
+            {
+                Assert.That(layout.Supplies!.Worktops, Does.Contain(again.Plan.Fixtures[cell]));
+                Assert.That(items, Is.EqualTo(preview.Loot[RoomTheme.General].Single().Items));
+            }
+        });
+    }
+
+    [Test]
+    public async Task LightsHaveClearPlacementAndSolidBackingAcrossSectionBoundaries()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var preview = Preview();
+            var layout = SProtoMan.Index(preview.Layout);
+            var plan = new MarchPlan(-37, preview, layout, SProtoMan);
+            var fixtures = new Dictionary<Vector2i, EntProtoId>();
+            var mounts = new List<Vector2i>();
+            var crossesBoundary = false;
+            var posts = 0;
+            for (var y = -2; y <= 2; y++)
+            for (var x = -2; x <= 2; x++)
+            {
+                var index = new Vector2i(x, y);
+                var center = layout.Size * index;
+                var section = plan.Advance(index, int.MaxValue)!;
+                foreach (var (cell, entity) in section.Plan.Fixtures)
+                    fixtures.Add(center + cell, entity);
+                // The outer ring supplies backing walls for lights on the inner perimeter.
+                if (x is -2 or 2 || y is -2 or 2)
+                    continue;
+                foreach (var (cell, light) in section.Lights)
+                {
+                    Assert.That(section.Plan.Tiles.ContainsKey(cell), Is.True);
+                    if (light.Entity == preview.Lighting.Post)
+                    {
+                        Assert.That(center + cell, Is.Not.EqualTo(Vector2i.Zero));
+                        Assert.That(section.Plan.Fixtures.ContainsKey(cell), Is.False);
+                        posts++;
+                        continue;
+                    }
+                    if (section.Plan.Fixtures.TryGetValue(cell, out var fixture))
+                        Assert.That(layout.Supplies!.Worktops, Does.Contain(fixture), $"Blocked wall light at {center + cell}");
+                    var support = cell + (Vector2i) light.Rotation.RotateVec(Vector2.UnitY).Rounded();
+                    mounts.Add(center + support);
+                    crossesBoundary |= !section.Plan.Tiles.ContainsKey(support);
+                }
+            }
+            Assert.That(fixtures.Values, Does.Contain(layout.Window));
+            Assert.That(posts, Is.Positive);
+            Assert.That(crossesBoundary, Is.True);
+            foreach (var mount in mounts)
+                Assert.That(fixtures[mount], Is.EqualTo(layout.Wall), $"Light mounted at {mount}");
+        });
+    }
+
+    [Test]
+    public async Task RegionalBlackoutsThinFixturesWithoutChangingGrowth()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            ProtoId<LongMarchPreviewPrototype> id = "TestMarchWithBlackouts";
+            var preview = SProtoMan.Index(id);
+            var layout = SProtoMan.Index(preview.Layout);
+            var plan = new MarchPlan(-37, preview, layout, SProtoMan);
+            var constant = new MarchPlan(-37, Preview(), layout, SProtoMan);
+            var origin = plan.Advance(Vector2i.Zero, int.MaxValue)!;
+            var bright = false;
+            var dark = false;
+            var missingTube = false;
+            for (var y = -3; y <= 3; y++)
+            for (var x = -3; x <= 3; x++)
+            {
+                var index = new Vector2i(x, y);
+                var original = constant.Advance(index, int.MaxValue)!;
+                var section = plan.Advance(index, int.MaxValue)!;
+                Assert.That(section.Plan.Tiles, Is.EqualTo(original.Plan.Tiles));
+                Assert.That(section.Plan.Fixtures, Is.EqualTo(original.Plan.Fixtures));
+                // A failed tube remains mounted. A missing tube proves the density roll also took effect.
+                missingTube |= original.Lights.Any(pair => pair.Value.Entity == preview.Lighting.Tube &&
+                    !section.Lights.ContainsKey(pair.Key));
+                if (section.Lights.Count == 0)
+                    continue;
+                bright |= section.Lights.Values.All(light => light.Entity != preview.Lighting.Burned);
+                dark |= section.Lights.Values.All(light => light.Entity == preview.Lighting.Burned);
+            }
+            Assert.That(bright, Is.True, "No fully working section");
+            Assert.That(dark, Is.True, "No section with only failed tubes");
+            Assert.That(missingTube, Is.True, "Every tube was still mounted");
+            Assert.That(origin.Lights.Values.Any(light => light.Entity != preview.Lighting.Burned), Is.True);
+            Assert.That(plan.Advance(Vector2i.Zero, 0)!.Lights, Is.EqualTo(origin.Lights));
+        });
+    }
+
+    [Test]
+    public async Task ParallelHallsGainLateralDoorsIndependentOfStreamingOrder()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            ProtoId<LongMarchPreviewPrototype> plainId = "TestMarchParallel";
+            ProtoId<LongMarchPreviewPrototype> linkedId = "TestMarchCrossings";
+            var parallel = SProtoMan.Index(plainId);
+            var crossings = SProtoMan.Index(linkedId);
+            var layout = SProtoMan.Index(crossings.Layout);
+            var before = new MarchPlan(-37, parallel, layout, SProtoMan);
+            var after = new MarchPlan(-37, crossings, layout, SProtoMan);
+            var distant = new MarchPlan(-37, crossings, layout, SProtoMan);
+            distant.Advance(new Vector2i(9, -6), int.MaxValue);
+            var added = 0;
+            for (var y = -2; y <= 2; y++)
+            for (var x = -2; x <= 2; x++)
+            {
+                var index = new Vector2i(x, y);
+                var original = before.Advance(index, int.MaxValue)!;
+                var section = after.Advance(index, int.MaxValue)!;
+                var revisit = distant.Advance(index, int.MaxValue)!;
+                Assert.That(section.DoorOpen, Is.EqualTo(revisit.DoorOpen));
+                Assert.That(section.Plan.Tiles, Is.EqualTo(original.Plan.Tiles));
+                foreach (var cell in section.DoorOpen.Keys)
+                {
+                    if (original.Plan.Fixtures.GetValueOrDefault(cell) == layout.Wall &&
+                        !section.Plan.Rotations.ContainsKey(cell))
+                        added++;
+                }
+            }
+            // Horizontal halls need north/south movement through their long sides.
+            Assert.That(added, Is.Positive);
+        });
+    }
+
+    [Test]
+    public async Task HallwayClosetsLeaveClearBypassesAcrossSectionBoundaries()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            ProtoId<LongMarchPreviewPrototype> id = "TestMarchWithClosets";
+            var preview = SProtoMan.Index(id);
+            var layout = SProtoMan.Index(preview.Layout);
+            var plan = new MarchPlan(-37, preview, layout, SProtoMan);
+            var displays = new HashSet<Vector2i>();
+            var closets = new HashSet<Vector2i>();
+            var walls = new HashSet<Vector2i>();
+            var passage = new HashSet<Vector2i>();
+            var clear = new HashSet<Vector2i>();
+            var inner = new Box2i(-layout.Size - layout.Size / 2, layout.Size + layout.Size / 2);
+            for (var y = -2; y <= 2; y++)
+            for (var x = -2; x <= 2; x++)
+            {
+                var index = new Vector2i(x, y);
+                var center = layout.Size * index;
+                var section = plan.Advance(index, int.MaxValue)!;
+                foreach (var offset in section.Displays.Keys)
+                    displays.Add(center + offset);
+                foreach (var (cell, floor) in section.Plan.Tiles)
+                {
+                    var at = center + cell;
+                    var occupied = section.Plan.Fixtures.TryGetValue(cell, out var fixture);
+                    if (floor == layout.Passage && fixture != layout.Wall && fixture != layout.Window)
+                        passage.Add(at);
+                    if (!occupied)
+                    {
+                        if (floor == layout.Passage && !section.Lights.ContainsKey(cell))
+                            clear.Add(at);
+                    }
+                    else if (fixture == layout.Wall && !section.Displays.ContainsKey(cell))
+                        walls.Add(at);
+                    else if (fixture == preview.HallwayClosets!.Fixtures.Keys.Single())
+                    {
+                        Assert.That(floor, Is.EqualTo(layout.Passage));
+                        Assert.That(section.Lights.ContainsKey(cell), Is.False);
+                        closets.Add(at);
+                    }
+                }
+            }
+
+            var gap = preview.Maps!.Separation;
+            Assert.That(displays.Count, Is.GreaterThan(1));
+            foreach (var at in displays)
+                Assert.That(displays.Any(other => at != other && (at - other).LengthSquared < gap * gap), Is.False);
+
+            Assert.That(closets, Does.Not.Contain(Vector2i.Zero));
+            var directions = new[] { Vector2i.Left, Vector2i.Right, Vector2i.Up, Vector2i.Down };
+            var sites = closets.Where(at => inner.Contains(at)).ToArray();
+            var bypasses = new HashSet<int>();
+            foreach (var at in sites)
+            {
+                var back = directions.Single(dir => walls.Contains(at + dir));
+                var along = new Vector2i(back.Y, back.X);
+                // A two-wide hall can spare one lane. Wider halls must keep both open.
+                var lanes = Enumerable.Range(-1, 3).All(i => passage.Contains(at + along * i - back * 2)) ? 2 : 1;
+                for (var i = -1; i <= 1; i++)
+                for (var depth = 0; depth <= lanes; depth++)
+                {
+                    var cell = at + along * i - back * depth;
+                    if (cell != at)
+                        Assert.That(clear.Contains(cell), Is.True, $"Closet at {at} blocked at {cell}");
+                }
+                bypasses.Add(lanes);
+                var nearby = new Box2i(at, at).Enlarged(2);
+                Assert.That(closets.Count(other => nearby.Contains(other)), Is.EqualTo(1), $"Closets near {at}");
+            }
+            Assert.That(bypasses, Is.EquivalentTo(new[] { 1, 2 }));
+        });
+    }
+
+    [Test]
+    public async Task SurveyMatchesLocalPartitionsAndStaysFixedAsTheBuildingGrows()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var preview = Preview();
+            var maps = preview.Maps!;
+            var layout = SProtoMan.Index(preview.Layout);
+            var plan = new MarchPlan(-37, preview, layout, SProtoMan);
+            var index = new Vector2i(-3, 2);
+            var section = plan.Advance(index, int.MaxValue)!;
+            var origin = index * layout.Size + section.Displays.Keys.First();
+            var cells = plan.Survey(origin).Advance(int.MaxValue)!;
+            Assert.That(cells, Does.Not.Contain((byte) MarchMapTile.Unknown));
+            var differences = 0;
+            for (var y = -3; y <= 3; y++)
+            for (var x = -3; x <= 3; x++)
+            {
+                var neighbor = index + new Vector2i(x, y);
+                var actual = plan.Advance(neighbor, int.MaxValue)!.Plan;
+                foreach (var tile in actual.Tiles.Keys)
+                {
+                    var delta = neighbor * layout.Size + tile - origin;
+                    if (delta.LengthSquared > maps.Radius * maps.Radius)
+                        continue;
+                    var offset = delta + Vector2i.One * maps.Radius;
+                    var predicted = (MarchMapTile) cells[offset.Y * (2 * maps.Radius + 1) + offset.X];
+                    var fixture = actual.Fixtures.GetValueOrDefault(tile);
+                    var matches = (predicted == MarchMapTile.Wall) == (fixture == layout.Wall) &&
+                                  (predicted == MarchMapTile.Window) == (fixture == layout.Window);
+                    if (delta.LengthSquared <= maps.SurveyRadius * maps.SurveyRadius)
+                        Assert.That(matches, Is.True, $"Survey disagreed at {delta}");
+                    else if (!matches)
+                        differences++;
+                }
+            }
+            Assert.That(differences, Is.Positive);
+            var later = plan.Survey(origin);
+            byte[]? staged = null;
+            for (var i = 0; i < 1000 && staged == null; i++)
+                staged = later.Advance(53);
+            Assert.That(staged, Is.EqualTo(cells));
+        });
+    }
+
+    [Test]
+    public async Task PausedDoorsStartUnrestrictedWithMatchingSpriteAndCollision()
+    {
+        var map = Server.System<SharedMapSystem>();
+        var xform = Server.System<SharedTransformSystem>();
+        MapId id = default;
+        EntityUid grid = default, viewer = default, openAirlock = default;
+        await Server.WaitAssertion(() =>
+        {
+            id = Server.System<InfiniteBuildingSystem>().Create(Preview(), -37);
+            grid = map.GetMap(id);
+            viewer = SSpawnAtPosition(null, new EntityCoordinates(grid, new Vector2(0.5f)));
+            Server.PlayerMan.SetAttachedEntity(ServerSession, viewer);
+        });
+        await Pair.RunTicksSync(24);
+        await Server.WaitAssertion(() =>
+        {
+            var doors = SComp<InfiniteBuildingComponent>(grid).Loaded.Values.SelectMany(list => list)
+                .Where(e => SEntMan.HasComponent<DoorComponent>(e)).ToArray();
+            Assert.That(doors.Any(e => !SEntMan.HasComponent<AirlockComponent>(e)), Is.True);
+            Assert.That(doors.Any(e => SComp<DoorComponent>(e).State == DoorState.Closed), Is.True);
+            foreach (var uid in doors)
+            {
+                var door = SComp<DoorComponent>(uid);
+                Assert.That(SComp<MetaDataComponent>(uid).EntityPaused, Is.True);
+                Assert.That(SEntMan.HasComponent<AccessReaderComponent>(uid), Is.False);
+                Assert.That(door.NextStateChange, Is.Null);
+                Assert.That(door.Partial, Is.False);
+                var closed = door.State == DoorState.Closed;
+                Assert.That(SComp<PhysicsComponent>(uid).CanCollide, Is.EqualTo(closed));
+                Assert.That(SComp<OccluderComponent>(uid).Enabled, Is.EqualTo(closed && door.Occludes));
+                Assert.That(SComp<AirtightComponent>(uid).AirBlocked, Is.EqualTo(closed));
+            }
+            openAirlock = doors.First(e => SEntMan.HasComponent<AirlockComponent>(e) &&
+                SComp<DoorComponent>(e).State == DoorState.Open);
+            xform.SetWorldPosition(viewer, xform.GetWorldPosition(openAirlock));
+        });
+        await Pair.RunTicksSync(12);
+        await Client.WaitAssertion(() =>
+        {
+            var uid = ToClientUid(openAirlock);
+            var sprites = Client.System<SpriteSystem>();
+            Assert.That(sprites.TryGetLayer(uid, DoorVisualLayers.Base, out var layer, false), Is.True);
+            Assert.That(layer!.State.Name, Is.EqualTo(CComp<DoorComponent>(uid).OpenSpriteState));
+            Assert.That(CComp<PhysicsComponent>(uid).CanCollide, Is.False);
+        });
+        await Server.WaitPost(() =>
+        {
+            Server.PlayerMan.SetAttachedEntity(ServerSession, null);
+            map.DeleteMap(id);
+        });
+    }
+
+    [Test]
+    public async Task CircuitsReconnectAfterStreamingAndCarriedMapsKeepTheirOriginalSurvey()
+    {
+        ProtoId<LongMarchPreviewPrototype> preset = "TestMarchWithPower";
+        var preview = SProtoMan.Index(preset);
+        var map = Server.System<SharedMapSystem>();
+        var xform = Server.System<SharedTransformSystem>();
+        var ui = Server.System<SharedUserInterfaceSystem>();
+        var key = StationMapUiKey.Key;
+        MapId id = default;
+        EntityUid uid = default, viewer = default, tablet = default;
+        InfiniteBuildingComponent state = default!;
+        Vector2i origin = default;
+        var start = new Vector2(0.5f);
+        var devices = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            id = Server.System<InfiniteBuildingSystem>().Create(preview, -37);
+            uid = map.GetMap(id);
+            state = SComp<InfiniteBuildingComponent>(uid);
+            viewer = SSpawnAtPosition("MobHuman", new EntityCoordinates(uid, start));
+            Server.PlayerMan.SetAttachedEntity(ServerSession, viewer);
+        });
+        await Pair.RunTicksSync(36);
+        await Server.WaitAssertion(() =>
+        {
+            var fixtures = state.Loaded.Values.SelectMany(list => list).ToArray();
+            devices.AddRange(fixtures.Where(e => SEntMan.HasComponent<PowerMonitoringConsoleComponent>(e)));
+            Assert.That(devices.Any(e => SComp<ApcPowerReceiverComponent>(e).Provider != null), Is.True);
+            var crate = fixtures.First(e => SEntMan.HasComponent<EntityStorageComponent>(e));
+            var contents = SComp<EntityStorageComponent>(crate).Contents;
+            tablet = contents.ContainedEntities.Single();
+            origin = (Vector2i) SComp<TransformComponent>(crate).LocalPosition.Floored();
+            xform.SetWorldPosition(viewer, (Vector2) origin + start);
+            Assert.That(Server.System<SharedContainerSystem>().Remove(tablet, contents), Is.True);
+            // Body initialization is paused on the preview, so supply a hand explicitly.
+            var hands = Server.System<SharedHandsSystem>();
+            hands.AddHand(viewer, "reader", HandLocation.Left);
+            Assert.That(hands.TryPickup(viewer, tablet, "reader", checkActionBlocker: false, animate: false), Is.True);
+            xform.SetWorldPosition(viewer, new Vector2(100.5f, 0.5f));
+        });
+        await Pair.RunTicksSync(64);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(devices.Any(e => SEntMan.Deleted(e)), Is.True);
+            Assert.That(xform.GetWorldPosition(tablet), Is.EqualTo(xform.GetWorldPosition(viewer)));
+            Assert.That(ui.TryOpenUi(tablet, key, viewer), Is.True);
+            Assert.That(SEntMan.HasComponent<MarchDrawingComponent>(tablet), Is.True);
+        });
+        await Pair.RunTicksSync(24);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ui.TryGetUiState<MarchMapState>(tablet, key, out var chart), Is.True);
+            Assert.That(chart!.Origin, Is.EqualTo(origin));
+            Assert.That(chart.Cells, Does.Not.Contain((byte) MarchMapTile.Unknown));
+            ui.CloseUi(tablet, key, viewer);
+            xform.SetWorldPosition(viewer, start);
+        });
+        await Pair.RunTicksSync(64);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(state.Loaded.Values.SelectMany(list => list).Any(e => !devices.Contains(e) &&
+                SEntMan.HasComponent<PowerMonitoringConsoleComponent>(e) &&
+                SComp<ApcPowerReceiverComponent>(e).Provider != null), Is.True);
+            Server.PlayerMan.SetAttachedEntity(ServerSession, null);
+            map.DeleteMap(id);
+        });
+    }
+
+    [Test]
+    public async Task RemovedSuppliesStayGoneWhenNeighborsStreamOutAndBack()
+    {
+        var map = Server.System<SharedMapSystem>();
+        var xform = Server.System<SharedTransformSystem>();
+        var preview = Preview();
+        var layout = SProtoMan.Index(preview.Layout);
+        var far = new Vector2i(5, 0);
+        var origin = new Vector2(0.5f);
+        MapId id = default;
+        EntityUid uid = default, viewer = default, added = default;
+        InfiniteBuildingComponent state = default!;
+        List<EntityUid> original = default!;
+        EntProtoId item = preview.Loot[RoomTheme.General][0].Items[0];
+        int CountItems() => state.Loaded[Vector2i.Zero].Count(e => !SEntMan.Deleted(e) &&
+            SComp<MetaDataComponent>(e).EntityPrototype?.ID == item.ToString());
+        EntityUid crate = default;
+        Vector2i looted = default;
+        var count = 0;
+        await Server.WaitAssertion(() =>
+        {
+            id = Server.System<InfiniteBuildingSystem>().Create(preview, -37);
+            uid = map.GetMap(id);
+            state = SComp<InfiniteBuildingComponent>(uid);
+            original = state.Loaded[Vector2i.Zero];
+            if (SEntMan.TryGetComponent<MapLightComponent>(uid, out var ambient))
+                Assert.That(ambient.AmbientLightColor, Is.EqualTo(MapLightComponent.DefaultColor));
+            Assert.That(original.Any(e => SEntMan.TryGetComponent<Robust.Server.GameObjects.PointLightComponent>(e,
+                out var light) && light.Enabled), Is.True);
+            count = CountItems();
+            var removed = original.First(e => SComp<MetaDataComponent>(e).EntityPrototype?.ID == item.ToString());
+            SEntMan.DeleteEntity(removed);
+            viewer = SSpawnAtPosition(null, new EntityCoordinates(uid, origin));
+            Server.PlayerMan.SetAttachedEntity(ServerSession, viewer);
+        });
+        await Pair.RunTicksSync(24);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(state.Loaded.Keys, Does.Contain(Vector2i.Left));
+            // Taking just a child must protect its crate. Untouched containers can stream out.
+            (looted, crate) = state.Loaded.Where(pair => pair.Key != Vector2i.Zero && pair.Key != Vector2i.Up &&
+                    pair.Key != Vector2i.Left)
+                .SelectMany(pair => pair.Value.Select(e => (pair.Key, e)))
+                .First(pair => SEntMan.HasComponent<EntityStorageComponent>(pair.e));
+            var tablet = SComp<EntityStorageComponent>(crate).Contents.ContainedEntities.Single();
+            var chart = SComp<MarchMapComponent>(tablet);
+            Assert.That(chart.Grid, Is.EqualTo(uid));
+            Assert.That(chart.Origin, Is.EqualTo((Vector2i) SComp<TransformComponent>(crate).LocalPosition.Floored()));
+            SEntMan.DeleteEntity(tablet);
+            // Also protect new construction in a section whose original fixtures are untouched.
+            var occupied = state.Loaded[Vector2i.Up].Select(e => SComp<TransformComponent>(e).LocalPosition).ToHashSet();
+            var cell = Enumerable.Range(0, layout.Size.X * layout.Size.Y)
+                .Select(i => new Vector2i(i % layout.Size.X, i / layout.Size.X) - layout.Size / 2 + Vector2i.Up * layout.Size)
+                .First(pos => !occupied.Contains((Vector2) pos + origin));
+            added = SSpawnAtPosition(layout.Wall.ToString(), new EntityCoordinates(uid, (Vector2) cell + origin));
+            Assert.That(SComp<TransformComponent>(added).Anchored, Is.True);
+            xform.SetWorldPosition(viewer, (Vector2) (far * layout.Size) + origin);
+        });
+        await Pair.RunTicksSync(48);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(state.Loaded.Keys, Does.Contain(far));
+            Assert.That(state.Loaded.Keys, Does.Not.Contain(Vector2i.Left));
+            Assert.That(state.Loaded.Keys, Does.Contain(Vector2i.Up));
+            Assert.That(state.Loaded[looted], Does.Contain(crate));
+            Assert.That(SComp<TransformComponent>(added).Anchored, Is.True);
+            Assert.That(map.GetTileRef((uid, SComp<MapGridComponent>(uid)), -layout.Size * Vector2i.Right).Tile.IsEmpty, Is.True);
+            xform.SetWorldPosition(viewer, origin);
+        });
+        await Pair.RunTicksSync(40);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(state.Loaded.Keys, Does.Contain(Vector2i.Left));
+            Assert.That(state.Loaded[Vector2i.Zero], Is.SameAs(original));
+            Assert.That(CountItems(), Is.EqualTo(count - 1));
+            Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities, Is.Empty);
+            Server.PlayerMan.SetAttachedEntity(ServerSession, null);
+            map.DeleteMap(id);
+        });
+    }
+}

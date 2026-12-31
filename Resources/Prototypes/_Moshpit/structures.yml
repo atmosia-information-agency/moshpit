@@ -1,6 +1,8 @@
 - type: structurePreview
   id: MoshpitPreview
   defaultLayout: MoshpitGroundOutpost
+  infiniteLayout: MoshpitInfiniteBuilding
+  longMarch: LongMarch
   ground: FloorGrass
   margin: 4
 
@@ -75,10 +77,10 @@
               MicroManipulatorStockPart, SignalTimerElectronics, DoorElectronics, SolarTrackerElectronics,
               ProximitySensor, SignalTrigger, LightTube, HandheldGPSBasic, FlashlightSeclite, RubberStampApproved,
               d6Dice, Paper, RadioHandheld, CrayonBlue, Flare, FoodSnackChips]
-    worktops: [Table, TableGlass, TableCarpet, TableReinforced, TableWood, Rack]
+    worktops: &outpostTops [Table, TableGlass, TableCarpet, TableReinforced, TableWood, Rack]
     locker: LockerSteel
     crates: [CrateEngineering, CrateGenericSteel, CratePlastic, CrateMedical]
-  rooms:
+  rooms: &outpostRooms
   - theme: Medical
     floor: FloorWhite
     trim: FloorSteelLime
@@ -109,6 +111,32 @@
     accent: FloorWoodTile
     layouts: [Mess, Dining, Games, Booth]
     fixtures: [PottedPlant14, TableWood, ComfyChair]
+
+# Intact outpost interiors for the endless preview.
+- type: structureLayout
+  id: MoshpitInfiniteBuilding
+  size: 25,25
+  layoutWeights: { Graph: 35, Accretion: 30, Wfc: 20, Diffusion: 15 }
+  targetRooms: 12
+  entrances: 4
+  wall: WallSolid
+  window: Window
+  passage: FloorSteelMono
+  hallwayTrim: FloorDarkPavement
+  themeBias: 0.8
+  interiorDoor: WoodDoor
+  doorChance: 0.8
+  supplies:
+    worktops: *outpostTops
+    items:
+      Medical: [Gauze1, HandheldHealthAnalyzer, DrinkWaterBottleFull]
+      Industrial: [Crowbar, Wrench, Wirecutter, Screwdriver]
+      Security: [FlashlightSeclite, Binoculars, RadioHandheld]
+      Electronics: [NetworkConfigurator, Multitool, MicroManipulatorStockPart, LightBulb]
+      Crew: [DrinkCoffee, FoodSnackChips, DrinkMugMetal, FoodSnackChocolate, Pen]
+  borrowLayouts: *borrowLayouts
+  nooks: *nooks
+  rooms: *outpostRooms
 
 # The wreck's own deck, stripes and fixtures alternate with these utility rooms.
 - type: structureLayout

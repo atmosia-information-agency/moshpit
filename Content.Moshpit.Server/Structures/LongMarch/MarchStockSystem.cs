@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using Content.Moshpit.Shared.Structures;
+using Content.Shared.Clothing.Components;
+using Content.Shared.EntityTable;
+using Content.Shared.EntityTable.EntitySelectors;
+using Content.Shared.Item;
+using Content.Shared.Lathe;
+using Content.Shared.Lathe.Prototypes;
+using Content.Shared.Lock;
+using Content.Shared.Stacks;
+using Content.Shared.Storage;
+using Content.Shared.Storage.Components;
+using Content.Shared.Storage.EntitySystems;
+using Robust.Shared.GameObjects;
+using Robust.Shared.IoC;
+using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
+
+namespace Content.Moshpit.Server.Structures.LongMarch;
+
+public sealed partial class MarchStockSystem : EntitySystem
+{
+    [Dependency] private EntityTableSystem _tables = default!;
+    [Dependency] private SharedAppearanceSystem _appearance = default!;
+    [Dependency] private SharedStackSystem _stacks = default!;
+
+    // Recipe packs are shared across containers. Rebuild only when the prototypes change.
+    private readonly Dictionary<MarchWardrobe, (List<EntProtoId> Ordinary, List<EntProtoId> Premium)> _clothing = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<PrototypesReloadedEventArgs>(_ => _clothing.Clear());
+    }
+
+    public IReadOnlyList<EntityUid> Fill(EntityUid container, EntProtoId fixture, MarchStockPrototype stock,
+        int seed, Vector2i cell, MarchPlan planner)
+    {
+        if (!stock.Fixtures.TryGetValue(fixture, out var pool))
+            return [];
+
+        // There are no department IDs here. Unlock() would spawn a sound child on the paused map.
+        if (RemComp<LockComponent>(container))
+            _appearance.SetData(container, LockVisuals.Locked, false);
+
+        var slot = SharedEntityStorageSystem.ContainerName;
+        if (!TryComp(container, out EntityStorageComponent? locker))
+        {
+            if (!HasComp<StorageComponent>(container))
+                throw new InvalidOperationException($"{stock.ID}: {fixture} has no storage.");
+            slot = StorageComponent.ContainerId;
+        }
+
+        var random = new RobustRandom();
+        random.SetSeed(unchecked((seed ^ 0x1e67d9b) + cell.X * 73856093 + cell.Y * 19349663));
+        var items = new List<EntityUid>();
+        var maxSize = ProtoMan.Index(stock.MaxItemSize);
+        if (pool.Contents != null)
+        {
+            // Emergency gear includes bulky suits and full inflatable stacks.
+            foreach (var item in _tables.GetSpawns(pool.Contents, random))
+                Insert(item, keepStack: true, allowBulky: true);
+            return items;
+        }
+
+        // Roll the room's original finds first. Mundane supplies only use remaining space,
+        // so adding clothing or scrap doesn't dilute the catalogue or displace a rare find.
+        var finds = Roll(stock.Rolls, planner.StockChance(cell, stock));
+        if (finds > 0)
+            Draw(Candidates(pool, random), finds);
+        if (pool.Cache is { } cache && random.NextDouble() < cache.Chance)
+            Insert(cache.Stacks[random.Next(cache.Stacks.Length)], keepStack: true);
+        if (pool.Bonus != null)
+        {
+            foreach (var item in _tables.GetSpawns(pool.Bonus, random))
+                Insert(item);
+        }
+        if (pool.ClothingChance > 0 && random.NextDouble() < pool.ClothingChance)
+            Insert(Garment(stock.Wardrobe!, random), allowBulky: true);
+        if (pool.Common.Length > 0)
+        {
+            var common = new List<EntProtoId>(pool.Common.Length);
+            foreach (var id in pool.Common)
+                common.Add(id);
+            Draw(common, Roll(stock.CommonRolls, stock.CommonChance));
+        }
+        return items;
+
+        int Roll(int rolls, double chance)
+        {
+            var count = 0;
+            for (var i = 0; i < rolls; i++)
+            {
+                if (random.NextDouble() < chance)
+                    count++;
+            }
+            return count;
+        }
+
+        void Draw(List<EntProtoId> candidates, int count)
+        {
+            var target = items.Count + count;
+            while (items.Count < target && candidates.Count > 0)
+                Insert(random.PickAndTake(candidates));
+        }
+
+        void Insert(EntProtoId id, bool keepStack = false, bool allowBulky = false)
+        {
+            if (locker != null && (locker.Open || locker.Contents.ContainedEntities.Count >= locker.Capacity))
+                return;
+            if (!ProtoMan.Index(id).TryComp(out ItemComponent? item, Factory) || !allowBulky && ProtoMan.Index(item.Size) > maxSize)
+                return;
+            foreach (var existing in items)
+            {
+                if (MetaData(existing).EntityPrototype?.ID == id.Id)
+                    return;
+            }
+            if (!TrySpawnInContainer(id, container, slot, out var child))
+                return;
+            if (!keepStack && TryComp(child.Value, out StackComponent? stack) && stack.Count > stock.MaxStack)
+                _stacks.SetCount((child.Value, stack), stock.MaxStack);
+            items.Add(child.Value);
+        }
+    }
+
+    private EntProtoId Garment(MarchWardrobe wardrobe, IRobustRandom random)
+    {
+        if (!_clothing.TryGetValue(wardrobe, out var pool))
+        {
+            // Multiple packs can offer the same garment. Prefer its cheapest recipe.
+            var results = new Dictionary<EntProtoId, bool>();
+            var printer = wardrobe.Printer.Get(ProtoMan, Factory);
+            Add(printer.StaticPacks);
+            Add(printer.DynamicPacks);
+            if (ProtoMan.Index(wardrobe.Printer).TryComp(out EmagLatheRecipesComponent? emag, Factory))
+            {
+                Add(emag.EmagStaticPacks);
+                Add(emag.EmagDynamicPacks);
+            }
+            foreach (var extra in wardrobe.Extras)
+                results.TryAdd(extra, false);
+            if (results.Count == 0)
+                throw new InvalidOperationException($"No wearable outputs for {wardrobe.Printer}.");
+            pool = (new List<EntProtoId>(), new List<EntProtoId>());
+            foreach (var (id, premium) in results)
+                (premium ? pool.Premium : pool.Ordinary).Add(id);
+            // Recipes are sets. Keep the same draw order after a restart.
+            pool.Ordinary.Sort(Compare);
+            pool.Premium.Sort(Compare);
+            _clothing.Add(wardrobe, pool);
+
+            static int Compare(EntProtoId a, EntProtoId b) => string.CompareOrdinal(a.Id, b.Id);
+
+            void Add(List<ProtoId<LatheRecipePackPrototype>> packs)
+            {
+                foreach (var pack in packs)
+                foreach (var recipe in ProtoMan.Index(pack).Recipes)
+                {
+                    var data = ProtoMan.Index(recipe);
+                    if (data.Result is not { } id || !ProtoMan.Index(id).HasComp<ClothingComponent>(Factory))
+                        continue;
+                    results[id] = data.Materials.GetValueOrDefault(wardrobe.PremiumMaterial) > 0 &&
+                                  results.GetValueOrDefault(id, true);
+                }
+            }
+        }
+        var total = pool.Ordinary.Count + pool.Premium.Count * wardrobe.PremiumWeight;
+        return random.Pick(random.NextDouble() * total < pool.Ordinary.Count ? pool.Ordinary : pool.Premium);
+    }
+
+    private List<EntProtoId> Candidates(MarchStockPool pool, IRobustRandom random)
+    {
+        var candidates = new List<EntProtoId>();
+        void Add(EntProtoId id)
+        {
+            if (!candidates.Contains(id))
+                candidates.Add(id);
+        }
+
+        // Read only the ordinary fill. A crate can draw loose tools from a toolbox without spawning the kit.
+        if (pool.Filled is { } filled)
+        {
+            IReadOnlyDictionary<string, EntityTableSelector> fills = filled.Get(ProtoMan, Factory).Containers;
+            var slot = ProtoMan.Index(filled).HasComp<StorageComponent>(Factory)
+                ? StorageComponent.ContainerId
+                : SharedEntityStorageSystem.ContainerName;
+            if (!fills.TryGetValue(slot, out var table))
+                throw new InvalidOperationException($"Long March stock: {filled} has no fill for {slot}.");
+            foreach (var id in _tables.GetSpawns(table, random))
+                Add(id);
+        }
+        foreach (var extra in pool.Extras)
+            Add(extra);
+        return candidates;
+    }
+}

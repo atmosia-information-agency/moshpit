@@ -1,0 +1,1076 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room Lab · Moshpit</title>
+<style>
+:root{--ink:#172e36;--paper:#fbfaf6;--line:#d7dcd6;--sub:#576c6e;--accent:#bd4824;--teal:#086d67;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;font:14px/1.35 system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:grid;grid-template-rows:58px 1fr;overflow:hidden}
+button,select,input{font:inherit;color:inherit;min-width:0}
+button,select,input[type=number]{background:var(--paper);border:1px solid #bdc9c4;border-radius:6px;padding:7px 10px}
+button,summary,select{cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:600;white-space:nowrap}
+button:hover,select:hover{background:#e8eeea}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:2px solid #da6536;outline-offset:2px}
+button.primary{color:white;background:var(--ink);border-color:var(--ink)}
+button.primary:hover{background:var(--teal)}
+button.icon{padding:7px;min-width:34px}
+button.text{border-color:transparent;background:none;color:var(--sub)}
+button.text:hover{color:var(--accent)}
+button[disabled]{opacity:.5;pointer-events:none}
+svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+input[type=number],output,.mono{font:13px var(--mono);font-variant-numeric:tabular-nums}
+input[type=checkbox]{accent-color:var(--teal);height:15px;width:15px;margin:0}
+input[type=range]{margin:0;width:100%;height:16px;background:transparent;accent-color:var(--teal);cursor:ew-resize}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:4px;background:linear-gradient(to right,var(--teal) var(--pct),#dce4df var(--pct))}
+input[type=range]::-webkit-slider-thumb{margin-top:-5px}
+input[type=range]::-moz-range-progress{background:var(--teal)}
+input[type=range]::-moz-range-track{background:#dce4df}
+
+header,.row,.tools,.group,.brand{display:flex;align-items:center}
+header{padding:0 18px;gap:16px;border-bottom:1px solid var(--line);z-index:3;background:var(--paper)}
+.brand{gap:10px;font-size:19px;letter-spacing:-.7px;font-weight:730}
+.brand svg{width:29px;height:29px;stroke-linecap:square;stroke-linejoin:miter;stroke-width:3}
+.kicker,h2{font:600 11px var(--mono);letter-spacing:1.45px;text-transform:uppercase}
+.kicker{color:var(--teal)}
+h2{margin:0;color:var(--sub)}
+.divide{height:22px;border-left:1px solid var(--line)}
+.push{margin-left:auto}
+.tools{gap:8px}
+.group{gap:0}
+.group>*:not(:first-child){border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-1px}
+.group>*:not(:last-child){border-top-right-radius:0;border-bottom-right-radius:0}
+.group button{height:34px}
+.group input{height:34px;flex:1}
+.row{justify-content:space-between;gap:10px}
+main{display:grid;grid-template-columns:292px minmax(0,1fr);min-height:0}
+aside{min-height:0;overflow:auto;scrollbar-width:thin;border-right:1px solid #c5cdc9;z-index:2;background:var(--paper)}
+section,details{padding:15px 20px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
+summary{font-size:13px;font-weight:650;list-style:none;display:flex;align-items:center;justify-content:space-between}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';font:17px var(--mono);color:var(--sub)}
+details[open] summary::after{content:'−'}
+details[open] summary{margin-bottom:13px}
+details[open]>.sliders{display:grid;gap:9px}
+summary:hover{color:var(--teal)}
+fieldset{border:0;padding:0;margin:0}
+section label,details label{font-size:13px;font-weight:530}
+select{width:100%;font-weight:550;font-size:14px;padding:9px}
+#seed{font:bold 14px var(--mono);letter-spacing:0;width:118px;padding:7px}
+#roll{color:white;background:var(--teal);border-color:var(--teal);height:34px}
+#roll:hover{background:#125951}
+.range{display:grid;gap:4px}
+.range output{font-weight:bold;color:var(--teal)}
+.dims{display:grid;gap:9px;grid-template-columns:1fr 32px 1fr;align-items:end}
+.dims input{width:100%;margin-top:5px}
+.dims button{height:32px;min-width:0}
+.dims button[aria-pressed=true]{color:var(--teal);background:#e2eeea;border-color:#aacbc4}
+small,.hint{color:var(--sub);font-size:12px;line-height:1.45}
+.hint{margin:0}
+#explanation{min-height:34px}
+#mix{display:flex;height:7px;gap:2px;border-radius:3px;overflow:hidden}
+#mix span{transition:flex-grow .12s}
+.tint{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:8px}
+.foot{padding:12px 20px;display:flex;align-items:center;justify-content:space-between}
+.foot button{font-size:12px;padding:4px 0}
+#plan{position:relative;overflow:hidden;isolation:isolate;background:#f0eee6}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.float{position:absolute;background:var(--paper);border:1px solid #b9c3be;border-radius:8px;box-shadow:0 2px 6px #192e3917;display:flex;align-items:center;gap:13px;padding:9px 12px;font-size:12px;font-weight:550}
+#layers{left:16px;top:16px}
+#layers label{display:flex;gap:6px;align-items:center;cursor:pointer}
+#zoom{right:16px;top:16px;padding:3px;gap:1px}
+#zoom button{border:0;border-radius:5px}
+#scale{font:600 12px var(--mono);width:64px}
+#coords{bottom:15px;left:16px;font:12px var(--mono);gap:10px;pointer-events:none}
+#coords b{color:var(--teal)}
+#help{bottom:15px;right:16px;border-radius:50%;width:34px;height:34px;padding:0}
+#status{top:68px;left:50%;transform:translateX(-50%);pointer-events:none;max-width:85%;color:var(--paper);background:var(--ink);border:0;z-index:5}
+#status.error{background:#993e24}
+dialog{border:1px solid var(--line);border-radius:11px;width:480px;max-width:94vw;background:var(--paper);color:var(--ink);padding:20px;box-shadow:0 15px 70px #11232e33}
+dialog::backdrop{background:#10202966}
+h3{margin:0;font-size:18px;letter-spacing:-.4px}
+pre{white-space:pre-wrap;max-height:52vh;overflow:auto;padding:14px;background:#edeee9;font:13px/1.55 var(--mono);user-select:all;overflow-wrap:anywhere}
+dialog.license pre{user-select:text}
+kbd{font:12px var(--mono);background:#e3e9e5;padding:3px 6px;border-radius:4px}
+.mobile,[hidden]{display:none!important}
+
+@media(max-width:850px){#seed{width:96px}
+.kicker,header .divide,#yaml span,#png span{display:none}
+header{gap:6px;padding:0 10px}
+main{grid-template-columns:250px minmax(0,1fr)}
+section,details{padding:14px}
+.float{gap:9px}
+#layers{left:8px;top:8px}
+#zoom{top:8px;right:8px}
+#coords{left:8px;bottom:8px;flex-wrap:wrap;max-width:calc(100% - 65px);font-size:11px}
+#help{bottom:8px;right:8px}
+}
+
+@media(max-width:710px){main{display:block;position:relative}
+#plan{height:100%}
+.mobile{display:inline-flex!important}
+aside{position:absolute;inset:0 auto 0 0;width:min(298px,87vw);box-shadow:6px 6px 14px #0001}
+aside:not(.open){display:none}
+#seed{width:98px}
+header .brand{font-size:17px}
+header .brand svg,.optional{display:none}
+#zoom button{min-width:26px;padding:4px}
+#scale{width:50px}
+#layers{font-size:11px;gap:7px;padding:9px 6px}
+#layers input{width:13px}
+header .tools{gap:4px}
+}
+
+#legend,.choices,#presetList{display:grid;grid-template-columns:1fr 1fr;gap:8px 6px;font-size:12px}
+#regional{background:#f3f6f1}
+#regional .row label{display:flex;align-items:center;gap:7px;cursor:pointer}
+#regional details{padding:0;border:0}
+#regional details[open] summary{margin-bottom:4px}
+#regional details[open],#biomePanel,.biomeSliders{display:grid;gap:10px}
+#presetList button{padding:5px 7px;font-size:12px;justify-content:flex-start;gap:6px}
+#presetList button[aria-pressed=true]{border-color:var(--teal);background:#dcece5}
+#presetList small{margin-left:auto;font:11px var(--mono)}
+#presetList i,#regionName i{display:inline-block;width:11px;height:11px;border-radius:3px;border:1px solid #20394226}
+#local{top:68px;left:16px;flex-direction:column;align-items:start;gap:4px;pointer-events:none;max-width:calc(100% - 32px);font-size:12px}
+#regionName{display:flex;align-items:center;gap:6px}
+#readings{color:var(--sub);font:11px/1.5 var(--mono);white-space:pre-line}
+#steps{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;width:100%;margin-top:3px;font-size:11px}
+#steps span{display:flex;align-items:center;gap:5px}
+#steps b{margin-left:auto;font:600 11px var(--mono)}
+.wallKey{display:inline-block;width:11px;height:4px;border-radius:2px;flex:none}
+#legend span,.choices label{display:flex;align-items:center;gap:6px;cursor:default}
+#legend i{border-radius:3px;height:13px;width:17px;border:1px solid #20394226}
+.choices label{cursor:pointer;font-size:12px}
+#layers{gap:10px}
+#coords{max-width:calc(100% - 78px);flex-wrap:wrap;row-gap:4px}
+#play button{padding:6px 9px;flex:1;font-size:12px}
+#totals{font:12px var(--mono);color:var(--teal)}
+#mix:empty{display:none}
+#key{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--sub)}
+#key i{width:13px;height:6px;background:#9d4f24;margin-left:4px}
+#key i:first-child{margin-left:0}
+#key i.glass{background:#89e2ed;border:1px solid #366473}
+#key i.find{width:8px;height:8px;transform:rotate(45deg);background:#ffb52e;border:1px solid #883a12}
+@media(max-width:465px){#layers{gap:6px}#layers label{gap:3px}#layers #originLabel{display:none}}
+</style>
+<header>
+ <button class="mobile icon" id="controls" aria-label="Toggle controls" data-icon="controls"></button>
+ <div class="brand"><svg viewBox="0 0 28 28"><path d="M11 3H3v22h22V3h-7M3 15h13V9m0 16v-4m6-6h3"/><path stroke="var(--accent)" d="M9 10V8h2"/></svg>Room Lab</div>
+ <i class="divide"></i><span class="kicker">Moshpit</span>
+ <div class="tools push"><button class="text" id="reset" data-icon="reset" title="Restore preview defaults"><span>Reset</span></button>
+ <button id="yaml" data-icon="code" title="View and copy layout settings"><span>Settings</span></button>
+ <button class="primary" id="png" data-icon="save" title="Save viewport as PNG"><span>Save PNG</span></button></div>
+</header>
+<main>
+<aside id="params">
+ <section>
+  <div class="row"><h2>World seed</h2><button class="mobile icon" id="hide" data-icon="close" aria-label="Close controls"></button></div>
+  <div class="row"><div class="group"><button class="icon" id="prev" title="Previous seed" data-icon="left"></button><input id="seed" aria-label="World seed" type="number" min="-2147483648" max="2147483647" value="42"><button id="next" title="Next seed" class="icon" data-icon="right"></button></div><button id="roll" title="Random seed (R)" data-icon="dice" class="icon"></button></div>
+  <h2><label for="method" style="font:inherit">Generator</label></h2><select id="method"><option value="Growth">Continuous growth</option><option value="ContinuousDiffusion">Continuous diffusion</option><option value="mix">Mixed layouts</option><option value="Graph">Graph</option><option value="Accretion">Accretion</option><option value="Wfc">Wave function collapse</option><option value="Diffusion">Diffusion · sections</option><option value="Partition">Partition</option></select>
+  <div id="mix"></div><p class="hint" id="explanation"></p>
+ </section>
+ <section id="regional" hidden>
+  <div class="row"><label><input id="biomes" type="checkbox">Biomes</label><button id="overview" class="text" title="Switch between 25% and 100% zoom">Overview</button></div>
+  <div id="biomePanel" hidden>
+   <select id="biomeView" aria-label="Biome overlay"><option value="plan">Floor plan</option><option value="regions">Biome colors</option><option value="themes">Favored room theme</option><option value="jumps">Parameter jumps</option></select>
+   <div id="presetList" aria-label="Edit a biome"></div>
+   <p class="hint">Select a biome to edit it. Numbers are relative weights.</p>
+   <div id="presetEditor" hidden></div>
+   <div id="regionSliders" class="biomeSliders"></div>
+   <details id="variation"><summary>Drift and jumps</summary><div id="noiseSliders" class="biomeSliders"></div>
+    <label for="jumpModel">Jump model</label>
+    <select id="jumpModel"><option value="patches">Local patches</option><option value="bounded">Enclosed domains</option><option value="contours">Domain walls · noise contours</option></select>
+    <div id="jumpSliders" class="biomeSliders"></div>
+    <div id="wallFields" class="choices" role="group" aria-label="Settings with domain walls"></div>
+    <p id="jumpHint" class="hint"></p>
+   </details>
+   <div id="clustering"></div>
+   <p class="hint">Rooms can take the regional theme or draw from the usual shuffled deck.</p>
+  </div>
+ </section>
+ <section id="display">
+  <div class="row"><h2>Layers</h2><button class="text" id="outline" style="padding:0;font-size:12px">Walls only</button></div>
+  <div class="choices">
+   <label><input id="types" type="checkbox" checked>Room types</label><label><input id="halls" type="checkbox" checked>Corridors</label>
+   <label><input id="doors" type="checkbox" checked>Doors</label><label><input id="windows" type="checkbox" checked>Windows</label>
+   <label><input id="furniture" type="checkbox" checked>Furniture</label><label><input id="loot" type="checkbox" checked>Loot</label>
+  </div>
+  <div id="legend"></div>
+  <div id="key"><i></i>Door<i class="glass"></i>Window<i class="find"></i>Loot</div>
+  <p class="hint">Fixtures and loot are estimates. Hover over the plan to inspect a tile.</p>
+ </section>
+ <section id="growth">
+  <h2>Growth</h2>
+  <div id="field"></div>
+  <label for="distribution">Size distribution</label>
+  <select id="distribution"><option value="lomax">Lomax · gentler tail</option><option value="cauchy">Half-Cauchy · heavier tail</option><option value="uniform">Uniform · bounded</option></select>
+  <p id="sizeHint" class="hint"></p>
+  <label for="joining">Join adjacent spaces</label>
+  <select id="joining"><option value="matching">Halls and matching rooms</option><option value="halls">Corridors only</option><option value="none">No merging</option></select>
+  <div id="merging"></div>
+  <h2 id="between">Between corridors</h2>
+  <div class="choices" role="group" aria-labelledby="between">
+   <label><input id="corridorDoors" type="checkbox">Doors</label>
+   <label><input id="corridorWindows" type="checkbox">Windows</label>
+  </div>
+  <div id="ends"></div>
+  <p class="hint">Existing passages can open across a short end. The chance rises from zero for a square to the maximum at 1:5.</p>
+  <div id="play" class="group"><button id="start">From start</button><button id="step" title="Pause and add one room or corridor">+1</button><button id="auto" class="primary" title="Toggle automatic growth as you pan">Pause</button></div>
+  <span id="totals"></span>
+ </section>
+ <details id="weights"><summary>Generator weights</summary><div class="sliders"></div></details>
+ <section id="geometry"><h2>Section geometry</h2>
+  <div class="dims"><label>Width<input id="width" type="number" min="15" max="49" step="2"></label><button class="icon" id="link" title="Keep sections square" data-icon="link" aria-pressed="true"></button><label>Height<input id="height" type="number" min="15" max="49" step="2"></label></div>
+  <div id="target"></div><div id="entries"></div>
+ </section>
+ <details open id="rooms"><summary>Room shape</summary><div class="sliders"></div></details>
+ <div class="foot"><small>Offline · Local preview</small><button class="text" id="licenses">Licenses</button></div>
+</aside>
+<div id="plan">
+ <canvas tabindex="0" aria-label="Floor plan. Drag to pan, scroll to zoom, or use the arrow keys."></canvas>
+ <div class="float" id="layers"><label><input id="grid" type="checkbox" checked>Grid</label><label id="routeLabel" title="Trace the hovered room back to the starting room"><input id="route" type="checkbox">Ancestry</label><label id="sections"><input id="seams" type="checkbox">Sections</label><label class="optional" id="originLabel"><input id="origin" type="checkbox" checked>Origin</label></div>
+ <div class="float" id="zoom"><button class="icon" id="out" title="Zoom out" data-icon="minus"></button><button id="scale" title="Reset zoom">100%</button><button class="icon" id="in" title="Zoom in" data-icon="plus"></button><i class="divide"></i><button class="icon" id="home" data-icon="home" title="Center at origin (Home)"></button></div>
+ <div class="float" id="local" hidden><b id="regionName"></b><span id="readings"></span><div id="steps" hidden></div></div>
+ <div class="float" id="coords"><span id="pos"></span><b id="actual"></b><span id="stats"></span></div>
+ <button class="float" id="help" title="Controls and generator notes">?</button>
+ <div id="status" class="float" role="status">Starting generator…</div>
+</div>
+</main>
+<dialog><div class="row"><h3></h3><button class="icon" title="Close" id="close" data-icon="close"></button></div><div id="description"></div><pre></pre><button class="primary" data-icon="copy" id="copy">Copy settings</button></dialog>
+<script type="text/plain" id="worker">
+(async()=>{
+ const files="__ASSETS__", assets={};
+ await Promise.all(Object.entries(files).map(async ([name,b64])=>{
+   const type=name.endsWith('.js')?'text/javascript':name.endsWith('.wasm')?'application/wasm':'application/octet-stream';
+   const stream=new Blob([Uint8Array.from(atob(b64),x=>x.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'));
+   assets[name]=URL.createObjectURL(new Blob([await new Response(stream).arrayBuffer()],{type}));
+ }));
+ const {dotnet}=await import(assets['dotnet.js']);
+ const runtime=await dotnet.withResourceLoader((type,name)=>{
+   if(!assets[name])throw Error('Missing embedded resource '+name);
+   return assets[name];
+ }).create();
+ const {Lab}=await runtime.getAssemblyExports('RoomLab.dll');
+ onmessage=({data:{seed,spec,x,y,rev}})=>{
+   try{postMessage({x,y,rev,result:Lab.Plan(seed,x,y,spec)})}
+   catch(e){postMessage({error:String(e),rev})}
+ };
+ postMessage({ready:true});
+})().catch(err=>postMessage({error:String(err)}));
+</script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id),
+  canvas = document.querySelector("canvas"),
+  ctx = canvas.getContext("2d", { alpha: false });
+const catalogue = "__CATALOGUE__";
+/*__GROWTH__*/
+/*__DIFFUSION__*/
+/*__BIOMES__*/
+/*__PREVIEW__*/
+const defaults = {
+  seed: 42,
+  method: "Growth",
+  distribution: "lomax",
+  joining: "matching",
+  mergeChance: 50,
+  corridorDoors: true,
+  corridorWindows: true,
+  wideChance: 0,
+  roomSpread: 2,
+  coherence: 24,
+  biomes: false,
+  biomeView: "plan",
+  regionSize: 112,
+  blend: 14,
+  drift: 55,
+  driftSpan: 42,
+  jumpModel: "patches",
+  wallSpan: 72,
+  domainSize: 120,
+  jumpChance: 30,
+  jumpSize: 110,
+  themeChance: 75,
+  ...biomeDefaults(),
+  hallChance: 32,
+  hallLength: 24,
+  loopChance: 32,
+  largeChance: 7,
+  ..."__DEFAULTS__"
+};
+const methods = ["Graph", "Accretion", "Wfc", "Diffusion", "Partition"];
+const names = { Graph: "Graph", Accretion: "Accretion", Wfc: "WFC", Diffusion: "Diffusion", Partition: "Partition" };
+const hints = {
+  ContinuousDiffusion:
+    "Smooth fields align corridors and repeat room proportions. Add biomes to vary architecture and room themes by region.",
+  Growth: "One building grows from the origin. Pan to extend it, or step through each addition.",
+  mix: "Each section picks a generator using the weights below.",
+  Graph: "Room clusters linked by long halls. The room target controls graph size.",
+  Accretion: "Rooms grow out from a central cabin. Room spans shape each new wing.",
+  Wfc: "Fits matching room and corridor edges. The target allows a quarter more or fewer rooms.",
+  Diffusion: "Noise shapes a floor plan around a spine. Try long, narrow sections.",
+  Partition: "Splits a solid footprint into rooms and hallways. Tune the room spans and recesses."
+};
+const colors = ["#06716a", "#db7043", "#477ba4", "#c19b42", "#916384"];
+const icons = {
+  controls: "M3 6h3m4 0h11M3 12h10m4 0h4M3 18h5m4 0h9M6 4v4h4V4zM13 10v4h4v-4zM8 16v4h4v-4z",
+  reset: "M4 10a8.4 8.4 0 1 1 1 7M4 4v6h6",
+  code: "M7 6l-6 6 6 6m10-12 6 6-6 6M14 4l-4 16",
+  save: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+  dice: "M3 3h18v18H3zM8 7v1m8-1v1m-4 4v.5M8 16v1m8-1v1",
+  left: "M15 5l-7 7 7 7",
+  right: "M9 5l7 7-7 7",
+  link: "M9 15l6-6M7 11l-2 2a4.25 4.25 0 0 0 6 6l2-2M11 7l2-2a4.25 4.25 0 0 1 6 6l-2 2",
+  close: "M5 5l14 14m0-14L5 19",
+  minus: "M5 12h14",
+  plus: "M5 12h14M12 5v14",
+  home: "M12 2v5m0 10v5M2 12h5m10 0h5M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0",
+  copy: "M8 8h12v13H8zM4 16V3h12"
+};
+for (const el of document.querySelectorAll("[data-icon]")) {
+  el.insertAdjacentHTML(
+    "afterbegin",
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[el.dataset.icon]}"/></svg>`
+  );
+  if (el.title) el.setAttribute("aria-label", el.title);
+}
+const ranges = {};
+function slider(parent, key, label, min, max, color = "") {
+  const div = document.createElement("div");
+  div.className = "range";
+  div.innerHTML = `<div class="row"><label for="${key}">${color ? `<i class="tint" style="background:${color}"></i>` : ""}${label}</label><output id="o-${key}" for="${key}"></output></div><input id="${key}" type="range" min="${min}" max="${max}">`;
+  parent.append(div);
+  ranges[key] = $(key);
+}
+methods.forEach((key, i) => slider($("weights").lastElementChild, key, names[key], 0, 100, colors[i]));
+slider($("target"), "targetRooms", "Target rooms", 1, 36);
+slider($("entries"), "entrances", "Entrances per section", 1, 10);
+slider($("field"), "coherence", "Coherence span (tiles)", 4, 64);
+slider($("regionSliders"), "regionSize", "Region spacing (tiles)", 64, 320);
+slider($("regionSliders"), "blend", "Border blend (tiles)", 0, 60);
+slider($("noiseSliders"), "drift", "Drift strength", 0, 200);
+slider($("noiseSliders"), "driftSpan", "Drift span (tiles)", 8, 160);
+slider($("jumpSliders"), "jumpChance", "Jump patch chance", 0, 100);
+slider($("jumpSliders"), "wallSpan", "Contour scale (tiles)", 20, 320);
+slider($("jumpSliders"), "domainSize", "Max diameter (tiles)", 24, 320);
+slider($("jumpSliders"), "jumpSize", "Jump strength", 0, 200);
+for (const key of fieldKeys) {
+  const label = document.createElement("label");
+  const [name, color] = wallLegend[key];
+  const legend = `<i class="wallKey" style="background:${color}"></i>${name}`;
+  label.innerHTML = `<input id="wall_${key}" type="checkbox">${legend}`;
+  $("wallFields").append(label);
+  $("steps").insertAdjacentHTML("beforeend", `<span>${legend}<b id="step-${key}"></b></span>`);
+}
+slider($("clustering"), "themeChance", "Favor regional theme", 0, 100);
+for (const key of fieldKeys) $("biomeView").add(new Option(biomeFields[key][0], key));
+const weightKeys = biomeIds.map((id) => presetKey(id, "weight"));
+function editPreset(selected) {
+  $("presetEditor").hidden = !selected;
+  for (const id of biomeIds) {
+    $("edit-" + id).setAttribute("aria-pressed", String(id === selected));
+    $("preset-" + id).hidden = id !== selected;
+  }
+}
+for (const [id, preset] of Object.entries(biomePresets)) {
+  const button = document.createElement("button");
+  button.id = "edit-" + id;
+  button.innerHTML = `<i style="background:${preset.color}"></i>${preset.name}<small></small>`;
+  button.onclick = () => editPreset(button.getAttribute("aria-pressed") === "true" ? null : id);
+  $("presetList").append(button);
+  const div = document.createElement("div");
+  div.id = "preset-" + id;
+  div.className = "biomeSliders";
+  $("presetEditor").append(div);
+  slider(div, presetKey(id, "weight"), preset.name + " weight", 0, 10);
+  const theme = document.createElement("select");
+  theme.id = presetKey(id, "theme");
+  theme.setAttribute("aria-label", preset.name + " room theme");
+  theme.add(new Option("Theme per region", "regional"));
+  catalogue.rooms.forEach((room, i) => theme.add(new Option(room.theme, String(i))));
+  theme.onchange = () => change(theme.id, theme.value);
+  div.append(theme);
+  for (const [key, [label, min, max]] of Object.entries(biomeFields)) {
+    if (id !== "sprawl" || ["hallWidth", "bias", "roomScale"].includes(key))
+      slider(div, presetKey(id, key), label, min, max);
+  }
+  if (id === "sprawl")
+    div.insertAdjacentHTML(
+      "beforeend",
+      '<p class="hint">Sprawl uses the main Growth and Room shape sliders for its remaining settings.</p>'
+    );
+  const reset = document.createElement("button");
+  reset.textContent = "Restore " + preset.name;
+  reset.onclick = () => {
+    for (const field of ["weight", "theme", ...fieldKeys]) {
+      const key = presetKey(id, field);
+      p[key] = defaults[key];
+    }
+    restart();
+  };
+  div.append(reset);
+}
+editPreset(null);
+slider($("merging"), "mergeChance", "Merge chance", 0, 100);
+slider($("ends"), "wideChance", "Full-width passage at 1:5", 0, 100);
+const shape = $("rooms").lastElementChild;
+slider(shape, "minRoom", "Minimum span", 3, 10);
+slider(shape, "roomSpread", "Room side median", 1, 10);
+slider(shape, "maxRoom", "Preferred maximum", 3, 20);
+slider(shape, "annexChance", "Annex chance", 0, 100);
+slider(shape, "recess", "Edge recess", 0, 5);
+slider(shape, "largeChance", "Double-size rooms", 0, 100);
+slider(shape, "hallChance", "Start a corridor", 0, 100);
+slider(shape, "hallLength", "Corridor median", 6, 60);
+slider(shape, "loopChance", "Extra connections", 0, 100);
+const note = document.createElement("p");
+note.className = "hint";
+note.textContent = "Room spans and annexes affect Accretion and Partition. Recess affects Partition.";
+shape.append(note);
+const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
+let p = { ...defaults },
+  linked = true;
+const saved = new URLSearchParams(location.hash.slice(1));
+for (const key of Object.keys(defaults)) {
+  if (!saved.has(key) || key === "deck") continue;
+  const input = $(key),
+    value = saved.get(key);
+  if (input.type === "checkbox") {
+    if (value === "true" || value === "false") p[key] = value === "true";
+    continue;
+  }
+  if (input instanceof HTMLSelectElement) {
+    if (Array.from(input.options).some((option) => option.value === value)) p[key] = value;
+    continue;
+  }
+  if (Number.isFinite(+value)) p[key] = clamp(Math.round(+value), +input.min, +input.max);
+}
+p.width |= 1;
+p.height |= 1;
+p.maxRoom = Math.max(p.minRoom, p.maxRoom);
+linked = p.width === p.height;
+if (!methods.some((k) => p[k])) p.Graph = 1;
+if (!weightKeys.some((k) => p[k])) p.sprawl_weight = 1;
+$("variation").open = p.jumpModel !== "patches";
+function weights() {
+  return methods.map((m) => (p.method === "mix" ? p[m] : +(m === p.method)));
+}
+function specification() {
+  return [
+    p.width,
+    p.height,
+    p.targetRooms,
+    p.entrances,
+    p.minRoom,
+    p.maxRoom,
+    p.annexChance,
+    p.recess,
+    ...weights(),
+    p.deck
+  ].join(",");
+}
+function sync() {
+  for (const [key, value] of Object.entries(p)) {
+    if (key === "deck") continue;
+    const control = $(key);
+    if (control.type === "checkbox") {
+      control.checked = value;
+      continue;
+    }
+    control.value = value;
+    if (!ranges[key]) continue;
+    const field = key.split("_").at(-1);
+    const display = key === "roomSpread" ? value + p.minRoom : value;
+    const percent = field.endsWith("Chance") || ["drift", "jumpSize"].includes(field);
+    $("o-" + key).value = field === "bias" ? axisLabel(value) : display + (percent ? "%" : "");
+    control.setAttribute("aria-valuetext", $("o-" + key).value);
+    control.style.setProperty("--pct", ((value - control.min) / (control.max - control.min)) * 100 + "%");
+  }
+  $("link").setAttribute("aria-pressed", String(linked));
+  $("weights").hidden = p.method !== "mix";
+  $("explanation").textContent = hints[p.method];
+  $("mix").innerHTML = weights()
+    .map((w, i) =>
+      w ? `<span title="${names[methods[i]]} · ${w}" style="flex:${w};background:${colors[i]}"></span>` : ""
+    )
+    .join("");
+  $("target").hidden = p.method === "Partition";
+  $("rooms").hidden = ["Wfc", "Graph", "Diffusion"].includes(p.method);
+  const continuous = !!growth;
+  $("regional").hidden = $("field").hidden = !growth?.field;
+  $("biomePanel").hidden = $("overview").hidden = !growth?.biomes;
+  const bounded = p.jumpModel === "bounded";
+  $("wallFields").hidden = p.jumpModel === "patches";
+  $("wallSpan").parentElement.hidden = p.jumpModel !== "contours";
+  $("domainSize").parentElement.hidden = !bounded;
+  $("jumpChance").parentElement.hidden = p.jumpModel === "contours";
+  document.querySelector('label[for="jumpChance"]').textContent = bounded ? "Domain chance" : "Jump patch chance";
+  $("jumpHint").textContent = {
+    bounded: "Each loop changes one setting inside. Different colors can overlap. Outside the loops only the biome and drift apply.",
+    contours: "Each color follows one setting. Cross its contour to switch levels. Larger scales give longer runs. Choose Parameter jumps to see the walls.",
+    patches: "Drift changes each setting gradually. A jump changes just one setting inside a patch. Set either to zero to isolate the other."
+  }[p.jumpModel];
+  for (const id of biomeIds) $("edit-" + id).querySelector("small").textContent = p[presetKey(id, "weight")];
+  $("merging").hidden = p.joining === "none";
+  for (const id of biomeIds.slice(1)) $(presetKey(id, "mergeChance")).parentElement.hidden = p.joining === "none";
+  $("geometry").hidden = $("sections").hidden = note.hidden = $("annexChance").parentElement.hidden = continuous;
+  $("routeLabel").hidden = $("growth").hidden = !continuous;
+  const heavy = p.distribution !== "uniform";
+  $("maxRoom").parentElement.hidden = continuous && heavy;
+  $("largeChance").parentElement.hidden = !continuous || heavy;
+  $("roomSpread").parentElement.hidden = !continuous || !heavy;
+  const tail = Growth.tail(p.distribution, 0.95);
+  $("sizeHint").textContent = growth?.biomes
+    ? "The size distribution and minimum apply everywhere. The corridor, merge, extra connection and wide passage sliders below set Sprawl’s baselines."
+    : heavy
+      ? `No size cap. Before fitting, the 95th percentile is ${p.minRoom + Math.round(p.roomSpread * tail)} tiles for a room side and ${5 + Math.round((p.hallLength - 5) * tail)} for a corridor.`
+      : "Room spans use the minimum and maximum below, with a chance to double. Corridor lengths vary by ±50%.";
+  for (const id of ["hallChance", "hallLength", "loopChance"]) $(id).parentElement.hidden = !continuous;
+  $("recess").parentElement.hidden = continuous || p.method === "Accretion";
+  const query = new URLSearchParams(Object.entries(p).filter(([k, v]) => v !== defaults[k]));
+  try {
+    history.replaceState(null, "", location.pathname.split("/").pop() + (query.size ? "#" + query : ""));
+  } catch {}
+}
+let cx = 0,
+  cy = 0,
+  scale = 16,
+  w = 0,
+  h = 0,
+  ratio = 1,
+  hover = null,
+  rev = 0,
+  ready = false,
+  busy = false,
+  failed = false;
+const cache = new Map();
+let queue = [],
+  frame = 0,
+  timer = 0;
+let growth = null,
+  paused = false;
+$("start").onclick = () => {
+  cx = cy = 0;
+  restart();
+  paused = true;
+};
+$("step").onclick = () => {
+  paused = true;
+  const count = growth.rooms.length;
+  // Crossing a huge starting room can take more than one batch. Keep the
+  // controls responsive even when the nearest wall is millions of tiles away.
+  growth.grow(growth.radius + 64, 1, Infinity);
+  if (count === growth.rooms.length) {
+    schedule();
+    return;
+  }
+  const room = growth.rooms.at(-1),
+    x = room.w * scale > w ? xOf(room.entrance) : room.x + (room.w - 1) / 2,
+    y = room.h * scale > h ? yOf(room.entrance) : room.y + (room.h - 1) / 2;
+  if (
+    Math.abs(cx - xOf(room.entrance)) * scale > w / 2 - 20 ||
+    Math.abs(cy - yOf(room.entrance)) * scale > h / 2 - 20
+  ) {
+    cx = x;
+    cy = y;
+  }
+  schedule();
+};
+$("auto").onclick = () => {
+  paused = !paused;
+  buffer = null;
+  schedule();
+};
+function restart() {
+  growth = ["Growth", "ContinuousDiffusion"].includes(p.method) ? new Growth(p) : null;
+  paused = false;
+  buffer = null;
+  rev++;
+  queue = [];
+  cache.clear();
+  failed = false;
+  sync();
+  schedule();
+}
+function change(key, value) {
+  const el = $(key);
+  if (!(el instanceof HTMLSelectElement)) {
+    value = clamp(Math.round(value), +el.min, +el.max);
+    if (key === "width" || key === "height") {
+      value |= 1;
+      if (linked) p[key === "width" ? "height" : "width"] = value;
+    }
+    if (key === "minRoom") p.maxRoom = Math.max(value, p.maxRoom);
+    if (key === "maxRoom") p.minRoom = Math.min(value, p.minRoom);
+    if (methods.includes(key) && !value && !methods.some((m) => m !== key && p[m])) value = 1;
+    if (weightKeys.includes(key) && !value && !weightKeys.some((m) => m !== key && p[m])) value = 1;
+  }
+  p[key] = value;
+  restart();
+}
+for (const input of Object.values(ranges)) input.oninput = () => change(input.id, +input.value);
+for (const key of ["seed", "width", "height"]) {
+  const input = $(key);
+  input.onchange = () => (input.value ? change(key, +input.value) : sync());
+  input.onkeydown = (e) => {
+    if (e.key === "Enter") input.blur();
+  };
+}
+$("link").onclick = () => {
+  linked = !linked;
+  if (linked) p.height = p.width;
+  restart();
+};
+for (const id of ["method", "distribution", "joining", "jumpModel"]) $(id).onchange = (e) => change(id, e.target.value);
+for (const input of document.querySelectorAll('#regional input[type="checkbox"]')) {
+  input.onchange = () => {
+    p[input.id] = input.checked;
+    restart();
+  };
+}
+$("biomeView").onchange = () => {
+  p.biomeView = $("biomeView").value;
+  buffer = null;
+  sync();
+  schedule();
+};
+$("overview").onclick = () => zoom(scale > 4 ? 4 : 16);
+$("prev").onclick = () => change("seed", (p.seed - 1) | 0);
+$("next").onclick = () => change("seed", (p.seed + 1) | 0);
+$("roll").onclick = () => change("seed", Math.floor(Math.random() * 2147483648));
+$("controls").onclick = () => $("params").classList.toggle("open");
+$("hide").onclick = () => $("params").classList.remove("open");
+$("reset").onclick = () => {
+  p = { ...defaults };
+  editPreset(null);
+  $("variation").open = false;
+  linked = true;
+  scale = 16;
+  cx = cy = 0;
+  $("grid").checked = $("origin").checked = true;
+  $("route").checked = $("seams").checked = false;
+  for (const input of layers) input.checked = true;
+  syncLayers();
+  restart();
+};
+const keyOf = (x, y) => x + ":" + y;
+function schedule() {
+  if (!frame) frame = requestAnimationFrame(draw);
+}
+function resize() {
+  buffer = null;
+  w = canvas.clientWidth;
+  h = canvas.clientHeight;
+  ratio = Math.min(devicePixelRatio, 2);
+  canvas.width = Math.round(w * ratio);
+  canvas.height = Math.round(h * ratio);
+  schedule();
+}
+new ResizeObserver(resize).observe(canvas);
+const world = (x, y) => [cx + (x - w / 2) / scale, cy - (y - h / 2) / scale];
+const sectionAt = (a, size) => Math.floor(a / size + 0.5);
+function planAt(x, y) {
+  return growth || cache.get(keyOf(sectionAt(x, p.width), sectionAt(y, p.height)));
+}
+function showInfo() {
+  const [x, y] = (hover ? world(...hover) : [cx, cy]).map(Math.round);
+  const plan = planAt(x, y),
+    k = tileKey(x, y),
+    id = growth ? growth.at(x, y) : plan?.tiles.get(k);
+  $("pos").textContent = `X ${x}  Y ${y}`;
+  const info = [];
+  let label = "";
+  if (id > 0) {
+    const room = plan.rooms[id],
+      cells = room.cells;
+    const group = growth?.group(id);
+    label = (catalogue.rooms[room.theme]?.theme || "Corridor") + ` #${group?.first ?? id}`;
+    if (group?.parts > 1) info.push(`${group.parts} joined`, `${group.area} tiles`, `here ${room.w}×${room.h}`);
+    else {
+      if (group && group.area === room.w * room.h) info.push(`${room.w}×${room.h}`);
+      info.push(`${cells?.length ?? group.area} tiles`);
+    }
+    if (room.theme >= 0) {
+      const props = furnish(plan, id),
+        item = props.get(k);
+      if (item) info.push(item.name, item.layout, item.loot);
+      else
+        info.push(
+          `${props.size} fixtures${group?.parts > 1 ? " here" : ""}`,
+          ...Array.from(props.values(), (v) => v.loot)
+        );
+    }
+  } else if (id != null) {
+    label =
+      fittings(plan, k, id)?.name ||
+      (id === WALL ? "Wall" : id === HALL ? "Corridor" : id === OPENING ? "Opening" : "Passage");
+  }
+  if (plan && !growth) {
+    info.push(names[plan.method] + (plan.method === "Partition" && weights().at(-1) === 0 ? " (fallback)" : ""));
+    if (id <= 0)
+      info.push(`${plan.rooms.length - 1} rooms`, `${Math.round((100 * plan.count) / plan.tiles.size)}% walls`);
+  }
+  $("actual").textContent = label;
+  $("local").hidden = !growth?.biomes || p.biomeView === "plan";
+  if (growth?.biomes) {
+    const local = growth.biomes.sample(x, y);
+    if (p.biomeView === "plan") info.unshift(biomePresets[local.primary.profile.id].name);
+    else showBiome(local);
+  }
+  $("stats").textContent = info.filter(Boolean).join(" · ");
+}
+const worker = new Worker(URL.createObjectURL(new Blob([$("worker").textContent], { type: "text/javascript" })));
+function error(message) {
+  failed = true;
+  clearTimeout(timer);
+  $("status").hidden = false;
+  $("status").classList.add("error");
+  $("status").textContent = message;
+}
+worker.onerror = (e) =>
+  error(e.message || "Unable to start the generator. Open this file in a current desktop browser.");
+worker.onmessage = ({ data }) => {
+  busy = false;
+  if (data.ready) ready = true;
+  else if (data.error && data.rev == null) {
+    error(data.error);
+    return;
+  } else if (data.rev === rev) {
+    if (data.error) {
+      error(data.error);
+      return;
+    }
+    cache.set(keyOf(data.x, data.y), decodeSection(data.x, data.y, data.result));
+  }
+  requestNext();
+  schedule();
+};
+function requestNext() {
+  if (busy || !ready || failed) return;
+  while (queue.length) {
+    const { x, y } = queue.pop();
+    if (cache.has(keyOf(x, y))) continue;
+    busy = true;
+    worker.postMessage({ x, y, rev, seed: p.seed, spec: specification() });
+    break;
+  }
+}
+function draw() {
+  frame = 0;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.fillStyle = "#f0eee6";
+  ctx.fillRect(0, 0, w, h);
+  const sw = p.width * scale,
+    sh = p.height * scale;
+  const originX = Math.round(w / 2 - cx * scale),
+    originY = Math.round(h / 2 + cy * scale);
+  const minX = sectionAt(cx - w / (2 * scale), p.width),
+    maxX = sectionAt(cx + w / (2 * scale), p.width);
+  const minY = sectionAt(cy - h / (2 * scale), p.height),
+    maxY = sectionAt(cy + h / (2 * scale), p.height);
+  const visible = [];
+  queue = [];
+  let expanding = false;
+  const margin = Math.min(160, scale * 20);
+  if (growth) {
+    const radius =
+      Math.ceil(Math.hypot(Math.abs(cx) + (w / 2 + margin) / scale, Math.abs(cy) + (h / 2 + margin) / scale)) + 12;
+    if (!paused && !bufferCovers(originX, originY)) {
+      growth.grow(radius, Infinity, performance.now() + 9);
+      expanding = growth.radius <= radius;
+    }
+    if (expanding) schedule();
+    $("auto").textContent = paused ? "Resume" : "Pause";
+    $("totals").textContent = `${growth.departments} rooms · ${growth.halls} halls · ${growth.loops} loops`;
+  } else
+    for (let x = minX; x <= maxX; x++)
+      for (let y = minY; y <= maxY; y++) {
+        const key = keyOf(x, y),
+          tile = cache.get(key),
+          left = originX + x * sw - sw / 2,
+          top = originY - y * sh - sh / 2;
+        if (tile) {
+          cache.delete(key);
+          cache.set(key, tile);
+          visible.push({ tile, left, top, x, y });
+        } else {
+          queue.push({ x, y, d: (left + sw / 2 - w / 2) ** 2 + (top + sh / 2 - h / 2) ** 2 });
+          ctx.fillStyle = "#e3e5de";
+          ctx.fillRect(left, top, sw, sh);
+        }
+      }
+  while (cache.size > Math.max(240, visible.length + 32)) cache.delete(cache.keys().next().value);
+  queue.sort((a, b) => b.d - a.d);
+  if (growth && !expanding) {
+    drawBuffered(originX, originY, margin);
+  } else {
+    paintPlan(ctx, w, h, originX, originY, expanding);
+  }
+  if (growth && $("route").checked) drawRoute(originX, originY);
+  if (growth && paused) {
+    const { x, y, w, h } = growth.rooms.at(-1);
+    ctx.strokeStyle = "#d3491f";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(originX + (x - 0.5) * scale, originY - (y + h - 0.5) * scale, w * scale, h * scale);
+  }
+  if ($("seams").checked) {
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#e66035";
+    ctx.setLineDash([6, 4]);
+    ctx.font = "bold 11px monospace";
+    for (const { tile, left, top, x, y } of visible) {
+      ctx.strokeRect(left, top, sw, sh);
+      const label = sw > 154 ? `${x},${y}  ${names[tile.method]}` : `${x},${y}`;
+      ctx.fillStyle = "#ac4020";
+      ctx.fillRect(left + 1, top + 1, ctx.measureText(label).width + 14, 21);
+      ctx.fillStyle = "white";
+      ctx.fillText(label, left + 8, top + 15);
+    }
+    ctx.setLineDash([]);
+  }
+  if ($("origin").checked) {
+    ctx.strokeStyle = "#d3491f";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(originX - 6, originY);
+    ctx.lineTo(originX + 6, originY);
+    ctx.moveTo(originX, originY - 6);
+    ctx.lineTo(originX, originY + 6);
+    ctx.stroke();
+  }
+  $("overview").textContent = scale > 4 ? "Overview" : "Zoom in";
+  $("scale").textContent = Math.round((100 * scale) / 16) + "%";
+  showInfo();
+  $("png").disabled = expanding || queue.length > 0;
+  if (growth) {
+    clearTimeout(timer);
+    timer = 0;
+    const waiting = paused && growth.rooms.length === 2 && growth.radius > 0;
+    $("status").hidden = !expanding && !waiting;
+    $("status").textContent = waiting
+      ? `Still inside the first room at ${growth.radius} tiles. Step again to continue.`
+      : `Growing from the origin · ${growth.radius} tiles`;
+    return;
+  }
+  if (!failed && ready) {
+    $("status").classList.remove("error");
+    if (timer && !$("status").hidden)
+      $("status").textContent = `Drawing ${visible.length} / ${visible.length + queue.length} sections…`;
+    if (!queue.length) {
+      clearTimeout(timer);
+      timer = 0;
+      $("status").hidden = true;
+    } else if (!timer) {
+      timer = setTimeout(() => {
+        $("status").hidden = false;
+        $("status").textContent = "Drawing sections…";
+      }, 220);
+    }
+  }
+  requestNext();
+}
+function zoom(value, x = w / 2, y = h / 2) {
+  const [a, b] = world(x, y);
+  scale = clamp(Math.round(value / 2) * 2, 4, 50);
+  cx = a - (x - w / 2) / scale;
+  cy = b + (y - h / 2) / scale;
+  schedule();
+}
+$("in").onclick = () => zoom(scale + Math.max(2, scale * 0.2));
+$("out").onclick = () => zoom(scale - Math.max(2, scale * 0.2));
+$("scale").onclick = () => zoom(16);
+$("home").onclick = () => {
+  cx = cy = 0;
+  schedule();
+};
+for (const input of document.querySelectorAll('#growth input[type="checkbox"]')) {
+  input.onchange = () => {
+    p[input.id] = input.checked;
+    sync();
+    buffer = null;
+    schedule();
+  };
+}
+const layers = Array.from(document.querySelectorAll("#display .choices input"));
+function syncLayers() {
+  buffer = null;
+  $("legend").replaceChildren();
+  const entries = $("types").checked ? catalogue.rooms.map((r, i) => [r.theme, themeColor[i]]) : [];
+  if ($("halls").checked) entries.push(["Corridor", corridorColor]);
+  for (const [label, color] of entries) {
+    const part = document.createElement("span"),
+      tint = document.createElement("i");
+    tint.style.background = color;
+    part.append(tint, label);
+    $("legend").append(part);
+  }
+  $("legend").hidden = !entries.length;
+  $("key").hidden = ![$("doors"), $("windows"), $("loot")].some((el) => el.checked);
+  $("outline").textContent = layers.some((el) => el.checked) ? "Walls only" : "All layers";
+  schedule();
+}
+for (const el of layers) el.onchange = syncLayers;
+$("outline").onclick = () => {
+  const enable = !layers.some((el) => el.checked);
+  for (const el of layers) el.checked = enable;
+  syncLayers();
+};
+for (const id of ["grid", "seams", "origin", "route"])
+  $(id).onchange = () => {
+    buffer = null;
+    schedule();
+  };
+canvas.onwheel = (e) => {
+  e.preventDefault();
+  zoom(scale - Math.sign(e.deltaY) * Math.max(2, scale * 0.15), e.offsetX, e.offsetY);
+};
+const pointers = new Map();
+canvas.onpointerdown = (e) => {
+  if (e.button !== 0) return;
+  $("params").classList.remove("open");
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
+};
+canvas.onpointermove = (e) => {
+  const old = pointers.get(e.pointerId);
+  hover = [e.offsetX, e.offsetY];
+  if (!old) {
+    if (growth && $("route").checked) schedule();
+    else showInfo();
+    return;
+  }
+  if (pointers.size === 1) {
+    cx -= (hover[0] - old[0]) / scale;
+    cy += (hover[1] - old[1]) / scale;
+  } else {
+    const other = [...pointers.entries()].find(([id]) => id !== e.pointerId)[1];
+    const dist = (pt) => Math.hypot(pt[0] - other[0], pt[1] - other[1]);
+    if (dist(old) > 1) {
+      const next = (scale * dist(hover)) / dist(old);
+      if (Math.abs(next - scale) < 1) return;
+      zoom(next, (hover[0] + other[0]) / 2, (hover[1] + other[1]) / 2);
+    }
+  }
+  pointers.set(e.pointerId, hover);
+  schedule();
+};
+canvas.onlostpointercapture = (e) => pointers.delete(e.pointerId);
+canvas.onpointerleave = () => {
+  hover = null;
+  if (growth && $("route").checked) schedule();
+  else showInfo();
+};
+const dialog = document.querySelector("dialog");
+document.onkeydown = (e) => {
+  if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || e.target.matches("input,select")) return;
+  const key = e.key.toLowerCase(),
+    arrows = { arrowup: [0, 1], arrowdown: [0, -1], arrowleft: [-1, 0], arrowright: [1, 0] };
+  if (arrows[key]) {
+    const [a, b] = arrows[key];
+    cx += a * 5;
+    cy += b * 5;
+    schedule();
+  } else {
+    const target = {
+      home: "home",
+      r: "roll",
+      "+": "in",
+      "=": "in",
+      "-": "out",
+      0: "scale",
+      g: "grid",
+      s: "seams",
+      "?": "help"
+    }[key];
+    if (!target) return;
+    $(target).click();
+  }
+  e.preventDefault();
+};
+$("png").onclick = () => {
+  canvas.toBlob((blob) => {
+    const a = document.createElement("a");
+    a.download = `moshpit-${p.seed}-${Math.round(cx)}-${Math.round(cy)}.png`;
+    a.href = URL.createObjectURL(blob);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+};
+function popup(title, html, content = "", copy = false) {
+  document.querySelector("h3").textContent = title;
+  $("description").innerHTML = html;
+  const pre = document.querySelector("pre");
+  pre.hidden = !content;
+  pre.textContent = content;
+  $("copy").hidden = !copy;
+  dialog.classList.toggle("license", !copy);
+  dialog.showModal();
+}
+$("close").onclick = () => dialog.close();
+dialog.onclick = (e) => {
+  const box = dialog.getBoundingClientRect();
+  if (
+    e.target === dialog &&
+    (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)
+  )
+    dialog.close();
+};
+$("help").onclick = () =>
+  popup(
+    "Exploring a floor plan",
+    `<p>Drag to pan. Scroll or pinch to zoom. Hover over a room for its type and area, or over a symbol to identify a fixture. The orange cross marks the starting tile.</p>
+     <p><b>Continuous growth</b> is a Room Lab experiment. It keeps a single plan in memory and adds rooms from exposed walls. Narrow gaps turn into corridors. Extra connections can form loops. Exploring far from the origin takes more memory.</p>
+     <p><b>Continuous diffusion</b> uses the same growing plan with world-space diffusion fields for room dimensions, hall orientation, length, width and branching. Increase <b>Coherence span</b> to carry the same proportions and directions farther.</p>
+     <p><b>Biomes</b> sets local starting values. Choose <b>Biome colors</b> and zoom out with <b>Overview</b> to see regions. Select a colored preset to edit its weight, preferred room theme and architecture. Set a weight to zero to exclude it. At zero border blend settings switch immediately. Drift varies settings smoothly. Local patches change one setting at a time.</p>
+     <p><b>Enclosed domains</b> shift one setting inside each irregular loop. The maximum diameter limits the reach of a loop. Domain chance applies per potential loop, separately for each checked setting. Different colors can overlap. The <b>Parameter jumps</b> overlay shows the active offsets under the pointer.</p>
+     <p><b>Domain walls</b> switch a setting between two levels on opposite sides of its noise contour. Each enabled setting has its own contours. Their effects overlap and persist across biome borders. Choose <b>Parameter jumps</b> to see the lines and signed changes from the local baseline. The strength sets the full difference between sides, subject to slider limits.</p>
+     <p>Hover with an overlay active for local settings. A piece takes its settings where growth begins and may cross regions. Parameter colors run from blue (low) to gold (high). The normal shuffled deck supplies rooms that skip the regional theme.</p>
+     <p>Large rooms can roll banks of furniture with clear aisles. Hover over a symbol to see its layout and any find on that surface.</p>
+     <p><b>Lomax</b> and <b>Half-Cauchy</b> draw room width, depth and corridor length with no maximum. Half-Cauchy gives more extreme outliers. The median describes the proposal before it encounters walls. <b>Uniform</b> restores the bounded size rules.</p>
+     <p><b>Merge chance</b> applies once per eligible pair of corridors or matching rooms. A merge removes their shared divider. Otherwise, entrances, extra connections and doors follow the usual rules. Hover shows the combined ID and area. Furniture and ancestry refer to the original piece under the pointer.</p>
+     <p><b>Between corridors</b> controls fixtures on shared corridor walls. Disabling doors leaves open passages. Disabling windows leaves solid wall. A full-width passage opens the shared part of a short end without merging the corridors. The more elongated end sets the chance, up to the slider value at 1:5.</p>
+     <p><b>From start</b> shows the first room. Use <b>+1</b> to add one room or hall. The orange outline marks the latest addition. Use <b>Resume</b> to fill the view. Counts cover the whole plan so far. Turn on <b>Ancestry</b> to trace the original entrances from the hovered room back to the start. This ignores later shortcuts.</p>
+     <p>For section generators, <b>Sections</b> shows which method built each area. A layout can fall back to Partition. The game generator supplies the walls and room assignments. All modes estimate fixtures and loot from the game preset.</p>
+     <p><kbd>R</kbd> random seed &nbsp; <kbd>Home</kbd> origin &nbsp; <kbd>0</kbd> reset zoom</p><p><kbd>G</kbd> grid &nbsp; <kbd>S</kbd> sections &nbsp; <kbd>↑↓←→</kbd> pan</p>`
+  );
+$("yaml").onclick = () => {
+  if (growth)
+    return popup(
+      "Growth settings",
+      "<p>This mode runs in Room Lab only. Save this link to reopen the seed and settings.</p>",
+      location.href,
+      true
+    );
+  const mix = weights()
+    .map((v, i) => (v ? `${methods[i]}: ${v}` : ""))
+    .filter(Boolean)
+    .join(", ");
+  popup(
+    "Layout settings",
+    "<p>Use these fields in the infinite building layout. The seed belongs to the preview command. Pan and zoom only affect the view.</p>",
+    `# infinitebuilding ${p.seed}\nsize: ${p.width},${p.height}\nlayoutWeights: { ${mix} }\ntargetRooms: ${p.targetRooms}\nentrances: ${p.entrances}\nminRoom: ${p.minRoom}\nmaxRoom: ${p.maxRoom}\nannexChance: ${p.annexChance / 100}\nrecess: ${p.recess}`,
+    true
+  );
+};
+$("copy").onclick = async () => {
+  const pre = document.querySelector("pre");
+  try {
+    await navigator.clipboard.writeText(pre.textContent);
+  } catch {
+    getSelection().selectAllChildren(pre);
+    if (!document.execCommand("copy")) return;
+  }
+  const button = $("copy");
+  button.lastChild.textContent = "Copied";
+  setTimeout(() => (button.lastChild.textContent = "Copy settings"), 1400);
+};
+$("licenses").onclick = () =>
+  popup("Licenses", "<p>Room Lab uses the Moshpit generator and the .NET WebAssembly runtime.</p>", "__NOTICES__");
+restart();
+syncLayers();
+resize();
+</script></html>

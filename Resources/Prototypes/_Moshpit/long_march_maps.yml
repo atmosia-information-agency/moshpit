@@ -1,0 +1,42 @@
+# Use the station map controls without requiring an APC, a station grid or a live nav map.
+- type: entity
+  parent: [BaseStationMap, StructureHealthMachineFlimsy]
+  id: MarchStationMap
+  name: station map
+  suffix: Long March, wall
+  description: A map of the station. Something feels off about the more distant sections.
+  components:
+  - type: MarchMap
+  - type: StationMap
+  - type: Sprite
+    layers:
+    - state: base
+    - state: unshaded
+      shader: unshaded
+  - type: Icon
+    sprite: Structures/Wallmounts/station-map.rsi
+    state: base
+  - type: Construction
+    node: station_map
+  - type: ActivatableUI
+    key: enum.StationMapUiKey.Key
+    requiresComplex: false
+  - type: UserInterface
+    interfaces:
+      enum.StationMapUiKey.Key:
+        type: MarchMapBoundUserInterface
+
+- type: entity
+  parent: HandheldStationMapUnpowered
+  id: MarchHandheldMap
+  name: station map
+  suffix: Long March, handheld
+  description: A pocket-sized station map. Something feels off about the more distant sections.
+  components:
+  - type: MarchMap
+  - type: Item
+    size: Small
+  - type: UserInterface
+    interfaces:
+      enum.StationMapUiKey.Key:
+        type: MarchMapBoundUserInterface

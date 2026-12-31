@@ -1,0 +1,28 @@
+# The preview never runs map init. These fittings work without an APC or a spawned tube.
+- type: entity
+  parent: AlwaysPoweredWallLight
+  id: MarchCoolTube
+  suffix: Long March, cool
+  components:
+  - type: PointLight
+    color: "#D5E9FF"
+
+- type: entity
+  parent: AlwaysPoweredWallLight
+  id: MarchWarmTube
+  suffix: Long March, warm
+  components:
+  - type: PointLight
+    color: "#FFD3A2"
+
+- type: entity
+  parent: AlwaysPoweredWallLight
+  id: MarchBurnedTube
+  suffix: Long March, burned out
+  description: A darkened tube in a dead fixture.
+  components:
+  - type: Sprite
+    layers:
+    - state: burned
+  - type: PointLight
+    enabled: false

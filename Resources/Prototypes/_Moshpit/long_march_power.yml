@@ -1,0 +1,59 @@
+- type: marchPower
+  id: MarchPower
+  brokenConsole: ComputerBroken
+  consoleChance: 0.4
+  consoles:
+    Electronics:
+    - ComputerRadar
+    - ComputerRoboticsControl
+    - ComputerAtmosMonitoring
+    - ComputerSolarControl
+    - ComputerResearchAndDevelopment
+    - ComputerAnalysisConsole
+    - ComputerSensorMonitoring
+    - ComputerAlert
+    Security:
+    - ComputerCriminalRecords
+    - ComputerSurveillanceWirelessCameraMonitor
+    - ComputerSurveillanceCameraMonitor
+    - ComputerStationRecords
+    - ComputerCrewMonitoring
+    - ComputerAlert
+
+  # Only machine shops and salvage floors have generator sites. Nearby benches and
+  # racks can hold the rest of a circuit, but cannot start one in a freight depot.
+  engineeringTheme: Industrial
+  generatorSites: [MachineFrame, MachineFrameDestroyed, ScrapGeneratorFrame, ClosetTool, LockerWeldingSupplies, TableReinforced]
+  utilitySites: [Table, Rack]
+  portableChance: 0.12
+  portables: [MarchJrPacman, MarchPacman]
+  islandChance: 0.18
+  generator: GeneratorRTG
+  substation: SubstationBasic
+  pillar: WallSolid
+  apc: APCBasic
+  monitor: ComputerPowerMonitoring
+  highVoltage: CableHV
+  mediumVoltage: CableMV
+  lowVoltage: CableApcExtension
+
+# Enough fuel for a brief start. The small generator connects directly to low-voltage cable.
+- type: entity
+  parent: PortableGeneratorJrPacman
+  id: MarchJrPacman
+  suffix: Long March, 10u welding fuel
+  components:
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: WeldingFuel
+        Quantity: 10
+
+- type: entity
+  parent: PortableGeneratorPacman
+  id: MarchPacman
+  suffix: Long March, 3 plasma sheets
+  components:
+  - type: MaterialStorage
+    storage:
+      Plasma: 300

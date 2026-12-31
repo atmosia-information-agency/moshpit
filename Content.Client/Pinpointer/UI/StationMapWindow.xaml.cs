@@ -38,6 +38,13 @@ public sealed partial class StationMapWindow : FancyWindow
         UpdateBeaconList(mapUid);
     }
 
+    public void SetChart(EntityUid grid, INavMapChart chart)
+    {
+        NavMapScreen.Chart = chart;
+        UpdateBeaconList(grid);
+        OnFilterChanged(FilterBar.Text);
+    }
+
     public void OnFilterChanged(string newFilter)
     {
         foreach (var button in _buttons)
@@ -57,10 +64,15 @@ public sealed partial class StationMapWindow : FancyWindow
         if (!mapUid.HasValue)
             return;
 
-        if (!_entMan.TryGetComponent<NavMapComponent>(mapUid, out var navMap))
+        IEnumerable<NavMapSystem.NavMapBeacon> beacons;
+        if (NavMapScreen.Chart != null)
+            beacons = NavMapScreen.Chart.Beacons;
+        else if (_entMan.TryGetComponent<NavMapComponent>(mapUid, out var navMap))
+            beacons = navMap.Beacons.Values;
+        else
             return;
 
-        foreach (var beacon in navMap.Beacons.Values)
+        foreach (var beacon in beacons)
         {
             var button = new StationMapBeaconControl(mapUid.Value, beacon);
 

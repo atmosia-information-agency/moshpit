@@ -22,7 +22,7 @@ public static partial class StructureGenerator
             !_footprint.Contains(cell - Vector2i.Up) || !_footprint.Contains(cell + Vector2i.Right) ||
             !_footprint.Contains(cell - Vector2i.Right);
 
-        private void Furnish(StructureRoom room)
+        private void Furnish(StructureRoom room, IPrototypeManager prototypes)
         {
             var type = room.Type;
             var min = room.Min;

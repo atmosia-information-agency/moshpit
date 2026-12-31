@@ -1,0 +1,295 @@
+- type: marchStock
+  id: MarchStock
+  # Include wearable results from both ordinary and emag packs, including bedsheet capes.
+  wardrobe:
+    printer: UniformPrinter
+    premiumMaterial: Durathread
+    premiumWeight: 0.25
+    extras:
+    - ClothingOuterPonchoClassic
+    - ClothingOuterPoncho
+    - ClothingOuterFlannelRed
+    - ClothingOuterFlannelBlue
+    - ClothingOuterFlannelGreen
+    - ClothingOuterHoodieBlack
+    - ClothingOuterHoodieGrey
+    - ClothingOuterCoatPirate
+    - ClothingHeadHatSombrero
+    - ClothingHeadHatCowboyBrown
+    - ClothingHeadHatCowboyBlack
+    - ClothingHeadHatCowboyWhite
+    - ClothingHeadHatPirateTricord
+    - ClothingHeadHatAnimalCat
+    - ClothingHeadHatWizardFake
+    - ClothingUniformJumpsuitPirate
+    - ClothingUniformOveralls
+    - ClothingUniformJumpsuitKimono
+    - ClothingShoesBootsCowboyBrown
+    - ClothingShoesBootsCowboyFancy
+    - ClothingShoesBootsCowboyWhite
+    - BedsheetUSA
+  # Everyday contents are independent of room size. These rolls use only spare space.
+  commonRolls: 3
+  commonChance: 0.58
+  # Favor small rooms with distant neighbors. The biome's corridor probability supplies the rest.
+  rolls: 2
+  baseChance: 0.09
+  isolatedChance: 0.85
+  smallRoomArea: 25
+  isolationRadius: 14
+  isolationWeight: 0.7
+  maxItemSize: Normal
+  maxStack: 3
+  # Sample distinct item types from a seeded roll of the ordinary filled version.
+  # Extras compete for the same limited slots and need not appear in the SS14 fill.
+  fixtures:
+    # One find regardless of the length or isolation of the hall. Keep useful finds
+    # modest so a detour to an actual supply room pays better.
+    ClosetMaintenance:
+      contents: !type:GroupSelector
+        children:
+        - !type:GroupSelector
+          weight: 85
+          children:
+          - id: FoodPacketChipsTrash
+          - id: FoodTinBeansTrash
+          - id: FoodPacketEnergyTrash
+          - id: LightBulbBroken
+          - id: DrinkColaCanEmpty
+          - id: PaperScrap
+          - id: CigaretteSpent
+        - !type:GroupSelector
+          weight: 10
+          children:
+          - id: Gauze1
+          - id: FoodSnackEnergy
+          - id: DrinkWaterBottleFull
+          - id: GlowstickGreen
+          - id: Screwdriver
+          - id: Wirecutter
+          - id: Crowbar
+        - id: MarchHandheldMap
+          weight: 5
+
+    # The paused map skips MapInit for nested kits. Keep normal oxygen and inflatable
+    # rolls but supply loose tools, food and medicine in place of empty boxes.
+    ClosetEmergency:
+      contents: !type:AllSelector
+        children:
+        - !type:NestedSelector { tableId: FillEmergencyO2 }
+        - id: ClothingMaskBreath
+        - id: ClothingOuterSuitEmergency
+          prob: 0.9
+        - !type:NestedSelector { tableId: FillEmergencyInflatables, prob: 0.85 }
+        - id: CrowbarRed
+          prob: 0.5
+        - id: EmergencyMedipen
+          prob: 0.2
+        - id: FoodSnackNutribrick
+          prob: 0.1
+    ClosetFire:
+      contents: !type:AllSelector
+        children:
+        - !type:NestedSelector { tableId: FillLockerFireStandard }
+        - !type:GroupSelector
+          children:
+          - !type:NestedSelector { tableId: FillEmergencyO2, weight: 4 }
+          - !type:NestedSelector { tableId: FillEmergencyN2 }
+
+    LockerMedical:
+      clothingChance: 0.35
+      filled: LockerMedicalFilled
+      extras: [Gauze1, Brutepack1, EmergencyMedipen]
+      common: [ClothingUniformJumpsuitMedicalDoctor, ClothingHeadHatSurgcapBlue, ClothingMaskSterile, ClothingHandsGlovesLatex, ClothingShoesColorWhite, Syringe, MaterialCloth10, SheetPlastic10]
+    CrateSurgery:
+      filled: CrateMedicalSurgery
+      extras: [IngotSilver1]
+      common: [ClothingHeadHatSurgcapGreen, ClothingMaskSterile, ClothingHandsGlovesLatex, Syringe, BodyBagFolded, Paper, SheetGlass10, SheetPlastic10]
+
+    FilingCabinet:
+      filled: FilingCabinetRandom
+      extras: [MarchHandheldMap]
+      common: &marchDocuments [Paper, PaperScrap, Pen, BoxFolderGreyEmpty, CrayonBlue, BoxFolderYellowEmpty]
+    FilingCabinetDrawer:
+      filled: FilingCabinetDrawerRandom
+      extras: [MarchHandheldMap]
+      common: *marchDocuments
+    FilingCabinetTall:
+      filled: FilingCabinetTallRandom
+      extras: [MarchHandheldMap]
+      common: *marchDocuments
+    Dresser:
+      clothingChance: 0.95
+      filled: DresserFilled
+      extras: [MarchHandheldMap]
+      common: &marchClothing [ClothingHeadHatGreysoft, ClothingShoesColorBlack, ClothingUniformJumpsuitColorGrey, ClothingNeckTieRed, ClothingHandsGlovesColorBlue, MaterialCloth1]
+    Bookshelf:
+      filled: BookshelfFilled
+      common: [BookRandomStory, BookChemicalCompendium, BookHowToSurvive, BookIanLostWolfPup, BookIanDesert]
+    WardrobeGrey:
+      clothingChance: 0.95
+      filled: WardrobeGreyFilled
+      common: *marchClothing
+    ClosetChef:
+      clothingChance: 0.35
+      filled: ClosetChefFilled
+      common: [ClothingUniformJumpsuitChef, ClothingHeadHatChef, FoodCondimentPacketSalt, FoodCondimentPacketPepper, ClothingShoesColorBlack]
+    CrateFreezer:
+      filled: CrateFoodSoftdrinks
+      common: [DrinkColaCanEmpty, FoodPacketCupRamenTrash, FoodPacketChipsTrash, FoodCondimentPacketSalt, FoodCondimentPacketPepper]
+
+    LockerElectricalSupplies:
+      bonus: !type:NestedSelector { tableId: MarchSpareParts }
+      clothingChance: 0.3
+      filled: LockerElectricalSuppliesFilled
+      extras: [PowerCellMedium, Wirecutter]
+      common: [ClothingUniformJumpsuitEngineering, ClothingHeadHatHardhatYellow, CableApcStack10, CableMVStack10, CableHVStack10, LightBulbBroken, SheetGlass10, SheetSteel10]
+    # Sample the toolbox in CrateEngineeringElectricalSupplies rather than spawning an empty kit.
+    CrateElectrical:
+      bonus: !type:NestedSelector { tableId: MarchSpareParts }
+      filled: ToolboxElectricalFilled
+      extras: [IngotGold1, IngotSilver1]
+      common: [CableApcStack10, CableMVStack10, CableHVStack10, LightTubeBroken, LightBulbBroken, MicroManipulatorStockPart, SheetGlass10, SheetSteel10, SheetPlastic10]
+      cache: { chance: 0.07, stacks: [SheetGlass10, SheetPlastic10] }
+    WardrobeRobotics:
+      bonus: !type:NestedSelector { tableId: MarchSpareParts }
+      clothingChance: 0.8
+      filled: WardrobeRoboticsFilled
+      extras: [IngotGold1, IngotSilver1, SheetPlasma1]
+      common: [ClothingUniformJumpsuitRoboticist, ClothingHandsGlovesFingerless, ClothingShoesColorBlack, ClothingEyesGlasses, CableApcStack10, SheetGlass10, SheetPlastic10]
+
+    ClosetTool:
+      bonus: !type:NestedSelector { tableId: MarchSpareParts }
+      filled: ClosetToolFilled
+      extras: [SheetPlasteel1]
+      common: [ClothingHeadHatHardhatOrange, ClothingUniformJumpsuitEngineering, CableApcStack10, PartRodMetal1, MaterialCloth1, LightBulbBroken, SheetSteel10, SheetGlass10]
+      cache: { chance: 0.1, stacks: [SheetSteel10, SheetGlass10, SheetPlastic10] }
+    LockerWeldingSupplies:
+      bonus: !type:NestedSelector { tableId: MarchSpareParts }
+      clothingChance: 0.3
+      filled: LockerWeldingSuppliesFilled
+      extras: [SheetPlasteel1, SheetPlasma1]
+      common: [ClothingHeadHatWelding, ClothingHandsGlovesColorBlack, PartRodMetal1, CableMVStack10, SheetGlass10, SheetSteel10]
+    CrateGenericSteel:
+      bonus: !type:NestedSelector { tableId: MarchSpareParts }
+      clothingChance: 0.2
+      filled: CrateEmergencyFire
+      extras: [SheetPlasteel1, SheetPlasma1]
+      common: [SheetPlastic10, SheetGlass10, MaterialCloth1, CableApcStack10, PartRodMetal1, HandLabeler, SheetSteel10]
+      cache: { chance: 0.2, stacks: [SheetSteel10, SheetGlass10, SheetPlastic10, MaterialCloth10] }
+    CratePlastic:
+      clothingChance: 0.25
+      # CrateFoodMRE contains only boxed meals. Take loose items from one ration instead.
+      filled: BoxMRE
+      extras: [MarchHandheldMap]
+      common: [MaterialCloth1, FoodPacketChipsTrash, FoodTinBeansTrash, FoodCondimentPacketSalt, DrinkColaCanEmpty, PaperScrap, SheetPlastic10, SheetGlass10]
+      cache: { chance: 0.16, stacks: [SheetPlastic10, SheetGlass10, MaterialCloth10] }
+    WardrobeCargo:
+      clothingChance: 0.8
+      filled: WardrobeCargoFilled
+      extras: [MarchHandheldMap]
+      common: [ClothingUniformJumpsuitCargo, ClothingHeadHatCargosoft, ClothingShoesColorBrown, ClothingHandsGlovesFingerless, HandLabeler]
+    WardrobeSalvage:
+      bonus: !type:NestedSelector { tableId: MarchSpareParts }
+      clothingChance: 0.8
+      filled: WardrobeSalvageFilled
+      extras: [IngotSilver1, SheetPlasteel1]
+      common: [ClothingUniformJumpsuitSalvageSpecialist, ClothingHandsGlovesColorPurple, ClothingHeadHatHardhatRed, ClothingShoesColorBrown, CableHVStack10]
+    OreBox:
+      extras: [SteelOre1, Coal1, SpaceQuartz1, SilverOre1]
+      common: [Coal1, SteelOre1, SpaceQuartz1]
+    ClosetJanitor:
+      clothingChance: 0.35
+      filled: ClosetJanitorFilled
+      common: [ClothingUniformJumpsuitJanitor, ClothingHandsGlovesColorPurple, ClothingHeadHatPurplesoft, SoapNT, MaterialCloth1]
+    CrateTrashCartJani:
+      extras: [FoodPacketChipsTrash, FoodTinBeansTrash, FoodPacketEnergyTrash, SoapNT]
+      common: [PaperScrap, LightBulbBroken, FoodPacketCupRamenTrash, DrinkColaCanEmpty, CigaretteSpent]
+
+    LockerSecurity:
+      clothingChance: 0.35
+      filled: LockerSecurityFilled
+      common: &marchSecurity [ClothingHeadHatSecsoft, ClothingUniformJumpsuitSec, ClothingHandsGlovesColorBlack, ClothingHeadHatBeretSecurity, ClothingShoesBootsJack]
+    WardrobeSecurity:
+      clothingChance: 0.8
+      filled: WardrobeSecurityFilled
+      common: *marchSecurity
+    CrateSecgear:
+      filled: CrateSecurityArmor
+      extras: [FlashlightSeclite, Handcuffs, Flash]
+      common: [ClothingBeltHolster, ClothingHeadHatSecsoft, ClothingHandsGlovesColorBlack, ClothingShoesBootsJack, EvidenceMarkerOne, SheetSteel10, SheetPlastic10]
+    LockerEvidence:
+      extras: [ForensicPad, EvidenceMarkerOne, ForensicReportPaper, Shiv]
+      common: [Paper, PaperScrap, BoxFolderRedEmpty, Pen, CrayonRed, CigaretteSpent]
+
+# A workshop can supply components even when it lacks a working lathe. Draw parts
+# independently so a player can collect the two to four needed by most machines.
+- type: entityTable
+  id: MarchSpareParts
+  table: !type:AllSelector
+    children:
+    - id: MicroManipulatorStockPart
+      prob: 0.45
+    - id: Beaker
+      prob: 0.2
+    - !type:GroupSelector
+      prob: 0.25
+      children:
+      - !type:GroupSelector
+        weight: 40
+        children:
+        - id: AutolatheMachineCircuitboard
+          weight: 3
+        - id: ProtolatheMachineCircuitboard
+          weight: 2
+        - id: CircuitImprinterMachineCircuitboard
+          weight: 2
+        - id: MedicalTechFabCircuitboard
+        - id: SecurityTechFabCircuitboard
+        - id: AmmoTechFabCircuitboard
+        - id: UniformPrinterMachineCircuitboard
+        - id: ExosuitFabricatorMachineCircuitboard
+      - !type:GroupSelector
+        weight: 20
+        children:
+        - id: PortableGeneratorJrPacmanMachineCircuitboard
+        - id: PortableGeneratorPacmanMachineCircuitboard
+        - id: PortableGeneratorSuperPacmanMachineCircuitboard
+        - id: SubstationMachineCircuitboard
+        - id: SMESMachineCircuitboard
+        - id: EmitterCircuitboard
+        - id: CellRechargerCircuitboard
+        - id: BorgChargerCircuitboard
+      - !type:GroupSelector
+        weight: 20
+        children:
+        - id: PowerComputerCircuitboard
+        - id: AlertsComputerCircuitboard
+        - id: AtmosMonitoringComputerCircuitboard
+        - id: SolarControlComputerCircuitboard
+        - id: RadarConsoleCircuitboard
+        - id: RoboticsConsoleCircuitboard
+        - id: ResearchComputerCircuitboard
+        - id: AnalysisComputerCircuitboard
+        - id: SensorConsoleCircuitboard
+        - id: CrewMonitoringComputerCircuitboard
+        - id: CriminalRecordsComputerCircuitboard
+        - id: MedicalRecordsComputerCircuitboard
+        - id: BlockGameArcadeComputerCircuitboard
+      - !type:GroupSelector
+        weight: 20
+        children:
+        - id: OreProcessorMachineCircuitboard
+        - id: SheetifierMachineCircuitboard
+        - id: FlatpackerMachineCircuitboard
+        - id: ReagentGrinderMachineCircuitboard
+        - id: ChemMasterMachineCircuitboard
+        - id: ChemDispenserMachineCircuitboard
+        - id: MicrowaveMachineCircuitboard
+        - id: SeedExtractorMachineCircuitboard
+        - id: HydroponicsTrayMachineCircuitboard
+        - id: SpaceHeaterMachineCircuitBoard
+        - id: PortableScrubberMachineCircuitBoard
+        - id: GasRecyclerMachineCircuitboard
+        - id: TelecomServerCircuitboard
+        - id: JukeboxCircuitBoard

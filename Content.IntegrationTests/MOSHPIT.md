@@ -12,6 +12,27 @@ normally retains that selection between rounds. Without the reset, a station tes
 test can start the arena instead of its requested station. Clear it while the ticker is active because
 the dummy ticker ignores preset changes.
 
+`Tests/_Moshpit/InfiniteBuildingTest.cs` checks that independently generated sections have connected
+floor and matching crossings on both axes. It compares the unfurnished and finished walls, checks for solid
+2×2 blocks across joins, and checks glazing, door clearance and supplies using rectangular test layouts.
+Moving a viewer away from the origin and back verifies eviction and reproducible fixture placement.
+
+`Tests/_Moshpit/LongMarchTest.cs` uses a controlled room use, floor accent, lighting and guaranteed
+two-item find. Compare staged growth with a direct request, including lights and furniture. Request
+windows wherever eligible and check mounting directions against the actual neighboring walls, even
+across section boundaries. Put glass partitions among the worktops to catch lamps behind windows.
+Force parallel halls with ordinary loops and merging disabled. Compare plans with and without
+lateral crossings, and check the same doors after growing a distant section first. Force hallway
+closets and check adjacent sections for one- and two-lane bypasses and display spacing. Compare a regional blackout with constant lighting on the same plan. On a paused map,
+check the initial door state against access, collision, airflow, occlusion and the client sprite.
+Connect a dead end to a parallel hall to verify that the detour bonus disappears once the shortcut opens.
+Check that posts have empty floor, then exercise the lighting on a paused map. A return trip should
+preserve removed supplies and new construction while unedited neighbors unload and regenerate.
+Compare the surveyed disk against the original partitions. Distant projections can disagree with
+the building but must remain stable as it grows. Force stocked crates and wired circuits on a test
+layout. Carry a tablet away before opening it, check its original survey point, and verify that
+unloading and rebuilding a power network reconnects its monitor.
+
 `Tests/_Moshpit/ButtonRaceTest.cs` runs a win, a timeout and another win on one connected pair. It checks reach,
 replication, result windows and round cleanup. The test moves the runner next to the button for a winning press
 and shortens the deadline for the timeout. Walking the actual course remains a playtest.

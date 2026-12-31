@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <WasmBuildNative>false</WasmBuildNative>
+    <WasmEnableWebcil>false</WasmEnableWebcil>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <DebugType>none</DebugType>
+    <TrimmerRemoveSymbols>true</TrimmerRemoveSymbols>
+  </PropertyGroup>
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+    <Reference Include="libs/Content.Moshpit.Server.dll" />
+    <Reference Include="libs/Content.Moshpit.Shared.dll" />
+    <Reference Include="libs/Content.Shared.dll" />
+    <Reference Include="libs/Robust.Shared.dll" />
+    <Reference Include="libs/Robust.Shared.Maths.dll" />
+  </ItemGroup>
+</Project>

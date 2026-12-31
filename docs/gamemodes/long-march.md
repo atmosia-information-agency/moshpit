@@ -1,0 +1,131 @@
+# Long March
+
+**Working title · Cooperative wave survival · Design proposal**
+
+One team has to reach a distant, fixed extraction point inside a sprawling building. By day, the
+team navigates toward it and scavenges along the way. Before nightfall, players choose where to
+stop and barricade themselves. Enemies approach through the building until dawn. Every morning the
+team decides what to dismantle, what to carry and what to leave behind to get moving sooner.
+
+Long March is a proposed [Moshpit mode](../../README.md#game-modes) separate from SpaceBlock.
+Try `longmarch 42` in the admin console to [explore the building and supplies in game](../structures.md#long-march-preview).
+Try a [wall map or handheld](../structures.md#reading-a-station-map) to plan a detour.
+The preview is paused. Use [Room Lab](../structures.md#room-lab) to compare architecture settings.
+The survival rules are still on paper.
+See the [generation notes](long-march-generation.md) for the route study, references and room experiments.
+
+## When do we stop?
+
+With 45 seconds of daylight left, the team passes a small maintenance room with one entrance.
+It would take seconds to secure, but there's no second way out. Across the hall is a clinic with
+supplies, three entrances and windows. Farther ahead, a straight corridor offers long firing lines
+in both directions. Nobody knows what's around the next corner.
+
+Choosing a position should take judgment even when the team knows the route. A hallway that saves a
+minute on the march might cost more than that to fortify. A detour through furnished offices might
+supply the next two nights' worth of barricades.
+
+### First playtest timings
+
+These are starting estimates. Try a journey of four to six nights and adjust the distance based on
+how far a team can actually travel while scouting and scavenging.
+
+| Phase | Duration | Team decisions |
+| --- | ---: | --- |
+| Day | 6 min | Follow a bearing and approximate distance to extraction. Split time between moving, scouting shelter and collecting tools, ammunition, medicine and materials. |
+| Dusk | 90 s | As light fades, commit to a position. Cover approaches, plan a retreat, distribute supplies and set up lighting. |
+| Night | 3 min | Hold the position, repair breaches and fall back if an approach collapses. |
+| Dawn | 30 s | Reinforcements stop. Deal with survivors, recover equipment and decide which defenses are worth taking apart. |
+
+Let later waves grow more dangerous and let scavenged areas stay depleted. That puts a price on
+losing a day while leaving the option to stop and recover after a bad night. Test whether this is
+enough to keep the team moving without a hard deadline.
+
+### Defending a temporary home
+
+Start with things players can move or alter quickly. Push lockers into doorways, flip tables for
+cover, weld doors shut or dismantle furniture for barricade materials. Try making construction faster
+than recovering the materials. Test portable floodlights, temporary power and sentries once the basic
+tradeoff works. A team backtracking through yesterday's shelter should find the barricades it left,
+the supplies it missed and the holes enemies tore through the walls.
+
+Spawn enemies beyond immediate perception and have them travel through the building. A pounding
+sound in the next room should tell players something useful about where to stand. Start with crowds
+that follow open routes and heavy enemies that batter obstructions. Then test runners that catch
+stragglers, flankers that exploit alternate paths, ranged attackers that force movement and slow,
+audible wall breachers that make a one-door closet risky.
+
+## Biomes already emerge in Room Lab
+
+With one set of generator settings, the team can move from enormous individual hallways into a dense
+patch of short passages and dead ends. The same journey can favor rapid travel, slow exploration and
+different kinds of shelter without crossing a predefined district boundary.
+
+![Two 41 by 41 tile areas on seed 42. The left view has long parallel halls. The right has short halls and dead ends.](long-march-regions.png)
+
+| Seed 42, same scale | Left, centered at (90, −30) | Right, centered at (−40, 50) |
+| --- | ---: | ---: |
+| Corridor pieces touching the view | 30 | 124 |
+| Longest such piece, including the part outside the view | 325 tiles | 12 tiles |
+| Small dead ends entirely inside the view | 2 | 16 |
+
+Each view covers 41 × 41 tiles. Count the original corridor rectangles before grouping them into
+joined halls. Here a small dead end is a rectangle of at most 12 floor tiles with just one walkable
+tile along its outside edges. These views illustrate the contrast within one seed. They don't estimate
+how common either pattern is.
+
+### Reproduce the comparison
+
+Use **Continuous diffusion** with **Half-Cauchy** sizes, 98% corridor chance, 10% merge chance and
+80% full-width passage chance at 1:5. Disable doors and windows **between corridors**. Leave the other
+settings at their defaults. Append this fragment to the standalone Room Lab file's URL and reload.
+
+```text
+#method=ContinuousDiffusion&distribution=cauchy&mergeChance=10&corridorDoors=false&corridorWindows=false&wideChance=80&hallChance=98
+```
+
+Seed 42 is the default. Pan to the coordinates above. For the illustration, the plan grew through
+radius 156. Only the room and corridor colors are shown over the walls.
+
+Diffusion makes nearby proposals resemble each other. Half-Cauchy lengths occasionally produce
+extremely long runs. Existing walls constrain later proposals, and narrow leftover spaces can turn
+into short corridors. Compare these effects separately before adding another source of variation.
+
+## Testing explicit biomes
+
+[Room Lab biomes](../structures.md#room-lab-biomes) add a slower layer of variation over continuous
+diffusion. Keep the two views above as a baseline with biomes off. Try the linked settings with the
+following changes and compare equal areas across several seeds.
+
+1. Set drift, jumps and border blend to zero. Do the six presets lead to different choices of route
+   even with the overlay off? Try abrupt changes alongside transitions tens of tiles wide.
+2. Increase drift to let each setting wander independently. Try **Enclosed domains** for local
+   surprises, such as a run of broad corridors inside the warrens. The first experiment with
+   unbounded walls shifted every enabled setting across the whole map. That made different regions
+   feel increasingly alike. Check whether returning to the local baseline outside each loop keeps
+   the regions recognizable.
+3. Compare a shuffled deck with clusters of related room themes. Can players recognize a useful detour
+   from architecture and contents alone? Compare the supplies found in a short detour with those along the direct route.
+
+Leave automated defensibility estimates until the barricade, enemy movement and breaching rules are
+clearer. A count of entrances alone misses how those systems change the value of a position.
+
+| Candidate region | What to look for in play |
+| --- | --- |
+| Long parallel halls | Fast progress along one axis, awkward crossings and exposed flanks. |
+| Warrens | Frequent turns and small defensible pockets with poor escape routes. |
+| Interconnected maze | Many alternate paths for both scouts and attackers. |
+| Offices or dormitories | Repeated bays, movable furniture and doorways the team can secure quickly. |
+| Warehouses or atriums | Broad open space, long sightlines and few natural chokepoints. |
+
+Keep the spontaneous extremes visible. If an explicit biome only gives a name to a pattern the
+building already produces, the more useful experiment may be changing what players can find there.
+
+## Open questions for a first match
+
+- Who needs to reach extraction for the team to win? How can downed or dead teammates rejoin the journey?
+- How far away should extraction be by walking distance, and how much route information should the team get?
+- Can enemies find believable approaches around player-built obstacles without appearing inside a secured room?
+- How much of a previous shelter needs to stay simulated? The paused preview keeps modified sections
+  loaded and rebuilds untouched sections on demand. A live match will need to account for running
+  machines, new construction and mobile enemies.

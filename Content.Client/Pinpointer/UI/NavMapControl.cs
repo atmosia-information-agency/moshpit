@@ -22,6 +22,13 @@ using Robust.Shared.Utility;
 
 namespace Content.Client.Pinpointer.UI;
 
+/// <summary>A fixed plan in coordinates relative to its own center, independent of the live grid.</summary>
+public interface INavMapChart
+{
+    IReadOnlyList<NavMapSystem.NavMapBeacon> Beacons { get; }
+    void Draw(DrawingHandleScreen handle, Vector2 center, float scale, Color floor, Color walls);
+}
+
 /// <summary>
 /// Displays the nav map data of the specified grid.
 /// </summary>
@@ -34,6 +41,7 @@ public partial class NavMapControl : MapGridControl
 
     public EntityUid? Owner;
     public EntityUid? MapUid;
+    public INavMapChart? Chart;
 
     protected override bool Draggable => true;
 
@@ -186,7 +194,12 @@ public partial class NavMapControl : MapGridControl
 
     public void CenterToCoordinates(EntityCoordinates coordinates)
     {
-        if (_physics != null)
+        if (Chart != null)
+        {
+            Recentering = false;
+            Offset = coordinates.Position;
+        }
+        else if (_physics != null)
             Offset = new Vector2(coordinates.X, coordinates.Y) - _physics.LocalCenter;
 
         _recenter.Disabled = false;
@@ -273,6 +286,14 @@ public partial class NavMapControl : MapGridControl
     {
         base.Draw(handle);
 
+        if (Chart != null)
+        {
+            UpdateControls();
+            Chart.Draw(handle, ScalePosition(new Vector2(-Offset.X, Offset.Y)), MinimapScale, TileColor, WallColor);
+            DrawBeacons(handle, Offset, Chart.Beacons);
+            return;
+        }
+
         // Get the components necessary for drawing the navmap
         EntManager.TryGetComponent(MapUid, out _navMap);
         EntManager.TryGetComponent(MapUid, out _grid);
@@ -283,11 +304,7 @@ public partial class NavMapControl : MapGridControl
         if (_navMap == null || _grid == null || Xform == null)
             return;
 
-        // Map re-centering
-        _recenter.Disabled = DrawRecenter();
-
-        // Update zoom text
-        _zoom.Text = Loc.GetString("navmap-zoom", ("value", $"{(DefaultDisplayedRange / WorldRange):0.0}"));
+        UpdateControls();
 
         // Update offset with physics local center
         var offset = Offset;
@@ -423,7 +440,20 @@ public partial class NavMapControl : MapGridControl
             }
         }
 
-        // Beacons
+        DrawBeacons(handle, offset, _navMap.Beacons.Values);
+    }
+
+    private void UpdateControls()
+    {
+        // Map re-centering
+        _recenter.Disabled = DrawRecenter();
+
+        // Update zoom text
+        _zoom.Text = Loc.GetString("navmap-zoom", ("value", $"{(DefaultDisplayedRange / WorldRange):0.0}"));
+    }
+
+    private void DrawBeacons(DrawingHandleScreen handle, Vector2 offset, IEnumerable<NavMapSystem.NavMapBeacon> beacons)
+    {
         if (_beacons.Pressed)
         {
             var rectBuffer = new Vector2(5f, 3f);
@@ -432,7 +462,7 @@ public partial class NavMapControl : MapGridControl
             var fontSize = (int)Math.Round(1 / WorldRange * DefaultDisplayedRange * UIScale * _targetFontsize, 0);
             var font = new VectorFont(_cache.GetResource<FontResource>("/Fonts/NotoSans/NotoSans-Bold.ttf"), fontSize);
 
-            foreach (var beacon in _navMap.Beacons.Values)
+            foreach (var beacon in beacons)
             {
                 var position = beacon.Position - offset;
                 position = ScalePosition(position with { Y = -position.Y });

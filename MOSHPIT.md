@@ -23,6 +23,10 @@ prototype. Keep it synchronized with `lastStand` when tuning the time defenders 
 
 Keep mode-specific design, playtest values and verification steps in [docs/gamemodes](docs/gamemodes/).
 Link each mode from the [game mode index](README.md#game-modes) and update its status as it becomes playable.
+[Long March](docs/gamemodes/long-march.md) records the cooperative survival proposal separately from
+SpaceBlock. Its Room Lab comparison documents the regional variation already present with Half-Cauchy
+sizes. Keep the seed, settings and view coordinates with the image so later generator experiments can
+be compared with the original layouts.
 
 ## Working with upstream
 
@@ -301,6 +305,164 @@ Paused scanners and sprayers reject use so resuming cannot add the pause to a ne
 The edge guard popup timer also follows the entity's pause. Edge guard toggles and restoration use the same
 setter. The server verifies the active hand, interaction and cooldown.
 `SpaceBlockSpectatorSystem` vetoes `RepeatScanAttemptEvent` for watchers, so scanning needs no roster.
+
+## Infinite building preview
+
+`infinitebuilding <seed>` tests continuous generation on a separate paused planet. See the
+[preview instructions](docs/structures.md#endless-building-preview). The mapping command leaves live
+modes unchanged. `StructureGenerator.GenerateSection` uses intact wreck hulls. Each pair of neighboring
+sections leaves complementary lengths of their perimeter open, with a two-tile crossing where they meet.
+Collapse any remaining parallel walls onto the side with more connections. Fill setbacks with indoor
+floor and connect open areas before furnishing, so furniture cannot determine how walls are cut.
+
+New openings reserve clear approaches. Fit doors between solid jambs, then place banks of glass with
+solid posts and two clear tiles on both sides of each pane. Each eligible room gets one small find on a
+worktop from the layout's `supplies`.
+
+[Room Lab](docs/structures.md#room-lab) packages the section generator in a standalone HTML file. It
+reads room footprints, deck indices and corridors after the walls are joined. To compare floor plans
+without section boundaries, the lab also grows a single connected plan from exposed walls in seed order.
+The browser experiment compares bounded sizes with uncapped Lomax and half-Cauchy proposals. Reserving
+rectangles and drawing nearby tiles on demand keeps extreme samples affordable. A subset of branches
+can advance early and corridors can run along their parent wall to reduce the bias toward radial layouts.
+A shared merge chance lets adjacent corridors or matching rooms sometimes keep a dividing wall and
+its usual doorways. The seed and original pair of room IDs give the same roll along the entire wall,
+including deferred edges and cleanup, without changing the footprints or consuming shortcut draws.
+An independent roll can widen an existing corridor passage across the shared part of a short end.
+The chance scales with elongation so long parallel walls stay intact. The opening tiles preserve
+separate corridor identities. The preview can omit doors and windows facing corridors on both sides
+without removing entrances or changing room fixtures. Wall thinning returns floor to its owner even
+with merging off. Newly exposed edges are
+checked until no redundant wall strips or tips remain inside the joined space.
+
+Room Lab's continuous diffusion mode uses locally smoothed world-coordinate fields to repeat bay
+proportions and align corridors across the building. Its optional [biomes](docs/structures.md#room-lab-biomes)
+let Long March experiments vary architecture and room themes without section boundaries. `biomes.js`
+blends weighted presets around seeded region centers, then adds independent smooth drift and jumps.
+The original patch model keeps saved layouts reproducible. The domain wall experiment uses the sign
+of a cubic B-spline noise field per setting. Sampling each channel independently lets the boundaries
+cross without depending on traversal order. To preserve each biome's baseline across most of the
+map, enclosed domains confine a step to one irregular loop. Periodic spline noise varies the radius
+of a rotated ellipse. The diameter limit and spacing prevent same-setting loops from joining into
+unbounded chains. Independently positioned loops for other settings can still overlap. The preview
+traces both models' boundaries with marching squares.
+Choose settings at the proposal anchor so even very long halls stay intact. Shared
+walls average both pieces' chances. Deal the usual shuffled card before a regional theme override to
+keep the deck in sync. The overlays sample world coordinates independently of growth. At overview zoom,
+intermediate frames use one pixel per tile to keep redraws affordable while exploring several regions.
+The original section diffusion remains available for comparison. The preview places furniture in
+proportion to floor area, including themed arrangements for larger rooms. It keeps aisles between
+work areas so connectivity checks stay local. Fixtures and worktop loot are estimates. Toggle the
+overlays independently to inspect the underlying layout.
+
+`InfiniteBuildingComponent` on the map grid owns the seed, layout and generated fixture IDs. A server
+system loads the nearest missing section and retires at most one distant section per tick. The view
+bounds include all attached players and a capped allowance for zoom. The preview supplies planetary air
+and gravity directly so biome streaming cannot replace its floors. Distant edits expire with the section.
+
+## Long March preview
+
+`longmarch <seed>` uses the same paused planet and viewer tracking as `infinitebuilding`. The
+[preview instructions](docs/structures.md#long-march-preview) cover travel, loot and cleanup.
+`structurePreview.longMarch` selects a typed `longMarchPreview` prototype. The referenced layout
+supplies the room deck, aisle floors, walls, windows, doors and worktop types. Long March owns its
+room uses, lighting and survival bundles separately from wreck stock and `infinitebuilding`.
+
+`InfiniteBuildingComponent` owns one `MarchPlan` per map. `MarchFields` and `MarchGrowth` implement
+Room Lab's continuous diffusion with half-Cauchy proposals and enclosed domains. Preserve the order
+of random draws and the numbering of original pieces when changing either implementation. Reserve
+entire rectangles for collision checks but draw only the advancing band. The million-tile span limit
+protects integer geometry against extreme samples. After the initial section, check the growth budget
+every 128 faces so distant teleports can yield to other server work. Section boundaries only determine
+what to spawn. Finish the surrounding bays before placing fixtures, and roll supplies over the whole
+bay so a worktop on a section edge gets the same result from either side.
+
+Long March keeps long runs but limits parallel branching to make departments reachable sideways.
+`MarchFields` reuses the proposal roll for `parallelHallCap`. `MarchGrowth` cuts crossings where
+the long sides of unmerged halls overlap. Use world coordinates for the shared crossing position
+and the original rectangle ends for clearance so a deferred edge or a translated chart gives the
+same answer. `MarchPartitions` applies the junction door chance separately from department doors.
+Keep `WindowChance` at the end of `MarchParameter` to preserve the existing field seeds. Each
+proposal carries its sampled chance into `MarchConnection`. Both window panes use the same draw
+and the same average across adjacent floors. Room Lab retains the earlier experiment.
+
+`MarchFurniture` picks a use per bay within its original theme. Blend four seeded preferences in
+world coordinates to vary the weights without suppressing repeated uses or changing growth. Each
+use in `long_march.yml` sets its floor pattern, density, groups, loose fixtures and placement biases.
+Fit groups before single props and check that all remaining floor stays connected. Keep doors and
+inter-bay aisles clear. [Generation notes](docs/gamemodes/long-march-generation.md) record the
+station examples behind the groups in `long_march_furniture.yml`.
+
+Only Long March leaves the ambient light black. `MarchLights` divides each original rectangle into
+lighting areas and considers neighboring sections when spacing corridor tubes. Use the same window
+and furniture queries as the plan. Check both sides of the mounting edge. A solid backing wall can
+still have a glass partition in front of it. Only a configured worktop can share the tube's floor
+tile. Use the stock `LightPostSmall` on empty interior tiles without a suitable wall, keeping posts
+away from entrances and the spawn tile. Track lights separately for rotation and eviction.
+Blend four seeded samples of the blackout profile in world coordinates. Thin the chosen fittings
+before testing for crowding, then compare each piece's shared circuit roll and each fitting's
+individual roll with the local failure rates. This lets a long corridor cross several lighting
+regions without a seam at a streaming boundary. Exempt the starting piece. Use fixtures that work
+before map initialization. The custom variants live in `long_march_lighting.yml`.
+
+`MarchPartitions` selects the door style from either neighboring department or the utility pool.
+Roll the initial state independently of the style. `InfiniteBuildingSystem` removes access checks
+on these preview doors and uses the door system's partial-open and final-open steps together.
+This updates collision, occlusion, airflow and sprites immediately because a paused animation would
+never reach the passable phase. Cancel any pending auto-close.
+
+`MarchStockSystem` samples the normal `EntityTableContainerFill` of a typed source prototype,
+combines distinct choices with optional extras and inserts only a few real items. Use a loose-item
+source for a nested kit. Finish the main draw before using spare space for `common` items so
+mundane contents never reduce the odds of a useful find. A material `cache` preserves the stack's
+original size. The `bonus` table supplies boards and machine parts. Derive a sorted clothing pool
+from the printer's normal and emag recipe packs plus extra wearables. Deduplicate by result, weight
+premium materials separately and discard this cache on prototype reload. The `contents` table fills
+hallway closets independently of room area. This lets safety equipment keep its normal size and
+stack count. Use loose supplies for emergency kits that would need map initialization to fill.
+
+`MarchRoutes` compares the walk through a find with the walk between the farthest local
+exits. It uses the original floor plan so rearranging furniture or loading a neighboring section
+cannot change the reward. Boost the main draws and add a separate worktop roll where the route
+forces a return trip. See `long_march_stock.yml` and the
+[detour calculation](docs/gamemodes/long-march-generation.md#rewarding-a-side-room).
+Remove department locks on these generated containers so an explorer without an ID can open them.
+Track stock by original parent as well as entity, so unloading an untouched crate can delete its
+contents recursively while removing one item preserves the section.
+
+`MarchPower` substitutes intact consoles and industrial equipment on reserved fixture sites before
+worktop selection. Draw surviving consoles without replacement per bay to break up rows of the
+same computer. Each room use can reserve one remaining accessible site for a stock lathe or
+techfab. The whole bay routes HV through the RTG, substation and monitor, MV from the substation
+to the APC and LV from the APC to the monitor and any lathe. Emit each mount and cable in its owning
+section. Stream before `NodeGroupSystem` so the power solver never sees stale battery references
+when a section disappears. Ignore automatic cable appearance and monitor network updates during
+eviction. A paused portable's normal UI has no simulation ticks, so read its fuel on open.
+
+`MarchLights` ranks nearby walls across section edges to space out displays. `MarchHallways` uses
+the same wall scan for occasional storage along straight hall walls. Reserve display faces and
+lighting first. Keep one lane clear in two-tile halls and two lanes in wider halls. Pick the closet
+type independently of the rank that determines spacing. Each generated `MarchMapComponent` keeps
+its original grid and tile. `MarchMapSystem` draws a chart on first use and caches it as UI state.
+`MarchPartitions` supplies the exact local openings for both the live plan and `MarchSurvey`.
+Translate whole nearby rectangles onto a private growth front. Taper off known branches beyond the
+survey, stopping at a change of dominant biome. New proposals hold the origin's regional mix, drift
+and domain offsets fixed while sampling the continuous shape fields in world coordinates. Budget
+forecast work across ticks. Opening a chart must never advance the real plan or consume its draws.
+
+`Content.Client/Pinpointer/UI/StationMapWindow.xaml.cs` and `NavMapControl.cs` accept an optional
+`INavMapChart` to display a fixed plan without a live station grid. Share the standard search, zoom,
+recenter and beacon controls. Keep the original live-grid path for ordinary station maps. On merge,
+check both data sources and make sure clicking a chart beacon uses its coordinates relative to the
+chart center. `MarchMapChart` draws green wall outlines and the player's position and picks searchable
+landmarks from contiguous department floors. The client gets one plan without a survey radius. Keep
+the boundary implicit in the presentation so players can discover discrepancies by exploring.
+
+For this preview, compare the section's original floors and generated entities before eviction.
+A changed tile, missing or modified fixture, occupied object or new anchored entity keeps the section
+loaded until map deletion. This preserves construction and depleted supplies without running a live
+simulation or requiring a save format. Recheck unloading when changing map initialization or fixture
+behavior. The planner's memory grows with explored area, even after distant entities have unloaded.
 
 ## SpaceBlock layout
 

@@ -1,0 +1,58 @@
+# Lab-only layouts. Rows run north to south. Arrows are chairs facing the indicated way.
+- name: Nurses' station
+  theme: Medical
+  chair: ChairOfficeLight
+  symbols: { B: Bed, T: TableGlass, P: PottedPlant19 }
+  rows:
+  - B..P..B
+  - .......
+  - ..TTT..
+  - B.T.T.B
+  - .>...<.
+  - .......
+  - B..P..B
+
+- name: Assembly line
+  theme: Industrial
+  chair: Stool
+  symbols: { R: Rack, T: TableReinforced }
+  rows:
+  - R.R.R.R
+  - .......
+  - TTT.TTT
+  - .^...^.
+  - .......
+  - R.R.R.R
+
+- name: Briefing room
+  theme: Security
+  chair: ChairOfficeDark
+  symbols: { R: Rack, T: TableReinforced, C: ComputerBroken }
+  rows:
+  - R..C..R
+  - ..TTT..
+  - .......
+  - .^^.^^.
+  - .......
+  - .^^.^^.
+
+- name: Control desk
+  theme: Electronics
+  chair: ChairOfficeLight
+  symbols: { T: Table, C: ComputerBroken }
+  rows:
+  - CTTTTTC
+  - T.^^^.T
+  - T.....T
+  - .......
+  - ..TTT..
+  - ...^...
+
+- name: Banquet table
+  theme: Crew
+  chair: ChairWood
+  symbols: { T: TableWood }
+  rows:
+  - .vvvvv.
+  - '>TTTTT<'
+  - .^^^^^.
