@@ -12,6 +12,9 @@ map = ""
 map_pool = "MoshpitSpaceBlockPool"
 round_restart_time = 5
 
+[movement]
+mob_pushing = false
+
 [accessibility]
 # Exposed decks are normal in SpaceBlock. Keep team colors visible in vacuum.
 vacuum_overlay = false

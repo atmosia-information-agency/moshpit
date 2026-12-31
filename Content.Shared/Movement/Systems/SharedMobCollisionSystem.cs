@@ -53,6 +53,7 @@ public abstract partial class SharedMobCollisionSystem : EntitySystem
         base.Initialize();
 
         UpdatePushCap();
+        Subs.CVar(CfgManager, CCVars.MovementMobPushing, OnPushingChanged);
         Subs.CVar(CfgManager, CVars.NetTickrate, _ => UpdatePushCap());
         Subs.CVar(CfgManager, CCVars.MovementMinimumPush, val => _minimumPushSquared = val * val, true);
         Subs.CVar(CfgManager, CCVars.MovementPenetrationCap, val => _penCap = val, true);
@@ -68,6 +69,25 @@ public abstract partial class SharedMobCollisionSystem : EntitySystem
         SubscribeLocalEvent<MobCollisionComponent, RefreshMovementSpeedModifiersEvent>(OnMoveModifier);
 
         UpdatesBefore.Add(typeof(SharedPhysicsSystem));
+    }
+
+    private void OnPushingChanged(bool enabled)
+    {
+        if (enabled)
+            return;
+
+        // Both hosts stop ticking the collision buffer while pushing is disabled.
+        var query = AllEntityQuery<MobCollisionComponent>();
+        while (query.MoveNext(out var uid, out var comp))
+        {
+            if (comp.Colliding)
+                SetColliding((uid, comp), false, 1f);
+            if (comp.Direction != Vector2.Zero)
+            {
+                comp.Direction = Vector2.Zero;
+                DirtyField(uid, comp, nameof(MobCollisionComponent.Direction));
+            }
+        }
     }
 
     private void UpdatePushCap()
@@ -167,6 +187,10 @@ public abstract partial class SharedMobCollisionSystem : EntitySystem
 
     protected void MoveMob(Entity<MobCollisionComponent, TransformComponent> entity, Vector2 direction, float speedMod)
     {
+        // A predicted push can still be in flight when the server turns pushing off.
+        if (!CfgManager.GetCVar(CCVars.MovementMobPushing))
+            return;
+
         // Length too short to do anything.
         var pushing = true;
 

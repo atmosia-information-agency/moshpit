@@ -327,6 +327,15 @@ The edge guard popup timer also follows the entity's pause. Edge guard toggles a
 setter. The server verifies the active hand, interaction and cooldown.
 `SpaceBlockSpectatorSystem` vetoes `RepeatScanAttemptEvent` for watchers, so scanning needs no roster.
 
+## Mob pushing
+
+`Resources/ConfigPresets/Build/development.toml` and `Resources/ConfigPresets/Moshpit.toml` keep
+`movement.mob_pushing` off in every mode. The upstream development preset enabled it in Tools builds.
+Disabling pushing mid-contact used to freeze the speed penalty because both hosts stop ticking the
+collision buffer. `Content.Shared/Movement/Systems/SharedMobCollisionSystem.cs` clears pending pushes
+and refreshes movement speed on disable. Ignore late push messages while disabled. When merging,
+check that switching off during contact restores normal movement with unrelated modifiers intact.
+
 ## APC breakers
 
 All Moshpit modes allow sustained loads on an APC. A Long March circuit can draw more than 20 kW
