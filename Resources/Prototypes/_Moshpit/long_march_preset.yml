@@ -43,7 +43,7 @@
     extraction: MoshpitExtractionBeacon
     distance: 1500
     waves:
-      day: 480
+      day: 600
       night: 180
       warnings: [90, 30]
       mainAt: 60

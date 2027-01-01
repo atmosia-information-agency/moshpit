@@ -28,6 +28,9 @@ public sealed partial class MarchSentryComponent : Component, ISerializationHook
     [DataField(required: true)] public TimeSpan ScanInterval;
     [AutoPausedField] public TimeSpan NextScan;
 
+    // Only deployed mounts have a kit to fold back into. Keep the original kit variant.
+    [DataField] public EntProtoId<LongMarchMachineKitComponent>? OriginalKit;
+
     void ISerializationHooks.AfterDeserialization()
     {
         if (Range is not (> 0 and <= SharedInteractionSystem.MaxRaycastRange) ||

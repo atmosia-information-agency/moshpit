@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Moshpit.Shared.LongMarch;
@@ -8,8 +9,10 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Verbs;
 using Content.Shared.Weapons.Melee;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using SpriteSystem = Robust.Client.GameObjects.SpriteSystem;
@@ -150,6 +153,64 @@ public sealed class MarchSentryTest : InteractionTest
             Transform.ToMapCoordinates(SEntMan.GetCoordinates(TargetCoords)), out _, out _), Is.True);
         Assert.That(await FindEntity("TestMarchSentryMagazine", LookupFlags.Uncontained), Is.EqualTo(magazine));
         Assert.That(SGun.GetAmmoCount(magazine), Is.EqualTo(3));
+    }
+
+    [Test]
+    public async Task FoldLoadedSentryAndAimAgain()
+    {
+        var sentry = await Deploy();
+        var magazine = ToServer(await PlaceInHands("TestMarchSentryMagazine"));
+        await Interact();
+        await Activate();
+        var destination = SEntMan.GetCoordinates(PlayerCoords).Offset(Vector2.UnitY);
+        await SetTile(Plating, SEntMan.GetNetCoordinates(destination), MapData.Grid);
+        var damage = Server.System<DamageableSystem>();
+        var verbs = Server.System<SharedVerbSystem>();
+        void Fold()
+        {
+            var verb = verbs.GetLocalVerbs(sentry, SPlayer, typeof(Verb))
+                .Single(v => v.Text == Loc.GetString("long-march-fold-machine"));
+            verbs.ExecuteVerb(verb, SPlayer, sentry);
+            Assert.That(ActiveDoAfters.Count(), Is.EqualTo(1));
+        }
+
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.AddComponent<LongMarchStatusComponent>(SPlayer);
+            ProtoId<DamageTypePrototype> blunt = "Blunt";
+            var hit = new DamageSpecifier(SProtoMan.Index(blunt), 5);
+            Assert.That(damage.TryChangeDamage(sentry, hit, ignoreResistances: true));
+            Fold();
+            Assert.That(damage.TryChangeDamage(SPlayer, hit, ignoreResistances: true));
+            Assert.That(ActiveDoAfters, Is.Empty);
+        });
+        await RunTicks(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ItemToggleSys.IsActivated(sentry));
+            Assert.That(SComp<TransformComponent>(sentry).Anchored);
+            Fold();
+        });
+        await AwaitDoAfters();
+        var kit = HandSys.GetActiveItem(SPlayer)!.Value;
+        Assert.That(SComp<MarchSentryKitComponent>(kit).Sentry.Id, Is.EqualTo("TestMarchSentry"));
+        Assert.That(SComp<LongMarchMachineKitComponent>(kit).Slot.ContainedEntity, Is.EqualTo(sentry));
+        Assert.That(SComp<MetaDataComponent>(sentry).EntityPaused);
+        Assert.That(ItemToggleSys.IsActivated(sentry), Is.False);
+
+        await Interact(null, PlayerCoords);
+        Assert.That(SComp<LongMarchMachineKitComponent>(kit).Slot.ContainedEntity, Is.EqualTo(sentry));
+        await Interact(null, destination);
+        await RunTicks(5);
+        Assert.That(SEntMan.EntityExists(kit), Is.False);
+        Assert.That(SComp<MetaDataComponent>(sentry).EntityPaused, Is.False);
+        Assert.That(SComp<TransformComponent>(sentry).Anchored);
+        Assert.That(SComp<TransformComponent>(sentry).LocalRotation.GetDir(), Is.EqualTo(Direction.North));
+        Assert.That(ItemToggleSys.IsActivated(sentry), Is.False);
+        Assert.That(SGun.GetAmmoCount(sentry), Is.EqualTo(3));
+        Assert.That(damage.GetPositiveDamage(SEntity<DamageableComponent>(sentry)).GetTotal().Float(), Is.EqualTo(5));
+        await Interact(sentry, destination, altInteract: true);
+        Assert.That(HandSys.GetActiveItem(SPlayer), Is.EqualTo(magazine));
     }
 
     [Test]

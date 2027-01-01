@@ -138,7 +138,7 @@ Press **E** with a free hand to reset a snare. **Alt-click** an inactive trap to
 
 Print an empty **sentry kit** at a security techfab with 10 steel, 4 glass and 2 plastic.
 It takes six seconds. The kit uses the [disposable turret](../../Resources/Prototypes/Entities/Objects/Weapons/Guns/Turrets/turrets_ballistic.yml)
-mount. Bring ammunition and choose the position carefully. The deployed mount stays behind.
+mount. Bring ammunition and choose a firing lane.
 
 - Hold the blue kit and click clear floor. The sentry faces away from you. The preview shows its
   90-degree arc out to eight tiles. It targets living hunters and fires over low barricades.
@@ -150,6 +150,9 @@ mount. Bring ammunition and choose the position carefully. The deployed mount st
   reload, cover the rest or abandon the lane.
 - Press **E** to arm or disarm. **Alt-click** to eject the magazine. A red magazine icon means
   the gun is empty. It fires twice per second and leaves inert scrap when destroyed.
+- Right-click the sentry and choose **Fold into kit**. Stay still for two seconds. The blue kit
+  takes **2×2 inventory cells** and keeps the magazine, remaining rounds and damage. Click clear
+  floor to aim it again, then press **E** to rearm it.
 
 ## What to test first
 

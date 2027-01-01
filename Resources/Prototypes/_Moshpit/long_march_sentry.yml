@@ -13,7 +13,7 @@
     Plastic: 200
 
 - type: entity
-  parent: BaseItem
+  parent: BaseLongMarchMachineKit
   id: MarchSentryKit
   name: sentry kit
   description: Click clear floor to deploy facing away from you. The blue arc shows the firing lane. Bring a standard pistol magazine.
@@ -21,7 +21,6 @@
   - type: MarchSentryKit
     sentry: MarchSentry
   - type: Item
-    size: Large
     sprite: Objects/Tools/Toolboxes/toolbox_blue.rsi
   - type: Sprite
     sprite: Objects/Tools/Toolboxes/toolbox_blue.rsi
@@ -33,7 +32,7 @@
   id: MarchSentry
   name: sentry
   suffix: Long March
-  description: Load a standard pistol magazine, then press E to arm or disarm. Alt-click to eject. Targets hunters, but a stray bullet can hit anyone.
+  description: Load a standard pistol magazine, then press E to arm or disarm. Alt-click to eject. Right-click to fold it back into its kit with the magazine. Targets hunters, but a stray bullet can hit anyone.
   components:
   - type: MarchSentry
     range: 8

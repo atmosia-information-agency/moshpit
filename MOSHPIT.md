@@ -329,6 +329,14 @@ explicit emotes independent of these formatting rules.
 
 ## Controls
 
+`ContentKeyFunctions.EquipSuitStorage` moves the entire tank-slot item between suit storage and the
+active hand. Keep the human context in `ContentContexts.cs`, the `KeyRebindTab.xaml.cs` entry,
+`options-menu.ftl` and the controls guide in sync. `Resources/keybinds.yml` assigns F to this action
+and Alt+F to Flip Object so drawing equipment cannot flip the object under the cursor. Shift+H keeps
+smart equip. Both actions use the predicted checks in `SmartEquipSystem.cs`. Direct equip skips
+storage and item-slot contents and leaves two occupied slots alone. Only pick up an unequipped item
+when removal succeeds so a pending clothing delay or a cancelled removal cannot be bypassed.
+
 Avoid requiring repeated clicks for routine actions across Moshpit modes. For continuous work, let players
 hold a control or select a quantity. Keep a single click precise and stop on release or item changes.
 For layered construction, one drag applies at most one layer to each tile it crosses.
@@ -541,11 +549,18 @@ thrust may filter one low section out of the obstruction ray. Keep normal heavy 
 checks on both hosts. Recheck windows, two adjacent sections and attacks outside this mode after
 upstream melee changes.
 
-`ExtraLatheRecipesRule` adds the disposable sentry to security techfabs during Long March. The
+`ExtraLatheRecipesRule` adds the portable sentry to security techfabs during Long March. The
 stock turret mount loses its HTN controller on map initialization. Scan for hunters in the previewed
 arc and use a real removable pistol magazine and ordinary projectiles so allies can intercept shots.
 Match the world overlay by viewport eye. World passes can lack a viewport control.
 Disarm on ejection or empty. Destruction drops the magazine and leaves passable scrap.
+
+`LongMarchMachineKitSystem` deploys fresh and folded sentries using the same placement check as the
+blue preview. A deployed `MarchSentryComponent` records its kit prototype for the return trip. A
+successful fold disarms the mount and stores the actual paused entity with its damage and magazine.
+The blue kit shares its 2×2 footprint and machine slot with the green kit. Redeployment uses the
+preview direction while ordinary machines retain their previous orientation. Only kit deployments
+opt in, leaving fixed base defenses in place.
 
 ### Long March hunters
 

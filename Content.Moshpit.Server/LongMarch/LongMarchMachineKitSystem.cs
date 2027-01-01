@@ -8,6 +8,7 @@ using Content.Shared.DoAfter;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Item;
+using Content.Shared.Item.ItemToggle;
 using Content.Shared.Lathe;
 using Content.Shared.Maps;
 using Content.Shared.Mobs.Components;
@@ -20,8 +21,10 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 
 namespace Content.Moshpit.Server.LongMarch;
 
@@ -35,6 +38,8 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private MarchSentryPlacementSystem _sentryPlacement = default!;
+    [Dependency] private ItemToggleSystem _toggle = default!;
     [Dependency] private MetaDataSystem _metadata = default!;
     [Dependency] private PopupSystem _popup = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -60,21 +65,29 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
 
     private bool Explorer(EntityUid user) => TryComp<LongMarchStatusComponent>(user, out var status) && !status.Waiting;
 
-    private bool Eligible(EntityUid machine)
+    private EntProtoId<LongMarchMachineKitComponent>? KitFor(EntityUid machine)
     {
         if (TerminatingOrDeleted(machine) || EntityManager.IsQueuedForDeletion(machine) || Paused(machine))
-            return false;
+            return null;
 
         var transform = Transform(machine);
-        return transform.ParentUid == transform.GridUid && MetaData(machine).EntityPrototype is { } prototype &&
-               Settings.Machines.Contains(prototype);
+        if (transform.ParentUid != transform.GridUid)
+            return null;
+
+        if (TryComp<MarchSentryComponent>(machine, out var sentry))
+            return sentry.OriginalKit;
+
+        if (MetaData(machine).EntityPrototype is not { } prototype || !Settings.Machines.Contains(prototype))
+            return null;
+
+        return Settings.Kit;
     }
 
     [SubscribeLocalEvent]
     private void GetVerbs(GetVerbsEvent<Verb> args)
     {
         if (!args.CanAccess || !args.CanInteract || !args.CanComplexInteract || args.Hands == null ||
-            !Explorer(args.User) || !Eligible(args.Target))
+            !Explorer(args.User) || KitFor(args.Target) == null)
             return;
 
         var reason = BlockedReason(args.Target);
@@ -126,7 +139,7 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
     private void OnFold(Entity<LongMarchStatusComponent> user, ref LongMarchFoldMachineEvent args)
     {
         if (args.Cancelled || args.Handled || user.Comp.Waiting || args.User != user.Owner ||
-            args.Target is not { } machine || !Eligible(machine) || !_blocker.CanComplexInteract(user) ||
+            args.Target is not { } machine || KitFor(machine) is not { } kitId || !_blocker.CanComplexInteract(user) ||
             !_blocker.CanInteract(user, machine) || !_interaction.InRangeAndAccessible(user.Owner, machine))
             return;
 
@@ -137,8 +150,11 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
             return;
         }
 
+        if (HasComp<MarchSentryComponent>(machine) && !_toggle.TryDeactivate(machine))
+            return;
+
         var pose = Transform(machine);
-        var kit = SpawnAttachedTo(Settings.Kit, pose.Coordinates);
+        var kit = SpawnAttachedTo(kitId, pose.Coordinates);
         var packed = Comp<LongMarchMachineKitComponent>(kit);
         packed.Facing = pose.LocalRotation;
         // Insertion unanchors first, disconnecting both cable nodes and extension receivers.
@@ -148,7 +164,8 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
             return;
         }
 
-        _metadata.SetEntityName(kit, Loc.GetString("long-march-kit-name", ("machine", Name(machine))));
+        if (!HasComp<MarchSentryKitComponent>(kit))
+            _metadata.SetEntityName(kit, Loc.GetString("long-march-kit-name", ("machine", Name(machine))));
         _hands.TryPickupAnyHand(user, kit);
     }
 
@@ -177,10 +194,24 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnUnfold(Entity<LongMarchMachineKitComponent> kit, ref AfterInteractEvent args)
     {
-        if (args.Handled || args.Target is { } target && !HasComp<CableComponent>(target) ||
-            !Explorer(args.User) || _hands.GetActiveItem(args.User) != kit.Owner ||
-            !_blocker.CanComplexInteract(args.User) || Paused(kit) || EntityManager.IsQueuedForDeletion(kit) ||
-            kit.Comp.Slot.ContainedEntity is not { } machine || TerminatingOrDeleted(machine) || EntityManager.IsQueuedForDeletion(machine))
+        if (args.Handled || _hands.GetActiveItem(args.User) != kit.Owner || Paused(kit) || EntityManager.IsQueuedForDeletion(kit))
+            return;
+
+        var packed = kit.Comp.Slot.ContainedEntity;
+        if (packed is { } contents && (TerminatingOrDeleted(contents) || EntityManager.IsQueuedForDeletion(contents) ||
+            !Explorer(args.User) || !_blocker.CanComplexInteract(args.User)))
+            return;
+
+        if (TryComp<MarchSentryKitComponent>(kit, out var sentry))
+        {
+            args.Handled = true;
+            if (!args.CanReach || !args.ClickLocation.IsValid(EntityManager) ||
+                !TryDeploySentry(kit, sentry, args.User, args.ClickLocation))
+                _popup.PopupEntity(Loc.GetString("march-sentry-blocked"), args.User, args.User);
+            return;
+        }
+
+        if (packed is not { } machine || args.Target is { } target && !HasComp<CableComponent>(target))
             return;
 
         args.Handled = true;
@@ -191,6 +222,21 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
         {
             _popup.PopupEntity(Loc.GetString("long-march-unfold-blocked"), args.User, args.User);
         }
+    }
+
+    private bool TryDeploySentry(Entity<LongMarchMachineKitComponent> kit, MarchSentryKitComponent sentry,
+        EntityUid user, EntityCoordinates click)
+    {
+        if (!_sentryPlacement.TryGetPlacement(user, _transform.ToMapCoordinates(click), out var center, out var facing))
+            return false;
+
+        if (kit.Comp.Slot.ContainedEntity is { } mount)
+            return TryUnpack(kit, mount, center, facing);
+
+        var deployed = SpawnAttachedTo(sentry.Sentry, center, rotation: facing);
+        Comp<MarchSentryComponent>(deployed).OriginalKit = MetaData(kit).EntityPrototype?.ID;
+        QueueDel(kit);
+        return true;
     }
 
     private bool TryDeploy(Entity<LongMarchMachineKitComponent> kit, EntityUid machine, EntityUid user,
@@ -211,9 +257,14 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
                 return false;
         }
 
-        if (!_containers.Remove(machine, kit.Comp.Slot, destination: center, localRotation: kit.Comp.Facing))
+        return TryUnpack(kit, machine, center, kit.Comp.Facing);
+    }
+
+    private bool TryUnpack(Entity<LongMarchMachineKitComponent> kit, EntityUid machine, EntityCoordinates center, Angle facing)
+    {
+        if (!_containers.Remove(machine, kit.Comp.Slot, destination: center, localRotation: facing))
             return false;
-        if (!_transform.AnchorEntity(machine, tile))
+        if (!_transform.AnchorEntity(machine, center))
         {
             _containers.Insert(machine, kit.Comp.Slot, force: true);
             return false;

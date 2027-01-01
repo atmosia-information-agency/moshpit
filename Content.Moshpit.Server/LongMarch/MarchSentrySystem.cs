@@ -4,8 +4,6 @@ using System.Numerics;
 using Content.Moshpit.Server.NPC.Hunting;
 using Content.Moshpit.Shared.LongMarch;
 using Content.Server.NPC.HTN;
-using Content.Server.Popups;
-using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Components;
 using Content.Shared.Item.ItemToggle;
@@ -25,10 +23,6 @@ namespace Content.Moshpit.Server.LongMarch;
 
 public sealed partial class MarchSentrySystem : EntitySystem
 {
-    [Dependency] private MarchSentryPlacementSystem _placement = default!;
-    [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private SharedHandsSystem _hands = default!;
-    [Dependency] private PopupSystem _popup = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private SharedGunSystem _guns = default!;
@@ -38,24 +32,6 @@ public sealed partial class MarchSentrySystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
 
     private readonly HashSet<Entity<MarchHunterComponent>> _hunters = new();
-
-    [SubscribeLocalEvent]
-    private void OnDeploy(Entity<MarchSentryKitComponent> kit, ref AfterInteractEvent args)
-    {
-        if (args.Handled || EntityManager.IsQueuedForDeletion(kit) || _hands.GetActiveItem(args.User) != kit.Owner)
-            return;
-
-        args.Handled = true;
-        if (!args.CanReach || !args.ClickLocation.IsValid(EntityManager) ||
-            !_placement.TryGetPlacement(args.User, _transform.ToMapCoordinates(args.ClickLocation), out var center, out var facing))
-        {
-            _popup.PopupEntity(Loc.GetString("march-sentry-blocked"), args.User, args.User);
-            return;
-        }
-
-        SpawnAttachedTo(kit.Comp.Sentry, center, rotation: facing);
-        QueueDel(kit);
-    }
 
     [SubscribeLocalEvent(after: [typeof(HTNSystem)])]
     private void OnMapInit(Entity<MarchSentryComponent> ent, ref MapInitEvent args)

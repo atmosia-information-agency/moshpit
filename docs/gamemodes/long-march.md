@@ -13,9 +13,9 @@ can win for the whole team. If everyone leaves the area, the countdown pauses.
 
 | Time in the first cycle | What happens |
 | --- | --- |
-| 0:00–8:00 · Day | Follow the extraction bearing, scout a campsite, find machinery and stock the workshop. Warn the team with 90 seconds and 30 seconds left. |
-| 8:00–11:00 · Night 1 | A light attack at 8:00, the main attack at 9:00 and a light attack at 10:00. Hold a doorway, kite or push on. |
-| 11:00 · Dawn | Stop reinforcements, return the fallen beside a survivor and start the next eight-minute day. Repair the room before packing up or leave immediately. |
+| 0:00–10:00 · Day | Follow the extraction bearing, scout a campsite, find machinery and stock the workshop. Warn the team with 90 seconds and 30 seconds left. |
+| 10:00–13:00 · Night 1 | A light attack at 10:00, the main attack at 11:00 and a light attack at 12:00. Hold a doorway, kite or push on. |
+| 13:00 · Dawn | Stop reinforcements, return the fallen beside a survivor and start the next ten-minute day. Repair the room before packing up or leave immediately. |
 
 Repeat until extraction or a wipe. The warnings are part of daylight. Dawn has no cleanup timer
 or kill requirement. Keep the existing 1,500-tile starting distance for the first trial. Measure
@@ -136,8 +136,8 @@ unmarked. Keep tracking teammates through death and respawn. Marks have no effec
 The workshop can be a place to fight from or a place to come back to between attacks. Scout for
 both narrow entrances and open floor before nightfall. Build low wooden or steel barricades and
 gates at each stop, then pry them apart for materials when moving on. Keep the starter kit unchanged.
-The [defense guide](long-march-defenses.md) covers salvage, traps, a magazine-fed variant of the
-disposable turret and [sprite sources and licenses](long-march-defenses.md#sprite-shortlist).
+The [defense guide](long-march-defenses.md) covers salvage, traps, the folding sentry
+and [sprite sources and licenses](long-march-defenses.md#sprite-shortlist).
 
 ### A light attack, a heavy attack, then a light attack
 
@@ -150,12 +150,12 @@ and the team’s movement decide when the xenos reach them.
 
 | Round clock | Send | Decision for the team |
 | --- | --- | --- |
-| 6:30 and 7:30 | Give the 90- and 30-second warnings. | Is there time to check one more room or clear a circuit around the workshop? |
-| 8:00 | One drone. | Test the approach. Can it reach the back door? Save the snare or use it? |
-| 9:00 | Two drones together. | Commit to the doorway or draw them into the open. |
-| 9:12 | Two more on the same approach if it is still usable. | Finish the first pair or give up ground before the groups meet. |
-| 10:00 | One drone, potentially from another hall. | Cover the person packing up or stay together until dawn. |
-| 11:00 | End relentless pursuit for night attackers. | Recover fallen gear or leave while the route is clear. |
+| 8:30 and 9:30 | Give the 90- and 30-second warnings. | Is there time to check one more room or clear a circuit around the workshop? |
+| 10:00 | One drone. | Test the approach. Can it reach the back door? Save the snare or use it? |
+| 11:00 | Two drones together. | Commit to the doorway or draw them into the open. |
+| 11:12 | Two more on the same approach if it is still usable. | Finish the first pair or give up ground before the groups meet. |
+| 12:00 | One drone, potentially from another hall. | Cover the person packing up or stay together until dawn. |
+| 13:00 | End relentless pursuit for night attackers. | Recover fallen gear or leave while the route is clear. |
 
 Use a distant directional cry at the actual entry point when a group spawns. The clock tells
 players how long they must survive. Let them listen for the approach and watch the doors to judge
@@ -169,7 +169,7 @@ xenos already make the last stretch more dangerous. Keep their rolls separate fr
 
 Start with **2, 3, 5 and 8 scheduled xenos per explorer** on nights one through four. Hold at
 eight after that. Each extra explorer adds the full per-person count. By night four the team has
-had 32 minutes of daylight to find firearms, stock ammunition and build defenses. Test that
+had 40 minutes of daylight to find firearms, stock ammunition and build defenses. Test that
 assumption with real runs, especially after deaths that left equipment behind.
 
 | Explorers at nightfall | Night 1 | Night 2 | Night 3 | Night 4 onward |
@@ -326,8 +326,8 @@ survivor, preferring a connected member of the largest remaining group. Avoid pu
 walls or occupied machinery. Leave equipment on the old bodies for recovery.
 
 Suppose four defenders hold the workshop and a fifth player is still out looking for food. The
-first two attacks hit the workshop. At 9:50 the last defender falls. The 10:00 reinforcements now
-approach the scout. If the scout survives until 11:00, all four teammates return near the scout.
+first two attacks hit the workshop. At 11:50 the last defender falls. The 12:00 reinforcements now
+approach the scout. If the scout survives until 13:00, all four teammates return near the scout.
 The team can double back for the kits or head straight for extraction with what the scout has.
 
 ## Charging the extraction beacon
@@ -442,7 +442,7 @@ they return. Alt-click toggles power.
    Search maintenance closets for fresh maps as you travel. A long bank of corridors can have
    several aligned side passages.
 4. Dead players follow surviving teammates. Use **Ghost Warp** to switch views. Everyone waiting
-   returns together next to a survivor at the next dawn, every eleven minutes. Late arrivals also
+   returns together next to a survivor at the next dawn, every thirteen minutes. Late arrivals also
    start beside a survivor. The team loses immediately if nobody is left alive and out of critical
    condition. A disconnected explorer counts for up to 30 seconds. `/ghost` gives up your life.
 5. Watch for the 90- and 30-second warnings. Build [defenses](long-march-defenses.md) from
@@ -569,7 +569,7 @@ comparisons for the proposed case. The combat checks below work with the current
   fire? Do the holes they drilled on the way in give the last group a shortcut?
 - Retreat just before a charge threshold, swap defenders and return after dawn. Does each attack
   happen once? Test a wipe on the final tick and a scout arriving without the workshop.
-- A death just after dawn can mean nearly eleven minutes of spectating. How often does that happen,
+- A death just after dawn can mean nearly thirteen minutes of spectating. How often does that happen,
   and do players stay for the next day?
 - During a long run, track loaded sections, living hunters, time to first contact and server tick
   time. Can a team keep exploring without overwhelming pathfinding or losing an old base?

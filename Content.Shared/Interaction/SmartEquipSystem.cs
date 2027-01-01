@@ -38,6 +38,7 @@ public sealed partial class SmartEquipSystem : EntitySystem
             .Bind(ContentKeyFunctions.SmartEquipPocket1, InputCmdHandler.FromDelegate(HandleSmartEquipPocket1, handle: false, outsidePrediction: false))
             .Bind(ContentKeyFunctions.SmartEquipPocket2, InputCmdHandler.FromDelegate(HandleSmartEquipPocket2, handle: false, outsidePrediction: false))
             .Bind(ContentKeyFunctions.SmartEquipSuitStorage, InputCmdHandler.FromDelegate(HandleSmartEquipSuitStorage, handle: false, outsidePrediction: false))
+            .Bind(ContentKeyFunctions.EquipSuitStorage, InputCmdHandler.FromDelegate(HandleEquipSuitStorage, handle: false, outsidePrediction: false))
             .Register<SmartEquipSystem>();
     }
 
@@ -73,7 +74,12 @@ public sealed partial class SmartEquipSystem : EntitySystem
         HandleSmartEquip(session, "suitstorage");
     }
 
-    private void HandleSmartEquip(ICommonSession? session, string equipmentSlot)
+    private void HandleEquipSuitStorage(ICommonSession? session)
+    {
+        HandleSmartEquip(session, "suitstorage", accessContents: false);
+    }
+
+    private void HandleSmartEquip(ICommonSession? session, string equipmentSlot, bool accessContents = true)
     {
         if (session is not { } playerSession)
             return;
@@ -145,7 +151,7 @@ public sealed partial class SmartEquipSystem : EntitySystem
         }
 
         // case 2 (storage item):
-        if (TryComp<StorageComponent>(slotItem, out var storage))
+        if (accessContents && TryComp<StorageComponent>(slotItem, out var storage))
         {
             switch (handItem)
             {
@@ -181,7 +187,7 @@ public sealed partial class SmartEquipSystem : EntitySystem
         }
 
         // case 3 (itemslot item):
-        if (TryComp<ItemSlotsComponent>(slotItem, out var slots))
+        if (accessContents && TryComp<ItemSlotsComponent>(slotItem, out var slots))
         {
             if (handItem != null)
             {
@@ -240,7 +246,7 @@ public sealed partial class SmartEquipSystem : EntitySystem
             return;
         }
 
-        _inventory.TryUnequip(uid, equipmentSlot, inventory: inventory, predicted: true, checkDoafter: true);
-        _hands.TryPickup(uid, slotItem, handsComp: hands);
+        if (_inventory.TryUnequip(uid, equipmentSlot, inventory: inventory, predicted: true, checkDoafter: true))
+            _hands.TryPickup(uid, slotItem, handsComp: hands);
     }
 }
