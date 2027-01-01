@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using Content.Moshpit.Server.NPC.Hunting;
 using Robust.Shared.GameObjects;
@@ -21,16 +22,16 @@ public sealed partial class MarchEncounters : ISerializationHooks
 
     void ISerializationHooks.AfterDeserialization()
     {
-        var total = 0d;
         foreach (var chance in Chances.Values)
         {
             if (chance is not (>= 0 and <= 1))
                 throw new InvalidDataException("Invalid Long March encounter probability.");
-            total += chance;
         }
-        if (SafeSections < 0 || RampDistance < 0 || !(ExtractionMultiplier >= 1 && total * ExtractionMultiplier <= 1))
+        if (SafeSections < 0 || RampDistance < 0 || !ValidMultiplier(ExtractionMultiplier))
             throw new InvalidDataException("Invalid Long March safe area or combined encounter probability.");
     }
+
+    public bool ValidMultiplier(double multiplier) => multiplier >= 1 && Chances.Values.Sum() * multiplier <= 1;
 
     /// <summary>Leave the start in any direction to reach base odds. Further increases require progress toward extraction.</summary>
     public double Multiplier(Vector2 center, Vector2 destination)

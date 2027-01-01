@@ -27,9 +27,12 @@ public sealed partial class LongMarchRuleSystem
 
     private void StartDay(LongMarchRuleComponent match)
     {
-        match.NextNight = Timing.CurTime + match.Waves.Day;
-        match.NextDawn = match.NextNight + match.Waves.Night;
+        var waves = match.Waves;
+        match.NextNight = Timing.CurTime + waves.Day;
+        match.NextDawn = match.NextNight + waves.Night;
         match.NextWarning = 0;
+        while (match.NextWarning < waves.Warnings.Length && waves.Warnings[match.NextWarning] >= waves.Day)
+            match.NextWarning++;
         match.Night = false;
     }
 
@@ -80,16 +83,15 @@ public sealed partial class LongMarchRuleSystem
             var closing = total - 2 * light >= 2 ? light : 0;
             var main = total - light - closing;
             assault.Limit = Math.Max(light, main);
-            assault.Pending.Enqueue(new MarchPack(TimeSpan.Zero, light));
+            assault.Schedule(TimeSpan.Zero, light);
             var groups = Math.Min(wave.Groups, Math.Max(1, main - 1));
             for (var i = 0; i < groups && main > 0; i++)
             {
                 var size = main / groups + (i < main % groups ? 1 : 0);
-                assault.Pending.Enqueue(new MarchPack(waves.MainAt + i * waves.GroupSpacing, size,
-                    i == 0 ? wave.Runners : 0, i != 0));
+                assault.Schedule(waves.MainAt + i * waves.GroupSpacing, size, i == 0 ? wave.Runners : 0, i != 0);
             }
             if (closing > 0)
-                assault.Pending.Enqueue(new MarchPack(waves.ClosingAt, closing));
+                assault.Schedule(waves.ClosingAt, closing);
             Announce(Loc.GetString("long-march-night", ("number", match.Nights + 1)), waves.NightSound);
         }
         Dispatch(match, assault, elapsed, extraction: false);
@@ -104,7 +106,7 @@ public sealed partial class LongMarchRuleSystem
             for (var i = 0; i < groups; i++)
             {
                 var count = size / groups + (i < size % groups ? 1 : 0);
-                match.ExtractionAttack.Pending.Enqueue(new MarchPack(wave.At, count, i == 0 ? wave.Runners : 0));
+                match.ExtractionAttack.Schedule(wave.At, count, i == 0 ? wave.Runners : 0);
             }
         }
     }
@@ -112,9 +114,15 @@ public sealed partial class LongMarchRuleSystem
     private void Dispatch(LongMarchRuleComponent match, MarchAssault assault, TimeSpan elapsed, bool extraction)
     {
         var waves = match.Waves;
+        // Short rounds must not spend the next group's turn retrying a blocked entry.
+        var retryScale = Math.Min(1, assault.TimeScale);
         while (assault.Pending.TryPeek(out var pack) && pack.At <= elapsed)
         {
-            if (elapsed > pack.At + waves.RetryWindow || !extraction && match.Charging)
+            // Even a compressed wave needs one simulation tick to be dispatched.
+            var window = waves.RetryWindow * retryScale;
+            if (window < Timing.TickPeriod)
+                window = Timing.TickPeriod;
+            if (elapsed > pack.At + window || !extraction && match.Charging)
             {
                 assault.Pending.Dequeue();
                 assault.RetryAt = TimeSpan.Zero;
@@ -143,7 +151,7 @@ public sealed partial class LongMarchRuleSystem
             }
             if (size > 0 && !SpawnPack(match, assault, pack, size, extraction))
             {
-                assault.RetryAt = elapsed + waves.RetryInterval;
+                assault.RetryAt = elapsed + waves.RetryInterval * retryScale;
                 return;
             }
             assault.Pending.Dequeue();

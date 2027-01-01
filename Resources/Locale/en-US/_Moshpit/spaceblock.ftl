@@ -1,5 +1,5 @@
 spaceblock-title = SpaceBlock
-spaceblock-description = Follow your pinpointer and destroy the enemy hub. Eliminate the survivors or hold your own hub for two minutes.
+spaceblock-description = Follow your pinpointer and destroy the enemy hub. Eliminate the survivors or defend your hub until time runs out.
 spaceblock-join-either = Join either team if unavailable (other modes use { $overflowJob })
 spaceblock-team-unavailable = Your chosen teams are unavailable. Change priorities in Jobs or try joining again later.
 spaceblock-team-tooltip = Choose a team for SpaceBlock. Teams stay balanced. Select Stay in lobby to rule out teams marked Never.
@@ -16,7 +16,7 @@ spaceblock-red-lost = Red hub destroyed! Red can no longer respawn. Destroy the 
 spaceblock-blue-lost = Blue hub destroyed! Blue can no longer respawn. Destroy the red hub before time runs out to force sudden death.
 spaceblock-red-timer = Blue wins in { $time } if its hub survives
 spaceblock-blue-timer = Red wins in { $time } if its hub survives
-spaceblock-sudden-death = Sudden death! Eliminate the other team or have the most survivors in five minutes. Ties go to the higher total appraisal, then a coin toss.
+spaceblock-sudden-death = Sudden death! Eliminate the other team or have the most survivors when time runs out. Ties go to the higher total appraisal, then a coin toss.
 spaceblock-sudden-timer = Sudden death · { $time } remaining
 spaceblock-time-count = Time expired. Survivors · Red { $red } · Blue { $blue }
 spaceblock-time-value = Survivor counts tied when time ran out. Red's survivors were worth { $red } and Blue's were worth { $blue }.

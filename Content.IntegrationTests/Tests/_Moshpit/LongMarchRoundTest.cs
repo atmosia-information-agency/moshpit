@@ -128,18 +128,31 @@ public sealed class LongMarchRoundTest : GameTest
     }
 
     [Test]
+    [EnsureCVar(Side.Server, typeof(LongMarchCVars), nameof(LongMarchCVars.Day), 43)]
+    [EnsureCVar(Side.Server, typeof(LongMarchCVars), nameof(LongMarchCVars.Night), 60)]
     public async Task NightPacksAndDawn()
     {
         var ticker = Server.System<ServerGameTicker>();
-        await Server.WaitPost(() => StartMarch(ticker));
+        await Server.WaitAssertion(() =>
+        {
+            StartMarch(ticker);
+            Assert.That(Match.NextWarning, Is.EqualTo(Match.Waves.Warnings.Count(w => w >= TimeSpan.FromSeconds(43))));
+        });
         await Pair.RunTicksSync(48);
         await Server.WaitAssertion(() =>
         {
+            var rule = SEntMan.AllEntities<LongMarchRuleComponent>().Single().Owner;
+            var prototype = SComp<MetaDataComponent>(rule).EntityPrototype!;
+            Assert.That(prototype.TryComp<LongMarchRuleComponent>(out var preset, SEntMan.ComponentFactory));
+            var night = preset!.Waves.Night;
+            Assert.That(Match.NextDawn - Match.NextNight, Is.EqualTo(TimeSpan.FromSeconds(60)));
+            // The new day length applies to the next round, even when this round reaches dawn.
+            Server.CfgMan.SetCVar(LongMarchCVars.Day, 99);
             Match.Waves.Nights = [new MarchWave { PerExplorer = 7, Groups = 2, Runners = 1 }];
             Match.Waves.LightDivisor = 6;
-            Match.Waves.MainAt = TimeSpan.FromSeconds(15);
-            Match.Waves.GroupSpacing = TimeSpan.FromSeconds(8);
-            Match.Waves.ClosingAt = TimeSpan.FromSeconds(30);
+            Match.Waves.MainAt = night / 4;
+            Match.Waves.GroupSpacing = night / 8;
+            Match.Waves.ClosingAt = night / 2;
             Match.Waves.MinRange = 18;
             Match.Waves.MaxRange = 36;
             Match.Waves.Clearance = 10;
@@ -157,8 +170,10 @@ public sealed class LongMarchRoundTest : GameTest
             Assert.That(SComp<MarchHunterComponent>(first).Relentless, Is.True);
             Assert.That(attack.Pending.Select(pack => pack.Size), Is.EqualTo(new[] { 3, 2, 1 }));
             Assert.That(attack.Pending.Peek().Runners, Is.EqualTo(1));
+            Assert.That(attack.Pending.Select(pack => pack.At.TotalSeconds),
+                Is.EqualTo(new[] { 15, 22.5, 30 }).Within(0.001));
             Server.System<MobStateSystem>().ChangeMobState(first, MobState.Dead);
-            Match.NextNight = Server.Timing.CurTime - Match.Waves.MainAt;
+            Match.NextNight = Server.Timing.CurTime - attack.Pending.Peek().At;
         });
         await Pair.RunTicksSync(20);
         await Server.WaitAssertion(() =>
@@ -173,6 +188,7 @@ public sealed class LongMarchRoundTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(Match.Nights, Is.EqualTo(1));
+            Assert.That((Match.NextNight - Server.Timing.CurTime).TotalSeconds, Is.EqualTo(43).Within(0.2));
             Assert.That(Match.NightAttack.Pending, Is.Empty);
             Assert.That(SComp<MarchHunterComponent>(first).Relentless, Is.False);
             Server.System<MobStateSystem>().ChangeMobState(Local.Body!.Value, MobState.Dead);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Moshpit.Server.GameRules;
 using Content.Moshpit.Server.Spectating;
 using Content.Moshpit.Server.Structures;
 using Content.Moshpit.Server.Structures.LongMarch;
@@ -107,6 +108,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         if (!match.Waves.Drone.Get(ProtoMan, Factory).Relentless || !match.Waves.Runner.Get(ProtoMan, Factory).Relentless)
             throw new InvalidOperationException("Long March wave hunters must use relentless pursuit.");
 
+        ApplyOverrides(match);
         var seed = _config.GetCVar(LongMarchCVars.Seed);
         match.Seed = seed == 0 ? RobustRandom.Next(1, int.MaxValue) : seed;
         match.Grid = _map.GetMap(_ticker.DefaultMap);
@@ -116,6 +118,42 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         _buildings.StartMarch(match.Grid, ProtoMan.Index(match.Building), match.Seed, match.Beacon, match.Encounters);
         StartDay(match);
         Log.Info($"Long March seed {match.Seed}, extraction near {target}");
+    }
+
+    private void ApplyOverrides(LongMarchRuleComponent match)
+    {
+        var settings = new RoundOverrides(_config, Log);
+        match.ReconnectGrace = settings.Seconds(LongMarchCVars.ReconnectGrace, match.ReconnectGrace, allowZero: true);
+        var waves = match.Waves;
+        waves.Day = settings.Seconds(LongMarchCVars.Day, waves.Day);
+        var night = settings.Seconds(LongMarchCVars.Night, waves.Night);
+        var charge = settings.Seconds(LongMarchCVars.ChargeTime, waves.ChargeTime);
+        match.NightAttack.TimeScale = night / waves.Night;
+        match.ExtractionAttack.TimeScale = charge / waves.ChargeTime;
+        waves.Night = night;
+        waves.ChargeTime = charge;
+
+        var encounters = match.Encounters;
+        encounters.SafeSections = settings.Integer(LongMarchCVars.SafeSections) ?? encounters.SafeSections;
+        var multiplier = settings.Factor(LongMarchCVars.ExtractionMultiplier, encounters.ExtractionMultiplier);
+        if (encounters.ValidMultiplier(multiplier))
+            encounters.ExtractionMultiplier = multiplier;
+        else
+            Log.Warning($"Ignoring {LongMarchCVars.ExtractionMultiplier.Name}={multiplier}. " +
+                "Expected at least 1 and combined encounter odds at most 100%.");
+
+        // The ramp must finish before the destination. Check both overrides together so they can shrink together.
+        // Leave sub-tile precision in the beacon's single-precision coordinates.
+        var distance = settings.Integer(LongMarchCVars.Distance, waves.ChargeRange + 1, 1 << 22) ?? match.Distance;
+        var ramp = settings.Integer(LongMarchCVars.RampDistance) ?? encounters.RampDistance;
+        if (ramp >= distance)
+        {
+            Log.Warning($"Ignoring Long March distance overrides. {LongMarchCVars.RampDistance.Name} ({ramp}) " +
+                $"must be less than {LongMarchCVars.Distance.Name} ({distance}).");
+            return;
+        }
+        match.Distance = distance;
+        encounters.RampDistance = ramp;
     }
 
     [SubscribeLocalEvent]

@@ -39,6 +39,72 @@ ports, set `port` under `[net]` and leave `status.bind` unset. Anyone who can re
 status and download Content. The whitelist controls who can join the game. Back up your config and the
 `data` directory containing the SQLite database before cleaning build output.
 
+## Tune the next round
+
+The server reads these overrides when the mode starts. Set them in the lobby or during the previous
+round. The current match keeps its settings. Each value below defaults to `-1`, which uses the
+selected rule’s YAML value. For example, enter `cvar longmarch.day_seconds 300` for five-minute days
+and `cvar longmarch.day_seconds -1` to return to the preset. The console shows the override, so
+`-1` is normal even when the game clock shows ten minutes.
+
+For persistent changes, merge the relevant sections into `server_config.toml`. This example gives
+Long March a short route and faster clock, shortens SpaceBlock respawns and extends Button Race.
+
+```toml
+[longmarch]
+day_seconds = 300
+night_seconds = 90
+charge_seconds = 60
+extraction_distance = 250
+ramp_distance = 50
+
+[spaceblock]
+respawn_delay_seconds = 6
+max_roster_bonus = 0.25
+
+[buttonrace]
+time_limit_seconds = 90
+```
+
+Use whole numbers for seconds, tiles and sections. Write factors with a decimal point in TOML.
+The server logs invalid values and keeps the preset for the affected setting. The tables show the
+current presets, which can vary with the selected rule.
+
+### Long March
+
+| `[longmarch]` key | Preset | Effect |
+| --- | ---: | --- |
+| `day_seconds` | 600 | Daylight per cycle. Skip warnings that would fall at or before dawn. |
+| `night_seconds` | 180 | Night length. Attack times and spacing scale with the night. |
+| `charge_seconds` | 120 | Time spent defending the beacon. Extraction attacks scale with this clock. |
+| `extraction_distance` | 1500 | Initial distance to the beacon in tiles. Must exceed the charge radius and `ramp_distance`. Maximum 4,194,304 tiles. |
+| `reconnect_grace_seconds` | 30 | How long a disconnected explorer can keep the team alive. Zero removes the grace period. |
+| `safe_sections` | 1 | Radius in sections of the square around spawn without local hunters. Zero protects the starting section. |
+| `ramp_distance` | 300 | Tiles from spawn to reach base encounter odds. Zero starts at base odds outside the safe area. |
+| `encounter_multiplier_at_extraction` | 3.0 | Local encounter odds at the beacon relative to base odds. Must be at least 1 and keep the combined probability at or below 100%. |
+
+Day, night and charge durations must be positive. Warnings keep their preset lead times. With the
+example above, the main attack starts 30 seconds into the night and the closing attack starts at
+60 seconds. Local encounters are separate from scheduled attacks. Set both distances together for
+short routes. If the ramp reaches or passes the beacon, both distances revert to the preset.
+
+### SpaceBlock and Button Race
+
+| `[spaceblock]` key | Preset | Effect |
+| --- | ---: | --- |
+| `respawn_delay_seconds` | 12 | Base wait before returning while the hub stands. Zero allows immediate respawns. |
+| `reconnect_grace_seconds` | 30 | How long disconnected survivors count after hub loss. Zero removes the grace period. |
+| `last_stand_seconds` | 120 | Time to counterattack after one hub falls. Must be positive. |
+| `sudden_death_seconds` | 300 | New countdown when both hubs are gone. Must be positive. |
+| `roster_gap_compensation` | 0.5 | Multiply the player gap divided by the smaller team’s size by this factor. |
+| `max_roster_bonus` | 0.5 | Cap the resulting bonus. A value of `0.5` allows up to 50% faster income and respawns. |
+
+Both factors must be nonnegative. Setting either to zero disables the bonus. With the preset
+values, a team of two against three receives a 25% bonus, reducing a 12-second wait to 9.6 seconds.
+
+Button Race uses `[buttonrace]` `time_limit_seconds` for the race deadline. The preset is 60 seconds.
+Use a positive value.
+
 ## Bring the group in
 
 1. In the **server console**, run `whitelistadd AccountName` once per SS14 account, including your own.

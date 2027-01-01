@@ -89,11 +89,18 @@ public sealed partial class MarchWave : ISerializationHooks
 /// <summary>One clock per assault. Night uses elapsed night time, extraction uses defended time.</summary>
 public sealed class MarchAssault
 {
+    // Keep the preset's offsets intact. Night and extraction run on independent clocks.
+    public double TimeScale = 1;
     public readonly Queue<MarchPack> Pending = new();
     public readonly List<EntityUid> Hunters = new();
     public int Limit;
     public Vector2i? Entry;
     public TimeSpan RetryAt;
+
+    public void Schedule(TimeSpan at, int size, int runners = 0, bool reuse = false)
+    {
+        Pending.Enqueue(new MarchPack(at * TimeScale, size, runners, reuse));
+    }
 }
 
 public readonly record struct MarchPack(TimeSpan At, int Size, int Runners = 0, bool Reuse = false);

@@ -5,20 +5,12 @@ using Content.Moshpit.Shared.LongMarch;
 using Content.Moshpit.Shared.Structures;
 using Content.Shared.Maps;
 using Content.Shared.Preferences;
-using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager.Attributes;
 
 namespace Content.Moshpit.Server.LongMarch;
-
-[CVarDefs]
-public sealed class LongMarchCVars
-{
-    /// <summary>Set a nonzero seed to replay the same building and extraction direction.</summary>
-    public static readonly CVarDef<int> Seed = CVarDef.Create("longmarch.seed", 0, CVar.SERVERONLY);
-}
 
 [RegisterComponent, AutoGenerateComponentPause]
 public sealed partial class LongMarchRuleComponent : Component

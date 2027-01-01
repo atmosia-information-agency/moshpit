@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Content.Moshpit.Server.GameRules;
 using Content.Moshpit.Shared.SpaceBlock;
 using Content.Server.Cargo.Systems;
 using Content.Server.Chat.Managers;
@@ -12,6 +13,7 @@ using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.GameTicking.Rules;
 using Content.Shared.Mobs.Systems;
+using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
@@ -28,6 +30,7 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private PricingSystem _pricing = default!;
     [Dependency] private ServerGameTicker _ticker = default!;
+    [Dependency] private IConfigurationManager _config = default!;
     [Dependency] private RoundEndSystem _roundEnd = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private IChatManager _chat = default!;
@@ -41,7 +44,15 @@ public sealed partial class SpaceBlockRuleSystem : GameRuleSystem<SpaceBlockRule
 
     protected override void Started(Entity<SpaceBlockRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
     {
-        _arena.SetUp((rule.Owner, rule.Comp1));
+        var settings = new RoundOverrides(_config, Log);
+        var match = rule.Comp1;
+        match.RespawnDelay = settings.Seconds(SpaceBlockCVars.RespawnDelay, match.RespawnDelay, allowZero: true);
+        match.ReconnectGrace = settings.Seconds(SpaceBlockCVars.ReconnectGrace, match.ReconnectGrace, allowZero: true);
+        match.LastStand = settings.Seconds(SpaceBlockCVars.LastStand, match.LastStand);
+        match.SuddenDeath = settings.Seconds(SpaceBlockCVars.SuddenDeath, match.SuddenDeath);
+        match.RosterGapCompensation = settings.Factor(SpaceBlockCVars.RosterGapCompensation, match.RosterGapCompensation);
+        match.MaxRosterBonus = settings.Factor(SpaceBlockCVars.MaxRosterBonus, match.MaxRosterBonus);
+        _arena.SetUp((rule.Owner, match));
     }
 
     protected override void Ended(Entity<SpaceBlockRuleComponent> rule, ref GameRuleEndedEvent args)

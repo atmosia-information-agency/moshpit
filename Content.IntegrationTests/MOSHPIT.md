@@ -78,8 +78,10 @@ without evacuation. Keep the start and spawn assertions independent of the names
 the new body and team extraction, then the case where the last survivor dies on the dawn tick.
 Move the beacon to a nearby ungenerated section to exercise streaming and anchoring at test scale.
 Check that arrival alone does nothing, activation replicates the marked floor, withdrawal pauses
-charge and a different explorer can finish. Drive a controlled night through the main attack and
-check that surviving hunters lose relentless pursuit at dawn. Check cleanup after both outcomes.
+charge and a different explorer can finish. Override the clock and drive a controlled night through the
+main attack. Check that group spacing and attack times scale together. A mid-round day override
+must leave the following day unchanged. Check that surviving hunters lose relentless pursuit at
+dawn. Check cleanup after both outcomes.
 Exercise joins on either side of reconnect grace expiry in the same tick to catch a late spawn
 reviving a wiped team. Pause the rule and check the remaining time on resume. Remove the mode from
 a live rule to check pinpointer, ghost, streamer and beacon cleanup. With PVS enabled, verify the local

@@ -81,6 +81,13 @@ An empty `vote.lobby_preset_pool` or a selected preset outside the pool leaves t
 can still run Button Race separately. `Content.Client/Entry/EntryPoint.cs` ignores the server-only pool
 alongside `gamePreset`. The client gets localized options through the existing voting protocol.
 
+[Round overrides](docs/playtesting.md#tune-the-next-round) are server-only. Read them in each rule’s
+`Started` handler before spawning or scheduling, so a console edit affects the next match. `RoundOverrides`
+reserves `-1` for the YAML value. Keep effective settings on the rule entity. Long March schedules each
+pack using its assault’s ratio of configured to preset duration. Shorter assaults also shorten retries.
+Skip warnings outside daylight on every dawn. Keep the preset attack tables intact. SpaceBlock’s guide
+and announcements refer to the HUD countdown so they stay accurate when hosts change either deadline.
+
 `Content.Server/Voting/Managers/IVoteManager.cs` and `VoteManager.DefaultVotes.cs` expose the standard
 preset ballot for a supplied pool and duration. Use pool membership in place of `showInVote` for this
 ballot so station modes stay out and the two arcade presets can stay hidden from unrestricted votes.
