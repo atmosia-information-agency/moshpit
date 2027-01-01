@@ -22,7 +22,8 @@ Choose **Stay in lobby** to exclude teams marked Never. You can change prioritie
 is available. **Join either team** lets the server fill the smaller side even if you marked it Never.
 Click **Save** and ready up. Two players can start
 a **1v1**. One player can explore the arena alone. The HUD shows your team, objective,
-damage to your hub and any active countdown. The lobby will get a mode vote when there are several full modes.
+damage to your hub and any active countdown. A red or blue dot above each living player shows their
+team, including your own. The dot stays visible in critical condition and disappears on death.
 
 1. The illustrated guide opens on your first SpaceBlock spawn on this installation. To reopen it, choose
    **SpaceBlock** in the Guidebook (default **Numpad 0**). Open **Field guide** for details.

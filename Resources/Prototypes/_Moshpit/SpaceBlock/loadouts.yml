@@ -30,6 +30,22 @@
   icons:
     Red: { sprite: /Textures/_Moshpit/roles.rsi, state: red }
     Blue: { sprite: /Textures/_Moshpit/roles.rsi, state: blue }
+  # Center the 8 px dot over the humanoid's 32 px status icon bounds.
+  teamDots:
+    Red:
+      icon: { sprite: /Textures/_Moshpit/roles.rsi, state: dot-red }
+      locationPreference: Fixed
+      offsetHorizontal: 12
+      offset: -2
+      isShaded: true
+      visibleToGhosts: false
+    Blue:
+      icon: { sprite: /Textures/_Moshpit/roles.rsi, state: dot-blue }
+      locationPreference: Fixed
+      offsetHorizontal: 12
+      offset: -2
+      isShaded: true
+      visibleToGhosts: false
   legacyRole: SpaceBlock
   priorityGroup: SpaceBlockPriority
   shadeGroup: SpaceBlockShade

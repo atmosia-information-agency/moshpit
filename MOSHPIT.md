@@ -296,6 +296,12 @@ when the active rules or `moshpit.disable_fov` change. This server CVar defaults
 it to `false` restores the usual mask immediately. The override marker on each affected body restores
 its eye on detach or when the last override ends. Skip ghosts and eyes that already have FOV off.
 
+`SpaceBlockHudSystem` adds the assigned team's dot to `GetStatusIconsEvent` for living and critical
+SpaceBlock bodies. Use the replicated team so exchanging clothes cannot change the indicator. The
+`teamDots` entries in `SpaceBlock/loadouts.yml` use the humanoid status bounds to center the dots above
+both teams. Keep the dots shaded and subject to normal container and stealth checks, including for
+spectators. `visibleToGhosts: false` disables the stock ghost bypass of those checks.
+
 `SpaceBlockEquipmentSystem` configures pocket devices marked `HubPinpointer` in `SpaceBlock/gear.yml`.
 `targetHome` selects the friendly hub and `activate` turns the device on. The issued device tracks the opponent.
 A moving platform carries the signal with it. Once the hub is gone, replacement devices start without

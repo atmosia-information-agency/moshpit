@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Content.Shared.Preferences;
 using Content.Shared.Preferences.Loadouts;
+using Content.Shared.StatusIcon;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
@@ -19,6 +20,7 @@ public sealed partial class SpaceBlockLoadoutPrototype : IPrototype, ISerializat
     [IdDataField] public string ID { get; private set; } = default!;
     [DataField(required: true)] public SpriteSpecifier Badge = default!;
     [DataField(required: true)] public Dictionary<SpaceBlockTeam, SpriteSpecifier> Icons = new();
+    [DataField(required: true)] public Dictionary<SpaceBlockTeam, StatusIconData> TeamDots = new();
     [DataField(required: true)] public Dictionary<SpaceBlockTeam, ProtoId<RoleLoadoutPrototype>> Roles = new();
     [DataField(required: true)] public ProtoId<RoleLoadoutPrototype> LegacyRole;
     [DataField(required: true)] public ProtoId<LoadoutGroupPrototype> PriorityGroup;
@@ -30,8 +32,8 @@ public sealed partial class SpaceBlockLoadoutPrototype : IPrototype, ISerializat
     {
         foreach (var team in Enum.GetValues<SpaceBlockTeam>())
         {
-            if (!Roles.ContainsKey(team) || !Icons.ContainsKey(team))
-                throw new InvalidDataException($"SpaceBlock loadout {ID} requires a role and an icon for {team}.");
+            if (!Roles.ContainsKey(team) || !Icons.ContainsKey(team) || !TeamDots.ContainsKey(team))
+                throw new InvalidDataException($"SpaceBlock loadout {ID} requires a role, lobby icon and team dot for {team}.");
         }
     }
 }

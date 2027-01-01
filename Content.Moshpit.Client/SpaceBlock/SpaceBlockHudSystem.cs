@@ -2,6 +2,9 @@ using System;
 using Content.Client.Gameplay;
 using Content.Client.UserInterface.Systems.Guidebook;
 using Content.Moshpit.Shared.SpaceBlock;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Components;
+using Content.Shared.StatusIcon.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Player;
 using Robust.Client.State;
@@ -32,6 +35,7 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SpriteSystem _sprites = default!;
+    [Dependency] private SpaceBlockLoadoutSystem _loadouts = default!;
 
     private EntityUid? _markedHub;
     private Label? _label;
@@ -46,6 +50,16 @@ public sealed partial class SpaceBlockHudSystem : EntitySystem
     private void OnAttached(Entity<SpaceBlockPlayerComponent> player, ref LocalPlayerAttachedEvent args)
     {
         _nextUpdate = TimeSpan.Zero;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnGetStatusIcons(Entity<SpaceBlockPlayerComponent> player, ref GetStatusIconsEvent args)
+    {
+        if (player.Comp.Watching || player.Comp.Team is not { } team ||
+            !TryComp<MobStateComponent>(player, out var mob) || mob.CurrentState is not (MobState.Alive or MobState.Critical))
+            return;
+
+        args.StatusIcons.Add(_loadouts.Catalog.TeamDots[team]);
     }
 
     public override void FrameUpdate(float frameTime)
