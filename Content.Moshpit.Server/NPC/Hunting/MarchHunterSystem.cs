@@ -12,11 +12,15 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
+using Content.Shared.Storage.Components;
+using Content.Shared.Storage.EntitySystems;
+using Content.Shared.Tag;
 using Content.Shared.Weapons.Melee;
 using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Systems;
@@ -40,8 +44,11 @@ public sealed partial class MarchHunterSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private SharedEntityStorageSystem _storage = default!;
+    [Dependency] private TagSystem _tags = default!;
 
-    private readonly List<(EntityUid Explorer, Entity<TransformComponent> Body)> _explorers = new();
+    private readonly record struct Prey(EntityUid Explorer, EntityUid Body, EntityCoordinates Coordinates);
+    private readonly List<Prey> _explorers = new();
     private readonly List<Entity<MarchHunterComponent>> _planning = new();
     private readonly List<MarchHunterComponent> _following = new();
     // Scratch index of the routes on live hunters, rebuilt only when someone needs a path.
@@ -105,7 +112,7 @@ public sealed partial class MarchHunterSystem : EntitySystem
         while (players.MoveNext(out var uid, out var status, out var xform))
         {
             if (!status.Waiting && _mobs.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid))
-                _explorers.Add((uid, OuterBody((uid, xform))));
+                _explorers.Add(Locate(uid, xform));
         }
 
         var enabled = _config.GetCVar(CCVars.NPCEnabled);
@@ -208,9 +215,11 @@ public sealed partial class MarchHunterSystem : EntitySystem
             hunter.Grid = grid.Owner;
             hunter.NextScan = now;
         }
+        if (TryEngage(ent, position, now))
+            return Vector2.Zero;
         if (now >= hunter.NextScan)
             Scan(ent, position, now);
-        if (hunter.Target is not { } target)
+        if (hunter.Target == null)
             return Vector2.Zero;
         if (!hunter.Tracking && now >= hunter.ForgetAt)
         {
@@ -224,13 +233,6 @@ public sealed partial class MarchHunterSystem : EntitySystem
                 return Vector2.Zero;
             CancelPry(hunter);
         }
-
-        if (hunter.Tracking && TryComp<MeleeWeaponComponent>(ent, out var claws) &&
-            Vector2.DistanceSquared(position, hunter.LastKnown) <= claws.Range * claws.Range &&
-            TryComp<LongMarchStatusComponent>(target, out var status) && !status.Waiting &&
-            _mobs.IsAlive(target) && !EntityManager.IsQueuedForDeletion(target) &&
-            Engage((ent.Owner, hunter, claws), target))
-            return Vector2.Zero;
 
         var cell = position.Floored();
         var goal = hunter.LastKnown.Floored();
@@ -294,24 +296,76 @@ public sealed partial class MarchHunterSystem : EntitySystem
         return planned != goal && Vector2.DistanceSquared(planned, goal) >= distance * hunter.RepathRatio * hunter.RepathRatio;
     }
 
-    private Entity<TransformComponent> OuterBody(Entity<TransformComponent> ent)
+    private Prey Locate(EntityUid uid, TransformComponent transform)
     {
-        if (ent.Comp.ParentUid != ent.Comp.GridUid && _containers.TryGetOuterContainer(ent.Owner, ent.Comp, out var outer))
-            return (outer.Owner, Transform(outer.Owner));
-        return ent;
+        // A rider is parented to the seat but is not inside a container. Keep the rider
+        // as the exposed body and convert the seat-relative offset to grid coordinates.
+        var body = uid;
+        if (transform.ParentUid != transform.GridUid && _containers.TryGetOuterContainer(uid, transform, out var outer))
+        {
+            body = outer.Owner;
+            transform = Transform(body);
+        }
+        return new Prey(uid, body, _transform.GetMoverCoordinates(body, transform));
     }
 
-    private bool Engage(Entity<MarchHunterComponent, MeleeWeaponComponent> hunter, EntityUid target)
+    private bool IsOccupiedBag(MarchHunterComponent hunter, Prey prey) =>
+        hunter.BodyBagTag is { } tag && _tags.HasTag(prey.Body, tag) &&
+        TryComp<EntityStorageComponent>(prey.Body, out var storage) && storage.Contents.Contains(prey.Explorer);
+
+    private Prey? Nearest(Entity<MarchHunterComponent> ent, Vector2 origin, MeleeWeaponComponent? claws = null)
     {
-        // A locker can close between perception ticks. Never send a melee hit to its contents.
-        var body = OuterBody((target, Transform(target)));
-        if (body.Comp.ParentUid != hunter.Comp1.Grid || body.Owner != target && !hunter.Comp1.Relentless ||
-            !_interaction.InRangeUnobstructed(hunter.Owner, body.Owner, hunter.Comp2.Range))
+        var hunter = ent.Comp;
+        var range = hunter.Relentless ? float.PositiveInfinity : hunter.Sight;
+        if (claws != null)
+            range = MathF.Min(range, claws.Range);
+        // Hold contact while recovering. Reconsider every nearby explorer for the next swing.
+        var recovering = claws?.NextAttack > _timing.CurTime;
+        var best = range * range;
+        Prey? nearest = null;
+        foreach (var prey in _explorers)
+        {
+            var (uid, body, coordinates) = prey;
+            if (coordinates.EntityId != hunter.Grid || recovering && uid != hunter.Target)
+                continue;
+            var distance = Vector2.DistanceSquared(origin, coordinates.Position);
+            // Keep the current plan on a tie, independent of explorer enumeration order.
+            if (distance > best || distance == best && nearest != null && uid != hunter.Target)
+                continue;
+            if (claws == null && hunter.Unreachable.ContainsKey(coordinates.Position.Floored()))
+                continue;
+            if (!hunter.Relentless && (body != uid && !IsOccupiedBag(hunter, prey) ||
+                !_examine.InRangeUnOccluded(ent.Owner, body, hunter.Sight)))
+                continue;
+            if (claws != null && !_interaction.InRangeUnobstructed(ent.Owner, body, claws.Range))
+                continue;
+            best = distance;
+            nearest = prey;
+        }
+        return nearest;
+    }
+
+    private bool TryEngage(Entity<MarchHunterComponent> ent, Vector2 origin, TimeSpan now)
+    {
+        // A runner can pass an interceptor between navigation scans. Check actual reach
+        // before following a route, prying a door or spending a swing on an obstacle.
+        var hunter = ent.Comp;
+        if (hunter.Target == null && now < hunter.NextScan || !TryComp<MeleeWeaponComponent>(ent, out var claws) ||
+            Nearest(ent, origin, claws) is not { } prey)
             return false;
 
-        if (body.Owner == target)
-            ResetRoute(hunter.Comp1);
-        Strike(hunter, body.Owner);
+        // Another hunter may already have released or incapacitated this explorer this tick.
+        var uid = prey.Explorer;
+        if (!TryComp<LongMarchStatusComponent>(uid, out var status) || status.Waiting || !_mobs.IsAlive(uid) ||
+            EntityManager.IsQueuedForDeletion(uid) || Locate(uid, Transform(uid)).Body != prey.Body)
+            return false;
+
+        Track(hunter, prey, now);
+        if (prey.Body == uid)
+            ResetRoute(hunter);
+        else if (IsOccupiedBag(hunter, prey))
+            return _storage.TryOpenStorage(ent.Owner, prey.Body, silent: true, requireHandsOverride: true);
+        Strike((ent.Owner, hunter, claws), prey.Body);
         return true;
     }
 
@@ -325,35 +379,23 @@ public sealed partial class MarchHunterSystem : EntitySystem
                 hunter.Unreachable.Remove(cell);
         }
 
-        var best = hunter.Relentless ? float.PositiveInfinity : hunter.Sight * hunter.Sight;
-        EntityUid? target = null;
-        var lastKnown = hunter.LastKnown;
-        foreach (var (uid, body) in _explorers)
-        {
-            var transform = body.Comp;
-            if (transform.ParentUid != hunter.Grid || body.Owner != uid && !hunter.Relentless ||
-                hunter.Unreachable.ContainsKey(transform.LocalPosition.Floored()))
-                continue;
-            var distance = Vector2.DistanceSquared(origin, transform.LocalPosition);
-            if (distance > best || !hunter.Relentless && !_examine.InRangeUnOccluded(ent.Owner, uid, hunter.Sight))
-                continue;
-            best = distance;
-            target = uid;
-            lastKnown = transform.LocalPosition;
-        }
-
-        if (target == null)
+        if (Nearest(ent, origin) is { } prey)
+            Track(hunter, prey, now);
+        else
         {
             hunter.Tracking = false;
             if (hunter.Relentless)
                 Forget(hunter);
-            return;
         }
-        if (target != hunter.Target)
+    }
+
+    private void Track(MarchHunterComponent hunter, Prey prey, TimeSpan now)
+    {
+        if (prey.Explorer != hunter.Target)
             Forget(hunter);
-        hunter.Target = target;
+        hunter.Target = prey.Explorer;
         hunter.Tracking = true;
-        hunter.LastKnown = lastKnown;
+        hunter.LastKnown = prey.Coordinates.Position;
         hunter.ForgetAt = now + hunter.Memory;
     }
 

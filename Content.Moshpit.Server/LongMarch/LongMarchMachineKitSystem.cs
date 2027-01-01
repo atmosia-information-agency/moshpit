@@ -7,13 +7,10 @@ using Content.Shared.Buckle.Components;
 using Content.Shared.DoAfter;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
-using Content.Shared.Item;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Lathe;
-using Content.Shared.Maps;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Pulling.Components;
-using Content.Shared.Power.Components;
 using Content.Shared.Power.Generator;
 using Content.Shared.Verbs;
 using Robust.Shared.Containers;
@@ -22,7 +19,6 @@ using Robust.Shared.IoC;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
-using Robust.Shared.Physics.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 
@@ -36,14 +32,13 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private MarchDefensePlacementSystem _placement = default!;
     [Dependency] private MarchSentryPlacementSystem _sentryPlacement = default!;
     [Dependency] private ItemToggleSystem _toggle = default!;
     [Dependency] private MetaDataSystem _metadata = default!;
     [Dependency] private PopupSystem _popup = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private TurfSystem _turf = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
 
     private LongMarchFoldingPrototype Settings => ProtoMan.EnumeratePrototypes<LongMarchFoldingPrototype>().Single();
@@ -211,7 +206,7 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
             return;
         }
 
-        if (packed is not { } machine || args.Target is { } target && !HasComp<CableComponent>(target))
+        if (packed is not { } machine)
             return;
 
         args.Handled = true;
@@ -244,20 +239,8 @@ public sealed partial class LongMarchMachineKitSystem : EntitySystem
     {
         var tile = _map.GetTileRef(grid, click);
         var center = _map.GridTileToLocal(grid, grid.Comp, tile.GridIndices);
-        if (_turf.IsSpace(tile) || !_turf.GetContentTileDefinition(tile).Sturdy || !_interaction.InRangeUnobstructed(user, center))
-            return false;
-
-        foreach (var other in _lookup.GetLocalEntitiesIntersecting(tile, flags: LookupFlags.Uncontained))
-        {
-            // Floor cables should connect to the newly anchored equipment, not obstruct it.
-            if (HasComp<CableComponent>(other))
-                continue;
-            if (Transform(other).Anchored || HasComp<MobStateComponent>(other) || HasComp<ActorComponent>(other) ||
-                HasComp<ItemComponent>(other) || TryComp<PhysicsComponent>(other, out var body) && body.Hard)
-                return false;
-        }
-
-        return TryUnpack(kit, machine, center, kit.Comp.Facing);
+        return _interaction.InRangeUnobstructed(user, center) && _placement.IsClearForMachine(center, machine) &&
+               TryUnpack(kit, machine, center, kit.Comp.Facing);
     }
 
     private bool TryUnpack(Entity<LongMarchMachineKitComponent> kit, EntityUid machine, EntityCoordinates center, Angle facing)

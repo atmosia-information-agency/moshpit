@@ -25,22 +25,26 @@ internal sealed class MarchMapChart : INavMapChart
     private readonly List<(Color Color, Vector2[] Vertices)> _rooms = new();
     public readonly List<(string Name, Color Color)> Key = new();
 
+    internal static readonly IReadOnlyDictionary<MarchMapTile, (string Name, Color Color)> Departments =
+        new Dictionary<MarchMapTile, (string, Color)>
+        {
+            [MarchMapTile.Medical] = ("march-map-medical", new Color(32, 113, 165)),
+            [MarchMapTile.Industrial] = ("march-map-industrial", new Color(179, 110, 30)),
+            [MarchMapTile.Security] = ("march-map-security", new Color(175, 55, 67)),
+            [MarchMapTile.Electronics] = ("march-map-electronics", new Color(125, 72, 173)),
+            [MarchMapTile.Crew] = ("march-map-crew", new Color(41, 118, 79)),
+            [MarchMapTile.General] = ("march-map-general", new Color(82, 98, 116)),
+        };
+
     public MarchMapChart(MarchMapState map)
     {
         _map = map;
         _lines = Walls(map);
         var rooms = Rooms(map);
-        Add(MarchMapTile.Medical, "march-map-medical", new Color(32, 113, 165));
-        Add(MarchMapTile.Industrial, "march-map-industrial", new Color(179, 110, 30));
-        Add(MarchMapTile.Security, "march-map-security", new Color(175, 55, 67));
-        Add(MarchMapTile.Electronics, "march-map-electronics", new Color(125, 72, 173));
-        Add(MarchMapTile.Crew, "march-map-crew", new Color(41, 118, 79));
-        Add(MarchMapTile.General, "march-map-general", new Color(82, 98, 116));
-
-        void Add(MarchMapTile tile, string name, Color color)
+        foreach (var (tile, (name, color)) in Departments)
         {
             if (!rooms.TryGetValue(tile, out var vertices))
-                return;
+                continue;
             // The flat DrawPrimitives overload applies FromSrgb before the screen renderer's
             // own conversion. Compensate once so the fill matches the StyleBoxFlat swatch.
             _rooms.Add((Color.ToSrgb(color), vertices.ToArray()));
@@ -146,7 +150,7 @@ internal sealed class MarchMapChart : INavMapChart
         {
             var start = x;
             var tile = (MarchMapTile) map.Cells[y * width + x++];
-            if (tile < MarchMapTile.General)
+            if (tile is < MarchMapTile.General or > MarchMapTile.Crew)
                 continue;
             while (x < width && map.Cells[y * width + x] == (byte) tile)
                 x++;

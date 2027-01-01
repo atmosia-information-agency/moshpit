@@ -1,11 +1,9 @@
 long-march-title = Long March
 long-march-description = Find extraction together. Scavenge as you go and keep at least one explorer alive until dawn.
-long-march-welcome = Your pocket pinpointer starts on extraction. Use it to cycle through teammates and back. Activate the green beacon and defend the marked floor until everyone extracts. Dead explorers rejoin at dawn while at least one teammate survives.
+long-march-welcome = Your pocket pinpointer points to extraction. Open Mental Map to find your teammates and mark locations. Start a message with ; to radio the expedition. Activate the green beacon and defend the marked floor until everyone extracts. Dead explorers rejoin at dawn while at least one teammate survives.
 long-march-victory = { $name } held the beacon. The whole team extracted!
 long-march-wipe = No explorers survived. The expedition was lost.
 long-march-report = Building seed { $seed } · { $time } elapsed · { $nights } nights survived · { $respawns } dawn respawns
-long-march-track-extraction = Tracking extraction.
-long-march-track-explorer = Tracking { $name }.
 long-march-warning = Nightfall in { $seconds } seconds. Find a place to defend or clear an escape route!
 long-march-night = Night { $number } has fallen. Xenos are hunting the team!
 long-march-dawn = Dawn has arrived. Fallen explorers return. Nearby xenos are still dangerous.

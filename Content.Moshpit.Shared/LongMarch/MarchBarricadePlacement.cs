@@ -12,6 +12,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
+using Robust.Shared.Player;
 using Robust.Shared.Serialization.Manager.Attributes;
 
 namespace Content.Moshpit.Shared.LongMarch;
@@ -36,8 +37,12 @@ public sealed partial class MarchDefensePlacementSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
 
-    // Construction, sentry previews and raising a gate all need the entire cell.
-    public bool IsClear(EntityCoordinates location, EntityUid? gate = null)
+    public bool IsClear(EntityCoordinates location, EntityUid? gate = null) => IsClear(location, gate, null);
+
+    public bool IsClearForMachine(EntityCoordinates location, EntityUid machine) => IsClear(location, null, machine);
+
+    // Construction, kit deployment and raising a gate all need the entire cell.
+    private bool IsClear(EntityCoordinates location, EntityUid? gate, EntityUid? machine)
     {
         if (!_turf.TryGetTileRef(location, out var tile) || _turf.IsSpace(tile.Value) ||
             !_turf.GetContentTileDefinition(tile.Value).Sturdy ||
@@ -51,9 +56,15 @@ public sealed partial class MarchDefensePlacementSystem : EntitySystem
 
             // Include open doors, lowered gates and prone occupants even without hard collision.
             if (HasComp<MarchBarricadeComponent>(other) || HasComp<DoorComponent>(other) ||
-                HasComp<MobStateComponent>(other) ||
-                TryComp<PhysicsComponent>(other, out var body) && body.CanCollide &&
-                (_physics.GetHardCollision(other).Layer & (int) CollisionGroup.MobMask) != 0)
+                HasComp<MobStateComponent>(other) || machine != null && HasComp<ActorComponent>(other))
+                return false;
+
+            if (!TryComp<PhysicsComponent>(other, out var body) || !body.CanCollide)
+                continue;
+
+            // The kit disables collision on its contents. Compare hard fixtures as if unpacked.
+            if ((_physics.GetHardCollision(other).Layer & (int) CollisionGroup.MobMask) != 0 ||
+                machine is { } packed && _physics.IsHardCollidable(packed, other))
                 return false;
         }
         return true;

@@ -3,6 +3,7 @@
   icon: { sprite: /Textures/_Moshpit/roles.rsi, state: explorer }
   role: LongMarchExplorer
   gear: LongMarchExplorerGear
+  radioImplant: LongMarchRadioImplant
 
 - type: startingGear
   id: LongMarchExplorerGear
@@ -18,7 +19,7 @@
   parent: PinpointerBase
   id: MoshpitExtractionPinpointer
   name: extraction pinpointer
-  description: Use to cycle through teammates and the green extraction beacon. Alt-click to toggle power.
+  description: Points to the green extraction beacon. Activate to toggle power.
   components:
   - type: LongMarchPinpointer
   - type: Pinpointer
@@ -26,6 +27,22 @@
     mediumDistance: 0
     closeDistance: 0
     reachedDistance: 0
+
+- type: entity
+  parent: BaseSubdermalImplant
+  id: LongMarchRadioImplant
+  name: expedition radio implant
+  description: Start a message with ; to reach the expedition without a headset or telecomms server.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SubdermalImplant
+    permanent: true
+    implantComponents:
+    - type: TelecomExempt
+    - type: PrimaryRadio
+      channel: Common
+  - type: RadioImplant
+    radioChannels: [Common]
 
 - type: roleLoadout
   id: LongMarchExplorer

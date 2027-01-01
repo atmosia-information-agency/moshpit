@@ -16,6 +16,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics.Systems;
 
 namespace Content.IntegrationTests.Tests.Moshpit;
 
@@ -24,6 +25,68 @@ public sealed class LongMarchMachineKitTest : InteractionTest
     private Verb? FoldVerb(EntityUid machine) => Server.System<SharedVerbSystem>()
         .GetLocalVerbs(machine, SPlayer, typeof(Verb))
         .SingleOrDefault(v => v.Text == Loc.GetString("long-march-fold-machine"));
+
+    [TestPrototypes]
+    private const string Prototypes = """
+        - type: entity
+          id: TestMarchKitMachine
+          parent: BaseStructure
+          components:
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeCircle
+                  radius: 0.4
+                layer: [MachineLayer]
+                mask: [MachineMask]
+
+        - type: entity
+          id: TestMarchKitClutter
+          components:
+          - type: Item
+          - type: Transform
+            anchored: true
+          - type: Physics
+            bodyType: Static
+          - type: Fixtures
+            fixtures:
+              item:
+                shape: !type:PhysShapeCircle
+                  radius: 0.1
+                mask: [ItemMask]
+              blocker:
+                shape: !type:PhysShapeCircle
+                  radius: 0.3
+                mask: [LowImpassable]
+        """;
+
+    [Test]
+    public async Task OnlyHardFixturesCanBlockUnfoldingByMask()
+    {
+        var settings = ProtoMan.EnumeratePrototypes<LongMarchFoldingPrototype>().Single();
+        var destination = SEntMan.GetCoordinates(TargetCoords);
+        var kit = ToServer(await PlaceInHands(settings.Kit.Id));
+        var machine = await SpawnEntity("TestMarchKitMachine", destination);
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.AddComponent<LongMarchStatusComponent>(SPlayer);
+            Assert.That(Server.System<SharedContainerSystem>().Insert(machine, SComp<LongMarchMachineKitComponent>(kit).Slot));
+        });
+        var clutter = await SpawnEntity("TestMarchKitClutter", destination);
+        await Interact(null, destination);
+        Assert.That(SComp<LongMarchMachineKitComponent>(kit).Slot.ContainedEntity, Is.EqualTo(machine));
+
+        // The item still has a hard fixture, but only the now-soft fixture matches the machine.
+        await Server.WaitPost(() =>
+        {
+            var fixture = Server.System<FixtureSystem>().GetFixtureOrNull(clutter, "blocker")!;
+            Server.System<SharedPhysicsSystem>().SetHard(clutter, fixture, false);
+        });
+        await Interact(clutter, destination);
+        Assert.That(SEntMan.EntityExists(kit), Is.False);
+        Assert.That(SComp<TransformComponent>(machine).Anchored);
+        Assert.That(SEntMan.EntityExists(clutter));
+    }
 
     [Test]
     public async Task RemovingLiveKitReleasesTheMachine()

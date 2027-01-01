@@ -19,6 +19,7 @@ public enum MarchMapTile : byte
     Security,
     Electronics,
     Crew,
+    Machine,
 }
 
 [Serializable, NetSerializable]

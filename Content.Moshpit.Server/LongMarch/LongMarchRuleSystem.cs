@@ -60,6 +60,9 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
     {
         base.Initialize();
         _players.PlayerStatusChanged += OnPlayerStatus;
+        SubscribeNetworkEvent<MarchMapCommand>(OnMapCommand);
+        SubscribeNetworkEvent<MarchMapTrack>(OnMapTrack);
+        SubscribeNetworkEvent<MarchMapClose>(OnMapClose);
     }
 
     public override void Shutdown()
@@ -208,6 +211,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
     private void Join(LongMarchRuleComponent match, ICommonSession session, HumanoidCharacterProfile profile, Vector2 position)
     {
         var member = new LongMarchMember(profile);
+        member.Navigation.Id = match.Atlas.NextId++;
         match.Members.Add(session.UserId, member);
         SpawnMember(match, session, member, position);
         _chat.DispatchServerMessage(session, Loc.GetString("long-march-welcome"));
@@ -218,7 +222,9 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         var mob = _spawning.SpawnPlayerMob(new EntityCoordinates(match.Grid, position), null, member.Profile, null);
         _equipment.Equip(mob, member.Profile, session, match.Beacon);
         member.Body = mob;
-        member.Remains = null;
+        member.Navigation.LastPosition = position;
+        member.Navigation.Close();
+        match.NextMapping = TimeSpan.Zero;
         UpdateStatus(match, mob, waiting: false);
         var mind = _minds.GetOrCreateMind(session.UserId);
         mind.Comp.CharacterName = member.Profile.Name;
@@ -230,7 +236,10 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
         if (Match(includePaused: true) is not { } match || !match.Members.TryGetValue(args.Session.UserId, out var member))
             return;
         if (args.NewStatus is SessionStatus.Disconnected or SessionStatus.Zombie)
+        {
+            member.Navigation.Disconnect();
             member.ReconnectUntil ??= Timing.CurTime + match.ReconnectGrace;
+        }
         else if (args.NewStatus == SessionStatus.InGame)
             member.ReconnectUntil = null;
     }
@@ -245,7 +254,11 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
     {
         if (Match(includePaused: true) is { } match && match.Members.Remove(id, out var member))
         {
-            _equipment.RefreshPointers(match, removed: member);
+            foreach (var (key, marker) in match.Atlas.Markers)
+            {
+                if (marker.Author == id)
+                    match.Atlas.Markers.Remove(key);
+            }
             Release(id, member);
         }
     }
@@ -288,10 +301,13 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
                 continue;
             if (TerminatingOrDeleted(body) || EntityManager.IsQueuedForDeletion(body) || _mobs.IsDead(body))
             {
-                member.Remains = body;
+                member.Navigation.Close();
                 member.Body = null;
                 if (!TerminatingOrDeleted(body))
+                {
+                    member.Navigation.LastPosition = _transform.GetWorldPosition(body);
                     RemComp<LongMarchStatusComponent>(body);
+                }
                 continue;
             }
             if (!CanLead(match, member, body))
@@ -328,7 +344,7 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
             }
             if (dawn && member.ReconnectUntil == null && _players.TryGetSessionById(id, out var session))
             {
-                SpawnMember(match, session, member, rally);
+                SpawnMember(match, session, member, RespawnLocation(match, member, rally));
                 match.Respawns++;
                 continue;
             }
@@ -336,13 +352,13 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
                 _spectators.Watch(mind.Value, new EntityCoordinates(match.Grid, rally), _survivors) is { } view)
                 UpdateStatus(match, view, waiting: true);
         }
-        if (dawn)
-            _equipment.RefreshPointers(match);
+        UpdateMentalMap(match);
     }
 
     private void UpdateStatus(LongMarchRuleComponent match, EntityUid uid, bool waiting)
     {
         var status = EnsureComp<LongMarchStatusComponent>(uid);
+        status.MapAction ??= _actions.AddAction(uid, match.MentalMap.Action);
         int? charge = match.Charged is { } elapsed
             ? (int) Math.Ceiling((match.Waves.ChargeTime - elapsed).TotalSeconds)
             : null;
@@ -385,7 +401,8 @@ public sealed partial class LongMarchRuleSystem : GameRuleSystem<LongMarchRuleCo
     {
         EndAssault(match.NightAttack);
         EndAssault(match.ExtractionAttack);
-        _equipment.RefreshPointers(match, ending: true);
+        _equipment.ClearPointers(match.Beacon);
+        match.Atlas.Clear();
         _buildings.StopMarch(match.Grid, match.Beacon);
         foreach (var (id, member) in match.Members)
             Release(id, member);

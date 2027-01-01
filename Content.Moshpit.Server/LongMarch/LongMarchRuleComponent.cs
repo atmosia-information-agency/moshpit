@@ -23,6 +23,9 @@ public sealed partial class LongMarchRuleComponent : Component
     [DataField(required: true)] public TimeSpan ReconnectGrace;
     [DataField(required: true)] public MarchEncounters Encounters = default!;
 
+    [DataField(required: true)] public MarchMapSettings MentalMap = default!;
+    public readonly MarchAtlas Atlas = new();
+    [AutoPausedField] public TimeSpan NextMapping;
     public int Seed;
     public EntityUid Grid;
     public EntityUid Beacon;
@@ -48,7 +51,7 @@ public sealed class LongMarchMember(HumanoidCharacterProfile profile)
 {
     public readonly HumanoidCharacterProfile Profile = profile;
     public EntityUid? Body;
-    public EntityUid? Remains;
+    public readonly MarchNavigator Navigation = new();
     // Session grace uses server time, not the pause state of the body or match.
     public TimeSpan? ReconnectUntil;
 }

@@ -1,4 +1,5 @@
 using System;
+using Content.Shared.Actions;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Maths;
@@ -17,6 +18,7 @@ public sealed partial class LongMarchStatusComponent : Component
     [AutoNetworkedField] public int? ChargeSecondsLeft;
     [AutoNetworkedField] public bool Charging;
     [AutoNetworkedField] public bool Waiting;
+    public EntityUid? MapAction;
 }
 
 /// <summary>Reachable floor around the streamed beacon, only replicated in its PVS.</summary>
@@ -25,3 +27,6 @@ public sealed partial class MarchBeaconComponent : Component
 {
     [AutoNetworkedField] public Vector2i[] Floor = [];
 }
+
+[ByRefEvent]
+public sealed partial class OpenMentalMapEvent : InstantActionEvent;

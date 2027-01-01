@@ -1,0 +1,89 @@
+- type: entity
+  parent: BaseGameRule
+  id: MoshpitMarchPortalRecipes
+  components:
+  - type: ExtraLatheRecipesRule
+    requiredPack: ToolsStatic
+    extraPacks: [MarchPortalRecipes]
+
+- type: latheRecipePack
+  id: MarchPortalRecipes
+  recipes: [MarchPortal]
+
+- type: latheRecipe
+  id: MarchPortal
+  result: MarchPortal
+  categories: [Tools]
+  completetime: 6
+  materials:
+    Steel: 1000
+    Glass: 500
+    Gold: 200
+
+- type: entity
+  parent: [BaseItem, BaseStructureHealth]
+  id: MarchPortal
+  name: burst teleport beacon
+  description: Use on clear floor to deploy. Click the deployed beacon to choose a destination. Right-click to fold it back up. Xenos can use an open portal too!
+  components:
+  - type: MarchPortal
+    deployTime: 3
+    foldTime: 2
+    duration: 15
+    cooldown: 90
+    readyColor: "#48FF97"
+    activeColor: "#C266FF"
+    coolingColor: "#FF8A28"
+    openSound: /Audio/Effects/teleport_departure.ogg
+    receiveSound: /Audio/Effects/teleport_arrival.ogg
+  - type: Item
+    sprite: _Moshpit/march_portal.rsi
+    size: Normal
+    shape:
+    - 0,0,2,2
+  - type: Tag
+    tags: [Unstackable]
+  - type: PointLight
+    enabled: false
+    radius: 2.5
+    energy: 2
+  - type: Sprite
+    sprite: _Moshpit/march_portal.rsi
+    noRot: true
+    layers:
+    - state: packed
+      map: [case]
+    - state: ready
+      map: [field]
+      shader: unshaded
+      visible: false
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.MarchPortalVisuals.State:
+        case:
+          Packed: { state: packed }
+          Ready: { state: deployed }
+          Active: { state: deployed }
+          Cooling: { state: deployed }
+        field:
+          Packed: { visible: false }
+          Ready: { visible: true, state: ready }
+          Active: { visible: true, state: active }
+          Cooling: { visible: true, state: cooling }
+  - type: TextScreenTimerVisuals
+    showCentiseconds: false
+  - type: TextScreenVisuals
+    color: White
+    textOffset: 0,-11
+    rowData: [{ nextScroll: 0 }]
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalGlassBreak
+      - !type:DoActsBehavior
+        acts: [Destruction]

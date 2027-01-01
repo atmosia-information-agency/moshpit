@@ -2,24 +2,37 @@
 using System;
 using System.Linq;
 using System.Numerics;
+using Content.Client.Actions;
+using Content.Client.UserInterface.Systems.Chat;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Moshpit.Client.LongMarch;
 using Content.Moshpit.Server.LongMarch;
 using Content.Moshpit.Server.NPC.Hunting;
 using Content.Moshpit.Server.Structures;
 using Content.Moshpit.Shared.LongMarch;
 using Content.Moshpit.Shared.Spectating;
+using Content.Server.Chat.Systems;
 using Content.Server.GameTicking;
 using Content.Server.Interaction;
+using Content.Shared.Actions.Components;
+using Content.Shared.Chat;
 using Content.Shared.Follower.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Prototypes;
 using Content.Shared.Ghost.Components;
+using Content.Shared.Implants.Components;
+using Content.Shared.Inventory;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Pinpointer;
+using Content.Shared.Radio.Components;
+using Robust.Client.UserInterface;
 using Robust.Shared;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests.Moshpit;
 
@@ -81,14 +94,11 @@ public sealed class LongMarchRoundTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.HasComponent<SpectatorLockComponent>(Pair.Player!.AttachedEntity), Is.True);
-            var trackers = SEntMan.AllEntities<LongMarchPinpointerComponent>()
-                .Where(device => device.Comp.Beacon == beacon).ToArray();
+            var trackers = SEntMan.AllEntities<LongMarchPinpointerComponent>().Select(e => SComp<PinpointerComponent>(e.Owner)).ToArray();
+            Assert.That(trackers, Is.Not.Empty);
+            Assert.That(trackers.All(pin => pin.IsActive && pin.Target == beacon));
             SEntMan.RemoveComponent<LongMarchRuleComponent>(rule);
-            foreach (var tracker in trackers)
-            {
-                Assert.That(tracker.Comp.Beacon, Is.EqualTo(EntityUid.Invalid));
-                Assert.That(SComp<PinpointerComponent>(tracker.Owner).Target, Is.Null);
-            }
+            Assert.That(trackers.All(pin => pin.Target == null));
             Assert.That(SEntMan.Count<SpectatorLockComponent>(), Is.Zero);
             Assert.That(SEntMan.Count<LongMarchStatusComponent>(), Is.Zero);
             Assert.That(SEntMan.HasComponent<InfiniteBuildingComponent>(grid), Is.False);
@@ -96,6 +106,165 @@ public sealed class LongMarchRoundTest : GameTest
         await Pair.RunTicksSync(4);
         await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(beacon), Is.True));
         await Client.WaitAssertion(() => Assert.That(CEntMan.Count<LongMarchStatusComponent>(), Is.Zero));
+    }
+
+    [Test]
+    public async Task ExpeditionRadioWorksWithoutTelecommsOnlyWhilePlaying()
+    {
+        var players = await Server.AddDummySessions(1);
+        await Pair.RunUntilSynced();
+        var ticker = Server.System<ServerGameTicker>();
+        await Server.WaitPost(() =>
+        {
+            StartMarch(ticker);
+            ticker.MakeJoinGame(players[0], EntityUid.Invalid);
+        });
+        await Pair.RunUntilSynced();
+        var history = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<ChatUIController>().History;
+        var start = history.Count;
+        var chat = Server.System<ChatSystem>();
+        var containers = Server.System<SharedContainerSystem>();
+        var scout = players[0].AttachedEntity!.Value;
+        void Radio(EntityUid sender, string text) =>
+            chat.TrySendInGameICMessage(sender, $"; {text}", InGameICChatType.Speak, hideChat: false);
+
+        await Server.WaitAssertion(() =>
+        {
+            foreach (var server in SEntMan.AllEntities<TelecomServerComponent>().ToArray())
+                SEntMan.DeleteEntity(server.Owner);
+            var body = Local.Body!.Value;
+            var implants = SComp<ImplantedComponent>(body).ImplantContainer;
+            var radio = implants.ContainedEntities.Single(uid => SEntMan.HasComponent<RadioImplantComponent>(uid));
+            Assert.That(containers.Remove(radio, implants), Is.False);
+
+            // Give the listener another route to Common. It must neither duplicate nor swallow messages.
+            var position = SComp<TransformComponent>(body).Coordinates;
+            var headset = SSpawnAtPosition(null, position);
+            SEntMan.AddComponent<HeadsetComponent>(headset);
+            var holder = SEntMan.AddComponent<EncryptionKeyHolderComponent>(headset);
+            var key = SSpawnAtPosition(null, position);
+            SEntMan.AddComponent<EncryptionKeyComponent>(key).Channels = [SharedChatSystem.CommonChannel];
+            Assert.That(containers.Insert(key, holder.KeyContainer), Is.True);
+            var inventory = Server.System<InventorySystem>();
+            if (inventory.TryGetSlotEntity(body, "ears", out var worn))
+                SEntMan.DeleteEntity(worn.Value);
+            Assert.That(inventory.TryEquip(body, headset, "ears", force: true), Is.True);
+            Radio(scout, "Arrived.");
+            Radio(body, "Copy.");
+            Server.System<MobStateSystem>().ChangeMobState(body, MobState.Dead);
+        });
+        await Pair.RunTicksSync(6);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<SpectatorLockComponent>(Pair.Player!.AttachedEntity), Is.True);
+            Radio(scout, "Waiting.");
+            Match.NextDawn = TimeSpan.Zero;
+        });
+        await Pair.RunTicksSync(6);
+        await Server.WaitAssertion(() => Radio(Local.Body!.Value, "Back."));
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() =>
+        {
+            var messages = history.Skip(start).Select(entry => entry.Msg).Where(m => m.Channel == ChatChannel.Radio);
+            Assert.That(messages.Select(m => m.Message), Is.EquivalentTo(new[] { "Arrived.", "Copy.", "Back." }));
+        });
+    }
+
+    [Test]
+    [EnsureCVar(Side.Server, typeof(CVars), nameof(CVars.NetPVS), true)]
+    public async Task MentalMapAcrossLives()
+    {
+        await Server.AddDummySessions(1);
+        await Pair.RunUntilSynced();
+        var ticker = Server.System<ServerGameTicker>();
+        var transform = Server.System<SharedTransformSystem>();
+        var mobs = Server.System<MobStateSystem>();
+        var ui = Client.ResolveDependency<IUserInterfaceManager>();
+        var net = Client.ResolveDependency<IEntityNetworkManager>();
+        var origin = new Vector2(0.5f);
+        var site = Vector2.Zero;
+        EntityUid portal = default;
+        await Server.WaitAssertion(() =>
+        {
+            StartMarch(ticker, readyAll: true);
+            var prototype = SProtoMan.EnumeratePrototypes<EntityPrototype>().First(p =>
+                !p.Abstract && p.HasComp<MarchPortalComponent>(SEntMan.ComponentFactory));
+            var placement = Server.System<MarchDefensePlacementSystem>();
+            var candidate = (from x in Enumerable.Range(-6, 13)
+                             from y in Enumerable.Range(-6, 13)
+                             where x * x + y * y > 9
+                             let center = origin + new Vector2(x, y)
+                             where placement.IsClear(new EntityCoordinates(Match.Grid, center - Vector2.UnitY))
+                             select new EntityCoordinates(Match.Grid, center)).First(c => placement.IsClear(c));
+            site = candidate.Position;
+            portal = SSpawnAtPosition(prototype.ID, candidate);
+            Assert.That(transform.AnchorEntity(portal, candidate), Is.True);
+        });
+        await Pair.RunTicksSync(16);
+
+        async Task OpenMap()
+        {
+            await Client.WaitPost(() =>
+            {
+                var actions = Client.System<ActionsSystem>();
+                actions.TriggerAction(actions.GetClientActions().Single(a =>
+                    CEntMan.TryGetComponent<InstantActionComponent>(a.Owner, out var instant) &&
+                    instant.Event is OpenMentalMapEvent));
+            });
+            await Pair.RunTicksSync(6);
+            await Client.WaitAssertion(() => Assert.That(ui.WindowRoot.Children.OfType<MentalMapWindow>(), Is.Not.Empty));
+        }
+
+        await OpenMap();
+        await Client.WaitPost(() =>
+        {
+            net.SendSystemNetworkMessage(new MarchMapCommand(MarchMapOperation.Add, name: "Home", position: origin));
+            net.SendSystemNetworkMessage(new MarchMapCommand(MarchMapOperation.Add, name: "Unknown", position: site * 100));
+        });
+        await Pair.RunTicksSync(6);
+        var id = 0;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Match.Atlas.Markers.Values.Single().Point.Position, Is.EqualTo(origin));
+            Assert.That(Local.Navigation.Revision, Is.Positive);
+            id = Match.Atlas.Portals[portal];
+            mobs.ChangeMobState(Local.Body!.Value, MobState.Dead);
+        });
+        await Pair.RunTicksSync(10);
+        await OpenMap();
+        await Client.WaitPost(() =>
+        {
+            net.SendSystemNetworkMessage(new MarchMapCommand(MarchMapOperation.Respawn, id));
+            net.SendSystemNetworkMessage(new MarchMapCommand(MarchMapOperation.Add, name: "Ghost", position: origin));
+            net.SendSystemNetworkMessage(new MarchMapTrack(id, default));
+        });
+        await Pair.RunTicksSync(6);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Match.Atlas.Markers, Has.Count.EqualTo(1));
+            Assert.That(Local.Navigation.Spawn, Is.EqualTo(id));
+            Match.NextDawn = TimeSpan.Zero;
+        });
+        await Pair.RunTicksSync(8);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(ui.WindowRoot.Children.OfType<MentalMapWindow>(), Is.Empty);
+        });
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Local.Navigation.Target, Is.EqualTo(id));
+            Assert.That(Vector2.Distance(transform.GetWorldPosition(Local.Body!.Value), site), Is.EqualTo(1).Within(0.1));
+            mobs.ChangeMobState(Local.Body.Value, MobState.Dead);
+            SEntMan.DeleteEntity(portal);
+            Match.NextDawn = TimeSpan.Zero;
+        });
+        await Pair.RunTicksSync(8);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Local.Navigation.Spawn, Is.Null);
+            Assert.That(Vector2.Distance(transform.GetWorldPosition(Local.Body!.Value), origin), Is.LessThan(1));
+            Assert.That(Local.Navigation.Target, Is.EqualTo(MarchAtlas.ExtractionId));
+        });
     }
 
     [Test]

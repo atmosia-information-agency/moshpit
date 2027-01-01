@@ -60,10 +60,15 @@ public sealed class MarchSurvey
             return MarchMapTile.Unknown;
         if (owner <= 0)
             return partitions.Partition(cell, owner, out _);
+        return RoomFloor(growth, _layout, owner);
+    }
+
+    internal static MarchMapTile RoomFloor(MarchGrowth growth, StructurePrototype layout, int owner)
+    {
         var theme = growth.Piece(owner).Theme;
         if (theme < 0)
             return MarchMapTile.Passage;
-        return _layout.Rooms[theme].Theme switch
+        return layout.Rooms[theme].Theme switch
         {
             RoomTheme.Medical => MarchMapTile.Medical,
             RoomTheme.Industrial => MarchMapTile.Industrial,

@@ -8,3 +8,6 @@ both test hosts, keeping their registration independent of any particular mode.
 `ListContainerTest.GroupedSelectionSurvivesReopening` detaches and reattaches a grouped list to the UI
 root, as closing and reopening the construction menu does. Check that selecting another row clears the
 previous highlight even when the new row is offscreen. A layout-only test misses the group reset on exit.
+
+`MarchAtlasTest` checks late joiners receive nearby terrain first, can resume after closing the map
+and receive edits made during a transfer. Reconnects need a fresh copy, even on the same grid.

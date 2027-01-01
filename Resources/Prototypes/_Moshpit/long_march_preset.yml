@@ -6,6 +6,7 @@
   showInVote: false
   supportedMaps: MoshpitLongMarchPool
   rules:
+  - MoshpitMarchPortalRecipes
   - MoshpitLongMarchRule
 
 - type: gameMapPool
@@ -42,6 +43,11 @@
     building: LongMarch
     extraction: MoshpitExtractionBeacon
     distance: 1500
+    mentalMap:
+      action: ActionMarchMentalMap
+      radius: 9
+      interval: 0.4
+      markersPerExplorer: 12
     waves:
       day: 600
       night: 180
@@ -110,3 +116,20 @@
   - type: MarchBeacon
   - type: Tag
     tags: [Unstackable]
+
+- type: entity
+  parent: BaseAction
+  id: ActionMarchMentalMap
+  name: Mental map
+  description: See explored passages, track the expedition, mark locations and choose where to return at dawn.
+  components:
+  - type: Action
+    checkCanInteract: false
+    checkConsciousness: false
+  - type: Sprite
+    sprite: _Moshpit/mental_map.rsi
+    layers:
+    - state: map
+      map: ["enum.ActionVisuals.Icon"]
+  - type: InstantAction
+    event: !type:OpenMentalMapEvent

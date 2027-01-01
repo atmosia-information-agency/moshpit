@@ -10,6 +10,7 @@ using Content.Server.Destructible;
 using Content.Server.Ghost.Roles.Components;
 using Content.Server.NPC.HTN;
 using Content.Shared.Atmos;
+using Content.Shared.Buckle;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
@@ -37,6 +38,7 @@ public sealed class MarchHunterTest : GameTest
           parent: MobXenoDrone
           components:
           - type: MarchHunter
+            bodyBagTag: TestMarchBagTag
             sight: 10
             scanInterval: 0.1
             memory: 2
@@ -70,6 +72,21 @@ public sealed class MarchHunterTest : GameTest
           - type: MarchHunter
             breachHelp: 1
             routeCrowding: 0.09
+        - type: entity
+          id: TestMarchSeat
+          components:
+          - type: Strap
+            position: Stand
+            buckleOffset: "0.15,-0.1"
+        - type: Tag
+          id: TestMarchBagTag
+        - type: entity
+          id: TestMarchBag
+          components:
+          - type: Tag
+            tags: [TestMarchBagTag]
+          - type: EntityStorage
+            capacity: 1
         - type: entity
           id: TestMarchLocker
           parent: LockerSteel
@@ -144,17 +161,153 @@ public sealed class MarchHunterTest : GameTest
         for (var x = 0; x < width; x++)
         for (var y = 0; y < height; y++)
             maps.SetTile((_grid, grid), new Vector2i(x, y), floor);
-        _target = SEntMan.SpawnAttachedTo("MobHuman", At(width - 1));
-        SEntMan.AddComponent<LongMarchStatusComponent>(_target);
+        _target = SpawnExplorer(At(width - 1));
         _hunter = SEntMan.SpawnAttachedTo(wave ? "TestMarchWaveHunter" : "TestMarchHunter", At(0));
         Assert.That(SEntMan.HasComponent<HTNComponent>(_hunter), Is.False);
         Assert.That(SEntMan.HasComponent<GhostRoleComponent>(_hunter), Is.False);
     }
 
-    private void AssertHit()
+    private EntityUid SpawnExplorer(EntityCoordinates coordinates)
     {
-        var damage = Server.System<DamageableSystem>().GetPositiveDamage(SEntity<DamageableComponent>(_target));
+        var explorer = SEntMan.SpawnAttachedTo("MobHuman", coordinates);
+        SEntMan.AddComponent<LongMarchStatusComponent>(explorer);
+        return explorer;
+    }
+
+    private void AssertHit() => AssertHit(_target);
+
+    private void AssertHit(EntityUid target)
+    {
+        var damage = Server.System<DamageableSystem>().GetPositiveDamage(SEntity<DamageableComponent>(target));
         Assert.That(damage.DamageDict.ContainsKey("Slash"), Is.True, $"Hunter at {Position}, target {Hunter.Target}");
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TracksAndHitsRiderOnMovingSeat(bool wave)
+    {
+        EntityUid chair = default;
+        await Server.WaitAssertion(() =>
+        {
+            SetUpCorridor(wave);
+            chair = SEntMan.SpawnAttachedTo("TestMarchSeat", At(8));
+            Assert.That(Server.System<SharedBuckleSystem>().TryBuckle(_target, _target, chair), Is.True);
+        });
+        await RunSeconds(0.3f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.Target, Is.EqualTo(_target));
+            Server.System<SharedTransformSystem>().SetCoordinates(chair, At(6));
+        });
+        await RunSeconds(0.3f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.LastKnown, Is.EqualTo(Server.System<SharedTransformSystem>().GetWorldPosition(_target)));
+        });
+        await RunSeconds(1.5f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<TransformComponent>(_target).ParentUid, Is.EqualTo(chair));
+            AssertHit();
+        });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task InterceptorIsHitBetweenScans(bool wave)
+    {
+        await Server.WaitAssertion(() => SetUpCorridor(wave));
+        await RunTicksSync(1);
+        EntityUid interceptor = default;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.Target, Is.EqualTo(_target));
+            interceptor = SpawnExplorer(At(1));
+        });
+        await RunTicksSync(1);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.Target, Is.EqualTo(interceptor));
+            AssertHit(interceptor);
+            Server.System<SharedTransformSystem>().SetCoordinates(_target, At(0));
+        });
+        await RunTicksSync(1);
+        await Server.WaitAssertion(() => Assert.That(Hunter.Target, Is.EqualTo(interceptor), "Still recovering from the hit."));
+        await RunSeconds(0.3f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.Target, Is.EqualTo(_target));
+            AssertHit();
+        });
+    }
+
+    [Test]
+    public async Task PursuitSwitchesOnlyForCloserExplorers()
+    {
+        EntityUid other = default;
+        await Server.WaitAssertion(() => SetUpCorridor());
+        await RunSeconds(0.2f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.Target, Is.EqualTo(_target));
+            other = SpawnExplorer(At(8));
+        });
+        await RunSeconds(0.2f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.Target, Is.EqualTo(_target), "Ties must not abandon the current route.");
+            Server.System<SharedTransformSystem>().SetCoordinates(other, At(7));
+        });
+        await RunSeconds(0.2f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.Target, Is.EqualTo(other));
+            Server.System<SharedTransformSystem>().SetCoordinates(_target, At(7));
+        });
+        await RunSeconds(0.2f);
+        await Server.WaitAssertion(() => Assert.That(Hunter.Target, Is.EqualTo(other)));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task OpensOccupiedBagBeforeHittingExplorer(bool wave)
+    {
+        EntityUid bag = default;
+        EntityUid empty = default;
+        EntityUid wall = default;
+        await Server.WaitAssertion(() =>
+        {
+            SetUpCorridor(wave);
+            empty = SEntMan.SpawnAttachedTo("TestMarchBag", At(1));
+            bag = SEntMan.SpawnAttachedTo("TestMarchBag", At(8));
+            Assert.That(Server.System<SharedEntityStorageSystem>().AddToContents(_target, bag), Is.True);
+            wall = SEntMan.SpawnAttachedTo("TestMarchWall", At(4));
+        });
+        await RunSeconds(0.3f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.Tracking, Is.EqualTo(wave));
+            Assert.That(SComp<EntityStorageComponent>(bag).Contents.Contains(_target), Is.True);
+            SEntMan.DeleteEntity(wall);
+        });
+        await RunSeconds(0.3f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Hunter.Target, Is.EqualTo(_target));
+            Assert.That(SComp<EntityStorageComponent>(empty).Open, Is.False);
+            Assert.That(SComp<EntityStorageComponent>(bag).Open, Is.False);
+            Server.System<SharedTransformSystem>().SetCoordinates(bag, new EntityCoordinates(_grid, Position + Vector2.UnitX));
+        });
+        await RunTicksSync(1);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<EntityStorageComponent>(bag).Open, Is.True);
+            Assert.That(SComp<EntityStorageComponent>(bag).Contents.Contains(_target), Is.False);
+            var damage = Server.System<DamageableSystem>().GetPositiveDamage(SEntity<DamageableComponent>(_target));
+            Assert.That(damage.DamageDict.ContainsKey("Slash"), Is.False);
+        });
+        await RunSeconds(0.4f);
+        await Server.WaitAssertion(AssertHit);
     }
 
     [TestCase(true)]
@@ -369,8 +522,7 @@ public sealed class MarchHunterTest : GameTest
             foreach (var y in new[] { -2, 2 })
             {
                 maps.SetTile(grid, new Vector2i(0, y), maps.GetTileRef(grid, Vector2i.Zero).Tile);
-                var isolated = SEntMan.SpawnAttachedTo("MobHuman", At(0, y));
-                SEntMan.AddComponent<LongMarchStatusComponent>(isolated);
+                SpawnExplorer(At(0, y));
             }
         });
         await RunSeconds(4);

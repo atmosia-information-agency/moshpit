@@ -5,8 +5,10 @@ using System.Linq;
 using System.Numerics;
 using Content.Shared.Damage;
 using Content.Shared.DoAfter;
+using Content.Shared.Tag;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.Manager.Attributes;
 using Robust.Shared.ViewVariables;
@@ -19,6 +21,8 @@ namespace Content.Moshpit.Server.NPC.Hunting;
 public sealed partial class MarchHunterComponent : Component, ISerializationHooks
 {
     [DataField, ViewVariables(VVAccess.ReadOnly)] public bool Relentless;
+    /// <summary>Recognize occupied bags by their exterior and open them in claw range.</summary>
+    [DataField] public ProtoId<TagPrototype>? BodyBagTag;
     /// <summary>Minimum damage after material resistance when clawing through a structure.</summary>
     [DataField] public DamageSpecifier? MinimumBreachDamage;
 

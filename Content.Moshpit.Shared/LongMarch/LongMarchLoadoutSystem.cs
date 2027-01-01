@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared.Implants.Components;
 using Content.Shared.Preferences;
 using Content.Shared.Preferences.Loadouts;
 using Content.Shared.Roles;
@@ -19,6 +20,7 @@ public sealed partial class LongMarchLoadoutPrototype : IPrototype
     [DataField(required: true)] public SpriteSpecifier Icon = default!;
     [DataField(required: true)] public ProtoId<RoleLoadoutPrototype> Role;
     [DataField(required: true)] public ProtoId<StartingGearPrototype> Gear;
+    [DataField(required: true)] public EntProtoId<RadioImplantComponent> RadioImplant;
 }
 
 public sealed partial class LongMarchLoadoutSystem : EntitySystem

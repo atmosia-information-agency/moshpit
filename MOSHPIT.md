@@ -463,23 +463,51 @@ and gravity directly so biome streaming cannot replace its floors. Distant edits
 `MoshpitLongMarch` uses an empty station grid on the ticker's map. `LoadingMapsEvent` selects that
 arena even with a development map override. `InfiniteBuildingSystem.StartMarch` prepares the origin
 before map initialization. Growing the whole plan out to extraction at startup would stall the server.
-Pinpointers track the unanchored beacon at the seeded target while the building streams. When its
+The pocket pinpointer tracks the unanchored beacon at the seeded target while the building streams. When its
 section loads, anchor it to the nearest free tile there, excluding furniture and anchored fixtures.
 Only an anchored beacon can trigger extraction. The game rule owns the seed, beacon, roster, profiles,
 clocks, pending groups, dispatched hunters, charge progress and result. Keep tuning, sounds and
-hunter prototypes in `long_march_preset.yml`. Zero range thresholds keep the arrow directional.
-`LongMarchStatusComponent` sends phase deadlines, nights survived, waiting state and charge to the
-owner. Replicate the reachable tiles separately on `MarchBeaconComponent` for nearby clients. `longmarch.seed`
+hunter prototypes in `long_march_preset.yml`.
+`LongMarchStatusComponent` sends phase deadlines, nights survived, waiting state and charge
+to the owner. Replicate the reachable tiles separately on `MarchBeaconComponent` for nearby clients. `longmarch.seed`
 selects a repeatable route for the next round. Zero requests a new seed.
 
-`LongMarchEquipmentSystem` handles activation of issued `LongMarchPinpointer` items before the
-stock `PinpointerSystem` power toggle. Keep power on the alternative verb. Use the roster entry
-for selection and the name shown on examine, since a replacement body can still have a placeholder
-identity at dawn. A dead member’s remains stay trackable without making them a survivor. Refresh
-all matching devices after dawn or roster removal, including ones left on the floor. Bind only devices
-with the March tracker. Clear their targets and roster references on teardown, including when a live
-rule loses its mode component. Pause phase and survey deadlines with the rule. Reconnect grace follows
-server time so session changes still take effect during a pause.
+Keep the shared `MarchAtlas` on the rule and each
+`MarchNavigator` on the roster entry so teammates keep tracking the same person across death and
+dawn. Store the last known position on death. Survey only from connected, conscious explorers
+outside containers. Trace to nearby cells, stopping at occluders, and share lookups across overlapping
+sightlines. Remember terrain separately from the streamed building. Only open maps receive changed
+16×16 pages in bounded batches, nearest first. Resume a partial batch on reopen and reset it on
+disconnect. The client caches pages across lives and uses the grid identity to separate rounds.
+Keep navigation on the map. Send the private target or waypoint only while viewing. Use the local
+predicted transform each frame for the live pin and follow camera, leaving the death site fixed for
+spectators. Dragging or framing the overview suspends follow. Scale icons, labels and hit areas with
+zoom. Reduce distant pages in powers of two to fit the same texture and skip unexplored samples.
+At small window sizes, put the bearing in the title, shorten pin labels and show the target list
+and key on demand. Overlay the controls on hover so they never move the camera. Keep the same
+chart across layout switches to preserve pan, zoom and cached pages. Remember closed minimap bounds
+and zoom locally until the grid changes or the round restarts. Beacon linking opens separately so it
+cannot overwrite the explorer’s preferred minimap placement.
+Classify observed floor using the existing plan and survey room palette without growing the plan
+or exposing unseen tiles. Live structures take priority. Show the dawn preference only when set.
+Use roster IDs and world positions for distant contacts so navigation never requires their entities
+in PVS. Validate membership, explored ground, marker ownership and live portal state on the server.
+Pause phase and survey deadlines with the rule. Reconnect grace follows server time.
+
+`LongMarchEquipmentSystem` binds each starting pocket pinpointer to extraction, independent of the
+map selection. Clear pointers by target at teardown so dropped units lose the bearing too. It adds
+the permanent Common implant from the loadout catalog to every
+new body, including late arrivals and dawn replacements. Its independent radio channel works
+without telecomms or an equipment slot. Waiting ghosts receive only the map and spectator actions.
+
+`MoshpitMarchPortalRecipes` adds the burst beacon to autolathes for this preset. Deploy and fold
+the same entity to retain damage, label and cooldown. Check reach again when linking. Both anchored
+endpoints own their timers and reciprocal links. Move a pull chain together and suppress return
+until arrivals leave the pad. Include hunters and cargo. Closing either end starts recovery on both.
+The folded case and deployed pad share a shaded metal palette. Keep the lower panel clear for the
+countdown over the active vortex and recovery indicators.
+The map offers deployed pads for dawn even during recovery. Revalidate at dawn and use cardinal
+walkable floor or the usual survivor rally if the selected pad is gone or blocked.
 
 Check for a wipe before the final charge tick and resolve extraction before dawn respawns.
 Activation starts a separate schedule based on defended time. Flood cardinally from the anchored
@@ -532,7 +560,10 @@ Remove the streamer and extraction beacon when the rule ends or postround begins
 access, occupants, jobs and generator state again. Inserting the machine into the named kit's
 slot unanchors it and disconnects power. Declare the slot on the kit prototype for map saves.
 Close interfaces, mute ambience and pause the machine until removal. Unfold on clear sturdy floor,
-preserving orientation and allowing cables. If a live kit loses its component, eject the machine
+preserving orientation. Use shared defense clearance for both tile clicks and clicks on unhandled
+clutter. Check the packed machine’s hard fixtures against live collision layers and masks. Keep
+gates, occupants, doors and reserved tiles clear while allowing cables, puddles and casings.
+If a live kit loses its component, eject the machine
 while the container removal handler can still restore its pause and sound state.
 Check board and inventory identity, network disconnection and reconnection when adding a machine.
 `MarchEngineeringSupplies` rolls for insulated gloves in addition to the general spare parts table.
@@ -596,9 +627,12 @@ HTN and takeover components during component initialization, before startup. Kee
 movement and obstacle decisions in `Content.Moshpit.Server/NPC/Hunting`. The component owns the
 remembered position, route, pending search and door action. Only a new sighting updates a roaming
 hunter’s destination. Both variants use the explorer marker, excluding ghosts and incapacitated
-bodies. Only relentless hunters follow a contained explorer, using the outermost container’s
-position. Keep the explorer as the target and resolve the current container again at melee time.
-A locker may close between scans. Strike its exterior until normal destruction releases the occupant.
+bodies. Resolve riders at grid-relative mover coordinates so a rolling chair leaves the rider exposed.
+Check nearby interceptors between scans and choose the nearest reachable explorer when claws recover.
+Keep the incumbent on ties. Both variants open visible occupied bags identified by `bodyBagTag` in
+unobstructed claw range. Other closed storage conceals occupants from roamers. Relentless hunters
+track the outermost container and strike its exterior until destruction releases the occupant.
+Recheck containment before attacking because a locker may close between scans.
 
 The night schedule counts survivors once at nightfall. At dispatch, center on the densest group
 or on the beacon for extraction. `TryWaveEntry` runs a bounded reverse flood through loaded floor,

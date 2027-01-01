@@ -2,7 +2,7 @@
 
 **Cooperative playtest · Survive the nights and defend extraction**
 
-Follow your pocket pinpointer to the green beacon. During the day, scout ahead and pack useful
+Follow your pocket pinpointer to the green extraction beacon. During the day, scout ahead and pack useful
 machines. At night, hold a doorway, kite xenos across an open hall or risk pushing on. At the
 beacon, **press E and defend the green floor for two minutes**. One explorer holding the site
 can win for the whole team. If everyone leaves the area, the countdown pauses.
@@ -15,7 +15,7 @@ can win for the whole team. If everyone leaves the area, the countdown pauses.
 | --- | --- |
 | 0:00–10:00 · Day | Follow the extraction bearing, scout a campsite, find machinery and stock the workshop. Warn the team with 90 seconds and 30 seconds left. |
 | 10:00–13:00 · Night 1 | A light attack at 10:00, the main attack at 11:00 and a light attack at 12:00. Hold a doorway, kite or push on. |
-| 13:00 · Dawn | Stop reinforcements, return the fallen beside a survivor and start the next ten-minute day. Repair the room before packing up or leave immediately. |
+| 13:00 · Dawn | Stop reinforcements, return the fallen at their chosen beacon or beside a survivor and start the next ten-minute day. Repair the room before packing up or leave immediately. |
 
 Repeat until extraction or a wipe. The warnings are part of daylight. Dawn has no cleanup timer
 or kill requirement. Keep the existing 1,500-tile starting distance for the first trial. Measure
@@ -41,6 +41,51 @@ sections free of those rolls. Night attacks can still reach the starting room. A
 is valuable for the trip back to the workshop. Cutting a direct route saves time but also opens
 a new approach for hunters.
 
+## Mental map and radio
+
+Open **Mental map** on the action bar. It follows you as you move. Drag to pan, scroll to zoom
+and press **Follow me** to return to your position. **Overview** fits the starting room, extraction
+and team markers on one map. Icons and labels shrink as you zoom out.
+
+Choose **Minimap** or drag the window smaller to keep it in a corner. The title shows your
+tracked destination and distance. Drag the title to move the map. Hover over the map for controls.
+**Targets** lets you search and track someone or something in one click. **Key** shows the colors.
+Use **Full** to edit markers or set a respawn. If you close the minimap, it remembers its size,
+position and zoom when reopened during the same round.
+
+Everyone shares the rooms, walls, windows, doors and machinery the team has seen. Floor colors
+identify room types using the key below the map. Revisit a room to see what changed. New arrivals
+inherit the team’s discoveries. The map does not reveal enemies or loose loot.
+
+- The line on the map points to extraction by default. Search for a teammate, click a name or
+  select a symbol and choose **Track on map** to see its direction and straight-line distance.
+  Your pocket pinpointer always points to extraction. Activate it to toggle power.
+  A teammate’s marker shows critical condition or their last position on death. It follows them
+  again when they return.
+- Right-click explored ground to pick the tile underneath a person or marker. **Track on map** sets
+  a private waypoint. To share the spot, pick an icon such as **Rally** or **Supplies**, optionally
+  give it a name and click **Add marker**. You can remove your own markers. Each explorer can have
+  twelve at once.
+- Start a message with `;` to talk on **Common** anywhere in the building. For example, send
+  `; Workshop is powered. Meet at Rally.` Your radio works without a headset or station power.
+  Waiting ghosts can read the map and choose a respawn, but cannot edit it or listen on Common.
+
+## Burst teleport beacons
+
+Print two **burst teleport beacons** at an autolathe. Each costs 10 steel sheets, 5 glass sheets
+and 2 gold bars. A packed beacon takes **3×3 inventory cells**. Hold it and click clear floor for
+three seconds to deploy it. It needs no power. Select it on the mental map to rename it.
+
+Click a deployed beacon, then choose another ready beacon on the map or in the list. Distance is
+unlimited. Both ends light up purple for **15 seconds**. Walk onto either pad to cross. Step off
+before going back. You can pull cargo through, and xenos can follow you. Both ends cool down for
+**90 seconds**. Right-click an inactive beacon to fold it in two seconds. Folding preserves its
+name, damage and remaining cooldown.
+
+Select a deployed beacon on the regular map and choose **Set respawn**, even while waiting for
+dawn. **Clear** switches back to the largest surviving group. If the beacon is folded,
+destroyed or blocked on all four sides at dawn, you return beside a survivor instead.
+
 ## Machine kits
 
 Right-click a supported machine and choose **Fold into kit**. Stay still for two seconds.
@@ -49,7 +94,8 @@ no free hand, pick up the kit from the floor. The named green toolbox occupies *
 cells**. Each kit holds one machine, including its parts, stored materials, fuel and damage.
 
 Hold the kit and click a clear, sturdy floor tile within reach. The machine anchors in its
-original orientation. Cables can stay under it. Check the power supply before printing.
+original orientation. Cables, puddles and spent casings can stay under it. Click the clutter or the
+floor beneath it. Keep doors, gates, people and solid obstacles clear. Check power before printing.
 Try taking a lathe and generator through a doorway or leaving them with a teammate at a junction.
 The [equipment list](../../Resources/Prototypes/_Moshpit/long_march_machine_kit.yml) includes
 fabricators, processors, portable generators, RTGs, substations and SMES units.
@@ -60,7 +106,7 @@ Other workshops and salvage stores can carry them too.
 ## Fold-out workshop
 
 **Future experiment.** The current playtest moves individual machines. This proposal covers
-packing a whole room, carrying it as a team and tracking marked objects with the pinpointer.
+packing a whole room, carrying it as a team and following its case on the mental map.
 
 Start the team with **one empty, reusable case** in the starting room. Any explorer can carry it in
 hand, set it down, pack a room or deploy it. A fallen carrier leaves it for someone else to pick up.
@@ -119,17 +165,10 @@ A compact workshop can deploy immediately. A team carrying a 5×5 room must clea
 keep moving or face the first attack without its lathe. The shelter is portable, but its approaches,
 nearby supplies and fallback routes change with every stop.
 
-### Finding the team and the workshop
+### Finding the workshop
 
-Keep extraction as the initial pinpointer target. Use the held device on an object within reach to
-mark it and immediately point to it. Each pinpointer stores one mark. Marking another object replaces
-it. Press **E** over the pocket or activate the device in hand to cycle through extraction, the marked
-object and teammates. Keep Alt-click for power and identify the target in the popup and on examine.
-
-A scout who marks the lathe should see the bearing follow the **case** while the lathe is packed,
-then the lathe again when deployed. A mark on the case itself always follows the case. Skip a destroyed
-mark and retain extraction as the fallback. A dropped pinpointer keeps its mark and a fresh one starts
-unmarked. Keep tracking teammates through death and respawn. Marks have no effect on wave targeting.
+A future workshop marker could follow the **case** while a lathe is packed, then the lathe again
+when deployed. The current map lets you mark a workshop location and track whoever carries the kit.
 
 ## Night defense
 
@@ -321,13 +360,13 @@ respawns only if the round is still running. A critical explorer can be rescued 
 the beacon or carry the team through dawn alone. Keep the current 30-second disconnect grace period.
 Late arrivals can join a surviving team but cannot reverse a wipe.
 
-Dead players spectate survivors until dawn. Return connected dead players together beside a
-survivor, preferring a connected member of the largest remaining group. Avoid putting them into
-walls or occupied machinery. Leave equipment on the old bodies for recovery.
+Dead players spectate survivors until dawn. Return them beside their chosen deployed beacon or,
+by default, beside a connected survivor in the largest remaining group. Leave equipment on the
+old bodies for recovery.
 
 Suppose four defenders hold the workshop and a fifth player is still out looking for food. The
 first two attacks hit the workshop. At 11:50 the last defender falls. The 12:00 reinforcements now
-approach the scout. If the scout survives until 13:00, all four teammates return near the scout.
+approach the scout. If the scout survives until 13:00, all four teammates using the default return near the scout.
 The team can double back for the kits or head straight for extraction with what the scout has.
 
 ## Charging the extraction beacon
@@ -369,9 +408,8 @@ can time its stand around a respawn, but dawn cannot finish the fight for them.
 
 ## Current extraction playtest
 
-Extraction is about 1,500 tiles away in a straight line. The pinpointer in your first
-pocket starts switched on. Its arrow shows the direction to the beacon without giving away the
-distance. If you hit a wall, the fastest route may take you away from the arrow for a while.
+Extraction is about 1,500 tiles away in a straight line. If you hit a wall, the fastest route
+may take you away from the arrow for a while. Check the mental map for a way around.
 
 Watch for lone xenos. The starting section and its eight neighbors have no preplaced xenos. Each other
 25×25 section rolls once when it loads. The odds rise with the section center’s distance from
@@ -394,6 +432,9 @@ reaches that spot or runs out of time.
 
 Hunters can open doors, pry airlocks and break through obstacles they can damage. They compare the
 walking detour with the time needed to clear a path. A damaged window can make a poor hiding place.
+
+Hunters can attack you in a rolling office chair. They can open an occupied body bag when they
+reach it. Move closer than a teammate to draw the next swing if the hunter can reach you.
 
 A closed locker hides you from roaming hunters. A hunter that saw you enter can still investigate
 your last position. Night and extraction packs track you through turns and inside containers,
@@ -421,11 +462,6 @@ For a repeatable route add
 `--cvar longmarch.seed=42` at launch or enter `cvar longmarch.seed 42` before starting the round.
 Zero selects a fresh seed. The round summary shows the seed, elapsed time and number of respawns.
 
-Use the pinpointer in hand or press **E** over its pocket to cycle through teammates and back to
-extraction. A popup names each target. The arrow follows a fallen teammate’s body until they return
-at dawn, then switches to their new body. If the body is destroyed, the signal disappears until
-they return. Alt-click toggles power.
-
 1. In [**Customize → Jobs**](moshpit-jobs.png), look for the compass beside **Explorer** and open **Loadout**.
    Choose from Passenger outfits and uniform printer clothing, including the plain winter coat.
    Expand the arrows for color variants. You can bring one assistive item and up to three trinkets.
@@ -441,8 +477,8 @@ they return. Alt-click toggles power.
    location. Beyond the ring, the layout is an estimate.
    Search maintenance closets for fresh maps as you travel. A long bank of corridors can have
    several aligned side passages.
-4. Dead players follow surviving teammates. Use **Ghost Warp** to switch views. Everyone waiting
-   returns together next to a survivor at the next dawn, every thirteen minutes. Late arrivals also
+4. Dead players follow surviving teammates. Use **Ghost Warp** to switch views. Every thirteen minutes,
+   dawn returns you beside your chosen beacon or a surviving teammate. Late arrivals also
    start beside a survivor. The team loses immediately if nobody is left alive and out of critical
    condition. A disconnected explorer counts for up to 30 seconds. `/ghost` gives up your life.
 5. Watch for the 90- and 30-second warnings. Build [defenses](long-march-defenses.md) from
@@ -529,12 +565,14 @@ clearer. A count of entrances alone misses how those systems change the value of
 Keep the spontaneous extremes visible. If an explicit biome only gives a name to a pattern the
 building already produces, the more useful experiment may be changing what players can find there.
 
-## Possible feature for a later playtest
+## Questions for a split expedition
 
-Power monitors can give the impression of a chart that grows as the team explores. Try a separate
-expedition map that records corridors explorers have actually seen. Would sharing a scout's route help
-the team regroup? Compare it with a personal trail on the same route. Keep the distinction between
-visited ground and a station map's predictions clear, especially when they disagree.
+- Send a scout ahead and ask the team to find the return route on the mental map. Can they tell
+  remembered passages from the station map’s predictions when the two disagree?
+- Have a late arrival find a named workshop, then move it. Can the group update its markers and
+  regroup by radio without mistaking an old location for the new base?
+- Open a link with hunters in pursuit. Can defenders see which end is receiving traffic and react
+  before the first xeno crosses? What happens if a chosen beacon is folded just before dawn?
 
 ## Questions for the mobile base playtest
 

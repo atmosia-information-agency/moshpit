@@ -1,0 +1,15 @@
+{
+    "version": 1,
+    "license": "CC-BY-SA-3.0",
+    "copyright": "Original Long March burst teleport beacon sprites by Moshpit contributors",
+    "size": { "x": 32, "y": 32 },
+    "states": [
+        { "name": "packed" },
+        { "name": "inhand-left", "directions": 4 },
+        { "name": "inhand-right", "directions": 4 },
+        { "name": "deployed" },
+        { "name": "ready" },
+        { "name": "active", "delays": [[0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]] },
+        { "name": "cooling" }
+    ]
+}

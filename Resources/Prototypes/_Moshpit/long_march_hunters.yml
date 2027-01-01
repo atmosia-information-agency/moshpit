@@ -4,6 +4,7 @@
   id: BaseMarchHunter
   components:
   - type: MarchHunter
+    bodyBagTag: BodyBag
     minimumBreachDamage:
       types:
         Slash: 2

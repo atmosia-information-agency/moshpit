@@ -71,6 +71,11 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
     private double BonusChance(Vector2i at) => _routes == null ? 0 :
         preset.Detours!.Chance * _routes.Detour(_growth.Tiles, at);
 
+    // Look up an already visible floor without growing the plan or forecasting unvisited rooms.
+    internal MarchMapTile RoomFloor(Vector2i cell) => _growth.Tiles.TryGetValue(cell, out var owner) && owner > 0
+        ? MarchSurvey.RoomFloor(_growth, layout, owner)
+        : MarchMapTile.Passage;
+
     public MarchSurvey Survey(Vector2i origin)
     {
         var maps = Maps ?? throw new InvalidOperationException("This building has no station maps.");

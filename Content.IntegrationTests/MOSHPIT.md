@@ -84,15 +84,23 @@ must leave the following day unchanged. Check that surviving hunters lose relent
 dawn. Check cleanup after both outcomes.
 Exercise joins on either side of reconnect grace expiry in the same tick to catch a late spawn
 reviving a wiped team. Pause the rule and check the remaining time on resume. Remove the mode from
-a live rule to check pinpointer, ghost, streamer and beacon cleanup. With PVS enabled, verify the local
+a live rule to check action, ghost, streamer and beacon cleanup. With PVS enabled, verify the local
 client sees its own HUD state and the nearby teammate without that teammate’s private status.
 
-`MarchHunterTest` checks approach eligibility and the switch back to roaming. The defense fixtures
-exercise real light attacks, client heavy selection at extended range, server obstruction checks,
+Exercise the mental map through the client action while alive and spectating. Check explored markers,
+private navigation across death and dawn, the preferred pad and fallback when it disappears. Exercise
+pocket pinpointer binding and cleanup independently of the map selection. Check Common without
+telecomms, with an extra headset and across the transition to spectator and back.
+`MarchPortalTest` covers placement, timers, breakage and two-way crossings with cargo and hunters.
+
+`MarchHunterTest` checks approach eligibility, rider and bag targeting, intercepts and the switch
+back to roaming. The defense fixtures exercise real light attacks, client heavy selection at extended
+range, server obstruction checks,
 projectile travel, gate clearance, interrupted salvage, trap release and sentry targeting. Change fixture inputs to test behavior independently of playtest tuning.
 `LongMarchMachineKitTest` round-trips the configured machines through a backpack and checks the
 original entities, contents and power connections. Also try adding an occupant during a fold and
-removing the component from a packed kit. The machine must resume simulation.
+removing the component from a packed kit. The machine must resume simulation. Test hard collision masks
+separately from loose clutter.
 
 `Tests/_Moshpit` groups construction and interaction checks separately from SpaceBlock. Keep the fixture
 names stable so test filters survive moves. `RuleCompositionTest` starts and ends test-only recipe and cartridge
