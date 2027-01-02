@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Content.Moshpit.Shared.Structures;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
 using Robust.Shared.Serialization;
@@ -41,6 +42,11 @@ public sealed class MarchMapCommand(MarchMapOperation operation, int id = 0, str
 public readonly record struct MarchMapChunk(Vector2i Index, byte[] Cells)
 {
     public const int Size = 16;
+
+    // Keep a single byte per tile. The high bit marks plans the team has yet to see firsthand.
+    public const byte Charted = 0x80;
+    public static MarchMapTile Terrain(byte cell) => (MarchMapTile) (cell & ~Charted);
+    public static bool IsCharted(byte cell) => (cell & Charted) != 0;
 }
 
 /// <summary>Only sent to the explorer reading this map. A null source opens the ordinary map.</summary>

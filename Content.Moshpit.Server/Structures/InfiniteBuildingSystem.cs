@@ -477,7 +477,7 @@ public sealed partial class InfiniteBuildingSystem : EntitySystem
             if (!TryComp(uid, out MarchMapComponent? map))
                 return;
             map.Grid = grid.Owner;
-            map.Origin = cell;
+            map.Origin = building.March!.SurveyCenter(cell);
         }
     }
 

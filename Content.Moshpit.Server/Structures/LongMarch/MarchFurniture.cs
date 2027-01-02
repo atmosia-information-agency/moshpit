@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using Content.Moshpit.Shared.Structures;
 using Content.Shared.Maps;
+using Content.Shared.Storage.Components;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -35,12 +38,15 @@ internal sealed class MarchFurniture(
     MarchFurnishing settings,
     StructurePrototype layout,
     IPrototypeManager prototypes,
+    IComponentFactory factory,
     MarchPowerPrototype? power)
 {
     private static readonly Vector2i[] Directions = [Vector2i.Right, Vector2i.Up, Vector2i.Left, Vector2i.Down];
 
-    // Cache by offset within the original piece. Both sides of an internal boundary are aisles;
-    // they share an empty result with reclaimed wall tiles outside the piece.
+    private readonly Dictionary<EntProtoId, Vector2> _entryOffsets = new();
+
+    // Both sides of an internal boundary are aisles. They share an empty result with
+    // reclaimed wall tiles outside the piece.
     public Vector2i Bay(MarchPiece piece, Vector2i cell) => Bounds(piece, cell).Offset;
 
     private (Vector2i Offset, Vector2i Size) Bounds(MarchPiece piece, Vector2i cell)
@@ -117,9 +123,9 @@ internal sealed class MarchFurniture(
         var piece = growth.Piece(id);
         var (offset, size) = Bounds(piece, cell);
         var origin = new Vector2i(piece.X, piece.Y) + offset;
-        var use = Choose(layout.Rooms[piece.Theme].Theme, origin + size / 2);
+        var theme = layout.Rooms[piece.Theme].Theme;
+        var use = Choose(theme, origin + size / 2);
         var bay = new MarchBay(use, origin, size);
-        var props = bay.Props;
         var cells = new List<Vector2i>(size.X * size.Y);
         for (var y = origin.Y; y < origin.Y + size.Y; y++)
         for (var x = origin.X; x < origin.X + size.X; x++)
@@ -128,9 +134,17 @@ internal sealed class MarchFurniture(
             if (growth.Tiles.TryGetValue(at, out var owner) && owner == id && !growth.IsSeam(at))
                 cells.Add(at);
         }
-        if (cells.Count < 4)
-            return bay;
+        if (cells.Count >= 4)
+            Arrange(growth, cells, use, bay);
 
+        if (power != null && bay.Props.Count > 0)
+            bay.Utilities = MarchPower.Place(power, seed, theme, bay, origin, size, use.Fabrication, growth, id);
+        return bay;
+    }
+
+    private void Arrange(MarchGrowth growth, List<Vector2i> cells, MarchRoomUse use, MarchBay bay)
+    {
+        var props = bay.Props;
         var footprint = new HashSet<Vector2i>(cells);
         var usable = new List<Vector2i>(cells.Count);
         foreach (var at in cells)
@@ -152,7 +166,7 @@ internal sealed class MarchFurniture(
                 usable.Add(at);
         }
         if (usable.Count == 0)
-            return bay;
+            return;
 
         var random = new MarchRandom(unchecked(seed + cells[0].X * 73856093 + cells[0].Y * 19349663));
         int Pick(int count) => (int) (random.Next() * count);
@@ -168,6 +182,14 @@ internal sealed class MarchFurniture(
             target >= settings.LargeThreshold && random.Next() < settings.LargeChance)
         {
             var group = prototypes.Index(large[Pick(large.Length)]);
+            if (group.Props.Length <= target + 2)
+                Place(group.Props, 48);
+        }
+
+        // A single helm, altar or sleeping alcove gives even a small office its identity.
+        if (props.Count == 0 && use.Centerpiece is { } centerpiece)
+        {
+            var group = prototypes.Index(centerpiece);
             if (group.Props.Length <= target + 2)
                 Place(group.Props, 48);
         }
@@ -206,9 +228,6 @@ internal sealed class MarchFurniture(
             if (!Place([new ArrangementProp { Entity = fixture }], 8))
                 break;
         }
-        if (power != null)
-            bay.Utilities = MarchPower.Place(power, seed, layout.Rooms[piece.Theme].Theme, bay, origin, size, use.Fabrication);
-        return bay;
 
         bool Place(ArrangementProp[] group, int attempts, int? fixedFacing = null)
         {
@@ -280,7 +299,29 @@ internal sealed class MarchFurniture(
                 foreach (var dir in Directions)
                     pending.Push(at + dir);
             }
-            return seen.Count > 0 && seen.Count + props.Count == cells.Count;
+            if (seen.Count == 0 || seen.Count + props.Count != cells.Count)
+                return false;
+
+            // Later placements must leave earlier fixtures usable. Drawers such as a morgue
+            // open onto a specific tile, rotated with the entire arrangement.
+            foreach (var (at, prop) in props)
+            {
+                if (!_entryOffsets.TryGetValue(prop.Entity, out var offset))
+                {
+                    offset = prototypes.Index(prop.Entity).TryComp<EntityStorageComponent>(out var storage, factory)
+                        ? storage.EnteringOffset : Vector2.Zero;
+                    _entryOffsets.Add(prop.Entity, offset);
+                }
+                if (offset != Vector2.Zero)
+                {
+                    if (!seen.Contains(at + (Vector2i) prop.Rotation.RotateVec(offset).Rounded()))
+                        return false;
+                }
+                else if (!seen.Contains(at + Vector2i.Up) && !seen.Contains(at + Vector2i.Down) &&
+                         !seen.Contains(at + Vector2i.Left) && !seen.Contains(at + Vector2i.Right))
+                    return false;
+            }
+            return true;
         }
     }
 

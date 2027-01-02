@@ -40,10 +40,19 @@ public sealed partial class StationMapWindow : FancyWindow
         UpdateBeaconList(mapUid);
     }
 
-    public void SetChart(string name, INavMapChart chart, Control legend, string caption)
+    public void SetChartLoading(string name, string loading)
     {
         StationName.Text = name;
-        NavMapScreen.Chart = chart;
+        MapContent.Visible = false;
+        ChartLoading.Text = loading;
+        ChartLoading.Visible = true;
+    }
+
+    public void SetChart(INavMapChart chart, Control legend, string caption)
+    {
+        NavMapScreen.SetChart(chart);
+        ChartLoading.Visible = false;
+        MapContent.Visible = true;
         FilterBar.Visible = false;
         BeaconButtons.Children.Clear();
         BeaconButtons.AddChild(legend);

@@ -5,4 +5,6 @@ march-map-electronics = Electronics
 march-map-crew = Crew
 march-map-general = General
 march-map-key = Departments
-march-map-survey-ring = Architecture beyond the ring may be inaccurate.
+march-map-loading = Loading…
+march-map-center = Survey center
+march-map-sharing = Your expedition shares this floor plan on the mental map.

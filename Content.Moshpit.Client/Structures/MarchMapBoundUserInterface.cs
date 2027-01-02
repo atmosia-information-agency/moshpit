@@ -19,6 +19,7 @@ public sealed class MarchMapBoundUserInterface(EntityUid owner, Enum uiKey) : Bo
     {
         base.Open();
         _window = this.CreateWindow<StationMapWindow>();
+        _window.SetChartLoading(Loc.GetString("long-march-title"), Loc.GetString("march-map-loading"));
     }
 
     protected override void UpdateState(BoundUserInterfaceState state)
@@ -32,8 +33,21 @@ public sealed class MarchMapBoundUserInterface(EntityUid owner, Enum uiKey) : Bo
         {
             Orientation = BoxContainer.LayoutOrientation.Vertical,
             Margin = new Thickness(10, 8, 10, 0),
-            Children = { new Label { Text = Loc.GetString("march-map-key"), StyleClasses = { StyleClass.LabelHeading } } },
+            Children =
+            {
+                new Label { Text = Loc.GetString("march-map-center"), StyleClasses = { StyleClass.LabelHeading } },
+                new Label { Text = $"({map.Origin.X}, {map.Origin.Y})" },
+            },
         };
+        if (chart.Key.Count > 0)
+        {
+            key.AddChild(new Label
+            {
+                Text = Loc.GetString("march-map-key"),
+                StyleClasses = { StyleClass.LabelHeading },
+                Margin = new Thickness(0, 12, 0, 0),
+            });
+        }
         foreach (var (name, color) in chart.Key)
         {
             key.AddChild(new BoxContainer
@@ -53,6 +67,6 @@ public sealed class MarchMapBoundUserInterface(EntityUid owner, Enum uiKey) : Bo
             });
         }
 
-        _window.SetChart(Loc.GetString("long-march-title"), chart, key, Loc.GetString("march-map-survey-ring"));
+        _window.SetChart(chart, key, Loc.GetString("march-map-sharing"));
     }
 }

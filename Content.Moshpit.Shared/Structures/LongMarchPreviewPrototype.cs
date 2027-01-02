@@ -21,6 +21,7 @@ public sealed partial class LongMarchPreviewPrototype : IPrototype, ISerializati
     [DataField] public MarchMaps? Maps;
     [DataField] public MarchHallwayClosets? HallwayClosets;
     [DataField] public MarchDetourLoot? Detours;
+    [DataField] public MarchFinds? Finds;
     [DataField] public ProtoId<MarchStockPrototype>? Stock;
     [DataField] public ProtoId<MarchPowerPrototype>? Power;
     [DataField] public MarchDoors? Doors;
@@ -33,6 +34,18 @@ public sealed partial class LongMarchPreviewPrototype : IPrototype, ISerializati
         if (LootChance is not (>= 0 and <= 1))
             throw new InvalidDataException($"Invalid loot probability on {ID}.");
         Validate(Loot);
+        if (Finds is { } finds)
+        {
+            if (finds.AlternativeChance is not (>= 0 and <= 1) || finds.JackpotChance is not (>= 0 and <= 1))
+                throw new InvalidDataException($"Invalid alternative or jackpot probability on {ID}.");
+            foreach (var theme in finds.Alternatives.Keys)
+            {
+                if (!Loot.ContainsKey(theme))
+                    throw new InvalidDataException($"Alternative finds require a base pool for {theme} on {ID}.");
+            }
+            Validate(finds.Alternatives);
+            Validate("jackpot", finds.Jackpots);
+        }
         if (Detours != null)
         {
             if (Detours.Radius is < 1 or > 64 || Detours.Chance is not (>= 0 and <= 1))
@@ -44,18 +57,31 @@ public sealed partial class LongMarchPreviewPrototype : IPrototype, ISerializati
     private void Validate(Dictionary<RoomTheme, MarchDrop[]> loot)
     {
         foreach (var (theme, drops) in loot)
-        {
-            var total = 0;
-            foreach (var drop in drops)
-            {
-                if (drop.Weight <= 0 || drop.Items.Length == 0)
-                    throw new InvalidDataException($"Invalid {theme} drop on {ID}.");
-                total = checked(total + drop.Weight);
-            }
-            if (total == 0)
-                throw new InvalidDataException($"Empty {theme} loot pool on {ID}.");
-        }
+            Validate(theme.ToString(), drops);
     }
+
+    private void Validate(string pool, MarchDrop[] drops)
+    {
+        var total = 0;
+        foreach (var drop in drops)
+        {
+            if (drop.Weight <= 0 || drop.Items.Length == 0)
+                throw new InvalidDataException($"Invalid {pool} drop on {ID}.");
+            total = checked(total + drop.Weight);
+        }
+        if (total == 0)
+            throw new InvalidDataException($"Empty {pool} loot pool on {ID}.");
+    }
+}
+
+/// <summary>Two independent rolls after a worktop wins its bay's ordinary supply check.</summary>
+[DataDefinition]
+public sealed partial class MarchFinds
+{
+    [DataField(required: true)] public double AlternativeChance;
+    [DataField(required: true)] public Dictionary<RoomTheme, MarchDrop[]> Alternatives = new();
+    [DataField(required: true)] public double JackpotChance;
+    [DataField(required: true)] public MarchDrop[] Jackpots = [];
 }
 
 [DataDefinition]
@@ -116,16 +142,15 @@ public sealed partial class MarchMaps : ISerializationHooks
     [DataField(required: true)] public double Chance;
     [DataField] public int Separation;
     [DataField(required: true)] public int Radius;
-    [DataField(required: true)] public int SurveyRadius;
-
-    public int TraceRadius => Math.Min(2 * SurveyRadius + 2, Radius + 2);
+    /// <summary>Choose a survey center uniformly from tiles this far or closer to the map's spawn tile.</summary>
+    [DataField(required: true)] public int MaxOffset;
 
     void ISerializationHooks.AfterDeserialization()
     {
-        // Bound both the on-demand simulation and its single byte-per-tile UI message.
-        if (SpawnRange < 1 || SpawnRange > SurveyRadius ||
+        // Bound the chart message to 255 x 255 bytes and keep squared offsets in range.
+        if (SpawnRange < 1 || SpawnRange > Radius ||
             Chance is not (>= 0 and <= 1) || Separation < 0 || Separation > Radius ||
-            SurveyRadius < 1 || SurveyRadius >= Radius || Radius > 127)
+            Radius is < 1 or > 127 || MaxOffset is < 0 or > 32767)
             throw new InvalidDataException("Invalid Long March station map chance or radii.");
     }
 }
@@ -133,6 +158,8 @@ public sealed partial class MarchMaps : ISerializationHooks
 [DataDefinition]
 public sealed partial class MarchDrop
 {
+    // Optional label used in the offline loot survey. The game spawns the actual items.
+    [DataField] public string? Name;
     [DataField(required: true)] public int Weight;
     [DataField(required: true)] public EntProtoId[] Items = [];
 }

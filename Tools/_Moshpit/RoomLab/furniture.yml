@@ -1,0 +1,57 @@
+# Room Lab's individual placement experiment. In game, Long March fits complete arrangements.
+fields:
+  # Furniture values are fractions, except for row spacing in tiles.
+  Fill: { min: 0, max: 0.5, unit: 0.10, base: 0.17, drift: 0.23 }
+  Grouping: { min: 0, max: 1, unit: 0.5, base: 0.55, drift: 1 }
+  WallPull: { min: -1, max: 1, unit: 0.65, base: 0, drift: 1 }
+  RowAxis: { min: -1, max: 1, unit: 0.8, base: 0, drift: 1 }
+  RowOrder: { min: 0, max: 1, unit: 0.6, base: 0.48, drift: 0.9 }
+  RowSpacing: { min: 2, max: 8, unit: 2, base: 4, drift: 3 }
+  FurnishFocus: { min: 0, max: 1, unit: 0.45, base: 0.55, drift: 0.8 }
+  RunBias: { min: 0, max: 1, unit: 0.55, base: 0.48, drift: 0.9 }
+  EntranceSpace: { min: 0, max: 1, unit: 0.55, base: 0.4, drift: 0.8 }
+roles:
+  Surface:
+    weight: 3
+    wall: 0.05
+    items: [Table, TableCarpet, TableCounterMetal, TableCounterWood, TableFancyBlue, TableFancyGreen, TableGlass, TableReinforced, TableWood]
+  Seat:
+    weight: 1.65
+    wall: 0.15
+    items: [BenchBlueComfy, BenchRedComfy, Chair, ChairFolding, ChairOfficeDark, ChairOfficeLight, ChairPilotSeat, ChairWood, ComfyChair, SteelBench, Stool, StoolBar, WoodenBench]
+  Storage:
+    weight: 1.1
+    wall: 1
+    items: [Bookshelf, ClosetChef, ClosetJanitor, ClosetTool, Dresser, FilingCabinet, FilingCabinetDrawer, FilingCabinetTall, LockerElectricalSupplies, LockerEvidence, LockerMedical, LockerSecurity, LockerWeldingSupplies, Morgue, WardrobeAtmospherics, WardrobeBotanist, WardrobeCargo, WardrobeChemistry, WardrobeEngineering, WardrobeGrey, WardrobeMedicalDoctor, WardrobePrison, WardrobeRobotics, WardrobeSalvage, WardrobeScience, WardrobeSecurity, WardrobeVirology]
+  Rack:
+    weight: 2.5
+    wall: 0.45
+    items: [Rack]
+  Bed:
+    weight: 2.2
+    wall: 0.95
+    items: [Bed, MedicalBed, OperatingTable, PsychBed, StasisBed]
+  Console:
+    weight: 1.75
+    wall: 0.5
+    items: [BlockGameArcade, ComputerAnalysisConsole, ComputerBroken, ComputerFrame, ComputerRadar, SpaceVillainArcade, TelecomServer]
+  Plant:
+    weight: 0.7
+    wall: 1
+    items: [PottedPlant14, PottedPlant19, PottedPlant5, PottedPlant7, PottedPlantRD]
+  Partition:
+    weight: 0.8
+    wall: -0.2
+    items: [CurtainsBlue, CurtainsCyan, CurtainsOrange, CurtainsPurple, CurtainsRed, HospitalCurtains, ReinforcedPlasmaWindow, ReinforcedWindow]
+  Crate:
+    weight: 1
+    wall: 0.5
+    items: [CrateElectrical, CrateFreezer, CrateGenericSteel, CratePlastic, CrateScience, CrateSecgear, CrateSurgery, CrateTrashCart, CrateTrashCartJani, OreBox]
+  Utility:
+    weight: 0.7
+    wall: 0.8
+    items: [HydroponicsTrayEmpty, JanitorialTrolley, KitchenSpike, MailCart, MopBucket, PortableScrubber, Sink, SinkWide, StorageCanister, ToiletEmpty, UprightPianoInstrument, WaterCooler, WaterTank]
+  Equipment:
+    weight: 1.15
+    wall: 0.25
+    items: [AltarNanotrasen, ChemDispenserEmpty, ChemMaster, DisposalMachineFrame, KitchenElectricGrill, MachineAnomalyVessel, MachineArtifactAnalyzer, MachineFrame, MachineFrameDestroyed, PowerCellRecharger, SMESBasicEmpty, ScrapGeneratorFrame, SeedExtractor, ShowcaseRobot, ShowcaseRobotAntique, ShowcaseRobotWhite, TargetHuman, TargetSyndicate, TeslaGroundingRod]

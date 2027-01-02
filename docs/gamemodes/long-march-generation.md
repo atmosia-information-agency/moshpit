@@ -2,9 +2,17 @@
 
 See the [live playtest](long-march.md#local-playtest) or [paused preview](../structures.md#long-march-preview).
 
+## Current floor plan
+
+The match and `longmarch` preview use [mixed architecture](../structures.md#long-march-and-mixed-generators).
+The default combines ordinary diffusion, clusters, wings, courts, walled districts and open streets.
+The 20 fields cover architecture and entrances. They share a 320-tile contour lattice and
+110% jumps. Each building inside a district draws its own section method. The street around it keeps
+a route open as other buildings join the district. The measurements below track the tuning history.
+
 ## Department clusters
 
-The playtest uses Room Lab's **Domain walls** at full scale. Each architectural setting switches
+The earlier diffusion playtest used Room Lab's **Domain walls** at full scale. Each architectural setting switches
 between two levels on opposite sides of its own smooth noise contour. The lattice spacing is 320
 tiles and the jump strength is 70%. The six regional presets still blend over 14 tiles. A region's
 favored room theme overrides the shuffled card 75% of the time. Corridors can start even when the
@@ -28,12 +36,60 @@ square as mostly passages when rooms occupy less than 5% of its walkable floor.
 | 90th percentile steps to a room | 22 | 41 |
 
 Walking distances use the central 257 × 257 tiles, allowing routes through the surrounding sample.
-Count cardinal steps with doors open and furniture omitted. Both map types survey a 50-tile radius
-and project the layout farther out. Every team starts near a wall map or a shared handheld.
+Count cardinal steps with doors open and furniture omitted.
+
+### New kinds of places
+
+Players recognize a corridor maze, a highway through halls or departments, a hive of rooms from
+one or several departments, a long room, a cluster of large rooms and the occasional “giga”
+department. Keep the last one. Players turned the crates in a roughly 100 × 400 engineering room
+into a defensive wall. The useful feature was having space, materials and several approaches to
+reshape on the spot.
+
+`MarchFields.Propose` picks a hall or a room. `MarchGrowth` fits one rectangle against an exposed
+face, then joins it to its neighbors. The regional settings vary the dimensions and the odds of
+openings. Even the largest rooms get their interiors from repeated furnishing bays. A neighboring
+room can share a wall with a workshop, but the growth step cannot put a freestanding workshop
+inside a larger space. Changing region weights alone leaves that limitation in place.
+
+The [Room Lab prototype](../structures.md#long-march-and-mixed-generators) tests room-by-room
+patterns, districts and extra drift fields. Isolate **Ordinary growth** first to see the effect
+of the fields. Then compare **Walled districts** with **Open streets** on the same seed. Both
+reserve rectangular footprints. The other patterns compete for space one addition at a time.
+
+The following sketches use the same two outside entrances. They are separate proposals for the preview.
+
+![Three floor plans with routes from left to right. Freestanding workshops leave several ways through an open commons. An inner strongroom has offset entrances. Two crossings cut through a belt of machines.](long-march-layout-sketches.png)
+
+Try three operations that can combine within one footprint.
+
+- **Place buildings on open floor.** Start with a workshop commons. Scatter enclosed workshops
+  around a shared loading area. Players can cross exposed floor, weave between workshops or drag
+  crates across a gap to protect one flank. Vary spacing independently of department and room size.
+- **Put one room inside another.** Offset the entrances to the outer suite and inner store. Give
+  scouts a view of the store through glass. They can look for the way in, cut through, or walk
+  around the entire suite. A direct breach also gives hunters a shortcut.
+- **Divide the floor and choose where to cross.** Run a belt of machines through several work
+  areas. Leave a wide loading gap and a narrow service crossing well apart. One team can hold the
+  narrow crossing while another hauls supplies through the wide one.
+
+Start with the commons in a preview. Then put a strongroom in one workshop or run the machine belt
+through the yard. Reserve the outside footprint once, connect its entrances before placing props,
+and keep the internal walls in the same plan used by surveys and hunters. Leave some giant rooms
+undivided. Compare the same approaches with similar amounts of loot and movable furniture. Ask
+where players split up, which gaps they close, and whether a second trip takes a different route.
+
+### Station maps
+
+The starting wall map or shared handheld covers spawn. Other charts pick a tile uniformly within
+150 tiles of the original map location. Roughly three quarters of centers fall more than 75 tiles
+away. Opening a chart advances the building plan as needed to draw the 40-tile survey and resolve
+its doors and windows. Only the original architecture enters the shared mental map. The distant
+sections stay unloaded until someone approaches.
 
 ### Planning cost
 
-A Release run on seeds 42, 3 and 9 took a median of 2.79 seconds with domain walls and 2.83 seconds
+Before the station map changes, a Release run on seeds 42, 3 and 9 took a median of 2.79 seconds with domain walls and 2.83 seconds
 with the earlier enclosed domains (120-tile spacing, 30% chance, 110% jump). These are cumulative
 planner times for a 1,500-tile route east. The test requested sections every 25 tiles in batches of
 128 faces, rebuilt each section once and drew a survey every sixth section. It excluded spawning
@@ -76,7 +132,68 @@ The numbers below pool the sampled tiles, so seeds with more hallway floor contr
 | Median steps to a second department theme | 32 | 20 |
 
 Seeds were 4, 9, 12, 23, 37, 42, 56, 71, 81, 92, 111, 127, 182, 251, 367 and 396. These figures
-describe a tuning pass on the in-game generator. Room Lab retains its previous settings.
+describe a tuning pass on the in-game generator. Room Lab’s **Long March** mode now includes crossings. The earlier **Continuous diffusion** mode leaves them off by default.
+
+## Room Lab hallway tuning
+
+This comparison tested 110% jumps on 22 fields against earlier diffusion with 70% on nine.
+The experiment now gives less weight to the five new patterns, especially in regions with few
+corridors. Ordinary growth reinforces the local majority of halls or rooms. Mild wall removal
+has little effect, leaving more dividers intact. See the [controls](../structures.md#long-march-and-mixed-generators).
+
+These are equal-weight averages over seeds 1–60. The middle column is the earlier weighted
+experiment with the district wall fix. Area measurements use the same 384 × 384 crop as above.
+Passages include openings. Hall floor includes courts, streets and aisles but excludes openings.
+
+| Measure | Earlier diffusion | Earlier experiment | Tuned mix |
+| --- | ---: | ---: | ---: |
+| Hall share of walkable floor | 60.6% | 58.9% | 58.9% |
+| Passage share of walkable floor | 67.5% | 64.2% | 66.3% |
+| 32 × 32 squares over 95% passage floor | 29.2% | 10.9% | 28.0% |
+| 32 × 32 squares over 80% room floor | 10.0% | 3.6% | 9.0% |
+| Reached 20% halls by 12 steps | 46.2% | 58.8% | 46.7% |
+| Reached 20% halls by 24 steps | 66.2% | 82.4% | 67.1% |
+| Reached 20% halls by 48 steps | 77.9% | 92.4% | 79.2% |
+
+For walking access, sample up to 512 room floor tiles per seed uniformly without replacement.
+Large rooms contribute more starts. Keep 48 tiles clear of the raster edge. Search cardinally
+with doors open and furniture omitted. After each full distance layer, divide hallway tiles by
+all distinct reachable floor so far, including the start. Count the first time this ratio reaches
+the threshold. A search that never reaches it remains in the denominator. The atlas also tests
+10% and 30% thresholds. This measures access to a concentration of hallways.
+
+The first 24 seeds were used to compare tuning choices. In a separate check on seeds 61–120,
+62.1% of earlier diffusion starts and 64.6% of tuned starts reached 20% by 24 steps. Mostly-passage squares
+occupied 26.8% and 23.8% respectively. The experiment still produces fewer uninterrupted corridors.
+
+## Architectural biome survey
+
+The [standalone atlas](../../Tools/_Moshpit/RoomLab/Atlas/README.md) compares earlier diffusion
+with the tuned mix. It
+measures visible floor plans and walking routes without reading biome assignments. Names were
+added after fitting. A family describes a neighborhood, which can straddle several biomes.
+
+The two earlier seed 42 views fell into separate families for parallel halls and corridor mazes.
+The baseline also separated corridor highways, long strips of departments, large-room clusters
+and giga departments. The distinction between long department rooms and department highways was
+less clear. Both kinds of hive landed together. In two samples from that family the dominant
+theme occupied 89% and 40% of department floor respectively. These are qualitative checks against
+playtest descriptions. We have no labeled boundaries for an accuracy estimate.
+
+The survey flagged 33 of 1,475 tuned experimental neighborhoods across 18 seeds and one of 1,475
+baseline neighborhoods. The baseline corridor maze family fell from 127 examples to 88, parallel
+halls from 141 to 96. Narrow hall networks stayed close at 81 and 83. Similar aggregate access
+can still come from different layouts.
+
+| Pattern | Samples | Seeds | Median floor tiles in 48 steps | Nearby floor beyond 48 steps | Example |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Open courts and rooms | 28 | 15 | 2,650 | 3.8% | Seed 9 at (−112, 0) |
+| Divided corridors | 5 | 5 | 1,407 | 27.5% | Seed 6 at (0, 112) |
+
+Nearby floor is within 24 cardinal steps ignoring obstacles. The table takes the median across
+samples after averaging nine searches per sample. Some seeds contain both patterns. These small
+groups are leads for playtests. Seed 42 stays out of fitting. Use **Before tuning** at (10, −107)
+to compare the earlier rings with the same location now, or at (−107, −303) for the southwest crop.
 
 ## What does a detour cost?
 
@@ -184,17 +301,53 @@ The Lamprey examples are on the first level of the pinned map.
 | [Lamprey](https://github.com/vgstation-coders/vgstation13/blob/b119b92c6bd1adf0a53aef299aadb7e591acb4fb/maps/LampreyStation.dmm), medbay and xenobiology | Along `y = 229` six wards vary from three to eight beds. Worktables face the beds across an aisle with a light at the far end. Near `(359, 171)` containment cells face a central aisle while a separate gallery looks through the windows. |
 | Lamprey, rungs and Warzone Bar | At `x = 219`, the three rungs repeat a recessed light flanked by plants on a solid post between windows. Near `(283, 294)` two L-shaped counters and a ring of machines divide an open bar. |
 
-### What the preview tries
+### More room types from station maps
 
-Repeat relationships that players can read from the doorway. A desk faces waiting seats, a curtain
-screens a bed, and the stools mark the public side of a bar. Fit the group as a unit, then fill small
-spaces around it. Glass, shelving and counters can break up a sightline or separate work areas without
-changing the room outline. Check the remaining walkable floor after each placement.
+A review of the station beacons on 14 grids turned up departments missing from the original 19
+room uses. The expanded set has 47 uses across the five existing floor themes. Command rooms share
+the crew and electronics pools. Each department can generate its head’s private quarters.
 
-A local preference changes the odds of each room use. Several libraries or wards in a row are fine.
-Look for stretches where the same use varies in scale, orientation, furniture and access. Compare the
-longitudinal aisles on seed 127 with the small rooms on seed 42. A rug follows the first group that
-fits, while an edge strip or central stripe follows the shape of the bay.
+| Station and grid tile | Arrangement in Long March |
+| --- | --- |
+| Saltern `(13, −16)` | Opposing morgue drawers with room to pull out each tray. |
+| Bagel `(39, −29)` and Gear `(−12, −58)` | Chemistry dispensers beside ChemMasters, and paired stasis beds with a supply counter. |
+| Gear `(−53, −23)` and Bagel `(−57, −4)` | A glazed gallery between analyzer and console. In the anomaly lab, spaced vessels behind a split window. |
+| Saltern `(−11, 8)` and Marathon `(−53, 54)` | A guard desk flanked by holding cells, or longer-stay cells with a bed, wardrobe and personal table. Tram’s permabrig also has a garden. |
+| Box `(−8, 20)` | A wooden judge’s bench facing counsel and a public gallery. |
+| Bagel `(0, 2)` and Elkridge `(−32, −11)` | A horseshoe of bridge stations around pilot seats and a blue command conference table. |
+| Bagel `(12, 17)` and `(30, −15)`, Box `(−1, 55)` | A bed and dresser near the head’s working desk. Use a colored curtain to screen the berth. |
+| Box `(45, −6)` and Sushi `(120, 19)` | Hydroponic tray rows around an extractor and workbench, separated by open aisles. |
+| Marathon `(−63, −45)` and Gear `(3, 50)` | Paired pews flanking a chapel aisle and arcade machines with stools facing the screens. |
+| Elkridge `(12, 25)` and Gear `(24, 10)` | A mail cart beside a sorting counter and a bank of empty batteries facing grounding rods. |
+
+### How the game fills a room
+
+Fit an arrangement as a unit, then fill small spaces around it. Each use sets its own density.
+A large room can fit a full gallery or ward. Smaller rooms can start with one defining group
+such as a helm, altar or sleeping alcove. Repeat workstations or seating around it. After every
+placement, check that the floor stays connected and that each fixture has a clear approach.
+Storage with a tray needs free floor on the side where the tray extends.
+
+Local preferences change the odds of each use. Several libraries or wards in a row are fine.
+Look for stretches where the same use varies in scale, orientation, furniture and access.
+A rug follows the first group that fits, while an edge strip or central stripe follows the bay.
+
+### Furniture comparison
+
+Sample the 193 × 193 tiles around spawn on seeds 1–24 and 42. For each distinct furnishing bay
+reached in that square, count its entire original floor and its planned props after local power
+replacements. Exclude bays with fewer than 16 floor tiles. A bay counts as sparse if props cover
+less than 10% of its floor. The two passes visit slightly different sets because the grouped pass
+reserves aisles at bay boundaries.
+
+| Placement | Sparse bays | Floor covered by props |
+| --- | ---: | ---: |
+| Individual fixtures | 703 of 4,908 | 18.4% |
+| Expanded room arrangements | 1 of 4,901 | 21.8% |
+
+All 47 room uses appeared in the grouped sample. The underlying wall, passage and department
+rasters matched on every seed. This check measures furnished room floor. A stretch of empty
+corridors or a wide outdoor aisle can still look sparse.
 
 Keep tubes on solid posts and favor nearby work surfaces. Use warmer light for crew spaces and cooler
 light for clinical and technical work. Let a few fixtures fail individually and occasionally lose an

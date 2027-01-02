@@ -13,15 +13,13 @@ const themeColor = catalogue.rooms.map((r) => palette[r.theme] || bare);
 const yOf = (k) => Math.round(k / stride);
 const xOf = (k) => k - yOf(k) * stride;
 
-function decodeSection(sx, sy, result) {
+function decodeSection(left, top, width, result) {
     const [method, deck, cells] = result.split(",");
     const rooms = [null, ...Array.from(deck, (c) => ({ theme: c.charCodeAt(0) - 65, cells: [] }))];
     const tiles = new Map();
-    const left = sx * p.width - Math.floor(p.width / 2),
-        top = sy * p.height + Math.floor(p.height / 2);
     let count = 0;
     for (let i = 0; i < cells.length; i++) {
-        const k = tileKey(left + (i % p.width), top - Math.floor(i / p.width));
+        const k = tileKey(left + (i % width), top - Math.floor(i / width));
         const c = cells[i];
         const id = c === "#" ? WALL : c === "." ? PASSAGE : c === "~" ? HALL : cells.charCodeAt(i) - 255;
         if (id > 0) rooms[id].cells.push(k);
@@ -59,8 +57,8 @@ function bank(layout, columns, rows) {
 
 // Split the furniture budget across a room, leaving continuous aisles between
 // work areas. Use the reserved bounds so exploring farther never shifts the aisles.
-function* furnishingSpans(origin, length, bound) {
-    const count = Math.max(1, Math.round(length / 12));
+function* furnishingSpans(origin, length, bound, span = 12) {
+    const count = Math.max(1, Math.round(length / span));
     const size = length / count;
     const start = Math.max(0, Math.floor((-bound - origin) / size));
     for (let i = start; i < count; i++) {
@@ -78,22 +76,41 @@ function furnishingRandom(plan, k) {
     return sequence(seed + Math.imul(xOf(k), 73856093) + Math.imul(yOf(k), 19349663));
 }
 
+// A long table can span multiple ordinary bays. Use a longer work area along
+// one axis only, so the connectivity check stays local even in a huge room.
+function populate(plan, room, spec, props, drift) {
+    const fill = (cells, run, axis) => {
+        const local = drift ? plan.biomes.sample(xOf(cells[0]), yOf(cells[0])) : null;
+        furnishArea(plan, spec, cells, props, local, run, axis);
+    };
+    if (room.cells) return fill(room.cells);
+    const horizontal = room.w >= room.h;
+    let run = 0;
+    if (drift && Math.max(room.w, room.h) >= 12) {
+        const draw = furnishingRandom(plan, tileKey(room.x, room.y));
+        const { grouping } = plan.biomes.sample(room.x, room.y);
+        if (draw() < grouping) run = Math.min(64, Math.round(9 * Growth.tail("cauchy", draw())));
+    }
+    const span = Math.max(12, run + 2);
+    for (const [bottom, top] of furnishingSpans(room.y, room.h, plan.extent, horizontal ? 12 : span)) {
+        for (const [left, right] of furnishingSpans(room.x, room.w, plan.extent, horizontal ? span : 12)) {
+            const cells = [];
+            for (let y = bottom; y < top; y++) for (let x = left; x < right; x++) cells.push(tileKey(x, y));
+            fill(cells, Math.min(run, horizontal ? right - left - 2 : top - bottom - 2), horizontal ? 0 : 1);
+        }
+    }
+}
+
 function furnish(plan, id) {
     const room = plan.rooms[id];
     if (room.props) return room.props;
-    const spec = catalogue.rooms[room.theme],
-        props = new Map();
-    if (room.cells) {
-        furnishArea(plan, spec, room.cells, props);
-    } else {
-        for (const [bottom, top] of furnishingSpans(room.y, room.h, plan.extent)) {
-            for (const [left, right] of furnishingSpans(room.x, room.w, plan.extent)) {
-                const cells = [];
-                for (let y = bottom; y < top; y++) for (let x = left; x < right; x++) cells.push(tileKey(x, y));
-                furnishArea(plan, spec, cells, props);
-            }
-        }
+    const spec = catalogue.rooms[room.theme], props = new Map();
+    if (plan.biomes?.mix && plan.options.furnishing === "individual") {
+        furnishIndividually(plan, room, spec, props);
+        room.props = props;
+        return props;
     }
+    populate(plan, room, spec, props, false);
     // One find per original room. Prefer the area nearest the entrance in a
     // very large room so distant additions don't reroll the item.
     const items = catalogue.supplies.items[spec.theme];
@@ -111,16 +128,24 @@ function furnish(plan, id) {
         }
         if (top) top.loot = items[Math.floor(furnishingRandom(plan, origin)() * items.length)];
     }
+    // Resolve loot on the original furnishing stream. Reserve its supporting
+    // worktop before experimenting, even when the new density is very low.
+    const o = plan.options;
+    const furnitureJump = o.jumpSize && (o.jumpModel === "patches" || o.wall_fill || o.wall_grouping);
+    if (plan.biomes?.mix && ((o.infillDrift && o.drift) || furnitureJump)) {
+        for (const [key, prop] of props) if (!prop.loot) props.delete(key);
+        populate(plan, room, spec, props, true);
+    }
     room.props = props;
     return props;
 }
 
-function furnishArea(plan, spec, cells, props) {
+function furnishArea(plan, spec, cells, props, local, run, axis) {
     if (cells.length < 4) return;
     const rng = furnishingRandom(plan, cells[0]);
     const pick = (arr) => arr[Math.floor(rng() * arr.length)];
     const footprint = new Set(cells),
-        before = props.size;
+        before = props.size - (local && cells.some((k) => props.has(k)) ? 1 : 0);
     const usable = cells.filter(
         (k) => k !== 0 && offsets.every((d) => footprint.has(k + d) || plan.tiles.get(k + d) === WALL)
     );
@@ -154,14 +179,20 @@ function furnishArea(plan, spec, cells, props) {
         }
         return false;
     };
-    const target = Math.round(cells.length * 0.17);
+    const target = Math.round(cells.length * (local?.fill ?? 0.17));
     const facing = Math.floor(rng() * 4);
+    const length = Math.min(run ?? 0, target);
+    if (length >= 6) {
+        const table = catalogue.supplies.worktops.find((name) => name.startsWith("Table"));
+        const parts = Array.from({ length }, (_, x) => ({ x, y: 0, name: table, angle: 0 }));
+        if (table) place({ name: `Long table · ${length} tiles`, props: parts }, 64, axis);
+    }
     const large = catalogue.large[spec.theme];
-    if (large?.length && target >= 12 && rng() < 0.55) {
+    if (props.size === before && large?.length && target >= 12 && rng() < (local?.grouping ?? 0.55)) {
         const layout = layouts[pick(large)];
         if (layout.props.length <= target + 2) place(layout, 48);
     }
-    if (props.size === before && target >= 8 && rng() < 0.85) {
+    if (props.size === before && target >= 8 && rng() < (local ? local.grouping + 0.3 : 0.85)) {
         const base = layouts[pick(spec.layouts)];
         const repeats = Math.min(4, Math.floor(target / base.props.length));
         for (let n = repeats; n >= 2; n--) {
@@ -196,46 +227,49 @@ function corridorFloor(plan, k, id = plan.tiles.get(k)) {
     return (hall(k - 1) && hall(k + 1)) || (hall(k - stride) && hall(k + stride));
 }
 
+// The two panes use one roll and the mean of the regional chances on both sides.
+function windowChance(plan, first, along, across) {
+    if (!plan.biomes) return 0.42;
+    let total = 0, count = 0;
+    for (const k of [first - across, first + across, first + along - across, first + along + across]) {
+        const owner = plan.tiles.get(k);
+        if (owner > 0) {
+            total += plan.rooms[owner].windowChance;
+            count++;
+        }
+    }
+    return count ? total / (count * 100) : 0;
+}
+
 function fittings(plan, k, id) {
-    const { tiles } = plan;
     if (id > 0) return null;
+    const { tiles } = plan;
     const clear = (t) => {
         const owner = tiles.get(t);
-        return (
-            owner != null &&
-            owner !== WALL &&
-            !(owner > 0 && plan.rooms[owner].theme >= 0 && furnish(plan, owner).has(t))
-        );
+        return owner != null && owner !== WALL &&
+            !(owner > 0 && plan.rooms[owner].theme >= 0 && furnish(plan, owner).has(t));
     };
     const roll = (t) => sequence(p.seed ^ Math.imul(xOf(t), 83492791) ^ Math.imul(yOf(t), 63826361))();
     for (const along of [1, stride]) {
-        if (tiles.get(k - along) !== WALL || tiles.get(k + along) !== WALL) continue;
         const across = along === 1 ? stride : 1;
-        if (
-            plan instanceof Growth &&
-            !(id === WALL ? p.corridorWindows : p.corridorDoors) &&
-            corridorFloor(plan, k - across) &&
-            corridorFloor(plan, k + across)
-        )
-            continue;
+        const junction = (t) => plan instanceof Growth && corridorFloor(plan, t - across) && corridorFloor(plan, t + across);
         if (id !== WALL) {
             if (id === HALL || (plan instanceof Growth && id !== OPENING)) continue;
-            if (clear(k - across) && clear(k + across) && roll(k) < catalogue.doors)
+            if (tiles.get(k - along) !== WALL || tiles.get(k + along) !== WALL) continue;
+            const chance = junction(k) ? (p.corridorDoors ? march.junctionChance || catalogue.doors : 0) : catalogue.doors;
+            const bias = chance && plan.biomes?.mix ? plan.biomes.sample(xOf(k), yOf(k)).doors : 0;
+            const adjusted = chance + bias * (bias > 0 ? 1 - chance : chance);
+            if (roll(k) < adjusted && clear(k - across) && clear(k + across))
                 return { name: "Door", vertical: along === stride };
             continue;
         }
-        // Select non-overlapping pairs along the wall with a solid post between banks.
-        const pos = along === 1 ? xOf(k) : yOf(k),
-            index = ((pos % 3) + 3) % 3;
+        const pos = along === 1 ? xOf(k) : yOf(k);
+        const index = ((pos % 3) + 3) % 3;
         const first = k - index * along;
-        if (
-            index === 2 ||
-            roll(first) >= 0.42 ||
-            tiles.get(first - along) !== WALL ||
-            tiles.get(first + 2 * along) !== WALL
-        )
-            continue;
-        const pane = (t) => clear(t - across) && clear(t + across) && clear(t - 2 * across) && clear(t + 2 * across);
+        if (index === 2 || tiles.get(first - along) !== WALL || tiles.get(first + 2 * along) !== WALL ||
+            roll(first) >= windowChance(plan, first, along, across)) continue;
+        const pane = (t) => tiles.get(t) === WALL && clear(t - across) && clear(t + across) &&
+            clear(t - 2 * across) && clear(t + 2 * across) && (p.corridorWindows || !junction(t));
         if (pane(first) && pane(first + along)) return { name: "Window", vertical: along === stride };
     }
     return null;
@@ -251,7 +285,7 @@ function paintSymbol(ctx, x, y, prop) {
                 ? "#9d4f24"
                 : "#89e2ed"
             : loot && $("loot").checked
-              ? "#df8009"
+              ? prop.jackpot ? "#a400b8" : "#df8009"
               : "#557076";
         const w = opening && !prop.vertical ? scale : size,
             h = opening && prop.vertical ? scale : size;
@@ -272,24 +306,46 @@ function paintSymbol(ctx, x, y, prop) {
         ctx.lineWidth = 0.078;
         ctx.strokeStyle = "#36555a";
         ctx.fillStyle = "#f6f4ebcf";
-        if (/Chair|Stool|Plant/.test(name)) {
+        if (prop.role === "seat" || /Chair|Stool|Plant/.test(name)) {
             if (name.includes("Plant")) ctx.fillStyle = "#6ead88";
             ctx.beginPath();
             ctx.arc(0, 0, 0.255, 0, 2 * Math.PI);
             ctx.fill();
             ctx.stroke();
             ctx.fillStyle = ctx.strokeStyle;
-            if (name.includes("Chair")) ctx.fillRect(-0.24, -0.36, 0.48, 0.09);
+            if (prop.role === "seat" || name.includes("Chair")) ctx.fillRect(-0.24, -0.36, 0.48, 0.09);
         } else {
             ctx.fillRect(-0.37, -0.37, 0.74, 0.74);
             ctx.strokeRect(-0.37, -0.37, 0.74, 0.74);
             ctx.fillStyle = ctx.strokeStyle;
-            if (name === "Rack") for (const a of [-0.19, 0, 0.19]) ctx.fillRect(-0.27, a - 0.03, 0.54, 0.06);
-            else if (name === "Bed") ctx.fillRect(-0.23, -0.27, 0.46, 0.15);
+            if (name === "Rack" || prop.role === "storage") for (const a of [-0.19, 0, 0.19]) ctx.fillRect(-0.27, a - 0.03, 0.54, 0.06);
+            else if (name === "Bed" || prop.role === "bed") ctx.fillRect(-0.23, -0.27, 0.46, 0.15);
+            else if (prop.role === "crate") {
+                ctx.beginPath();
+                ctx.moveTo(-0.3, -0.3); ctx.lineTo(0.3, 0.3);
+                ctx.moveTo(-0.3, 0.3); ctx.lineTo(0.3, -0.3);
+                ctx.stroke();
+            } else if (prop.role === "console") {
+                ctx.fillStyle = "#35759b";
+                ctx.fillRect(-0.27, -0.25, 0.54, 0.32);
+                ctx.fillRect(-0.16, 0.17, 0.32, 0.08);
+            } else if (prop.role === "partition") ctx.fillRect(-0.46, -0.08, 0.92, 0.16);
             else if (!name.startsWith("Table")) ctx.fillRect(-0.2, -0.13, 0.4, 0.26);
         }
     }
-    if (loot && $("loot").checked) {
+    if (prop.jackpot && $("loot").checked) {
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+            const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 0.26 : 0.58;
+            ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#a400b8";
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 0.075;
+        ctx.fill();
+        ctx.stroke();
+    } else if (loot && $("loot").checked) {
         ctx.rotate(Math.PI / 4);
         ctx.fillStyle = "#ffb52e";
         ctx.strokeStyle = "#883a12";
@@ -364,7 +420,28 @@ const wallLegend = {
     roomScale: ["Room spread", "#e1740e"],
     mergeChance: ["Merge", "#008fa9"],
     loopChance: ["Extra links", "#d23390"],
-    wideChance: ["Wide ends", "#918100"]
+    wideChance: ["Wide ends", "#918100"],
+    windowChance: ["Windows", "#24869c"],
+    reach: ["Reach", "#634220"],
+    density: ["Density", "#508f12"],
+    minRoom: ["Min span", "#aa5098"],
+    continueHall: ["Continue", "#183790"],
+    branchHall: ["Branch", "#c47745"],
+    hallAfterRoom: ["To hall", "#00847b"],
+    roomAfterHall: ["To room", "#975158"],
+    alignment: ["Alignment", "#5249b1"],
+    openHalls: ["Open halls", "#508ac2"],
+    crossingSpacing: ["Crossings", "#4e6250"],
+    doors: ["Doors", "#9d4500"],
+    fill: ["Furniture", "#c22a71"],
+    grouping: ["Clustering", "#604271"],
+    wallPull: ["Perimeter", "#345979"],
+    rowAxis: ["Row axis", "#94393e"],
+    rowOrder: ["Regularity", "#09564a"],
+    rowSpacing: ["Spacing", "#a57012"],
+    furnishFocus: ["Focus", "#6643a2"],
+    runBias: ["Repetition", "#0b8994"],
+    entranceSpace: ["Clearance", "#8e4760"]
 };
 
 function showBiome(local) {
@@ -376,6 +453,11 @@ function showBiome(local) {
     name.replaceChildren(tint, `${profile.name} · ${catalogue.rooms[primary.theme].theme}`);
     const { round } = Math;
     const lines = [];
+    if (growth.biomes.mix) {
+        lines.push(`Architecture · ${names[primary.style]}`);
+        const field = experimentFields[p.biomeView];
+        if (field) lines.push(`${field[0]} · ${round(local[p.biomeView] * 100) / 100}`);
+    }
     if (parts.length > 1) {
         const weights = new Map();
         for (const { site, weight } of parts)
@@ -386,21 +468,22 @@ function showBiome(local) {
             );
     }
     lines.push(
-        `Halls ${round(local.hallChance)}% · length ${round(local.hallLength)} · width ≤${round(local.hallWidth)}`,
+        `Halls ${round(local.hallChance)}% · length ${round(local.hallLength)} · width field ${round(local.hallWidth * 10) / 10}`,
         `Axis ${axisLabel(local.bias)} · room spread ${round(local.roomScale)}%`,
-        `Merge ${round(local.mergeChance)}% · extra ${round(local.loopChance)}% · wide ${round(local.wideChance)}%`
+        `Merge ${round(local.mergeChance)}% · extra ${round(local.loopChance)}% · wide ${round(local.wideChance)}%`,
+        `Windows ${round(local.windowChance)}%`
     );
-    if (jump) lines.push(`Jump · ${biomeFields[jump.key][0]} ${jump.delta > 0 ? "+" : ""}${round(jump.delta)}`);
+    if (jump) lines.push(`Jump · ${allFields[jump.key][0]} ${jump.delta > 0 ? "+" : ""}${round(jump.delta * 1000) / 1000}`);
     if (p.biomeView === "jumps" && p.jumpModel === "bounded" && !local.steps?.length)
         lines.push("No active domain");
     $("readings").textContent = lines.join("\n");
     const steps = $("steps");
     steps.hidden = !local.steps?.length || p.biomeView !== "jumps";
     if (!steps.hidden) {
-        for (const key of fieldKeys)
+        for (const key of allKeys)
             $("step-" + key).parentElement.hidden = !local.steps.some((step) => step.key === key);
         for (const { key, delta } of local.steps) {
-            const value = round(delta * 10) / 10;
+            const value = round(delta * 1000) / 1000;
             $("step-" + key).textContent = (value > 0 ? "+" : "") + value;
         }
     }
@@ -414,7 +497,7 @@ function biomeColor(map, view, x, y) {
             for (let n = 0; n < signals.length; n++) {
                 if (signals[n] < 0) continue;
                 if (color) return "#e3cfeb";
-                color = wallLegend[fieldKeys[n]][1];
+                color = wallLegend[allKeys[n]][1];
             }
             if (color) {
                 const pixel = parseInt(color.slice(1), 16);
@@ -423,8 +506,9 @@ function biomeColor(map, view, x, y) {
         }
         if (map.walls || map.domains) return "#e5e8e2";
         const patch = map.jump(x, y);
-        return patch && map.options.jumpSize ? `hsl(${(patch.field * 360) / fieldKeys.length} 72% 68%)` : "#e5e8e2";
+        return patch && map.options.jumpSize ? `hsl(${(patch.field * 360) / map.keys.length} 72% 68%)` : "#e5e8e2";
     }
+    if (view === "generators") return generatorColor(map.region(x, y).primary.style);
     if (view === "regions" || view === "themes") {
         const { parts } = map.region(x, y);
         const color = (site) => (view === "regions" ? biomePresets[site.profile.id].color : themeColor[site.theme]);
@@ -440,8 +524,9 @@ function biomeColor(map, view, x, y) {
         }
         return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
     }
-    const [, min, max] = biomeFields[view];
-    const t = (map.sample(x, y)[view] - min) / (max - min);
+    const [, min, max] = allFields[view];
+    const value = map.sample(x, y)[view];
+    const t = view === "reach" || view === "density" ? 0.5 + Math.log2(value) / 4 : clamp((value - min) / (max - min), 0, 1);
     return `rgb(${Math.round(65 + 190 * t)},${Math.round(130 + 65 * t)},${Math.round(195 - 118 * t)})`;
 }
 
@@ -453,7 +538,7 @@ function drawContours(ctx, walls, ox, oy, x0, y0, x1, y1) {
     const bottom = Math.floor(y0 / step) * step;
     const count = Math.ceil((x1 - left) / step) + 1;
     const row = (y) => Array.from({ length: count }, (_, i) => walls.sample(left + i * step, y));
-    const paths = fieldKeys.map(() => new Path2D());
+    const paths = walls.enabled.map(() => new Path2D());
     let lower = row(bottom);
     for (let y = bottom; y < y1; y += step) {
         const upper = row(y + step);
@@ -493,7 +578,7 @@ function drawContours(ctx, walls, ox, oy, x0, y0, x1, y1) {
         ctx.strokeStyle = "#fffef3";
         ctx.stroke(paths[n]);
         ctx.lineWidth = 2.5;
-        ctx.strokeStyle = wallLegend[fieldKeys[n]][1];
+        ctx.strokeStyle = wallLegend[allKeys[n]][1];
         ctx.stroke(paths[n]);
     }
     ctx.restore();
@@ -571,6 +656,10 @@ function paintPlan(ctx, w, h, originX, originY, expanding) {
                 room?.theme === -1 ||
                 (id === OPENING && !p.corridorDoors && corridorFloor(plan, k, id));
             if (id === WALL) ctx.fillStyle = ink;
+            else if (overlay && p.biomeView === "built")
+                ctx.fillStyle = room ? generatorColor(room.style) : bare;
+            else if (overlay && p.biomeView === "interiors")
+                ctx.fillStyle = room?.method ? generatorColor(room.method) : bare;
             else if (overlay) {
                 const i = Math.floor(x / step) * step;
                 if (!colors.has(i))

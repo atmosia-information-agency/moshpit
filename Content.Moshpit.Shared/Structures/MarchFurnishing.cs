@@ -54,6 +54,8 @@ public sealed partial class MarchRoomUse
     [DataField(required: true)] public MarchFloorPattern Pattern;
     [DataField(required: true)] public double Density;
     [DataField(required: true)] public ProtoId<RoomArrangementPrototype>[] Layouts = [];
+    // If a large arrangement didn't fit, try this defining group once before repeating the others.
+    [DataField] public ProtoId<RoomArrangementPrototype>? Centerpiece;
     [DataField] public ProtoId<RoomArrangementPrototype>[] LargeLayouts = [];
     [DataField(required: true)] public EntProtoId[] Fixtures = [];
     [DataField] public MarchFabrication? Fabrication;

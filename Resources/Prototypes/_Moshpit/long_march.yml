@@ -12,8 +12,8 @@
     spawnRange: 6
     chance: 0.0035
     separation: 16
-    radius: 112
-    surveyRadius: 50
+    radius: 40
+    maxOffset: 150
   corridorWindows: false
   doors:
     junctionChance: 0
@@ -26,8 +26,74 @@
       Security: [AirlockSecurity, AirlockSecurityGlass]
       Electronics: [AirlockScience, AirlockScienceGlass]
       Crew: [AirlockService, AirlockFreezer, AirlockGlass]
-  # A roll per worktop, with at most one bundle per furnishing bay.
+  # A roll per worktop, with at most one winning surface per furnishing bay.
   lootChance: 0.30
+
+  # The alternative replaces a normal find. A jackpot adds a second bundle.
+  finds:
+    alternativeChance: 0.3
+    jackpotChance: 0.01
+    alternatives:
+      Medical:
+      - { weight: 20, items: [Bloodpack, SyringeSaline, SyringeTranexamicAcid] }
+      - { weight: 18, items: [BruteAutoInjector, BurnAutoInjector] }
+      - { weight: 15, items: [ClothingBeltMedicalEMT, MarchGauze5] }
+      - { weight: 14, items: [SyringeBicaridine, SyringeDermaline] }
+      - { weight: 12, items: [RollerBed, SyringeInaprovaline] }
+      - { weight: 10, items: [ClothingEyesHudMedical, HandheldHealthAnalyzer] }
+      - { weight: 7, items: [PunctAutoInjector, PyraAutoInjector] }
+      - { weight: 4, items: [CombatMedipen] }
+      Industrial:
+      - { weight: 20, items: [PartRodMetal10, MaterialWoodPlank10, Wirecutter] }
+      - { weight: 18, items: [InflatableWallStack5, InflatableDoorStack1] }
+      - { weight: 16, items: [WelderIndustrial, ClothingHeadHatWelding] }
+      - { weight: 15, items: [ClothingBeltUtility, Multitool, Wrench] }
+      - { weight: 12, items: [Sledgehammer, ClothingHeadHatHardhatArmored] }
+      - { weight: 9, items: [FireExtinguisher, ClothingShoesBootsMag] }
+      - { weight: 6, items: [Pickaxe, ClothingEyesGlassesMeson] }
+      - { weight: 4, items: [RCDEmpty, RCDAmmo] }
+      Security:
+      - { weight: 20, items: [ClothingHeadHelmetBasic, ClothingHandsGlovesCombat] }
+      - { weight: 18, items: [ClothingBeltMilitaryWebbing, MagazinePistol, FlashlightSeclite] }
+      - { weight: 16, items: [RiotShield, CombatKnife] }
+      - { weight: 15, items: [Flare, Binoculars, RadioHandheld] }
+      - { weight: 12, items: [SmokeGrenade, GrenadeStinger] }
+      - { weight: 9, items: [WeaponRevolverInspector, SpeedLoaderMagnum] }
+      - { weight: 6, items: [WeaponLaserSvalinn, PowerCellHigh] }
+      - { weight: 4, items: [WeaponShotgunSawn, BoxLethalshot] }
+      Electronics:
+      - { weight: 20, items: [ClothingHandsGlovesColorYellow, Screwdriver, CableMVStack10] }
+      - { weight: 18, items: [HandheldGPSBasic, RadioHandheld] }
+      - { weight: 16, items: [TRayScanner, Multitool, PowerCellHigh] }
+      - { weight: 14, items: [CableApcStack, DoorElectronics, Crowbar] }
+      - { weight: 12, items: [APCElectronics, CableMVStack10, PowerCellHigh] }
+      - { weight: 10, items: [PortableRecharger, PowerCellHyper] }
+      - { weight: 6, items: [SprayPainter, SprayPainterAmmo] }
+      - { weight: 4, items: [HoloprojectorSecurity, PowerCellHigh] }
+      Crew:
+      - { weight: 20, items: [ClothingBackpackDuffel, FlashlightLantern] }
+      - { weight: 18, items: [FoodSnackNutribrick, FoodSnackNutribrick, DrinkWaterBottleFull] }
+      - { weight: 15, items: [CrayonRed, CrayonBlue, HandLabeler] }
+      - { weight: 14, items: [ClothingBeltStorageWaistbag, GlowstickBlue] }
+      - { weight: 12, items: [Binoculars, Whistle] }
+      - { weight: 10, items: [ClothingShoesSkates, ClothingShoesSkates] }
+      - { weight: 7, items: [WeaponFlareGun, BoxShotgunFlare] }
+      - { weight: 4, items: [FoodMealHappyHonkClown, FoodMealHappyHonkClown, FoodMealHappyHonkClown] }
+    jackpots:
+    - { weight: 10, name: Rescue team, items: [Defibrillator, PowerCellHigh, EmergencyMedipen, EmergencyMedipen] }
+    - { weight: 10, name: Instant bunker, items: [HoloprojectorField, PowerCellHyper, InflatableWallStack5, InflatableDoorStack1] }
+    - { weight: 8, name: Leapfrog, items: [ClothingShoesBootsJump, ClothingShoesBootsJump] }
+    - { weight: 7, name: Express courier, items: [ClothingShoesBootsSpeed, PowerCellHyper] }
+    - { weight: 10, name: Breach team, items: [WeaponSubMachineGunWt550, MagazinePistolSubMachineGunTopMounted, MagazinePistolSubMachineGunTopMounted] }
+    - { weight: 9, name: Hold the line, items: [WeaponShotgunKammerer, BoxLethalshot, ClothingBeltBandolier] }
+    - { weight: 8, name: Riot squad, items: [ClothingOuterArmorRiot, TelescopicShield, CombatKnife] }
+    - { weight: 8, name: Heavy support, items: [WeaponLaserCarbine, WeaponCapacitorRecharger] }
+    - { weight: 6, name: Make a shortcut, items: [WeaponWandPolymorphDoor, CrayonBlue] }
+    - { weight: 6, name: Portal relay, items: [HandTeleporter, GlowstickRed, GlowstickBlue] }
+    - { weight: 6, name: Slippery slope, items: [SoapOmega, SoapOmega, ClothingShoesChameleonNoSlips] }
+    - { weight: 5, name: Force barrier, items: [ForceWallSpellbook, GlowstickRed] }
+    - { weight: 4, name: Knockback, items: [WeaponForceGun, PowerCellHyper] }
+    - { weight: 3, name: Blink courier, items: [BlinkBook, ClothingBackpackHolding] }
 
   architecture:
     coherence: 24
@@ -42,8 +108,17 @@
     drift: 55
     driftSpan: 42
     contourSpan: 320
-    jumpSize: 70
+    jumpSize: 110
     themeChance: 75
+    districts:
+      size: 29
+      maxSize: 55
+      weights: { Graph: 20, Accretion: 15, Wfc: 15, Diffusion: 15, Partition: 5 }
+    mix:
+      styleWeights: { Clusters: 1, Wings: 1, Courts: 1, Walled: 1, Open: 1 }
+      extrapolate: true
+      generalDrift: true
+      threshold: 50
     # One unit of drift or jump at 100% strength. Set jumps: false to disable a channel's domains.
     fields:
       HallChance: { min: 0, max: 100, unit: 34 }
@@ -55,6 +130,18 @@
       LoopChance: { min: 0, max: 100, unit: 35 }
       WideChance: { min: 0, max: 100, unit: 40 }
       WindowChance: { min: 0, max: 100, unit: 12 }
+      # Reach, density and crossing spacing vary in octaves.
+      Reach: { min: 0.25, max: 4, unit: 1 }
+      Density: { min: 0.25, max: 4, unit: 1 }
+      MinRoom: { min: 3, max: 10, unit: 2 }
+      ContinueHall: { min: -1, max: 1, unit: 0.25 }
+      BranchHall: { min: -1, max: 1, unit: 0.25 }
+      HallAfterRoom: { min: -1, max: 1, unit: 0.25 }
+      RoomAfterHall: { min: -1, max: 1, unit: 0.25 }
+      Alignment: { min: -1, max: 1, unit: 0.5 }
+      OpenHalls: { min: -1, max: 1, unit: 0.25 }
+      CrossingSpacing: { min: 0, max: 64, unit: 1 }
+      Doors: { min: -1, max: 1, unit: 0.5 }
     # Keep the seeded order. Omit themeIndex to roll a preferred room per region.
     presets:
     - weight: 3 # Sprawl
@@ -193,6 +280,54 @@
         layouts: [MarchConsultation, Office]
         fixtures: [PsychBed, Bookshelf, ComfyChair, PottedPlant5]
         wallBias: 0.65
+      - weight: 3 # Morgue
+        floor: FloorFreezer
+        accent: FloorDarkMono
+        pattern: Aisle
+        density: 0.24
+        layouts: [MarchColdDrawers, MarchPostmortem]
+        largeLayouts: [MarchMortuary]
+        fixtures: [Morgue, TableGlass, Sink, OperatingTable]
+        banks: true
+        wallBias: 0.9
+      - weight: 3 # Pharmacy and chemistry
+        floor: FloorWhitePlastic
+        accent: FloorSteelLime
+        pattern: Edge
+        density: 0.23
+        centerpiece: MarchChemistryPair
+        layouts: [MarchChemistryPair, MarchPharmacyWindow]
+        largeLayouts: [MarchDispensary]
+        fixtures: [ChemMaster, WardrobeChemistry, TableGlass, Sink]
+        wallBias: 0.7
+      - weight: 2 # Stabilization and recovery
+        floor: FloorWhiteMono
+        accent: FloorBlue
+        pattern: Inset
+        density: 0.19
+        layouts: [MarchStasisMonitor, MarchStasisScreen]
+        largeLayouts: [MarchRecovery]
+        fixtures: [MedicalBed, StasisBed, TableGlass, HospitalCurtains]
+        banks: true
+        wallBias: 0.72
+      - weight: 2 # Isolation ward
+        floor: FloorWhite
+        accent: FloorFreezer
+        pattern: Edge
+        density: 0.18
+        layouts: [MarchIsolationBed, MarchDecontamination]
+        fixtures: [WardrobeVirology, TableGlass, MedicalBed, Sink]
+        wallBias: 0.6
+      - weight: 2 # Chief medical officer’s quarters
+        floor: FloorWoodLarge
+        accent: FloorBlue
+        pattern: Rug
+        density: 0.19
+        centerpiece: MarchCmoBerth
+        layouts: [MarchExecutiveDesk, MarchScrubSink]
+        largeLayouts: [MarchCmoSuite]
+        fixtures: [TableWood, FilingCabinetDrawer, WardrobeMedicalDoctor, ComfyChair]
+        wallBias: 0.72
 
       Crew:
       - weight: 4 # Mess hall
@@ -230,6 +365,83 @@
         layouts: [MarchBarCounter, MarchPianoStage, Booth]
         fixtures: [StoolBar, TableCarpet, BenchRedComfy, PottedPlant7]
         wallBias: 0.5
+      - weight: 4 # Hydroponics
+        floor: FloorSteelLime
+        accent: FloorWood
+        pattern: Aisle
+        density: 0.27
+        layouts: [MarchGrowRow, MarchPottingBench]
+        largeLayouts: [MarchGreenhouse]
+        fixtures: [HydroponicsTrayEmpty, HydroponicsTrayEmpty, WardrobeBotanist, WaterTank, TableWood]
+        banks: true
+        wallBias: 0.48
+      - weight: 3 # Galley
+        floor: FloorKitchen
+        accent: FloorWhite
+        pattern: Edge
+        density: 0.25
+        layouts: [MarchHotLine, MarchPrepCounter]
+        fixtures: [TableCounterMetal, Table, KitchenElectricGrill, Sink, ClosetChef]
+        wallBias: 0.78
+      - weight: 2 # Butchery and cold store
+        floor: FloorFreezer
+        accent: FloorSteel
+        pattern: Edge
+        density: 0.23
+        layouts: [MarchColdRack, MarchButchery]
+        fixtures: [CrateFreezer, Rack, TableReinforced, KitchenSpike]
+        banks: true
+        wallBias: 0.85
+      - weight: 2 # Chapel
+        floor: FloorWoodLarge
+        accent: FloorWhiteMarble
+        pattern: Aisle
+        density: 0.2
+        centerpiece: MarchChancel
+        layouts: [MarchPew]
+        largeLayouts: [MarchNave]
+        fixtures: [WoodenBench, PottedPlant14, TableWood]
+        banks: true
+        wallBias: 0.18
+      - weight: 2 # Arcade
+        floor: FloorArcadeBlue
+        accent: FloorArcadeRed
+        pattern: Edge
+        density: 0.22
+        layouts: [MarchGamePair, MarchGameCorner]
+        fixtures: [BlockGameArcade, SpaceVillainArcade, Stool, Table]
+        banks: true
+        wallBias: 0.82
+      - weight: 2 # Public washroom
+        floor: FloorLaundry
+        accent: FloorWhiteMono
+        pattern: Inset
+        density: 0.22
+        layouts: [MarchStall, MarchWashbasins]
+        largeLayouts: [MarchRestroom]
+        fixtures: [Sink, ToiletEmpty, HospitalCurtains]
+        banks: true
+        wallBias: 0.9
+      - weight: 2 # Command conference room
+        floor: FloorCarpetOffice
+        accent: FloorShuttleBlue
+        pattern: Edge
+        density: 0.21
+        centerpiece: MarchBoardroom
+        layouts: [MarchSideboard]
+        largeLayouts: [MarchBlueConference]
+        fixtures: [TableWood, ChairOfficeDark, PottedPlant19, FilingCabinetDrawer]
+        wallBias: 0.32
+      - weight: 2 # Captain’s quarters
+        floor: FloorWoodLarge
+        accent: FloorWhiteMarble
+        pattern: Rug
+        density: 0.19
+        centerpiece: MarchCaptainBerth
+        layouts: [MarchExecutiveDesk, MarchSideboard]
+        largeLayouts: [MarchCaptainSuite]
+        fixtures: [TableWood, FilingCabinetDrawer, PottedPlant19, ComfyChair]
+        wallBias: 0.72
 
       Electronics:
       - weight: 4 # Operations control
@@ -259,6 +471,54 @@
         layouts: [MarchRobotService, MarchChassisBench]
         fixtures: [MachineFrame, WardrobeRobotics, ComputerFrame, TableReinforced]
         wallBias: 0.2
+      - weight: 4 # Artifact research
+        floor: FloorSteelMini
+        accent: FloorShuttlePurple
+        pattern: Aisle
+        density: 0.2
+        layouts: [MarchArtifactPlatform, MarchSampleStation]
+        largeLayouts: [MarchObservationGallery]
+        fixtures: [MachineArtifactAnalyzer, WardrobeScience, TableGlass, CrateScience]
+        wallBias: 0.4
+      - weight: 3 # Anomaly containment
+        floor: FloorTechMaint2
+        accent: FloorShuttlePurple
+        pattern: Edge
+        density: 0.18
+        layouts: [MarchContainment, MarchVesselRow]
+        largeLayouts: [MarchAnomalyGallery]
+        fixtures: [Table, MachineAnomalyVessel, WardrobeScience, ComputerFrame]
+        wallBias: 0.56
+      - weight: 3 # Experimental fabrication
+        fabrication: { chance: 0.6, sites: [MachineFrame, ComputerFrame, TableReinforced], machines: [Protolathe, CircuitImprinter] }
+        floor: FloorWhitePlastic
+        accent: FloorGreenCircuit
+        pattern: Aisle
+        density: 0.22
+        layouts: [MarchCircuitWorkbench, MarchCleanBench]
+        fixtures: [ComputerFrame, TableReinforced, MachineFrame, PowerCellRecharger]
+        banks: true
+        wallBias: 0.64
+      - weight: 3 # Command bridge
+        floor: FloorDarkMarble
+        accent: FloorShuttleBlue
+        pattern: Rug
+        density: 0.23
+        centerpiece: MarchHelm
+        layouts: [MarchHelmWing]
+        largeLayouts: [MarchBridge]
+        fixtures: [ComputerBroken, TableReinforced, ChairOfficeDark, FilingCabinet]
+        wallBias: 0.42
+      - weight: 2 # Research director’s quarters
+        floor: FloorWoodLarge
+        accent: FloorShuttlePurple
+        pattern: Rug
+        density: 0.19
+        centerpiece: MarchRdBerth
+        layouts: [MarchExecutiveDesk, MarchCircuitWorkbench]
+        largeLayouts: [MarchRdSuite]
+        fixtures: [TableWood, FilingCabinetDrawer, PottedPlantRD, ComfyChair]
+        wallBias: 0.72
 
       Industrial:
       - weight: 4 # Machine shop
@@ -296,6 +556,50 @@
         layouts: [MarchWashStation, MarchCartReturn]
         fixtures: [MopBucket, ClosetJanitor, SinkWide, CrateTrashCartJani]
         wallBias: 0.85
+      - weight: 3 # Electrical test hall
+        floor: FloorReinforced
+        accent: FloorMetalDiamond
+        pattern: Aisle
+        density: 0.21
+        layouts: [MarchCapacitorBank, MarchGroundTest]
+        largeLayouts: [MarchPowerLab]
+        fixtures: [WardrobeEngineering, Rack, MachineFrame, TableReinforced, SMESBasicEmpty]
+        wallBias: 0.68
+      - weight: 3 # Atmospherics store
+        floor: FloorMetalDiamond
+        accent: FloorShuttleBlue
+        pattern: Edge
+        density: 0.23
+        layouts: [MarchCanisterRack, MarchScrubberBay]
+        fixtures: [StorageCanister, WardrobeAtmospherics, Rack, Table]
+        banks: true
+        wallBias: 0.85
+      - weight: 2 # Mailroom
+        floor: FloorSteelMini
+        accent: FloorShuttleOrange
+        pattern: Inset
+        density: 0.22
+        layouts: [MarchDispatchDesk, MarchMailSort]
+        fixtures: [MailCart, Table, FilingCabinetDrawer, CratePlastic]
+        wallBias: 0.45
+      - weight: 2 # Waste processing
+        floor: FloorDark
+        accent: FloorSteelCheckerDark
+        pattern: Edge
+        density: 0.2
+        layouts: [MarchScrapHopper, MarchWasteReturn]
+        fixtures: [CrateTrashCart, ScrapGeneratorFrame, Rack, DisposalMachineFrame]
+        wallBias: 0.7
+      - weight: 2 # Chief engineer’s quarters
+        floor: FloorWoodLarge
+        accent: FloorShuttleOrange
+        pattern: Rug
+        density: 0.19
+        centerpiece: MarchCeBerth
+        layouts: [MarchExecutiveDesk, MarchMachineBench]
+        largeLayouts: [MarchCeSuite]
+        fixtures: [TableWood, FilingCabinetDrawer, WardrobeEngineering, ComfyChair]
+        wallBias: 0.72
 
       Security:
       - weight: 3 # Roll call
@@ -335,6 +639,54 @@
         layouts: [MarchInterview, MarchCaseFiles]
         fixtures: [LockerEvidence, FilingCabinet, Chair, Table]
         wallBias: 0.5
+      - weight: 4 # Brig and prisoner intake
+        floor: FloorSteel
+        accent: FloorShuttleRed
+        pattern: Edge
+        density: 0.25
+        layouts: [MarchHoldingCell, MarchIntakeBench]
+        largeLayouts: [MarchBrig]
+        fixtures: [Bed, SteelBench, WardrobePrison, TableReinforced]
+        banks: true
+        wallBias: 0.8
+      - weight: 3 # Permabrig
+        floor: FloorDarkMono
+        accent: FloorShuttleOrange
+        pattern: Aisle
+        density: 0.25
+        centerpiece: MarchPrisonBunk
+        layouts: [MarchPrisonBunk, MarchPrisonGarden]
+        largeLayouts: [MarchLongStay]
+        fixtures: [Bed, WardrobePrison, Bookshelf, Table, Chair]
+        wallBias: 0.74
+      - weight: 2 # Courtroom
+        floor: FloorWoodTile
+        accent: FloorCarpetOffice
+        pattern: Aisle
+        density: 0.21
+        centerpiece: MarchBenchOfJustice
+        layouts: [MarchCounsel, MarchPew]
+        largeLayouts: [MarchCourt]
+        fixtures: [ChairWood, FilingCabinet, TableWood]
+        wallBias: 0.24
+      - weight: 2 # Detective office
+        floor: FloorWood
+        accent: FloorDarkMarble
+        pattern: Rug
+        density: 0.2
+        layouts: [MarchDetectiveDesk, MarchCaseBoard]
+        fixtures: [TableWood, LockerEvidence, FilingCabinetDrawer, ChairOfficeDark]
+        wallBias: 0.58
+      - weight: 2 # Head of security’s quarters
+        floor: FloorWoodLarge
+        accent: FloorShuttleRed
+        pattern: Rug
+        density: 0.19
+        centerpiece: MarchHosBerth
+        layouts: [MarchExecutiveDesk, MarchCaseFiles]
+        largeLayouts: [MarchHosSuite]
+        fixtures: [TableWood, FilingCabinetDrawer, LockerEvidence, ComfyChair]
+        wallBias: 0.72
 
   # Extra worktop finds where a shortcut is unlikely. The same route score boosts
   # the two catalogue draws in nearby containers without changing their everyday stock.

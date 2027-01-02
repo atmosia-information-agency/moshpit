@@ -4,7 +4,7 @@
   id: MarchStationMap
   name: station map
   suffix: Long March, wall
-  description: A map of the station. Something feels off about the more distant sections.
+  description: A floor plan of part of the station. Read it to share the layout with your team.
   components:
   - type: MarchMap
   - type: StationMap
@@ -31,7 +31,7 @@
   id: MarchHandheldMap
   name: station map
   suffix: Long March, handheld
-  description: A pocket-sized station map. Something feels off about the more distant sections.
+  description: A pocket-sized floor plan. Read it to share the layout with your team.
   components:
   - type: MarchMap
   - type: Item

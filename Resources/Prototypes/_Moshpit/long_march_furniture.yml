@@ -78,13 +78,12 @@
   - { entity: Table, offset: "5,5" }
   - { entity: ComputerBroken, offset: "6,5" }
 
+# Stagger seats to leave an open side at every worktop.
 - type: roomArrangement
   id: MarchBanquetTable
   props:
   - { entity: ChairWood, offset: "1,0", facing: 2 }
-  - { entity: ChairWood, offset: "2,0", facing: 2 }
   - { entity: ChairWood, offset: "3,0", facing: 2 }
-  - { entity: ChairWood, offset: "4,0", facing: 2 }
   - { entity: ChairWood, offset: "5,0", facing: 2 }
   - { entity: ChairWood, offset: "0,1", facing: 1 }
   - { entity: TableWood, offset: "1,1" }
@@ -93,11 +92,8 @@
   - { entity: TableWood, offset: "4,1" }
   - { entity: TableWood, offset: "5,1" }
   - { entity: ChairWood, offset: "6,1", facing: 3 }
-  - { entity: ChairWood, offset: "1,2" }
   - { entity: ChairWood, offset: "2,2" }
-  - { entity: ChairWood, offset: "3,2" }
   - { entity: ChairWood, offset: "4,2" }
-  - { entity: ChairWood, offset: "5,2" }
 
 # Medical
 - type: roomArrangement
@@ -342,3 +338,702 @@
   - { entity: LockerEvidence, offset: "0,0" }
   - { entity: Table, offset: "1,0" }
   - { entity: FilingCabinet, offset: "2,0" }
+
+# Medical
+- type: roomArrangement
+  id: MarchColdDrawers
+  props:
+  - { entity: Morgue, offset: "0,0" }
+  - { entity: Morgue, offset: "1,0" }
+  - { entity: Table, offset: "2,0" }
+
+- type: roomArrangement
+  id: MarchPostmortem
+  props:
+  - { entity: OperatingTable, offset: "1,0" }
+  - { entity: TableGlass, offset: "2,0" }
+  - { entity: Morgue, offset: "0,2" }
+  - { entity: Morgue, offset: "1,2" }
+  - { entity: Sink, offset: "3,2" }
+
+- type: roomArrangement
+  id: MarchMortuary
+  props:
+  - { entity: Morgue, offset: "0,0", facing: 2 }
+  - { entity: Morgue, offset: "1,0", facing: 2 }
+  - { entity: Morgue, offset: "2,0", facing: 2 }
+  - { entity: TableGlass, offset: "4,0" }
+  - { entity: Table, offset: "1,2" }
+  - { entity: Table, offset: "2,2" }
+  - { entity: OperatingTable, offset: "4,2" }
+  - { entity: Morgue, offset: "0,4" }
+  - { entity: Morgue, offset: "1,4" }
+  - { entity: Morgue, offset: "2,4" }
+  - { entity: Sink, offset: "4,4" }
+
+- type: roomArrangement
+  id: MarchChemistryPair
+  props:
+  - { entity: ChemDispenserEmpty, offset: "0,0" }
+  - { entity: ChemMaster, offset: "1,0" }
+  - { entity: TableGlass, offset: "2,0" }
+
+- type: roomArrangement
+  id: MarchPharmacyWindow
+  props:
+  - { entity: TableGlass, offset: "0,0" }
+  - { entity: TableGlass, offset: "1,0" }
+  - { entity: ReinforcedWindow, offset: "2,0" }
+  - { entity: WardrobeChemistry, offset: "0,2" }
+  - { entity: Sink, offset: "2,2" }
+
+- type: roomArrangement
+  id: MarchDispensary
+  props:
+  - { entity: ReinforcedWindow, offset: "0,0" }
+  - { entity: ReinforcedWindow, offset: "3,0" }
+  - { entity: TableGlass, offset: "0,1" }
+  - { entity: TableGlass, offset: "1,1" }
+  - { entity: TableGlass, offset: "3,1" }
+  - { entity: Sink, offset: "3,3" }
+  - { entity: ChemDispenserEmpty, offset: "0,4" }
+  - { entity: ChemMaster, offset: "1,4" }
+  - { entity: WardrobeChemistry, offset: "3,4" }
+
+- type: roomArrangement
+  id: MarchStasisMonitor
+  props:
+  - { entity: StasisBed, offset: "0,0" }
+  - { entity: TableGlass, offset: "1,0" }
+
+- type: roomArrangement
+  id: MarchStasisScreen
+  props:
+  - { entity: HospitalCurtains, offset: "0,0", facing: 1 }
+  - { entity: HospitalCurtains, offset: "0,1", facing: 1 }
+  - { entity: StasisBed, offset: "1,1" }
+  - { entity: Table, offset: "2,1" }
+
+- type: roomArrangement
+  id: MarchRecovery
+  props:
+  - { entity: TableGlass, offset: "0,0" }
+  - { entity: Sink, offset: "2,0" }
+  - { entity: TableGlass, offset: "4,0" }
+  - { entity: HospitalCurtains, offset: "0,2" }
+  - { entity: HospitalCurtains, offset: "1,2" }
+  - { entity: HospitalCurtains, offset: "3,2" }
+  - { entity: HospitalCurtains, offset: "4,2" }
+  - { entity: Table, offset: "0,4" }
+  - { entity: StasisBed, offset: "1,4" }
+  - { entity: StasisBed, offset: "3,4" }
+  - { entity: Table, offset: "4,4" }
+
+- type: roomArrangement
+  id: MarchIsolationBed
+  props:
+  - { entity: ReinforcedWindow, offset: "0,0" }
+  - { entity: ReinforcedWindow, offset: "1,0" }
+  - { entity: Bed, offset: "0,2" }
+  - { entity: WardrobeVirology, offset: "2,2" }
+
+- type: roomArrangement
+  id: MarchDecontamination
+  props:
+  - { entity: ReinforcedWindow, offset: "2,0" }
+  - { entity: Sink, offset: "0,1" }
+  - { entity: TableGlass, offset: "1,1" }
+  - { entity: ReinforcedWindow, offset: "2,1" }
+
+
+# Crew
+- type: roomArrangement
+  id: MarchGrowRow
+  props:
+  - { entity: HydroponicsTrayEmpty, offset: "0,0" }
+  - { entity: HydroponicsTrayEmpty, offset: "1,0" }
+  - { entity: HydroponicsTrayEmpty, offset: "2,0" }
+
+- type: roomArrangement
+  id: MarchPottingBench
+  props:
+  - { entity: SeedExtractor, offset: "3,0" }
+  - { entity: HydroponicsTrayEmpty, offset: "0,1" }
+  - { entity: HydroponicsTrayEmpty, offset: "1,1" }
+  - { entity: TableWood, offset: "3,1" }
+
+- type: roomArrangement
+  id: MarchGreenhouse
+  props:
+  - { entity: HydroponicsTrayEmpty, offset: "0,0" }
+  - { entity: HydroponicsTrayEmpty, offset: "1,0" }
+  - { entity: HydroponicsTrayEmpty, offset: "2,0" }
+  - { entity: HydroponicsTrayEmpty, offset: "3,0" }
+  - { entity: TableWood, offset: "0,2" }
+  - { entity: Sink, offset: "3,2" }
+  - { entity: SeedExtractor, offset: "0,3" }
+  - { entity: WaterTank, offset: "3,3" }
+  - { entity: HydroponicsTrayEmpty, offset: "0,5" }
+  - { entity: HydroponicsTrayEmpty, offset: "1,5" }
+  - { entity: HydroponicsTrayEmpty, offset: "2,5" }
+  - { entity: HydroponicsTrayEmpty, offset: "3,5" }
+
+- type: roomArrangement
+  id: MarchHotLine
+  props:
+  - { entity: Sink, offset: "0,0" }
+  - { entity: KitchenElectricGrill, offset: "1,0" }
+  - { entity: TableCounterMetal, offset: "2,0" }
+
+- type: roomArrangement
+  id: MarchPrepCounter
+  props:
+  - { entity: TableCounterMetal, offset: "0,0" }
+  - { entity: TableCounterMetal, offset: "1,0" }
+  - { entity: KitchenElectricGrill, offset: "0,2" }
+  - { entity: Table, offset: "1,2" }
+  - { entity: CrateFreezer, offset: "3,2" }
+
+- type: roomArrangement
+  id: MarchColdRack
+  props:
+  - { entity: CrateFreezer, offset: "0,0" }
+  - { entity: Rack, offset: "1,0" }
+  - { entity: KitchenSpike, offset: "2,0" }
+
+- type: roomArrangement
+  id: MarchButchery
+  props:
+  - { entity: TableReinforced, offset: "0,0" }
+  - { entity: TableReinforced, offset: "1,0" }
+  - { entity: KitchenSpike, offset: "0,2" }
+  - { entity: KitchenSpike, offset: "1,2" }
+  - { entity: CrateFreezer, offset: "3,2" }
+
+- type: roomArrangement
+  id: MarchChancel
+  props:
+  - { entity: TableWood, offset: "0,0" }
+  - { entity: AltarNanotrasen, offset: "1,0" }
+  - { entity: TableWood, offset: "2,0" }
+
+- type: roomArrangement
+  id: MarchPew
+  props:
+  - { entity: WoodenBench, offset: "0,0", facing: 2 }
+  - { entity: WoodenBench, offset: "1,0", facing: 2 }
+
+- type: roomArrangement
+  id: MarchNave
+  props:
+  - { entity: WoodenBench, offset: "0,0", facing: 2 }
+  - { entity: WoodenBench, offset: "1,0", facing: 2 }
+  - { entity: WoodenBench, offset: "3,0", facing: 2 }
+  - { entity: WoodenBench, offset: "4,0", facing: 2 }
+  - { entity: WoodenBench, offset: "0,2", facing: 2 }
+  - { entity: WoodenBench, offset: "1,2", facing: 2 }
+  - { entity: WoodenBench, offset: "3,2", facing: 2 }
+  - { entity: WoodenBench, offset: "4,2", facing: 2 }
+  - { entity: PottedPlant14, offset: "0,4" }
+  - { entity: TableGlass, offset: "1,4" }
+  - { entity: AltarNanotrasen, offset: "2,4" }
+  - { entity: TableGlass, offset: "3,4" }
+  - { entity: PottedPlant14, offset: "4,4" }
+
+- type: roomArrangement
+  id: MarchGamePair
+  props:
+  - { entity: Stool, offset: "0,0", facing: 2 }
+  - { entity: BlockGameArcade, offset: "0,1" }
+  - { entity: SpaceVillainArcade, offset: "1,1" }
+
+- type: roomArrangement
+  id: MarchGameCorner
+  props:
+  - { entity: Stool, offset: "1,0", facing: 1 }
+  - { entity: BlockGameArcade, offset: "2,0", facing: 3 }
+  - { entity: SpaceVillainArcade, offset: "0,1" }
+  - { entity: Table, offset: "2,1" }
+
+- type: roomArrangement
+  id: MarchWashbasins
+  props:
+  - { entity: Sink, offset: "0,0" }
+  - { entity: Sink, offset: "1,0" }
+  - { entity: MopBucket, offset: "3,0" }
+
+- type: roomArrangement
+  id: MarchStall
+  props:
+  - { entity: HospitalCurtains, offset: "1,0", facing: 1 }
+  - { entity: ToiletEmpty, offset: "0,1" }
+  - { entity: HospitalCurtains, offset: "1,1", facing: 1 }
+
+- type: roomArrangement
+  id: MarchRestroom
+  props:
+  - { entity: Sink, offset: "0,0" }
+  - { entity: Sink, offset: "1,0" }
+  - { entity: MopBucket, offset: "4,0" }
+  - { entity: HospitalCurtains, offset: "1,2", facing: 1 }
+  - { entity: HospitalCurtains, offset: "3,2", facing: 1 }
+  - { entity: ToiletEmpty, offset: "0,3" }
+  - { entity: HospitalCurtains, offset: "1,3", facing: 1 }
+  - { entity: ToiletEmpty, offset: "2,3" }
+  - { entity: HospitalCurtains, offset: "3,3", facing: 1 }
+  - { entity: ToiletEmpty, offset: "4,3" }
+
+- type: roomArrangement
+  id: MarchBoardroom
+  props:
+  - { entity: ChairOfficeDark, offset: "1,0", facing: 2 }
+  - { entity: ChairPilotSeat, offset: "0,1", facing: 1 }
+  - { entity: TableFancyBlue, offset: "1,1" }
+  - { entity: TableFancyBlue, offset: "2,1" }
+
+- type: roomArrangement
+  id: MarchBlueConference
+  props:
+  - { entity: TableWood, offset: "0,0" }
+  - { entity: TableWood, offset: "5,0" }
+  - { entity: ChairOfficeDark, offset: "1,2", facing: 2 }
+  - { entity: ChairOfficeDark, offset: "3,2", facing: 2 }
+  - { entity: ChairPilotSeat, offset: "0,3", facing: 1 }
+  - { entity: TableFancyBlue, offset: "1,3" }
+  - { entity: TableFancyBlue, offset: "2,3" }
+  - { entity: TableFancyBlue, offset: "3,3" }
+  - { entity: TableFancyBlue, offset: "4,3" }
+  - { entity: ChairOfficeDark, offset: "2,4" }
+  - { entity: ChairOfficeDark, offset: "4,4" }
+  - { entity: PottedPlant19, offset: "0,5" }
+  - { entity: PottedPlant19, offset: "5,5" }
+
+- type: roomArrangement
+  id: MarchSideboard
+  props:
+  - { entity: TableWood, offset: "0,0" }
+  - { entity: TableWood, offset: "1,0" }
+  - { entity: PottedPlant19, offset: "2,0" }
+
+
+# Electronics
+- type: roomArrangement
+  id: MarchArtifactPlatform
+  props:
+  - { entity: MachineArtifactAnalyzer, offset: "0,0" }
+  - { entity: ReinforcedPlasmaWindow, offset: "2,0", facing: 1 }
+  - { entity: ComputerAnalysisConsole, offset: "4,0", facing: 3 }
+
+- type: roomArrangement
+  id: MarchSampleStation
+  props:
+  - { entity: CrateScience, offset: "0,0" }
+  - { entity: TableGlass, offset: "1,0" }
+  - { entity: MachineArtifactAnalyzer, offset: "2,0" }
+
+- type: roomArrangement
+  id: MarchObservationGallery
+  props:
+  - { entity: CrateScience, offset: "0,0" }
+  - { entity: TableGlass, offset: "4,0" }
+  - { entity: ReinforcedPlasmaWindow, offset: "2,1" }
+  - { entity: ChairOfficeLight, offset: "4,1", facing: 3 }
+  - { entity: MachineArtifactAnalyzer, offset: "0,2" }
+  - { entity: ReinforcedPlasmaWindow, offset: "2,2" }
+  - { entity: ComputerAnalysisConsole, offset: "4,2", facing: 3 }
+  - { entity: ReinforcedPlasmaWindow, offset: "2,4" }
+  - { entity: ChairOfficeLight, offset: "4,4", facing: 3 }
+  - { entity: MachineArtifactAnalyzer, offset: "0,5" }
+  - { entity: ReinforcedPlasmaWindow, offset: "2,5" }
+  - { entity: ComputerAnalysisConsole, offset: "4,5", facing: 3 }
+
+- type: roomArrangement
+  id: MarchContainment
+  props:
+  - { entity: ReinforcedPlasmaWindow, offset: "0,0" }
+  - { entity: ReinforcedPlasmaWindow, offset: "1,0" }
+  - { entity: MachineAnomalyVessel, offset: "0,2" }
+  - { entity: Table, offset: "2,2" }
+
+- type: roomArrangement
+  id: MarchVesselRow
+  props:
+  - { entity: MachineAnomalyVessel, offset: "0,0" }
+  - { entity: MachineAnomalyVessel, offset: "2,0" }
+
+- type: roomArrangement
+  id: MarchAnomalyGallery
+  props:
+  - { entity: ComputerBroken, offset: "0,0", facing: 2 }
+  - { entity: Table, offset: "1,0", facing: 2 }
+  - { entity: Table, offset: "3,0", facing: 2 }
+  - { entity: ComputerBroken, offset: "4,0", facing: 2 }
+  - { entity: ReinforcedPlasmaWindow, offset: "0,2" }
+  - { entity: ReinforcedPlasmaWindow, offset: "1,2" }
+  - { entity: ReinforcedPlasmaWindow, offset: "3,2" }
+  - { entity: ReinforcedPlasmaWindow, offset: "4,2" }
+  - { entity: MachineAnomalyVessel, offset: "0,4" }
+  - { entity: MachineAnomalyVessel, offset: "2,4" }
+  - { entity: MachineAnomalyVessel, offset: "4,4" }
+
+- type: roomArrangement
+  id: MarchCircuitWorkbench
+  props:
+  - { entity: ChairOfficeLight, offset: "1,0", facing: 2 }
+  - { entity: PowerCellRecharger, offset: "0,1" }
+  - { entity: TableReinforced, offset: "1,1" }
+  - { entity: MachineFrame, offset: "2,1" }
+
+- type: roomArrangement
+  id: MarchCleanBench
+  props:
+  - { entity: ComputerFrame, offset: "0,0", facing: 2 }
+  - { entity: Rack, offset: "1,0" }
+  - { entity: MachineFrame, offset: "0,2" }
+  - { entity: TableReinforced, offset: "1,2" }
+
+- type: roomArrangement
+  id: MarchHelm
+  props:
+  - { entity: ChairPilotSeat, offset: "0,0", facing: 2 }
+  - { entity: ComputerRadar, offset: "0,1" }
+  - { entity: TableReinforced, offset: "1,1" }
+
+- type: roomArrangement
+  id: MarchHelmWing
+  props:
+  - { entity: ChairOfficeDark, offset: "0,0", facing: 2 }
+  - { entity: TableReinforced, offset: "0,1" }
+  - { entity: ComputerBroken, offset: "1,1" }
+
+- type: roomArrangement
+  id: MarchBridge
+  props:
+  - { entity: TableReinforced, offset: "0,0" }
+  - { entity: ChairOfficeDark, offset: "1,0", facing: 3 }
+  - { entity: ChairPilotSeat, offset: "3,0", facing: 2 }
+  - { entity: ChairOfficeDark, offset: "5,0", facing: 1 }
+  - { entity: TableReinforced, offset: "6,0" }
+  - { entity: ComputerBroken, offset: "0,1", facing: 1 }
+  - { entity: ComputerRadar, offset: "3,1" }
+  - { entity: ComputerBroken, offset: "6,1", facing: 3 }
+  - { entity: TableReinforced, offset: "0,2" }
+  - { entity: ComputerBroken, offset: "1,2" }
+  - { entity: TableReinforced, offset: "2,2" }
+  - { entity: TableReinforced, offset: "4,2" }
+  - { entity: ComputerBroken, offset: "5,2" }
+  - { entity: TableReinforced, offset: "6,2" }
+
+
+# Industrial
+- type: roomArrangement
+  id: MarchCapacitorBank
+  props:
+  - { entity: SMESBasicEmpty, offset: "0,0" }
+  - { entity: SMESBasicEmpty, offset: "1,0" }
+  - { entity: Rack, offset: "3,0" }
+
+- type: roomArrangement
+  id: MarchGroundTest
+  props:
+  - { entity: TableReinforced, offset: "0,0" }
+  - { entity: MachineFrame, offset: "2,0" }
+  - { entity: SMESBasicEmpty, offset: "0,2" }
+  - { entity: TeslaGroundingRod, offset: "2,2" }
+
+- type: roomArrangement
+  id: MarchPowerLab
+  props:
+  - { entity: TableReinforced, offset: "0,0" }
+  - { entity: MachineFrame, offset: "1,0" }
+  - { entity: TableReinforced, offset: "3,0" }
+  - { entity: MachineFrame, offset: "4,0" }
+  - { entity: TeslaGroundingRod, offset: "0,2" }
+  - { entity: TeslaGroundingRod, offset: "2,2" }
+  - { entity: TeslaGroundingRod, offset: "4,2" }
+  - { entity: SMESBasicEmpty, offset: "0,4" }
+  - { entity: SMESBasicEmpty, offset: "1,4" }
+  - { entity: SMESBasicEmpty, offset: "2,4" }
+  - { entity: Rack, offset: "4,4" }
+
+- type: roomArrangement
+  id: MarchCanisterRack
+  props:
+  - { entity: StorageCanister, offset: "0,0" }
+  - { entity: StorageCanister, offset: "1,0" }
+  - { entity: Rack, offset: "2,0" }
+
+- type: roomArrangement
+  id: MarchScrubberBay
+  props:
+  - { entity: WardrobeAtmospherics, offset: "0,0" }
+  - { entity: Table, offset: "1,0" }
+  - { entity: StorageCanister, offset: "0,2" }
+  - { entity: PortableScrubber, offset: "2,2" }
+
+- type: roomArrangement
+  id: MarchDispatchDesk
+  props:
+  - { entity: Table, offset: "0,0" }
+  - { entity: Table, offset: "0,1" }
+  - { entity: Table, offset: "1,1" }
+  - { entity: Table, offset: "2,1" }
+  - { entity: FilingCabinetDrawer, offset: "0,3" }
+  - { entity: MailCart, offset: "2,3" }
+
+- type: roomArrangement
+  id: MarchMailSort
+  props:
+  - { entity: MailCart, offset: "0,0" }
+  - { entity: Table, offset: "1,0" }
+  - { entity: FilingCabinet, offset: "2,0" }
+
+- type: roomArrangement
+  id: MarchScrapHopper
+  props:
+  - { entity: DisposalMachineFrame, offset: "0,0" }
+  - { entity: CrateTrashCart, offset: "1,0" }
+  - { entity: Rack, offset: "2,0" }
+
+- type: roomArrangement
+  id: MarchWasteReturn
+  props:
+  - { entity: ScrapGeneratorFrame, offset: "0,0" }
+  - { entity: Table, offset: "1,0" }
+  - { entity: CrateTrashCart, offset: "2,1" }
+  - { entity: DisposalMachineFrame, offset: "0,2" }
+  - { entity: CrateTrashCart, offset: "2,2" }
+
+
+# Security
+- type: roomArrangement
+  id: MarchHoldingCell
+  props:
+  - { entity: ReinforcedWindow, offset: "2,0" }
+  - { entity: WardrobePrison, offset: "0,1" }
+  - { entity: Bed, offset: "1,1" }
+  - { entity: ReinforcedWindow, offset: "2,1" }
+
+- type: roomArrangement
+  id: MarchIntakeBench
+  props:
+  - { entity: SteelBench, offset: "0,0", facing: 2 }
+  - { entity: SteelBench, offset: "1,0", facing: 2 }
+  - { entity: WardrobePrison, offset: "0,2" }
+  - { entity: WardrobePrison, offset: "1,2" }
+
+- type: roomArrangement
+  id: MarchBrig
+  props:
+  - { entity: SteelBench, offset: "0,0", facing: 2 }
+  - { entity: SteelBench, offset: "6,0", facing: 2 }
+  - { entity: TableReinforced, offset: "3,1" }
+  - { entity: ReinforcedWindow, offset: "2,2" }
+  - { entity: ChairOfficeDark, offset: "3,2" }
+  - { entity: ReinforcedWindow, offset: "4,2" }
+  - { entity: Bed, offset: "0,3" }
+  - { entity: WardrobePrison, offset: "1,3" }
+  - { entity: ReinforcedWindow, offset: "2,3" }
+  - { entity: ReinforcedWindow, offset: "4,3" }
+  - { entity: WardrobePrison, offset: "5,3" }
+  - { entity: Bed, offset: "6,3" }
+
+- type: roomArrangement
+  id: MarchPrisonBunk
+  props:
+  - { entity: Table, offset: "0,0" }
+  - { entity: Chair, offset: "1,0", facing: 3 }
+  - { entity: Bed, offset: "0,2" }
+  - { entity: WardrobePrison, offset: "1,2" }
+
+- type: roomArrangement
+  id: MarchPrisonGarden
+  props:
+  - { entity: TableFancyGreen, offset: "0,0" }
+  - { entity: ChairWood, offset: "1,0", facing: 3 }
+  - { entity: HydroponicsTrayEmpty, offset: "0,2" }
+  - { entity: HydroponicsTrayEmpty, offset: "1,2" }
+  - { entity: SinkWide, offset: "3,2" }
+
+- type: roomArrangement
+  id: MarchLongStay
+  props:
+  - { entity: HydroponicsTrayEmpty, offset: "0,0" }
+  - { entity: HydroponicsTrayEmpty, offset: "1,0" }
+  - { entity: SinkWide, offset: "3,0" }
+  - { entity: Bookshelf, offset: "5,0" }
+  - { entity: Bookshelf, offset: "6,0" }
+  - { entity: Table, offset: "0,2" }
+  - { entity: Chair, offset: "1,2", facing: 3 }
+  - { entity: Chair, offset: "5,2", facing: 1 }
+  - { entity: Table, offset: "6,2" }
+  - { entity: CurtainsOrange, offset: "2,3", facing: 1 }
+  - { entity: CurtainsOrange, offset: "4,3", facing: 1 }
+  - { entity: Bed, offset: "0,4" }
+  - { entity: WardrobePrison, offset: "1,4" }
+  - { entity: CurtainsOrange, offset: "2,4", facing: 1 }
+  - { entity: CurtainsOrange, offset: "4,4", facing: 1 }
+  - { entity: WardrobePrison, offset: "5,4" }
+  - { entity: Bed, offset: "6,4" }
+
+- type: roomArrangement
+  id: MarchBenchOfJustice
+  props:
+  - { entity: TableWood, offset: "0,0" }
+  - { entity: TableWood, offset: "1,0" }
+  - { entity: TableWood, offset: "2,0" }
+  - { entity: ComfyChair, offset: "1,1" }
+
+- type: roomArrangement
+  id: MarchCounsel
+  props:
+  - { entity: ChairWood, offset: "0,0", facing: 2 }
+  - { entity: TableWood, offset: "0,1" }
+  - { entity: TableWood, offset: "1,1" }
+
+- type: roomArrangement
+  id: MarchCourt
+  props:
+  - { entity: Chair, offset: "0,0", facing: 2 }
+  - { entity: Chair, offset: "1,0", facing: 2 }
+  - { entity: Chair, offset: "5,0", facing: 2 }
+  - { entity: Chair, offset: "6,0", facing: 2 }
+  - { entity: ChairWood, offset: "1,2", facing: 2 }
+  - { entity: ChairWood, offset: "5,2", facing: 2 }
+  - { entity: TableWood, offset: "1,3" }
+  - { entity: TableWood, offset: "5,3" }
+  - { entity: TableWood, offset: "2,5" }
+  - { entity: TableWood, offset: "3,5" }
+  - { entity: TableWood, offset: "4,5" }
+  - { entity: FilingCabinet, offset: "0,6" }
+  - { entity: ComfyChair, offset: "3,6" }
+  - { entity: FilingCabinet, offset: "6,6" }
+
+- type: roomArrangement
+  id: MarchDetectiveDesk
+  props:
+  - { entity: ChairOfficeDark, offset: "1,0", facing: 2 }
+  - { entity: FilingCabinet, offset: "0,1" }
+  - { entity: TableWood, offset: "1,1" }
+  - { entity: TableWood, offset: "2,1" }
+
+- type: roomArrangement
+  id: MarchCaseBoard
+  props:
+  - { entity: Bookshelf, offset: "0,0" }
+  - { entity: FilingCabinetDrawer, offset: "1,0" }
+  - { entity: LockerEvidence, offset: "2,0" }
+
+
+# Private quarters. Curtains separate the bed from the office.
+- type: roomArrangement
+  id: MarchCmoBerth
+  props:
+  - { entity: CurtainsCyan, offset: "2,0", facing: 1 }
+  - { entity: Bed, offset: "0,1" }
+  - { entity: Dresser, offset: "1,1" }
+  - { entity: CurtainsCyan, offset: "2,1", facing: 1 }
+
+- type: roomArrangement
+  id: MarchCmoSuite
+  props:
+  - { entity: ChairOfficeDark, offset: "1,0", facing: 2 }
+  - { entity: TableWood, offset: "0,1" }
+  - { entity: TableWood, offset: "1,1" }
+  - { entity: Bookshelf, offset: "4,1" }
+  - { entity: CurtainsCyan, offset: "2,3", facing: 1 }
+  - { entity: Bed, offset: "0,4" }
+  - { entity: Dresser, offset: "1,4" }
+  - { entity: CurtainsCyan, offset: "2,4", facing: 1 }
+  - { entity: WardrobeMedicalDoctor, offset: "4,4" }
+
+- type: roomArrangement
+  id: MarchCaptainBerth
+  props:
+  - { entity: CurtainsBlue, offset: "2,0", facing: 1 }
+  - { entity: Bed, offset: "0,1" }
+  - { entity: Dresser, offset: "1,1" }
+  - { entity: CurtainsBlue, offset: "2,1", facing: 1 }
+
+- type: roomArrangement
+  id: MarchCaptainSuite
+  props:
+  - { entity: ChairOfficeDark, offset: "1,0", facing: 2 }
+  - { entity: TableWood, offset: "0,1" }
+  - { entity: TableWood, offset: "1,1" }
+  - { entity: Bookshelf, offset: "4,1" }
+  - { entity: CurtainsBlue, offset: "2,3", facing: 1 }
+  - { entity: Bed, offset: "0,4" }
+  - { entity: Dresser, offset: "1,4" }
+  - { entity: CurtainsBlue, offset: "2,4", facing: 1 }
+  - { entity: PottedPlant19, offset: "4,4" }
+
+- type: roomArrangement
+  id: MarchRdBerth
+  props:
+  - { entity: CurtainsPurple, offset: "2,0", facing: 1 }
+  - { entity: Bed, offset: "0,1" }
+  - { entity: Dresser, offset: "1,1" }
+  - { entity: CurtainsPurple, offset: "2,1", facing: 1 }
+
+- type: roomArrangement
+  id: MarchRdSuite
+  props:
+  - { entity: ChairOfficeDark, offset: "1,0", facing: 2 }
+  - { entity: TableWood, offset: "0,1" }
+  - { entity: TableWood, offset: "1,1" }
+  - { entity: Bookshelf, offset: "4,1" }
+  - { entity: CurtainsPurple, offset: "2,3", facing: 1 }
+  - { entity: Bed, offset: "0,4" }
+  - { entity: Dresser, offset: "1,4" }
+  - { entity: CurtainsPurple, offset: "2,4", facing: 1 }
+  - { entity: PottedPlantRD, offset: "4,4" }
+
+- type: roomArrangement
+  id: MarchCeBerth
+  props:
+  - { entity: CurtainsOrange, offset: "2,0", facing: 1 }
+  - { entity: Bed, offset: "0,1" }
+  - { entity: Dresser, offset: "1,1" }
+  - { entity: CurtainsOrange, offset: "2,1", facing: 1 }
+
+- type: roomArrangement
+  id: MarchCeSuite
+  props:
+  - { entity: ChairOfficeDark, offset: "1,0", facing: 2 }
+  - { entity: TableWood, offset: "0,1" }
+  - { entity: TableWood, offset: "1,1" }
+  - { entity: Bookshelf, offset: "4,1" }
+  - { entity: CurtainsOrange, offset: "2,3", facing: 1 }
+  - { entity: Bed, offset: "0,4" }
+  - { entity: Dresser, offset: "1,4" }
+  - { entity: CurtainsOrange, offset: "2,4", facing: 1 }
+  - { entity: WardrobeEngineering, offset: "4,4" }
+
+- type: roomArrangement
+  id: MarchHosBerth
+  props:
+  - { entity: CurtainsRed, offset: "2,0", facing: 1 }
+  - { entity: Bed, offset: "0,1" }
+  - { entity: Dresser, offset: "1,1" }
+  - { entity: CurtainsRed, offset: "2,1", facing: 1 }
+
+- type: roomArrangement
+  id: MarchHosSuite
+  props:
+  - { entity: ChairOfficeDark, offset: "1,0", facing: 2 }
+  - { entity: TableWood, offset: "0,1" }
+  - { entity: TableWood, offset: "1,1" }
+  - { entity: Bookshelf, offset: "4,1" }
+  - { entity: CurtainsRed, offset: "2,3", facing: 1 }
+  - { entity: Bed, offset: "0,4" }
+  - { entity: Dresser, offset: "1,4" }
+  - { entity: CurtainsRed, offset: "2,4", facing: 1 }
+  - { entity: LockerEvidence, offset: "4,4" }
+
+- type: roomArrangement
+  id: MarchExecutiveDesk
+  props:
+  - { entity: TableWood, offset: "0,0" }
+  - { entity: TableWood, offset: "1,0" }
+  - { entity: ComfyChair, offset: "0,1" }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Content.Moshpit.Server.Structures;
 using Content.Moshpit.Server.Structures.LongMarch;
+using Content.Moshpit.Shared.LongMarch;
 using Content.Moshpit.Shared.Structures;
 using Content.Server.Construction.Components;
 using Content.Shared.Doors.Components;
@@ -26,6 +27,17 @@ public sealed partial class LongMarchRuleSystem
     // Shared by overlapping sightlines for one survey only. Revisit tiles after opening doors,
     // dismantling walls and moving a workshop. A remote map reader never refreshes terrain.
     private readonly Dictionary<Vector2i, bool> _sightBlocks = new();
+
+    [SubscribeLocalEvent]
+    private void OnChartRead(Entity<LongMarchStatusComponent> reader, ref MarchChartReadEvent args)
+    {
+        if (reader.Comp.Waiting || !TryComp<ActorComponent>(reader, out var actor) ||
+            !MapReader(actor.PlayerSession, out var match, out _) || match.Grid != args.Grid)
+            return;
+
+        match.Atlas.Import(args.Chart);
+        args.Shared = true;
+    }
 
     private void Explore(LongMarchRuleComponent match)
     {

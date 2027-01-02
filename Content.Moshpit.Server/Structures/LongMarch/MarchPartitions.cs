@@ -7,7 +7,7 @@ namespace Content.Moshpit.Server.Structures.LongMarch;
 
 /// <summary>One set of door and window rules for materialized sections and survey drawings.</summary>
 internal sealed class MarchPartitions(int seed, LongMarchPreviewPrototype preset, StructurePrototype layout,
-    MarchGrowth growth, Vector2i origin, Func<Vector2i, int, EntProtoId?>? prop = null)
+    MarchGrowth growth, Func<Vector2i, int, EntProtoId?> prop)
 {
     public bool Solid(Vector2i cell) => Wall(cell) && !Window(cell, out _);
 
@@ -24,6 +24,11 @@ internal sealed class MarchPartitions(int seed, LongMarchPreviewPrototype preset
             var across = new Vector2i(along.Y, along.X);
             var junction = Corridor(cell - across) && Corridor(cell + across);
             var chance = junction ? preset.Doors?.JunctionChance ?? 0 : layout.DoorChance;
+            if (chance > 0 && chance < 1)
+            {
+                var bias = growth.Fields.At(cell).Doors;
+                chance += bias * (bias > 0 ? 1 - chance : chance);
+            }
             if (preset.Doors == null && layout.InteriorDoor == null || Roll(cell) >= chance ||
                 !Clear(cell - across) || !Clear(cell + across))
                 continue;
@@ -40,8 +45,7 @@ internal sealed class MarchPartitions(int seed, LongMarchPreviewPrototype preset
 
         // Roll separately from placement and before picking a style so changing the pools
         // cannot move openings or change which ones are passable. Prefer a room over a hall.
-        var at = cell + origin;
-        var random = new MarchRandom(unchecked(seed ^ at.X * 73856093 ^ at.Y * 63826361 ^ 0x4d013a));
+        var random = new MarchRandom(unchecked(seed ^ cell.X * 73856093 ^ cell.Y * 63826361 ^ 0x4d013a));
         var open = random.Next() < doors.OpenChance;
         var pool = doors.Utility;
         if (random.Next() >= doors.UtilityChance)
@@ -66,7 +70,7 @@ internal sealed class MarchPartitions(int seed, LongMarchPreviewPrototype preset
     {
         foreach (var along in Axes)
         {
-            var position = along.X == 1 ? cell.X + origin.X : cell.Y + origin.Y;
+            var position = along.X == 1 ? cell.X : cell.Y;
             var pane = (position % 3 + 3) % 3;
             var first = cell - along * pane;
             var across = new Vector2i(along.Y, along.X);
@@ -82,7 +86,7 @@ internal sealed class MarchPartitions(int seed, LongMarchPreviewPrototype preset
     }
 
     private bool Clear(Vector2i cell) => growth.Tiles.TryGetValue(cell, out var id) && id != 0 &&
-        (id < 0 || growth.Piece(id).Theme < 0 || prop?.Invoke(cell, id) == null);
+        (id < 0 || growth.Piece(id).Theme < 0 || prop(cell, id) == null);
 
     private bool Pane(Vector2i cell, Vector2i across) => Wall(cell) && Clear(cell - across) && Clear(cell + across) &&
         Clear(cell - across * 2) && Clear(cell + across * 2) &&
@@ -105,5 +109,5 @@ internal sealed class MarchPartitions(int seed, LongMarchPreviewPrototype preset
     }
 
     private double Roll(Vector2i cell) =>
-        new MarchRandom(unchecked(seed ^ (cell.X + origin.X) * 83492791 ^ (cell.Y + origin.Y) * 63826361)).Next();
+        new MarchRandom(unchecked(seed ^ cell.X * 83492791 ^ cell.Y * 63826361)).Next();
 }

@@ -91,6 +91,13 @@ internal sealed class MentalMapControl : Control
             min = Vector2.Min(min, pin.Point.Position);
             max = Vector2.Max(max, pin.Point.Position);
         }
+        // Station maps can reveal disconnected rooms far beyond the expedition's markers.
+        foreach (var index in Chunks.Keys)
+        {
+            var corner = (Vector2) index * ChunkSize;
+            min = Vector2.Min(min, corner);
+            max = Vector2.Max(max, corner + new Vector2(ChunkSize));
+        }
         _center = (min + max) / 2;
         var size = Vector2.Max(max - min, Vector2.One);
         ZoomLevel = Math.Clamp(MathF.Min((Width - 80) / size.X, (Height - 80) / size.Y), MinZoom, 12f);
@@ -194,14 +201,20 @@ internal sealed class MentalMapControl : Control
         base.ExitedTree();
     }
 
-    public MarchMapTile TerrainAt(Vector2 position)
+    public byte CellAt(Vector2 position)
     {
         var index = (position / ChunkSize).Floored();
         if (!Chunks.TryGetValue(index, out var cells))
-            return MarchMapTile.Unknown;
+            return 0;
 
         var local = position.Floored() - index * ChunkSize;
-        return (MarchMapTile) cells[local.Y * ChunkSize + local.X];
+        return cells[local.Y * ChunkSize + local.X];
+    }
+
+    private static Color CellColor(byte cell)
+    {
+        var color = TerrainColor(MarchMapChunk.Terrain(cell));
+        return MarchMapChunk.IsCharted(cell) ? Color.InterpolateBetween(color, Background, 0.4f) : color;
     }
 
     public static Color TerrainColor(MarchMapTile terrain) => terrain switch
@@ -293,7 +306,7 @@ internal sealed class MentalMapControl : Control
     private Rgba32 Pixel(byte[] cells, int start)
     {
         if (_stride == 1)
-            return new Rgba32(TerrainColor((MarchMapTile) cells[start]).RGBA);
+            return new Rgba32(CellColor(cells[start]).RGBA);
 
         // Ignore unexplored samples so narrow branches stay visible at overview scale.
         var r = 0;
@@ -303,10 +316,10 @@ internal sealed class MentalMapControl : Control
         for (var y = 0; y < _stride; y++)
         for (var x = 0; x < _stride; x++)
         {
-            var terrain = (MarchMapTile) cells[start + y * ChunkSize + x];
-            if (terrain == MarchMapTile.Unknown)
+            var cell = cells[start + y * ChunkSize + x];
+            if (cell == 0)
                 continue;
-            var color = TerrainColor(terrain);
+            var color = CellColor(cell);
             r += color.RByte;
             g += color.GByte;
             b += color.BByte;

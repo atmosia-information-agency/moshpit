@@ -9,4 +9,5 @@ public sealed partial class MarchMapComponent : Component
 {
     public EntityUid Grid;
     public Vector2i Origin;
+    public bool Shared;
 }

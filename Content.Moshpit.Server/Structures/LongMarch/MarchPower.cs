@@ -20,7 +20,8 @@ internal static class MarchPower
     // Replace only footprints already reserved by MarchFurniture's connectivity check.
     // Extras are the south-facing wall mount and underfloor cables, in absolute coordinates.
     public static IReadOnlyList<(Vector2i At, EntProtoId Entity)> Place(MarchPowerPrototype settings,
-        int seed, RoomTheme theme, MarchBay bay, Vector2i origin, Vector2i size, MarchFabrication? fabrication)
+        int seed, RoomTheme theme, MarchBay bay, Vector2i origin, Vector2i size, MarchFabrication? fabrication,
+        MarchGrowth growth, int owner)
     {
         var props = bay.Props;
         if (settings.Consoles.TryGetValue(theme, out var consoles))
@@ -63,16 +64,13 @@ internal static class MarchPower
         {
             // Select from the original footprints. An installed monitor or generator may
             // itself be a valid furniture type, but cannot be replaced a second time.
-            if (fabrication != null && fabrication.Sites.Contains(prop.Entity) && at != Vector2i.Zero &&
-                (Open(at + Vector2i.Up) || Open(at + Vector2i.Down) ||
-                 Open(at + Vector2i.Left) || Open(at + Vector2i.Right)))
+            if (at == Vector2i.Zero || !(Open(at + Vector2i.Up) || Open(at + Vector2i.Down) ||
+                                        Open(at + Vector2i.Left) || Open(at + Vector2i.Right)))
+                continue;
+            if (fabrication != null && fabrication.Sites.Contains(prop.Entity))
                 fabricationSites.Add(at);
 
-            // Every approach to a door or neighboring bay is on the perimeter. Leave at
-            // least one open side for interaction and for pulling portable generators out.
-            if (!bounds.Contains(at, false) || at == Vector2i.Zero ||
-                props.ContainsKey(at + Vector2i.Down) && props.ContainsKey(at + Vector2i.Up) &&
-                props.ContainsKey(at + Vector2i.Left) && props.ContainsKey(at + Vector2i.Right))
+            if (!bounds.Contains(at, false))
                 continue;
             if (settings.GeneratorSites.Contains(prop.Entity))
                 generators.Add(at);
@@ -109,13 +107,14 @@ internal static class MarchPower
         }
         return extras;
 
-        bool Open(Vector2i at) => bounds.Contains(at) && !props.ContainsKey(at);
+        bool Open(Vector2i at) => bounds.Contains(at) && growth.Tiles[at] == owner &&
+            !growth.IsSeam(at) && !props.ContainsKey(at);
 
         T Pick<T>(IReadOnlyList<T> choices) => choices[(int) (random.Next() * choices.Count)];
 
         void PlaceIsland()
         {
-            var pillars = sites.FindAll(at => !props.ContainsKey(at + Vector2i.Down) &&
+            var pillars = sites.FindAll(at => Open(at + Vector2i.Down) &&
                 (generators.Count > 1 || at != generators[0]));
             if (pillars.Count == 0)
                 return;

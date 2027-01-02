@@ -13,7 +13,9 @@
             </PanelContainer>
         </controls:StripeBack>
 
-        <BoxContainer Orientation="Horizontal" HorizontalExpand="True" VerticalAlignment="Top">
+        <Label Name="ChartLoading" Visible="False" StyleClasses="LabelHeadingBigger" Align="Center"
+               VerticalExpand="True" VerticalAlignment="Center" />
+        <BoxContainer Name="MapContent" Orientation="Horizontal" HorizontalExpand="True" VerticalAlignment="Top">
             <ui:NavMapControl Name="NavMapScreen"/>
 
             <BoxContainer Orientation="Vertical" SetWidth="200">

@@ -25,8 +25,13 @@ Moving a viewer away from the origin and back verifies eviction and reproducible
 
 `Tests/_Moshpit/LongMarchTest.cs` uses a controlled room use, floor accent, lighting and guaranteed
 two-item find. Compare staged growth with a direct request, including lights and furniture, with
-and without contour jumps. Request
-windows wherever eligible and check mounting directions against the actual neighboring walls, even
+and without contour jumps. For mixed previews compare the same sections with the origin loaded
+first and last, including power runs and worktop contents. Force alternative and jackpot rolls on
+a separate fixture and verify that both use the same winning surface, including repeated items.
+Resolve every room use's floors through the live tile manager. Check that each arrangement has
+room for every fixture to be approached, including rotated storage offsets. A blocked group would
+otherwise fail every placement and disappear from the generator without an error.
+Request windows wherever eligible and check mounting directions against the actual neighboring walls, even
 across section boundaries. Put glass partitions among the worktops to catch lamps behind windows.
 Force parallel halls with ordinary loops and merging disabled. Compare plans with and without
 lateral crossings, and check the same doors after growing a distant section first. Force hallway
@@ -36,9 +41,10 @@ Connect a dead end to a parallel hall to verify that the detour bonus disappears
 Check that posts have empty floor, then exercise the lighting on a paused map. A return trip should
 preserve removed supplies and new construction while unedited neighbors unload and regenerate.
 Check for a nearby spawn map and compare placements with a distant section requested first.
-Compare the shared survey disk against the original partitions. Distant projections can disagree with
-the building but must remain stable as it grows. Force stocked crates and wired circuits on a test
-layout. Carry a tablet away before opening it, check its original survey point, and verify that
+Check that the starting display covers spawn and other surveys sample the disk by area. Compare every
+tile of a remote survey with independently generated sections, including doors and windows. Check the
+blank corners, then grow farther and check that drawing a chart left the same fixtures.
+Force stocked crates and wired circuits on a test layout. Carry a tablet away before opening it, check its original survey point, and verify that
 unloading and rebuilding a power network reconnects its monitor. A test monitor uses one generator's
 full output while working. Check that nearby doors get continuous LV runs, additional generators
 reach substations on HV and reversed section requests produce identical wiring and equipment.

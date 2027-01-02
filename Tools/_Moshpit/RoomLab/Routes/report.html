@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Long March · Loot survey</title>
+  <style>
+  :root {
+    color-scheme: light;
+    --ink: #172e31;
+    --muted: #516768;
+    --line: #cbd6cf;
+    --teal: #086f62;
+    --violet: #793687;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: #f3f5ef;
+    color: var(--ink);
+    font: 15px/1.5 system-ui,sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  main {
+    max-width: 1220px;
+    margin: auto;
+    padding: 30px 28px 60px;
+  }
+  header,
+  .row,
+  .tools,
+  .metrics {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  header {
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+  h1 {
+    font-size: clamp(31px,4vw,47px);
+    letter-spacing: -.05em;
+    line-height: 1.15;
+  }
+  h2 {
+    font-size: 21px;
+    letter-spacing: -.025em;
+  }
+  small,
+  .eyebrow {
+    font-size: 12px;
+    letter-spacing: .09em;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .eyebrow {
+    color: var(--teal);
+    margin-bottom: 5px;
+  }
+  small {
+    color: var(--muted);
+    letter-spacing: .055em;
+  }
+  button,
+  select,
+  input {
+    font: inherit;
+    border: 1px solid #b2c2ba;
+    padding: 7px 10px;
+    border-radius: 6px;
+    color: inherit;
+    background: white;
+    max-width: 100%;
+  }
+  button,
+  select {
+    cursor: pointer;
+  }
+  button:hover,
+  select:hover {
+    border-color: var(--teal);
+  }
+  button[aria-pressed=true] {
+    background: var(--ink);
+    color: white;
+    border-color: var(--ink);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 16px;
+  }
+  article {
+    padding: 18px 22px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+  }
+  nav {
+    display: flex;
+    gap: 4px;
+  }
+  nav button {
+    min-width: 42px;
+    font-weight: 600;
+  }
+  .metrics {
+    margin: 16px 0;
+    justify-content: space-between;
+    align-items: start;
+  }
+  .metrics b {
+    display: block;
+    font-size: 30px;
+    line-height: 1.25;
+    letter-spacing: -.04em;
+  }
+  .bonus {
+    color: var(--violet);
+  }
+  .hint,
+  details {
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .hint {
+    margin: 6px 0;
+  }
+  .map {
+    background: #183436;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-color: #183436;
+  }
+  .map .hint {
+    color: #d8eeee;
+    margin-bottom: 0;
+  }
+  .map select {
+    color: white;
+    background: #254b4d;
+    padding: 3px 8px;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: 174px;
+  }
+  .row {
+    justify-content: space-between;
+  }
+  .map strong {
+    color: #ffcf77;
+  }
+  .map em {
+    color: #f5aeff;
+    font-style: normal;
+  }
+  .tablebox {
+    overflow: auto;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    text-align: right;
+    font-size: 14px;
+  }
+  td,
+  th {
+    padding: 9px 10px;
+    border-bottom: 1px solid #dee5de;
+    vertical-align: middle;
+  }
+  th {
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--muted);
+    background: #f8faf6;
+  }
+  td:first-child,
+  th:first-child {
+    text-align: left;
+  }
+  td:first-child {
+    min-width: 210px;
+  }
+  #summary td,
+  #summary th {
+    padding: 5px 7px;
+    min-width: auto;
+  }
+  #summary tr.active {
+    background: #e3f4ea;
+    color: #075d51;
+    font-weight: 700;
+  }
+  #summary td:first-child {
+    white-space: nowrap;
+  }
+  #list {
+    margin-top: 16px;
+    padding-bottom: 14px;
+  }
+  .tools {
+    margin: 14px 0;
+    gap: 8px;
+  }
+  .tools input {
+    flex: 1;
+    min-width: 150px;
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    color: var(--teal);
+    background: #e5f4ed;
+    padding: 1px 5px;
+    border-radius: 4px;
+    margin-right: 6px;
+  }
+  .tag.Jackpot {
+    color: var(--violet);
+    background: #f7e7fc;
+  }
+  .tag.ordinary {
+    color: var(--muted);
+    background: #eef1ef;
+  }
+  #results td:first-child {
+    width: 53%;
+  }
+  #results td:not(:first-child) {
+    white-space: nowrap;
+  }
+  #results tr:hover {
+    background: #f6faf8;
+  }
+  #results b {
+    margin-right: 5px;
+  }
+  #results td div {
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  #results td {
+    overflow-wrap: anywhere;
+  }
+  #results .rate {
+    background: linear-gradient(to right,#ddf0e5 var(--p),transparent var(--p)) no-repeat center bottom / 100% 4px;
+  }
+  summary {
+    cursor: pointer;
+    color: var(--teal);
+    font-weight: 600;
+  }
+  details {
+    margin-top: 15px;
+  }
+  details p {
+    margin: 8px 0;
+    max-width: 93ch;
+  }
+  code {
+    overflow-wrap: anywhere;
+    font-size: 12px;
+  }
+  #draws {
+    min-height: 1.5em;
+  }
+  @media (max-width:900px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
+    main {
+      padding: 16px 10px;
+    }
+    article {
+      padding: 13px;
+    }
+    .metrics b {
+      font-size: 24px;
+    }
+    .metrics {
+      gap: 9px;
+    }
+    #summary td,
+    #summary th {
+      padding: 5px 4px;
+    }
+    td,
+    th {
+      padding: 8px;
+    }
+    #results td:first-child {
+      min-width: 250px;
+    }
+  }
+  </style>
+  <main>
+    <header>
+      <div>
+        <div class="eyebrow" id="strap"></div>
+        <h1>Loot on the way out</h1>
+      </div>
+      <div>
+        <div class="eyebrow">Search distance · steps off route</div>
+        <nav id="radius" aria-label="Search distance"></nav>
+      </div>
+    </header>
+    <div class="grid">
+      <article>
+        <h2 id="headline"></h2>
+        <p
+          class="hint">Count a worktop once when you can stand beside it. Zero means you can reach it from the route itself.</p>
+        <div class="metrics" id="metrics"></div>
+        <div class="tablebox">
+          <table id="summary">
+            <thead>
+              <tr>
+                <th>Steps</th>
+                <th>Mean floor</th>
+                <th>Mean finds</th>
+                <th>Median</th>
+                <th>With jackpot</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="hint" id="odds"></p>
+      </article>
+      <article class="map">
+        <div class="row"><h2>One extraction walk</h2><select aria-label="Route seed" id="seed"></select></div>
+        <svg role="img" aria-label="Extraction walk and reachable worktops" id="plot"></svg>
+        <p class="hint" id="trail"></p>
+        <p class="hint">○ Start &nbsp; □ Extraction &nbsp; <strong>● Find</strong> &nbsp; <em>✦ Jackpot</em></p>
+      </article>
+    </div>
+    <article id="list">
+      <div class="row"><h2 id="heading"></h2><button id="csv">Download filtered CSV</button></div>
+      <div
+        class="tools"><select id="view" aria-label="Table"><option value="bundles">Bundles</option><option value="items">Individual items</option><option value="walks">All routes</option></select>
+<select id="pool" aria-label="Loot pool"><option value="">All pools</option><option value="alternatives">New bundles</option><option value="Jackpot">Jackpots</option><option value="ordinary">Existing bundles</option></select>
+<select id="dept" aria-label="Department"><option value="">All departments</option></select>
+<input type="search" id="query" placeholder="Name or prototype ID" aria-label="Filter by name or prototype ID"><select id="order" aria-label="Sort rows"><option value="total">Most seen</option><option value="expected">Most expected</option><option value="routes">Most routes</option><option value="name">Alphabetical</option></select></div>
+      <p id="draws" class="hint"></p>
+      <div class="tablebox">
+        <table id="results">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <details>
+        <summary>How the odds and walks work</summary>
+        <div id="method"></div>
+      </details>
+    </article>
+  </main>
+  <script>
+  'use strict';
+  const data = __SURVEY__;
+  const { routes, entries, names } = data;
+  const $ = (id) => document.getElementById(id);
+  const pct = (n) => +(n * 100).toFixed(3) + '%';
+  const fixed = (n) => +n.toFixed(3);
+  const esc = (s) =>
+    String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  const labels = { ordinary: 'Existing', alternatives: 'New', Jackpot: 'Jackpot' };
+  const count = routes.length;
+  let radius = 8, csvRows;
+  function contents(ids, raw = false) {
+    const quantities = new Map();
+    for (const id of ids) quantities.set(id, (quantities.get(id) || 0) + 1);
+    return [...quantities].map(([id, n]) => (n > 1 ? n + ' × ' : '') + (raw ? id : names[id])).join(' + ');
+  }
+  const title = (entry) => (entry.name ? entry.name + ' · ' : '') + contents(entry.items);
+  const searches = [0, 4, 8, 12, 16];
+  $('strap').textContent = `Long March   /   Room Lab   /   ${count} routes`;
+  $('headline').textContent = `${data.distance.toLocaleString('en-US')} tiles to extraction`;
+  $('radius').innerHTML = searches.map((r) => `<button data-depth="${r}">${r}</button>`).join('');
+  $('seed').innerHTML = routes.map((route, i) => `<option value="${i}">Seed ${route.seed}</option>`).join('');
+  const themes = [...new Set(entries.filter((e) => e.tier !== 'Jackpot').map((e) => e.theme))];
+  for (const theme of themes) $('dept').add(new Option(theme, theme));
+  const overview = searches.map((depth) => {
+    const finds = routes.map((r) => r.finds.filter((f) => f[2] <= depth));
+    const floor = routes.map((r) => r.floor.slice(0, depth + 1).reduce((a, b) => a + b));
+    const totals = finds.map((f) => f.length).sort((a, b) => a - b);
+    const median = (totals[Math.floor((count - 1) / 2)] + totals[Math.floor(count / 2)]) / 2;
+    const total = totals.reduce((a, b) => a + b);
+    const bonuses = finds.map((f) => f.filter((t) => t[4] != null).length);
+    return { depth, finds, floor, median, total, bonuses, withBonus: bonuses.filter(Boolean).length };
+  });
+  $('method').innerHTML =
+    `<p>Each seed uses Room Lab's experimental Long March and continuous furnishing. Use the game's seeded bearing and distance, then snap to nearby free floor. A four-direction A* search walks from the origin to extraction. Bare floor distances give the lower bound. Openings are passable and all furniture blocks movement. The chosen shortest path ignores loot.</p>
+  <p>A breadth-first search starts on the entire path. Search distance is the one-way walk to a free tile beside a stocked worktop, with no diagonal reach. Mean floor counts distinct walkable tiles per route. Searching every side branch would take more time than following the path.</p>
+  <p>Each eligible worktop rolls against ${
+      pct(data.worktop)
+    }. Keep the lowest passing roll per sampling area. A successful find draws an existing department bundle ${
+      pct(1 - data.alternative)
+    } of the time and a new one ${pct(data.alternative)} of the time. Independently, ${
+      pct(data.jackpot)
+    } of finds add a jackpot. Weights split each pool. Expected counts use the measured number of finds in each department. Small samples can easily miss rare entries.</p>
+  <p>Items draw on the SS14 review index and SpaceBlock loot. Counts cover worktops only. This experiment omits storage contents, detour rewards, enemies, access restrictions, power availability and the time needed to carry items out. The game has its own furnishing and beacon placement.</p><p>Room Lab SHA-256 <code>${
+      esc(data.hash)
+    }</code></p>`;
+  function drawRoute() {
+    const index = +$('seed').value, route = routes[index], finds = route.finds.filter((f) => f[2] <= radius);
+    const plot = $('plot'), points = [[0, 0]];
+    let x = 0, y = 0;
+    for (const dir of route.path) {
+      x += (dir === 'E') - (dir === 'W');
+      y += (dir === 'S') - (dir === 'N');
+      points.push([x, y]);
+    }
+    const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+    const left = Math.min(...xs), top = Math.min(...ys), w = Math.max(...xs) - left, h = Math.max(...ys) - top;
+    const unit = Math.max(w / Math.max(1, plot.clientWidth - 32), h / (plot.clientHeight - 32));
+    const pad = unit * 14 + 18;
+    plot.setAttribute('viewBox', `${left - pad} ${top - pad} ${w + 2 * pad} ${h + 2 * pad}`);
+    let svg = `<polyline points="${points.join(' ')}" fill="none" stroke="#82d9c6" stroke-width="${
+      2 * unit
+    }" stroke-linejoin="round"/>`;
+    for (const [a, b, d, id, j] of finds.slice().sort((a, b) => (a[4] != null) - (b[4] != null))) {
+      const tip = `(${a}, ${b}) · ${d} steps · ${title(entries[id])}` + (j != null ? ' + ' + title(entries[j]) : '');
+      svg += `<g transform="translate(${a},${-b}) scale(${unit})"><title>${esc(tip)}</title>` + (j == null
+        ? '<circle r="3" fill="#ffcf77" stroke="#183436" stroke-width=".65"/>'
+        : '<path d="M0 -9 L3 -3 L9 0 L3 3 L0 9 L-3 3 L-9 0 L-3 -3Z" fill="#f5aeff" stroke="#183436"/>') +
+        '</g>';
+    }
+    plot.innerHTML = svg +
+      `<g fill="#183436" stroke="white" stroke-width="${unit * 1.7}"><circle r="${5 * unit}"/><rect x="${
+        x - unit * 5
+      }" y="${y - unit * 5}" width="${10 * unit}" height="${10 * unit}"/></g>`;
+    $('trail').textContent = `${
+      route.path.length.toLocaleString('en-US')
+    } steps to (${x}, ${-y}) · ${finds.length} finds · ${finds.filter((f) => f[4] != null).length} jackpots`;
+  }
+  function show() {
+    const sample = overview.find((s) => s.depth === radius);
+    for (const b of $('radius').children) b.setAttribute('aria-pressed', +b.dataset.depth === radius);
+    $('summary').tBodies[0].innerHTML = overview.map((s) =>
+      `<tr class="${s.depth === radius ? 'active' : ''}"><td>+${s.depth}</td><td>${
+        Math.round(s.floor.reduce((a, b) => a + b) / count).toLocaleString('en-US')
+      }</td><td>${(s.total / count).toFixed(1)}</td><td>${s.median}</td><td>${s.withBonus} / ${count}</td></tr>`
+    ).join('');
+    const counts = [['Worktops', sample.total], [
+      'New bundles',
+      sample.finds.flat().filter((f) => entries[f[3]].tier === 'alternatives').length,
+    ], ['Jackpots', sample.bonuses.reduce((a, b) => a + b)]];
+    $('metrics').innerHTML = counts.map(([label, n], i) =>
+      `<div><small>${label}</small><b class="${i === 2 ? 'bonus' : ''}">${n.toLocaleString('en-US')}</b></div>`
+    ).join('');
+    const chance = sample.finds.reduce((sum, finds) => sum + 1 - (1 - data.jackpot) ** finds.length, 0) / count;
+    $('odds').textContent = `At ${pct(data.jackpot)} per find, expect a jackpot on ${
+      (chance * 100).toFixed(1)
+    }% of routes at this distance. We saw one or more on ${(sample.withBonus * 100 / count).toFixed(1)}%.`;
+    drawRoute();
+    renderTable();
+  }
+  function renderTable() {
+    const sample = overview.find((s) => s.depth === radius), view = $('view').value, walks = view === 'walks';
+    const pool = $('pool').value,
+      dept = $('dept').value,
+      query = $('query').value.toLowerCase().trim(),
+      order = $('order').value;
+    for (const key of ['pool', 'dept', 'query', 'order']) $(key).hidden = walks;
+    let header, body, heading;
+    if (walks) {
+      heading = 'Route breakdown';
+      $('draws').textContent =
+        `One shortest walk per seed. The ${radius}-step search explores each side branch independently.`;
+      header = ['Seed', 'Steps', 'Floor', 'Finds', 'New bundles', 'Jackpots'];
+      csvRows = [
+        header,
+        ...routes.map((
+          r,
+          i,
+        ) => [
+          r.seed,
+          r.path.length,
+          sample.floor[i],
+          sample.finds[i].length,
+          sample.finds[i].filter((f) => entries[f[3]].tier === 'alternatives').length,
+          sample.bonuses[i],
+        ]),
+      ];
+      body = csvRows.slice(1).map((row) => '<tr>' + row.map((value) => `<td>${value}</td>`).join('') + '</tr>').join(
+        '',
+      );
+    } else {
+      const items = view === 'items', rows = new Map(), byIndex = entries.map(() => []), eligible = { Any: 0 };
+      for (const theme of themes) eligible[theme] = 0;
+      for (const [, , , id] of sample.finds.flat()) {
+        const theme = entries[id].theme;
+        if (!dept || dept === theme) {
+          eligible.Any++;
+          eligible[theme]++;
+        }
+      }
+      entries.forEach((entry, index) => {
+        if (pool && pool !== entry.tier || dept && entry.theme !== 'Any' && dept !== entry.theme) return;
+        for (const key of items ? entry.items : [index]) {
+          const name = items ? names[key] : title(entry), ids = items ? key : contents(entry.items, true);
+          if (query && !(name + ' ' + ids).toLowerCase().includes(query)) continue;
+          if (!rows.has(key)) {
+            rows.set(key, { name, ids, entry, expected: 0, total: 0, routes: 0, seen: new Set(), tags: new Set() });
+          }
+          const row = rows.get(key);
+          row.expected += eligible[entry.theme] * entry.odds / count;
+          row.tags.add(entry.tier);
+          byIndex[index].push(row);
+        }
+      });
+      sample.finds.forEach((finds, i) => {
+        for (const [, , , id, jackpot] of finds) {
+          if (dept && entries[id].theme !== dept) continue;
+          for (const k of [id, jackpot]) {
+            if (k != null) {
+              for (const row of byIndex[k]) {
+                row.total++;
+                row.seen.add(i);
+                row.routes = row.seen.size;
+              }
+            }
+          }
+        }
+      });
+      heading = `${rows.size} ${items ? 'item prototypes' : 'bundles'} · ${
+        eligible.Any.toLocaleString('en-US')
+      } worktops`;
+      $('draws').textContent = items
+        ? 'Each copy counts. A stack counts as one item. Routes counts each seed once.'
+        : `Odds apply per successful find in the stated department. Jackpots can appear in any department. Both means are per route across all ${count} seeds.`;
+      header = [
+        items ? 'Item' : 'Contents',
+        ...(items ? [] : ['Per find']),
+        'Seen',
+        'Mean / route',
+        'Expected / route',
+        'Routes',
+      ];
+      csvRows = [[
+        'Name',
+        'IDs',
+        'Pool',
+        'Department',
+        'Odds per eligible find',
+        'Count',
+        'Mean per route',
+        'Expected per route',
+        'Routes with one or more',
+        'Routes sampled',
+      ]];
+      body = [...rows.values()].sort((a, b) =>
+        (order === 'name' ? 0 : b[order] - a[order]) || a.name.localeCompare(b.name)
+      ).map((row) => {
+        const e = row.entry, tags = [...row.tags].map((t) => `<span class="tag ${t}">${labels[t]}</span>`).join('');
+        csvRows.push([
+          row.name,
+          row.ids,
+          [...row.tags].map((t) => labels[t]).join(' + '),
+          items ? dept || 'All' : dept || e.theme,
+          items ? '' : pct(e.odds),
+          row.total,
+          row.total / count,
+          row.expected,
+          row.routes,
+          count,
+        ]);
+        return `<tr><td title="${esc(row.ids)}">${tags}${items ? '' : `<b>${esc(e.theme)}</b>`}${esc(row.name)}${
+          items ? `<div>${esc(row.ids)}</div>` : ''
+        }</td>${items ? '' : `<td>${pct(e.odds)}</td>`}<td>${row.total}</td><td>${fixed(row.total / count)}</td><td>${
+          fixed(row.expected)
+        }</td><td class="rate" style="--p:${pct(row.routes / count)}">${row.routes} / ${count}</td></tr>`;
+      }).join('');
+    }
+    $('heading').textContent = heading;
+    $('results').tHead.innerHTML = '<tr>' + header.map((h) => `<th>${h}</th>`).join('') + '</tr>';
+    $('results').tBodies[0].innerHTML = body ||
+      `<tr><td colspan="${header.length}">No matches. Try another name or pool.</td></tr>`;
+  }
+  $('csv').onclick = () => {
+    const text = csvRows.map((row) => row.map((cell) => '"' + String(cell).replaceAll('"', '""') + '"').join(',')).join(
+      '\r\n',
+    );
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    a.download = `long-march-${$('view').value}-${radius}-steps.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  for (const button of $('radius').children) {
+    button.onclick = () => {
+      radius = +button.dataset.depth;
+      show();
+    };
+  }
+  for (const control of document.querySelectorAll('.tools select,.tools input')) control.oninput = renderTable;
+  $('seed').onchange = drawRoute;
+  window.addEventListener('resize', drawRoute);
+  show();
+  </script>
+</html>

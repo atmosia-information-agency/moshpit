@@ -90,7 +90,8 @@ internal static class MarchLights
                     continue;
                 score += 2 * settings.Spacing * settings.Spacing;
             }
-            else if (hallways != null && piece.Theme < 0 && (preset.Maps == null || Rank(at + Backs[back]) >= preset.Maps.Chance))
+            else if (hallways != null && piece.Theme < 0 && !growth.IsDistrict(owner) &&
+                     (preset.Maps == null || Rank(at + Backs[back]) >= preset.Maps.Chance))
             {
                 // Reserve potential display faces even when the wall belongs to the next section.
                 hallways.Consider(at, Backs[back], piece);
@@ -105,7 +106,7 @@ internal static class MarchLights
             }
             if (candidates.TryGetValue(key, out var best) && score >= best.Score)
                 continue;
-            if (back == -1 && piece.Theme >= 0 && !CanWalkAroundPost(at, owner))
+            if (back == -1 && !CanWalkAroundPost(at, owner))
                 continue;
             candidates[key] = new Fitting(at, back, score, owner, width * height);
         }
@@ -201,20 +202,24 @@ internal static class MarchLights
         // surrounding tiles are inside this lighting area, so no other post can occupy them.
         bool CanWalkAroundPost(Vector2i at, int owner)
         {
-            var approaches = 0;
-            var links = 0;
+            // An imported building can cut across any part of the street rectangle.
+            // Never use a threshold, wall or another room as the bypass around a post.
+            var furnished = growth.Piece(owner).Theme >= 0;
+            if (!furnished && !growth.IsDistrict(owner))
+                return true;
+            // Leave all adjacent interaction tiles clear, including the space to pull out
+            // a drawer. At most one blocked corner keeps all four approaches connected.
+            var blocked = 0;
             for (var i = 0; i < Backs.Length; i++)
             {
-                var side = Backs[i];
-                if (prop(at + side, owner) != null)
-                    continue;
-                approaches++;
-                var next = Backs[(i + 1) % Backs.Length];
-                if (prop(at + side + next, owner) == null && prop(at + next, owner) == null)
-                    links++;
+                var side = at + Backs[i];
+                var corner = side + Backs[(i + 1) % Backs.Length];
+                if (growth.Tiles[side] != owner || growth.Tiles[corner] != owner || furnished && prop(side, owner) != null)
+                    return false;
+                if (furnished && prop(corner, owner) != null && ++blocked > 1)
+                    return false;
             }
-            // The approaches form a cycle. All must still connect via the open corners.
-            return approaches > 0 && links >= approaches - 1;
+            return true;
         }
 
         // A promising wall competes with nearby walls on either side of the section edge.

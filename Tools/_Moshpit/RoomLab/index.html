@@ -126,6 +126,10 @@ header .tools{gap:4px}
 }
 
 #legend,.choices,#presetList{display:grid;grid-template-columns:1fr 1fr;gap:8px 6px;font-size:12px}
+#siteSwitch{display:flex;align-items:center;gap:7px;cursor:pointer}
+#siteWeights{padding:0;border:0}
+#siteWeights[open] summary{margin-bottom:10px}
+#siteKey{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px}
 #regional{background:#f3f6f1}
 #regional .row label{display:flex;align-items:center;gap:7px;cursor:pointer}
 #regional details{padding:0;border:0}
@@ -170,18 +174,41 @@ header .tools{gap:4px}
  <section>
   <div class="row"><h2>World seed</h2><button class="mobile icon" id="hide" data-icon="close" aria-label="Close controls"></button></div>
   <div class="row"><div class="group"><button class="icon" id="prev" title="Previous seed" data-icon="left"></button><input id="seed" aria-label="World seed" type="number" min="-2147483648" max="2147483647" value="42"><button id="next" title="Next seed" class="icon" data-icon="right"></button></div><button id="roll" title="Random seed (R)" data-icon="dice" class="icon"></button></div>
-  <h2><label for="method" style="font:inherit">Generator</label></h2><select id="method"><option value="Growth">Continuous growth</option><option value="ContinuousDiffusion">Continuous diffusion</option><option value="mix">Mixed layouts</option><option value="Graph">Graph</option><option value="Accretion">Accretion</option><option value="Wfc">Wave function collapse</option><option value="Diffusion">Diffusion · sections</option><option value="Partition">Partition</option></select>
+  <h2><label for="method" style="font:inherit">Generator</label></h2><select id="method"><option value="LongMarch">Long March</option><option value="Growth">Continuous growth</option><option value="ContinuousDiffusion">Continuous diffusion</option><option value="mix">Mixed layouts</option><option value="Graph">Graph</option><option value="Accretion">Accretion</option><option value="Wfc">Wave function collapse</option><option value="Diffusion">Diffusion · sections</option><option value="Partition">Partition</option></select>
+  <label id="siteSwitch"><input type="checkbox" id="mixSites"> Mixed architecture</label>
+  <select id="architecture" aria-label="Architecture"><option value="mix">Weighted biomes</option></select>
   <div id="mix"></div><p class="hint" id="explanation"></p>
+  <details id="siteWeights"><summary>Architecture settings</summary>
+   <div id="styleSliders" class="sliders"></div>
+   <p class="hint" id="styleHint"></p>
+   <div id="districtSliders" class="sliders"><h2>District interiors</h2></div></details>
+ </section>
+ <section id="furnishingPanel" hidden>
+  <h2><label for="furnishing" style="font:inherit">Furnishing</label></h2>
+  <select id="furnishing"><option value="individual">Continuous · individual fixtures</option><option value="arranged">Earlier arrangements</option></select>
+  <details id="furnitureSettings"><summary>Placement settings</summary>
+   <div id="fixtureSliders" class="sliders"></div>
+   <p class="hint">These are starting values. Drift and jumps vary them across the map. Positive perimeter values favor walls.</p>
+  </details>
+  <p class="hint" id="findHint">Gold marks a worktop find. A purple star marks a jackpot. Hover to inspect the bundle.</p>
  </section>
  <section id="regional" hidden>
-  <div class="row"><label><input id="biomes" type="checkbox">Biomes</label><button id="overview" class="text" title="Switch between 25% and 100% zoom">Overview</button></div>
+  <div class="row"><h2 id="viewHeading">Map view</h2><label><input id="biomes" type="checkbox">Biomes</label><button id="overview" class="text" title="Switch between 25% and 100% zoom">Overview</button></div>
   <div id="biomePanel" hidden>
-   <select id="biomeView" aria-label="Biome overlay"><option value="plan">Floor plan</option><option value="regions">Biome colors</option><option value="themes">Favored room theme</option><option value="jumps">Parameter jumps</option></select>
+   <select id="biomeView" aria-label="Biome overlay"><option value="plan">Floor plan</option><option value="generators">Architecture by biome</option><option value="built">Architecture used</option><option value="interiors">Building layouts</option><option value="regions">Biome colors</option><option value="themes">Favored room theme</option><option value="jumps">Parameter jumps</option></select>
+   <div id="siteKey" hidden></div>
    <div id="presetList" aria-label="Edit a biome"></div>
    <p class="hint">Select a biome to edit it. Numbers are relative weights.</p>
    <div id="presetEditor" hidden></div>
    <div id="regionSliders" class="biomeSliders"></div>
    <details id="variation"><summary>Drift and jumps</summary><div id="noiseSliders" class="biomeSliders"></div>
+    <div id="experimentControls">
+     <label><input id="extrapolate" type="checkbox"> Allow fields beyond preset limits</label>
+     <label><input id="generalDrift" type="checkbox"> Drift in growth, walls and doors</label>
+     <label><input id="infillDrift" type="checkbox"> Drift in furniture placement</label>
+     <div id="preferenceSliders"></div>
+     <p class="hint">The threshold affects drift in neighbor preferences and wall removal. Jumps below work independently of drift.</p>
+    </div>
     <label for="jumpModel">Jump model</label>
     <select id="jumpModel"><option value="patches">Local patches</option><option value="bounded">Enclosed domains</option><option value="contours">Domain walls · noise contours</option></select>
     <div id="jumpSliders" class="biomeSliders"></div>
@@ -219,7 +246,7 @@ header .tools{gap:4px}
   </div>
   <div id="ends"></div>
   <p class="hint">Existing passages can open across a short end. The chance rises from zero for a square to the maximum at 1:5.</p>
-  <div id="play" class="group"><button id="start">From start</button><button id="step" title="Pause and add one room or corridor">+1</button><button id="auto" class="primary" title="Toggle automatic growth as you pan">Pause</button></div>
+  <div id="play" class="group"><button id="start">From start</button><button id="step" title="Pause and add one room, corridor or complex">+1</button><button id="auto" class="primary" title="Toggle automatic growth as you pan">Pause</button></div>
   <span id="totals"></span>
  </section>
  <details id="weights"><summary>Generator weights</summary><div class="sliders"></div></details>
@@ -268,19 +295,21 @@ const $ = (id) => document.getElementById(id),
   canvas = document.querySelector("canvas"),
   ctx = canvas.getContext("2d", { alpha: false });
 const catalogue = "__CATALOGUE__";
+const march = "__MARCH__";
 /*__GROWTH__*/
 /*__DIFFUSION__*/
 /*__BIOMES__*/
+/*__PATTERNS__*/
+/*__COMPLEXES__*/
+/*__FURNISHING__*/
 /*__PREVIEW__*/
-const defaults = {
+const classic = {
   seed: 42,
   method: "Growth",
   distribution: "lomax",
   joining: "matching",
-  mergeChance: 50,
   corridorDoors: true,
   corridorWindows: true,
-  wideChance: 0,
   roomSpread: 2,
   coherence: 24,
   biomes: false,
@@ -293,18 +322,61 @@ const defaults = {
   wallSpan: 72,
   domainSize: 120,
   jumpChance: 30,
-  jumpSize: 110,
+  jumpSize: march.jumpSize,
   themeChance: 75,
   ...biomeDefaults(),
+  mergeChance: 50,
+  wideChance: 0,
   hallChance: 32,
   hallLength: 24,
   loopChance: 32,
   largeChance: 7,
-  ..."__DEFAULTS__"
+  ..."__DEFAULTS__",
+  crossingSpacing: 0,
+  mixSites: true,
+  furnishing: "individual",
+  complexSize: march.districts.size,
+  architecture: march.mix.style ?? "mix",
+  extrapolate: march.mix.extrapolate,
+  generalDrift: march.mix.generalDrift,
+  infillDrift: true,
+  threshold: march.mix.threshold,
+  ...Object.fromEntries(Object.entries(march.mix.styleWeights).map(([k, v]) => [k + "Weight", v])),
+  ...Object.fromEntries(Object.entries(march.districts.weights).map(([k, v]) => ["site_" + k, v]))
 };
+const longMarch = {
+  ...classic,
+  ...biomeDefaults(),
+  method: "LongMarch",
+  distribution: "cauchy",
+  biomes: true,
+  jumpModel: "contours",
+  wallSpan: march.contourSpan,
+  corridorDoors: march.junctionChance > 0,
+  corridorWindows: march.corridorWindows
+};
+for (const key of ["coherence", "roomSpread", "regionSize", "blend", "drift", "driftSpan", "themeChance", "crossingSpacing"])
+  longMarch[key] = march[key];
+const gameMarch = { ...longMarch, mixSites: false, jumpSize: 70 };
 const methods = ["Graph", "Accretion", "Wfc", "Diffusion", "Partition"];
-const names = { Graph: "Graph", Accretion: "Accretion", Wfc: "WFC", Diffusion: "Diffusion", Partition: "Partition" };
+const styles = ["Clusters", "Wings", "Courts", "Walled", "Open"];
+const siteWeights = methods.map((key) => "site_" + key);
+const names = {
+  Continuous: "Ordinary growth", Clusters: "Clusters and bridges", Wings: "Branching wings", Courts: "Courtyards",
+  Walled: "Walled districts", Open: "Open streets",
+  Graph: "Graph", Accretion: "Accretion", Wfc: "WFC", Diffusion: "Diffusion", Partition: "Partition"
+};
+const styleHints = {
+  mix: "Each region picks an architecture. Use Overview and Architecture by biome to find the borders.",
+  Continuous: "Ordinary growth with spatial drift. Turn off Mixed architecture for earlier diffusion.",
+  Clusters: "Suites grow around hubs. Narrow bridges lead to new clusters.",
+  Wings: "Main spines sprout side passages lined with rooms.",
+  Courts: "Small rooms share a large open hall. Short arcades connect neighboring courts.",
+  Walled: "Each building gets its own layout and a perimeter corridor with shared dividers.",
+  Open: "Neighboring perimeter corridors join into open streets. Building walls stay in place."
+};
 const hints = {
+  LongMarch: "Long March with mixed architecture switched off. Enable it for the current game settings.",
   ContinuousDiffusion:
     "Smooth fields align corridors and repeat room proportions. Add biomes to vary architecture and room themes by region.",
   Growth: "One building grows from the origin. Pan to extend it, or step through each addition.",
@@ -316,6 +388,8 @@ const hints = {
   Partition: "Splits a solid footprint into rooms and hallways. Tune the room spans and recesses."
 };
 const colors = ["#06716a", "#db7043", "#477ba4", "#c19b42", "#916384"];
+const styleColors = { Continuous: "#899c78", Clusters: "#427ab0", Wings: "#896ba2", Courts: "#cb8240", Walled: "#bd5960", Open: "#329a97" };
+const generatorColor = (method) => styleColors[method] ?? colors[methods.indexOf(method)];
 const icons = {
   controls: "M3 6h3m4 0h11M3 12h10m4 0h4M3 18h5m4 0h9M6 4v4h4V4zM13 10v4h4v-4zM8 16v4h4v-4z",
   reset: "M4 10a8.4 8.4 0 1 1 1 7M4 4v6h6",
@@ -347,6 +421,18 @@ function slider(parent, key, label, min, max, color = "") {
   ranges[key] = $(key);
 }
 methods.forEach((key, i) => slider($("weights").lastElementChild, key, names[key], 0, 100, colors[i]));
+for (const key of ["Continuous", ...styles]) $("architecture").add(new Option(names[key], key));
+for (const key of styles) slider($("styleSliders"), key + "Weight", names[key], 0, 10, styleColors[key]);
+methods.forEach((key, i) => slider($("districtSliders"), siteWeights[i], names[key], 0, 100, colors[i]));
+slider($("districtSliders"), "complexSize", "Typical building span (tiles)", 15, 41);
+slider($("preferenceSliders"), "threshold", "Neutral threshold (%)", 0, 100);
+for (const key of furnitureKeys) {
+  const [label, min, max] = furnitureFields[key];
+  const factor = key === "rowSpacing" ? 1 : 100;
+  slider($("fixtureSliders"), "base_" + key, label, min * factor, max * factor);
+}
+const experimentViews = ["generators", "built", "interiors", ...experimentKeys];
+for (const key of experimentKeys) $("biomeView").add(new Option(experimentFields[key][0], key));
 slider($("target"), "targetRooms", "Target rooms", 1, 36);
 slider($("entries"), "entrances", "Entrances per section", 1, 10);
 slider($("field"), "coherence", "Coherence span (tiles)", 4, 64);
@@ -358,9 +444,10 @@ slider($("jumpSliders"), "jumpChance", "Jump patch chance", 0, 100);
 slider($("jumpSliders"), "wallSpan", "Contour scale (tiles)", 20, 320);
 slider($("jumpSliders"), "domainSize", "Max diameter (tiles)", 24, 320);
 slider($("jumpSliders"), "jumpSize", "Jump strength", 0, 200);
-for (const key of fieldKeys) {
+for (const key of allKeys) {
   const label = document.createElement("label");
   const [name, color] = wallLegend[key];
+  label.title = allFields[key][0];
   const legend = `<i class="wallKey" style="background:${color}"></i>${name}`;
   label.innerHTML = `<input id="wall_${key}" type="checkbox">${legend}`;
   $("wallFields").append(label);
@@ -395,7 +482,7 @@ for (const [id, preset] of Object.entries(biomePresets)) {
   theme.onchange = () => change(theme.id, theme.value);
   div.append(theme);
   for (const [key, [label, min, max]] of Object.entries(biomeFields)) {
-    if (id !== "sprawl" || ["hallWidth", "bias", "roomScale"].includes(key))
+    if (id !== "sprawl" || ["hallWidth", "bias", "roomScale", "windowChance"].includes(key))
       slider(div, presetKey(id, key), label, min, max);
   }
   if (id === "sprawl")
@@ -416,6 +503,7 @@ for (const [id, preset] of Object.entries(biomePresets)) {
 }
 editPreset(null);
 slider($("merging"), "mergeChance", "Merge chance", 0, 100);
+slider($("ends"), "crossingSpacing", "Crossing spacing (0 disables)", 0, 64);
 slider($("ends"), "wideChance", "Full-width passage at 1:5", 0, 100);
 const shape = $("rooms").lastElementChild;
 slider(shape, "minRoom", "Minimum span", 3, 10);
@@ -432,9 +520,11 @@ note.className = "hint";
 note.textContent = "Room spans and annexes affect Accretion and Partition. Recess affects Partition.";
 shape.append(note);
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
-let p = { ...defaults },
-  linked = true;
 const saved = new URLSearchParams(location.hash.slice(1));
+// Older links omit the method for continuous growth.
+let defaults = !saved.size || saved.get("method") === "LongMarch" ? longMarch : classic;
+if (defaults === longMarch && saved.get("mixSites") === "false") defaults = gameMarch;
+let p = { ...defaults }, linked = true;
 for (const key of Object.keys(defaults)) {
   if (!saved.has(key) || key === "deck") continue;
   const input = $(key),
@@ -454,6 +544,9 @@ p.height |= 1;
 p.maxRoom = Math.max(p.minRoom, p.maxRoom);
 linked = p.width === p.height;
 if (!methods.some((k) => p[k])) p.Graph = 1;
+if (!siteWeights.some((k) => p[k])) p.site_Graph = 1;
+if (p.method === "LongMarch") p.biomes = true;
+if (p.crossingSpacing) p.crossingSpacing = Math.max(3, p.crossingSpacing);
 if (!weightKeys.some((k) => p[k])) p.sprawl_weight = 1;
 $("variation").open = p.jumpModel !== "patches";
 function weights() {
@@ -485,25 +578,42 @@ function sync() {
     if (!ranges[key]) continue;
     const field = key.split("_").at(-1);
     const display = key === "roomSpread" ? value + p.minRoom : value;
-    const percent = field.endsWith("Chance") || ["drift", "jumpSize"].includes(field);
+    const percent = (key.startsWith("base_") && field !== "rowSpacing") || field.endsWith("Chance") || ["drift", "jumpSize"].includes(field);
     $("o-" + key).value = field === "bias" ? axisLabel(value) : display + (percent ? "%" : "");
     control.setAttribute("aria-valuetext", $("o-" + key).value);
     control.style.setProperty("--pct", ((value - control.min) / (control.max - control.min)) * 100 + "%");
   }
   $("link").setAttribute("aria-pressed", String(linked));
   $("weights").hidden = p.method !== "mix";
-  $("explanation").textContent = hints[p.method];
-  $("mix").innerHTML = weights()
-    .map((w, i) =>
-      w ? `<span title="${names[methods[i]]} · ${w}" style="flex:${w};background:${colors[i]}"></span>` : ""
-    )
-    .join("");
+  const isMarch = p.method === "LongMarch";
+  const mixed = isMarch && p.mixSites;
+  $("siteSwitch").hidden = $("viewHeading").hidden = !isMarch;
+  $("furnishingPanel").hidden = !mixed;
+  $("furnitureSettings").hidden = $("findHint").hidden = p.furnishing !== "individual";
+  const sites = mixed && p.architecture === "mix";
+  const districts = mixed && (sites || ["Walled", "Open"].includes(p.architecture));
+  $("siteKey").hidden = !mixed || !["generators", "built", "interiors"].includes(p.biomeView);
+  $("siteKey").innerHTML = (p.biomeView === "interiors" ? methods : ["Continuous", ...styles])
+    .map((key) => `<span><i class="tint" style="background:${generatorColor(key)}"></i>${names[key]}</span>`).join("");
+  $("architecture").hidden = $("experimentControls").hidden = !mixed;
+  $("siteWeights").hidden = !districts;
+  $("styleSliders").hidden = $("styleHint").hidden = !sites;
+  if (sites) $("styleHint").textContent = `Ordinary growth has weight ${growth.biomes.total}. Each preset scales the other weights by its corridor chance. The bar shows the average mix.`;
+  $("biomes").parentElement.hidden = isMarch;
+  $("explanation").textContent = mixed ? styleHints[p.architecture] : hints[p.method];
+  for (const option of $("biomeView").options)
+    if (experimentViews.includes(option.value)) option.hidden = option.disabled = !mixed;
+  const mix = mixed ? growth.biomes.styles : Object.fromEntries(methods.map((key, i) => [key, weights()[i]]));
+  $("mix").innerHTML = Object.entries(mix).filter(([, weight]) => weight)
+    .map(([key, weight]) => `<span title="${names[key]} · ${mixed ? Math.round(100 * weight / growth.biomes.total) + "%" : weight}" style="flex:${weight};background:${generatorColor(key)}"></span>`).join("");
   $("target").hidden = p.method === "Partition";
   $("rooms").hidden = ["Wfc", "Graph", "Diffusion"].includes(p.method);
   const continuous = !!growth;
+  $("crossingSpacing").parentElement.hidden = !growth?.biomes;
   $("regional").hidden = $("field").hidden = !growth?.field;
   $("biomePanel").hidden = $("overview").hidden = !growth?.biomes;
   const bounded = p.jumpModel === "bounded";
+  for (const key of experimentKeys) $("wall_" + key).parentElement.hidden = !mixed;
   $("wallFields").hidden = p.jumpModel === "patches";
   $("wallSpan").parentElement.hidden = p.jumpModel !== "contours";
   $("domainSize").parentElement.hidden = !bounded;
@@ -517,10 +627,11 @@ function sync() {
   for (const id of biomeIds) $("edit-" + id).querySelector("small").textContent = p[presetKey(id, "weight")];
   $("merging").hidden = p.joining === "none";
   for (const id of biomeIds.slice(1)) $(presetKey(id, "mergeChance")).parentElement.hidden = p.joining === "none";
-  $("geometry").hidden = $("sections").hidden = note.hidden = $("annexChance").parentElement.hidden = continuous;
+  $("geometry").hidden = $("sections").hidden = continuous;
+  note.hidden = $("annexChance").parentElement.hidden = continuous && !districts;
   $("routeLabel").hidden = $("growth").hidden = !continuous;
   const heavy = p.distribution !== "uniform";
-  $("maxRoom").parentElement.hidden = continuous && heavy;
+  $("maxRoom").parentElement.hidden = continuous && heavy && !districts;
   $("largeChance").parentElement.hidden = !continuous || heavy;
   $("roomSpread").parentElement.hidden = !continuous || !heavy;
   const tail = Growth.tail(p.distribution, 0.95);
@@ -530,8 +641,8 @@ function sync() {
       ? `No size cap. Before fitting, the 95th percentile is ${p.minRoom + Math.round(p.roomSpread * tail)} tiles for a room side and ${5 + Math.round((p.hallLength - 5) * tail)} for a corridor.`
       : "Room spans use the minimum and maximum below, with a chance to double. Corridor lengths vary by ±50%.";
   for (const id of ["hallChance", "hallLength", "loopChance"]) $(id).parentElement.hidden = !continuous;
-  $("recess").parentElement.hidden = continuous || p.method === "Accretion";
-  const query = new URLSearchParams(Object.entries(p).filter(([k, v]) => v !== defaults[k]));
+  $("recess").parentElement.hidden = (continuous && !districts) || p.method === "Accretion";
+  const query = new URLSearchParams(Object.entries(p).filter(([k, v]) => k === "method" || (k === "mixSites" && !v) || v !== defaults[k]));
   try {
     history.replaceState(null, "", location.pathname.split("/").pop() + (query.size ? "#" + query : ""));
   } catch {}
@@ -568,7 +679,10 @@ $("step").onclick = () => {
     schedule();
     return;
   }
-  const room = growth.rooms.at(-1),
+  focusLast();
+};
+function focusLast() {
+  const room = growth.last,
     x = room.w * scale > w ? xOf(room.entrance) : room.x + (room.w - 1) / 2,
     y = room.h * scale > h ? yOf(room.entrance) : room.y + (room.h - 1) / 2;
   if (
@@ -579,25 +693,32 @@ $("step").onclick = () => {
     cy = y;
   }
   schedule();
-};
+}
 $("auto").onclick = () => {
   paused = !paused;
   buffer = null;
   schedule();
 };
 function restart() {
-  growth = ["Growth", "ContinuousDiffusion"].includes(p.method) ? new Growth(p) : null;
+  if ((p.method !== "LongMarch" || !p.mixSites) && experimentViews.includes(p.biomeView)) p.biomeView = "plan";
+  growth = ["Growth", "ContinuousDiffusion", "LongMarch"].includes(p.method) ? new Growth(p) : null;
   paused = false;
   buffer = null;
   rev++;
   queue = [];
   cache.clear();
   failed = false;
+  $("status").classList.remove("error");
   sync();
   schedule();
 }
 function change(key, value) {
   const el = $(key);
+  if (key === "method" && (p.method === "LongMarch" || value === "LongMarch")) {
+    defaults = value === "LongMarch" ? longMarch : classic;
+    p = { ...defaults, seed: p.seed };
+    editPreset(null);
+  }
   if (!(el instanceof HTMLSelectElement)) {
     value = clamp(Math.round(value), +el.min, +el.max);
     if (key === "width" || key === "height") {
@@ -606,10 +727,20 @@ function change(key, value) {
     }
     if (key === "minRoom") p.maxRoom = Math.max(value, p.maxRoom);
     if (key === "maxRoom") p.minRoom = Math.min(value, p.minRoom);
+    if (key === "crossingSpacing" && value < 3) value = value > p[key] ? 3 : 0;
+    if (siteWeights.includes(key) && !value && !siteWeights.some((m) => m !== key && p[m])) value = 1;
     if (methods.includes(key) && !value && !methods.some((m) => m !== key && p[m])) value = 1;
     if (weightKeys.includes(key) && !value && !weightKeys.some((m) => m !== key && p[m])) value = 1;
   }
   p[key] = value;
+  if (growth?.biomes?.mix && (key === "furnishing" || key.startsWith("base_"))) {
+    growth.options[key] = value;
+    for (const room of growth.rooms) if (room) room.props = null;
+    buffer = null;
+    sync();
+    schedule();
+    return;
+  }
   restart();
 }
 for (const input of Object.values(ranges)) input.oninput = () => change(input.id, +input.value);
@@ -625,9 +756,13 @@ $("link").onclick = () => {
   if (linked) p.height = p.width;
   restart();
 };
-for (const id of ["method", "distribution", "joining", "jumpModel"]) $(id).onchange = (e) => change(id, e.target.value);
-for (const input of document.querySelectorAll('#regional input[type="checkbox"]')) {
+for (const id of ["method", "architecture", "distribution", "joining", "jumpModel", "furnishing"]) $(id).onchange = (e) => change(id, e.target.value);
+for (const input of document.querySelectorAll('#regional input[type="checkbox"], #mixSites')) {
   input.onchange = () => {
+    if (input.id === "mixSites") {
+      defaults = input.checked ? longMarch : gameMarch;
+      p.jumpSize = defaults.jumpSize;
+    }
     p[input.id] = input.checked;
     restart();
   };
@@ -645,9 +780,11 @@ $("roll").onclick = () => change("seed", Math.floor(Math.random() * 2147483648))
 $("controls").onclick = () => $("params").classList.toggle("open");
 $("hide").onclick = () => $("params").classList.remove("open");
 $("reset").onclick = () => {
+  defaults = longMarch;
   p = { ...defaults };
   editPreset(null);
   $("variation").open = false;
+  $("siteWeights").open = false;
   linked = true;
   scale = 16;
   cx = cy = 0;
@@ -698,11 +835,16 @@ function showInfo() {
       const props = furnish(plan, id),
         item = props.get(k);
       if (item) info.push(item.name, item.layout, item.loot);
-      else
-        info.push(
-          `${props.size} fixtures${group?.parts > 1 ? " here" : ""}`,
-          ...Array.from(props.values(), (v) => v.loot)
-        );
+      else {
+        info.push(`${props.size} fixtures${group?.parts > 1 ? " here" : ""}`);
+        const finds = Array.from(props.values()).filter(v => v.loot);
+        if (finds.length <= 2) info.push(...finds.map(v => v.loot));
+        else {
+          info.push(`${finds.length} stocked worktops`);
+          const bonuses = finds.filter(v => v.jackpot);
+          if (bonuses.length) info.push(`Jackpots × ${bonuses.length}`);
+        }
+      }
     }
   } else if (id != null) {
     label =
@@ -718,6 +860,10 @@ function showInfo() {
   $("local").hidden = !growth?.biomes || p.biomeView === "plan";
   if (growth?.biomes) {
     const local = growth.biomes.sample(x, y);
+    if (p.method === "LongMarch") {
+      const room = growth.rooms[id];
+      if (room && p.mixSites) info.unshift(names[room.style], room.role || names[room.method]);
+    }
     if (p.biomeView === "plan") info.unshift(biomePresets[local.primary.profile.id].name);
     else showBiome(local);
   }
@@ -744,13 +890,28 @@ worker.onmessage = ({ data }) => {
       error(data.error);
       return;
     }
-    cache.set(keyOf(data.x, data.y), decodeSection(data.x, data.y, data.result));
+    if (growth) {
+      growth.finishComplex(data.result);
+      if (paused) focusLast();
+      // Advance directly to the next request without waiting a frame per complex.
+      else growth.grow(requestedRadius, Infinity, performance.now() + 4);
+    } else {
+      const left = data.x * p.width - Math.floor(p.width / 2), top = data.y * p.height + Math.floor(p.height / 2);
+      cache.set(keyOf(data.x, data.y), decodeSection(left, top, p.width, data.result));
+    }
   }
   requestNext();
   schedule();
 };
+let requestedRadius = 0;
 function requestNext() {
   if (busy || !ready || failed) return;
+  if (growth?.pending) {
+    const { x, y, spec } = growth.pending;
+    busy = true;
+    worker.postMessage({ x, y, rev, seed: p.seed, spec });
+    return;
+  }
   while (queue.length) {
     const { x, y } = queue.pop();
     if (cache.has(keyOf(x, y))) continue;
@@ -779,13 +940,17 @@ function draw() {
   if (growth) {
     const radius =
       Math.ceil(Math.hypot(Math.abs(cx) + (w / 2 + margin) / scale, Math.abs(cy) + (h / 2 + margin) / scale)) + 12;
-    if (!paused && !bufferCovers(originX, originY)) {
+    requestedRadius = radius;
+    if (!paused && !failed && !bufferCovers(originX, originY)) {
       growth.grow(radius, Infinity, performance.now() + 9);
       expanding = growth.radius <= radius;
     }
-    if (expanding) schedule();
+    if (expanding && !growth.pending) schedule();
+    $("step").disabled = !!growth.pending;
+    requestNext();
     $("auto").textContent = paused ? "Resume" : "Pause";
-    $("totals").textContent = `${growth.departments} rooms · ${growth.halls} halls · ${growth.loops} loops`;
+    $("totals").textContent = `${growth.departments} rooms · ${growth.halls} halls · ${growth.loops} loops` +
+      (growth.complexCount ? ` · ${growth.complexCount} complexes` : "");
   } else
     for (let x = minX; x <= maxX; x++)
       for (let y = minY; y <= maxY; y++) {
@@ -812,7 +977,7 @@ function draw() {
   }
   if (growth && $("route").checked) drawRoute(originX, originY);
   if (growth && paused) {
-    const { x, y, w, h } = growth.rooms.at(-1);
+    const { x, y, w, h } = growth.last;
     ctx.strokeStyle = "#d3491f";
     ctx.lineWidth = 2;
     ctx.strokeRect(originX + (x - 0.5) * scale, originY - (y + h - 0.5) * scale, w * scale, h * scale);
@@ -845,12 +1010,13 @@ function draw() {
   $("overview").textContent = scale > 4 ? "Overview" : "Zoom in";
   $("scale").textContent = Math.round((100 * scale) / 16) + "%";
   showInfo();
-  $("png").disabled = expanding || queue.length > 0;
+  $("png").disabled = expanding || !!growth?.pending || queue.length > 0;
+  if (failed) return;
   if (growth) {
     clearTimeout(timer);
     timer = 0;
-    const waiting = paused && growth.rooms.length === 2 && growth.radius > 0;
-    $("status").hidden = !expanding && !waiting;
+    const waiting = paused && !growth.pending && growth.rooms.length === 2 && growth.radius > 0;
+    $("status").hidden = !expanding && !waiting && !growth.pending;
     $("status").textContent = waiting
       ? `Still inside the first room at ${growth.radius} tiles. Step again to continue.`
       : `Growing from the origin · ${growth.radius} tiles`;
@@ -1023,17 +1189,19 @@ $("help").onclick = () =>
   popup(
     "Exploring a floor plan",
     `<p>Drag to pan. Scroll or pinch to zoom. Hover over a room for its type and area, or over a symbol to identify a fixture. The orange cross marks the starting tile.</p>
+     <p><b>Long March</b> uses the nearest region at each entrance. Switching <b>Mixed architecture</b> sets jump strength to ${longMarch.jumpSize}% when enabled and ${gameMarch.jumpSize}% for earlier diffusion. Use the selector to isolate a pattern, or choose <b>Weighted biomes</b> and <b>Overview</b> to see them together. <b>Architecture by biome</b> shows the regional choice. <b>Architecture used</b> shows what fit. <b>Building layouts</b> highlights the interiors of the two district types.</p>
+     <p><b>Drift and jumps</b> controls growth and furnishing separately. The neutral threshold filters preference drift and controls when wall removal also broadens corridors. Parallel is blue and perpendicular is gold. Negative neighbor preferences favor the opposite choice. Negative wall removal keeps dividers. Allowing fields beyond preset limits combines all drift and jumps before applying physical constraints. Use <b>Continuous</b> to blend the department inventory and place fixtures one at a time. Switching to <b>Earlier arrangements</b> restores the previous layouts and loot method. Both use the same floor plan.</p>
      <p><b>Continuous growth</b> is a Room Lab experiment. It keeps a single plan in memory and adds rooms from exposed walls. Narrow gaps turn into corridors. Extra connections can form loops. Exploring far from the origin takes more memory.</p>
      <p><b>Continuous diffusion</b> uses the same growing plan with world-space diffusion fields for room dimensions, hall orientation, length, width and branching. Increase <b>Coherence span</b> to carry the same proportions and directions farther.</p>
-     <p><b>Biomes</b> sets local starting values. Choose <b>Biome colors</b> and zoom out with <b>Overview</b> to see regions. Select a colored preset to edit its weight, preferred room theme and architecture. Set a weight to zero to exclude it. At zero border blend settings switch immediately. Drift varies settings smoothly. Local patches change one setting at a time.</p>
+     <p><b>Biomes</b> sets local starting values. Choose <b>Biome colors</b> and zoom out with <b>Overview</b> to see regions. Select a colored preset to edit its weight, preferred room theme and architecture. Set a weight to zero to exclude it. At zero border blend settings switch immediately. Drift varies settings smoothly. Local patches use the earlier channels. Use domain walls or enclosed domains to vary the new furnishing settings.</p>
      <p><b>Enclosed domains</b> shift one setting inside each irregular loop. The maximum diameter limits the reach of a loop. Domain chance applies per potential loop, separately for each checked setting. Different colors can overlap. The <b>Parameter jumps</b> overlay shows the active offsets under the pointer.</p>
-     <p><b>Domain walls</b> switch a setting between two levels on opposite sides of its noise contour. Each enabled setting has its own contours. Their effects overlap and persist across biome borders. Choose <b>Parameter jumps</b> to see the lines and signed changes from the local baseline. The strength sets the full difference between sides, subject to slider limits.</p>
+     <p><b>Domain walls</b> switch a setting between two levels on opposite sides of its noise contour. Each enabled setting has its own contours. Their effects overlap and persist across biome borders. Choose <b>Parameter jumps</b> to see the lines and signed changes from the local baseline. Strength controls the difference between sides. Pattern reach, density and crossing spacing change by a ratio. The readout shows the resulting offsets.</p>
      <p>Hover with an overlay active for local settings. A piece takes its settings where growth begins and may cross regions. Parameter colors run from blue (low) to gold (high). The normal shuffled deck supplies rooms that skip the regional theme.</p>
      <p>Large rooms can roll banks of furniture with clear aisles. Hover over a symbol to see its layout and any find on that surface.</p>
      <p><b>Lomax</b> and <b>Half-Cauchy</b> draw room width, depth and corridor length with no maximum. Half-Cauchy gives more extreme outliers. The median describes the proposal before it encounters walls. <b>Uniform</b> restores the bounded size rules.</p>
      <p><b>Merge chance</b> applies once per eligible pair of corridors or matching rooms. A merge removes their shared divider. Otherwise, entrances, extra connections and doors follow the usual rules. Hover shows the combined ID and area. Furniture and ancestry refer to the original piece under the pointer.</p>
      <p><b>Between corridors</b> controls fixtures on shared corridor walls. Disabling doors leaves open passages. Disabling windows leaves solid wall. A full-width passage opens the shared part of a short end without merging the corridors. The more elongated end sets the chance, up to the slider value at 1:5.</p>
-     <p><b>From start</b> shows the first room. Use <b>+1</b> to add one room or hall. The orange outline marks the latest addition. Use <b>Resume</b> to fill the view. Counts cover the whole plan so far. Turn on <b>Ancestry</b> to trace the original entrances from the hovered room back to the start. This ignores later shortcuts.</p>
+     <p><b>From start</b> shows the first room. Use <b>+1</b> to add one room, hall or complex. The orange outline marks the latest addition. Use <b>Resume</b> to fill the view. Counts cover the whole plan so far. Turn on <b>Ancestry</b> to trace the original entrances from the hovered room back to the start. This ignores later shortcuts.</p>
      <p>For section generators, <b>Sections</b> shows which method built each area. A layout can fall back to Partition. The game generator supplies the walls and room assignments. All modes estimate fixtures and loot from the game preset.</p>
      <p><kbd>R</kbd> random seed &nbsp; <kbd>Home</kbd> origin &nbsp; <kbd>0</kbd> reset zoom</p><p><kbd>G</kbd> grid &nbsp; <kbd>S</kbd> sections &nbsp; <kbd>↑↓←→</kbd> pan</p>`
   );

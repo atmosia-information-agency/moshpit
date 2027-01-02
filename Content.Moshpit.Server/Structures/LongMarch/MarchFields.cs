@@ -6,19 +6,17 @@ using Robust.Shared.Maths;
 
 namespace Content.Moshpit.Server.Structures.LongMarch;
 
-/// <summary>Room Lab's continuous diffusion. Only the hall decision consumes a growth draw.</summary>
+/// <summary>Regional proposals for Long March. Only the diffusion hall decision consumes a growth draw.</summary>
 internal sealed partial class MarchFields
 {
     private readonly int _seed;
     private readonly MarchArchitecture _settings;
     private readonly StructurePrototype _layout;
-    private readonly Vector2i _origin;
-    private readonly Local? _survey;
     private readonly Dictionary<Vector2i, double[]> _noise = new();
     private readonly Dictionary<Vector2i, double[]> _rows = new();
     private readonly Dictionary<Vector2i, double[]> _knots = new();
 
-    public MarchFields(int seed, MarchArchitecture settings, StructurePrototype layout, Vector2i? survey = null)
+    public MarchFields(int seed, MarchArchitecture settings, StructurePrototype layout)
     {
         _seed = seed;
         _settings = settings;
@@ -33,49 +31,32 @@ internal sealed partial class MarchFields
         }
 
         var keys = Enum.GetValues<MarchParameter>();
-        _channels = new Channel[keys.Length];
-        for (var n = 0; n < keys.Length; n++)
+        _channels = new Channel[settings.Mix == null ? (int) MarchParameter.Reach : keys.Length];
+        for (var n = 0; n < _channels.Length; n++)
         {
             var channelSeed = seed ^ unchecked((int) ((n + 1) * 0x9e3779b1));
             var draw = new MarchRandom(channelSeed);
             _channels[n] = new Channel(channelSeed, draw.Next() * 1.5, draw.Next() * 1.5, settings.Fields[keys[n]]);
         }
-        if (survey is { } origin)
-        {
-            _origin = origin;
-            _survey = Sample(origin.X, origin.Y);
-        }
     }
 
-    public double HallChance(Vector2i at) => Sample(at.X, at.Y)[MarchParameter.HallChance];
-
-    public MarchBiome Biome(Vector2i at)
-    {
-        var parts = RegionAt(at.X, at.Y).Parts;
-        var primary = parts[0];
-        foreach (var part in parts)
-        {
-            if (part.Weight > primary.Weight)
-                primary = part;
-        }
-        return primary.Site.Preset;
-    }
+    public MarchLocal At(Vector2i at) => Sample(at.X, at.Y);
+    public double HallChance(Vector2i at) => At(at)[MarchParameter.HallChance];
 
     public MarchProposal Initial()
     {
         var field = Diffusion(0, 0);
         var local = Sample(0, 0);
-        var scale = local[MarchParameter.RoomScale];
-        return new MarchProposal(false, RoomSpan(field.Width, scale), RoomSpan(field.Height, scale), 0,
-            local.Connection, ThemePicker(local.Region));
+        return new MarchProposal(false, RoomSpan(field.Width, local), RoomSpan(field.Height, local), 0,
+            local.Connection, local.PickTheme, local.Style, MinRoom: local.MinRoom);
     }
 
-    public MarchProposal Propose(int x, int y, int dir, MarchPiece parent, MarchRandom random)
+    public MarchProposal Propose(int x, int y, int dir, MarchPiece parent, MarchRandom random, MarchLocal local)
     {
-        // A station map holds the regional mixture, drift and jumps fixed. The
-        // continuous noise that shapes each proposal still uses the original world coordinates.
-        var local = _survey ?? Sample(x, y);
-        var field = Diffusion(x + _origin.X, y + _origin.Y);
+        if (local.Style is MarchStyle.Clusters or MarchStyle.Wings or MarchStyle.Courts)
+            return Pattern(x, y, dir, parent, local);
+
+        var field = Diffusion(x, y);
         var normalX = dir is 0 or 2;
         var parentHall = parent.Theme == -1;
         var end = parentHall && normalX == (parent.Width > parent.Height);
@@ -83,28 +64,40 @@ internal sealed partial class MarchFields
         var bias = (field.Circulation - 0.5) * _settings.CirculationBias;
         if (parentHall)
             bias += end ? _settings.EndBias : _settings.FlankBias;
-        var hall = random.Next() < rate + bias * rate * (1 - rate);
+        var chance = rate + bias * rate * (1 - rate);
+        if (_settings.Mix != null)
+        {
+            // Reinforce the local majority. Extrapolated rates must not reverse the bias.
+            var variance = Math.Max(0, rate * (1 - rate));
+            var neighbor = parentHall
+                ? local[end ? MarchParameter.ContinueHall : MarchParameter.BranchHall] - local[MarchParameter.RoomAfterHall]
+                : local[MarchParameter.HallAfterRoom];
+            chance = rate + variance * (bias + 2 * neighbor + 4 * (rate - 0.5));
+        }
+        var hall = random.Next() < chance;
         int across;
         int depth;
         if (hall)
         {
             var horizontal = parentHall ? normalX : field.Axis > 0.5;
             var preference = local[MarchParameter.Bias];
-            if (SpatialRandom(_seed ^ 0x7f4a7c15, x + _origin.X, y + _origin.Y).Next() * 100 < Math.Abs(preference))
+            if (SpatialRandom(_seed ^ 0x7f4a7c15, x, y).Next() * 100 < Math.Abs(preference))
                 horizontal = preference > 0;
 
-            var limit = Round(local[MarchParameter.HallWidth]);
+            var width = local[MarchParameter.HallWidth] * (_settings.Mix != null ? 0.8 : 1);
+            var limit = Round(Math.Clamp(width, 1, MarchArchitecture.MaxSpan));
             var lanes = end && horizontal == normalX
                 ? Math.Min(Math.Min(parent.Width, parent.Height), limit)
                 : 1 + (int) Math.Floor(field.Breadth * limit);
-            var length = Span(field.Run, _settings.MinHall, local[MarchParameter.HallLength] - _settings.MinHall);
+            var median = local[MarchParameter.HallLength];
+            var minimum = (int) Math.Clamp(median, 1, _settings.MinHall);
+            var length = Span(field.Run, minimum, median - minimum);
             (across, depth) = horizontal == normalX ? (lanes, length) : (length, lanes);
         }
         else
         {
-            var scale = local[MarchParameter.RoomScale];
-            across = RoomSpan(normalX ? field.Height : field.Width, scale);
-            depth = RoomSpan(normalX ? field.Width : field.Height, scale);
+            across = RoomSpan(normalX ? field.Height : field.Width, local);
+            depth = RoomSpan(normalX ? field.Width : field.Height, local);
         }
 
         // Count along the parent wall in the direction a positive fit offset would move the bay.
@@ -117,37 +110,48 @@ internal sealed partial class MarchFields
             3 => x - parent.X,
             _ => throw new ArgumentOutOfRangeException(nameof(dir)),
         };
-        if (!hall && !parentHall && Math.Abs(along - across) <= 1)
-            across = along;
+        if (!hall && !parentHall)
+        {
+            if (Math.Abs(along - across) <= 1)
+                across = along;
+            var alignment = local[MarchParameter.Alignment];
+            if (parent.Width != parent.Height && alignment != 0 &&
+                SpatialRandom(_seed ^ 0x53fc4d17, x, y).Next() < Math.Abs(alignment))
+            {
+                var horizontal = (parent.Width > parent.Height) != (alignment > 0);
+                if ((depth > across) != (normalX == horizontal))
+                    (across, depth) = (depth, across);
+            }
+        }
         var start = -(offset % (across + 1));
-        return new MarchProposal(hall, across, depth, start, local.Connection, hall ? null : ThemePicker(local.Region));
+        return new MarchProposal(hall, across, depth, start, local.Connection, hall ? null : local.PickTheme,
+            local.Style, MinRoom: local.MinRoom);
     }
 
     // Nearby parallel dividers share a crossing along their length. Jitter it inside each
     // band so crossing several halls is easy without repeating one line across the map.
-    public bool Crossing(Vector2i cell, bool horizontal)
+    public bool Crossing(Vector2i cell, bool horizontal, int spacing)
     {
-        var spacing = _settings.CrossingSpacing;
         if (spacing == 0)
             return false;
-        var world = cell + _origin;
-        var x = (int) Math.Floor((double) world.X / spacing);
-        var y = (int) Math.Floor((double) world.Y / spacing);
-        var along = horizontal ? world.X - x * spacing : world.Y - y * spacing;
+        var x = (int) Math.Floor((double) cell.X / spacing);
+        var y = (int) Math.Floor((double) cell.Y / spacing);
+        var along = horizontal ? cell.X - x * spacing : cell.Y - y * spacing;
         var margin = Math.Max(1, spacing / 4);
         var roll = SpatialRandom(_seed ^ (horizontal ? 0x375abe6 : 0x7ab31), x, y).Next();
         return along == margin + (int) (roll * (spacing - 2 * margin));
     }
 
-    private int RoomSpan(double quantile, double scale)
+    private int RoomSpan(double quantile, MarchLocal local)
     {
-        return Span(quantile, _layout.MinRoom, _settings.RoomSpread * (scale / 100));
+        var scale = Math.Max(0, local[MarchParameter.RoomScale]);
+        return Span(quantile, local.MinRoom, _settings.RoomSpread * (scale / 100));
     }
 
     private static int Span(double quantile, int minimum, double spread)
     {
         var tail = Math.Tan(quantile * Math.PI / 2);
-        return minimum + Round(Math.Min(MarchArchitecture.MaxSpan - minimum, spread * tail));
+        return minimum + Round(Math.Clamp(spread * tail, 0, MarchArchitecture.MaxSpan - minimum));
     }
 
     private static int Round(double value) => (int) Math.Floor(value + 0.5);

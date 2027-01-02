@@ -57,3 +57,4 @@ mental-map-door = Door
 mental-map-glass = Glass
 mental-map-machine = Machinery
 mental-map-unknown = Unexplored
+mental-map-charted = { $terrain } (charted)

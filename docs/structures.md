@@ -31,40 +31,44 @@ inspect the result. Live SpaceBlock rules and wreck stock are unchanged.
 
 ## Long March preview
 
-Run `longmarch 42` with Mapping permission, enter `aghost` and paste the printed `tp 0.5 0.5 <map>`.
-Try `zoom 2.5` for an overview or `zoom 1` for the items on a work surface. Compare the long
-halls of seed 42 with the department blocks of `longmarch 3` and the security wing of `longmarch 9`.
-Leave the preview before using `rmmap <map>`. That command discards the plan and all changes.
+Run `longmarch 7` with Mapping permission, enter `aghost` and paste the printed `tp 0.5 0.5 <map>`.
+Try `zoom 2.5` for an overview or `zoom 1` for the items on a work surface. Leave the preview before
+using `rmmap <map>`. That command discards the plan and all changes.
 
-This paused planet uses the [Long March](gamemodes/long-march.md) version of continuous diffusion.
-A single plan grows outward in seed order, with half-Cauchy spans, six weighted regional presets,
-smooth drift, domain walls and clustered room themes. The server reserves each fitted rectangle
-immediately. It draws tiles near the growth front and furnishes rooms one work area at a time, so a
-long wing can extend past the visible map.
+This paused planet and the [live match](gamemodes/long-march.md#local-playtest) use the same
+[mixed architecture](#long-march-and-mixed-generators). A single plan grows outward in seed order.
+The server reserves fitted rectangles immediately, draws tiles near the growth front and furnishes
+one work area at a time. A wing can extend past the visible map. Nearby streets can have buildings
+with entirely different interiors. An aisle runs around each building.
 
-To see [crossings through parallel halls](gamemodes/long-march-generation.md#crossing-parallel-halls),
-try `tp -118.5 11.5 <map>` on seed 42 at `zoom 2.5`. Follow a row of openings north or south.
-Rooms are more likely to branch from the sides of long halls than from their ends. The regional
-theme gets a 75% chance to override the next department in the shuffled deck.
-Try `longmarch 127` to see the effect of an extreme roll. The starting room is 10 × 11,218 tiles.
-Fly north along it to inspect the aisles and repeated work areas, or east to find the side wall.
+| Preview | What to look for around spawn |
+| --- | --- |
+| `longmarch 1` | Branching wings |
+| `longmarch 2` | Brig cells southeast, intake benches northwest |
+| `longmarch 3` | Morgue drawers beside spawn |
+| `longmarch 4` | Courtyards |
+| `longmarch 7` | Research director’s quarters, artifact analyzers to the northwest |
+| `longmarch 12` | Chief medical officer’s quarters and an anomaly lab |
+| `longmarch 15` | Permabrig bunks and prison wardrobes |
+| `longmarch 20` | Bridge six tiles west, hydroponics seven east and three north |
 
-The five themes have 19 room uses. Medical bays can become wards, waiting rooms, operating theatres
-or counseling offices. Watch for curtained beds, glass partitions, L-shaped bars, work islands and
-carpeted seating groups. Each bay rolls independently. Every 48 tiles, a seeded preference for each
-theme can increase one use's weight up to sixfold. The influence blends between those points, so a
-run of similar rooms can give way to a different mix. See the [station examples](gamemodes/long-march-generation.md#how-stations-make-repeated-rooms-recognizable).
+A region's favored theme has a 75% chance to override the shuffled deck. Inside each department,
+each work area picks one of its room uses. A green growing aisle holds banks of trays. A courtroom
+has a judge’s bench and counsel tables. An office can have a private berth behind curtains.
+The [station examples](gamemodes/long-march-generation.md#how-stations-make-repeated-rooms-recognizable)
+show where these arrangements came from. Brig cells have open approaches. The labs and bridge
+use real machines, which can still need power or equipment links. The generator supplies no
+prison timers, live anomalies, artifacts or department credentials.
 
-Hall junctions stay open. Eligible department entrances have an 80% chance of getting a door.
+Hall junctions stay open. Eligible department entrances start at an 80% door chance before local drift.
 Most doors take their color from a neighboring department. Some have glass panels. One in five
 comes from a pool of plain airlocks, maintenance airlocks and wooden doors. About a third start
 open. Both modes remove ID checks. Power, timed actions and door animations stay paused in the
 preview, so test prying in a live match.
-On seed 42, `tp 0.5 2.5 <map>` puts you in an open science airlock.
 
 Use normal ghost lighting to see the [fixtures](../Resources/Prototypes/_Moshpit/long_march_lighting.yml).
 The map has no ambient light. Tubes mount on solid walls above clear floor or worktops. Small light
-posts fill wide interiors, especially near the origin of `longmarch 396`. Crew spaces get warm light,
+posts fill wide interiors. Crew spaces get warm light,
 medical and electronics get cool light, and security gets brighter LEDs.
 
 The starting piece stays lit. Elsewhere, lighting varies gradually between working districts and
@@ -75,19 +79,25 @@ does not simulate lighting.
 
 ### Reading a station map
 
-Look for a map in the starting room. On seed 42 the wall map is one tile west and two north of
-spawn. On seed 45 the team shares a handheld on the floor one tile west of spawn.
+Look for a wall map in the starting room. If no suitable wall is within six steps, look for a
+shared handheld near spawn.
 
-Match each room's color to the department key on the right. Turn off **Show departments** for a
-view of the walls and passages alone. Scroll to zoom and drag to pan. The cyan dot follows you.
-**Recenter** returns to the map's original location, even on a handheld. Both kinds work without
-station power.
+The starting map covers the first 40 tiles around spawn. Each other map shows a circular floor
+plan with the same radius. Its center can be anywhere within 150 tiles of where the map spawned.
+Every tile in that disk is equally likely. Carrying a handheld or reading it again keeps the same plan.
+Both kinds work without station power.
 
-The gold ring marks the area surveyed within 50 tiles of **where the map spawned**. Zoom out
-to see the whole ring. The note below the map warns that the layout beyond it may be inaccurate.
-Pick up a new map as you travel. The old one keeps the same drawing.
+Open the map and wait for **Loading…** to clear. Match room colors to the department key or turn
+off **Show departments** to trace the corridors. Scroll to zoom and drag to pan. **Recenter** returns
+to the survey center listed on the right. The cyan dot follows you. A cyan arrow points toward you
+when you're outside the view.
 
-![Long March map on seed 42 with a gold survey ring and a warning below the map](gamemodes/long-march-map.png)
+In a Long March round, reading the map adds the floor plan to the whole team's
+[mental map](gamemodes/long-march.md#mental-map-and-radio). Zoom out to find disconnected patches.
+The plan shows the original rooms, passages, doors and windows. Look around in person to see
+machinery or changes to the building.
+
+![An earlier starting map shows the circular floor plan, survey center and department key](gamemodes/long-march-map.png)
 
 ### Scavenging and power
 
@@ -105,16 +115,8 @@ all three hallway closet types, have a separate 12% chance of five gauze or five
 equally likely. This roll leaves the ordinary contents in place. Look for stacks of five basic
 treatments on medical worktops too. Advanced treatments remain scarce.
 
-On seed 42, try these locations as an admin ghost.
-
-| Teleport | Look for |
-| --- | --- |
-| `tp 0.5 -54.5 <map>` | A maintenance closet one tile north with a handheld map |
-| `tp 20.5 41.5 <map>` | An oxygen closet one tile north with inflatables |
-| `tp -8.5 60.5 <map>` | A fire closet one tile south with an extinguisher |
-| `tp 37.5 53.5 <map>` | An electrical crate one tile north with a protolathe board |
-| `tp 28.5 44.5 <map>` | One uranium sheet beside ten steel sheets on the worktop one tile north |
-| `tp 43.5 54.5 <map>` | An electrical crate one tile north with a refined diamond |
+On seed 20, try `tp 7.5 1.5 <map>` for food and water by the growing trays. Look for an
+emergency medipen and a health analyzer on the glass table at `tp 11.5 5.5 <map>` on seed 3.
 
 The [storage catalogue](../Resources/Prototypes/_Moshpit/long_march_stock.yml) samples ordinary
 filled lockers, cabinets, crates and other storage. Small isolated rooms have better odds of
@@ -137,8 +139,8 @@ Workshop, electrical, robotics, salvage and steel freight storage each get a 25%
 board. Of those draws, 40% give a fabricator board. The rest split evenly between power equipment,
 computers and other machinery. Look for modular machine parts and beakers in the same containers.
 
-Machine shops can have an autolathe. On seed 42, try `tp 16.5 47.5 <map>`.
-Robotics labs can have a protolathe or circuit imprinter. Check operating theatres
+Machine shops can have an autolathe.
+Robotics and fabrication labs can have a protolathe or circuit imprinter. Check operating theatres
 for medical techfabs, practice ranges for ammo techfabs and security supply rooms for either an
 ammo or security techfab. Machines need power. An autolathe in a workshop with an APC comes wired
 to it.
@@ -155,8 +157,7 @@ Manual switches and EMPs can still shut off power, and a shortage can still drai
 
 About 40% of eligible broken computers in security and electronics become intact departmental
 consoles. Each work area goes through its department's choices before repeating a model. Consoles
-use normal power and still need any relevant station services. On seed 42, try
-`tp -3.5 83.5 <map>` for a power monitor, RTG, substation, APC and nearby autolathe. Some
+use normal power and still need any relevant station services. Some
 industrial bays have only a portable. The smaller model uses welding fuel and low-voltage cable.
 The larger one uses plasma sheets and can switch between medium and high voltage. Both start
 unanchored with a little fuel. The [power settings](../Resources/Prototypes/_Moshpit/long_march_power.yml)
@@ -170,16 +171,18 @@ visit. The planner retains the explored disk, so memory use grows roughly with t
 farthest distance reached. Start near the center. A long teleport can show empty space while the
 plan catches up. The preview skips normal map initialization, including loading items into weapon
 slots. The [live playtest](gamemodes/long-march.md#local-playtest) initializes items and keeps visited
-sections running. Enemy waves and the day/night cycle are still proposals.
+sections running.
 
 [The preview prototype](../Resources/Prototypes/_Moshpit/long_march.yml) sets the architecture,
 lighting, room weights, [furniture groups](../Resources/Prototypes/_Moshpit/long_march_furniture.yml)
 and weighted supply bundles. Each eligible worktop gets a 30% chance. A furnishing bay keeps the
-lowest roll, even if its tables span two sections. The chosen worktop can also get a separate
+lowest roll, even if its tables span two sections. Of successful rolls, 30% draw from an alternative
+department pool with extra utility and combat gear. An independent 1% chance adds a jackpot to the
+regular or alternative find. The chosen worktop can also get a separate
 [detour reward](gamemodes/long-march-generation.md#rewarding-a-side-room) even if the ordinary
 roll failed. Check medical areas for treatment, industrial areas for tools and barricade materials,
-electronics for light and power, and crew rooms for food and water. One in ten ordinary security
-finds on average is a firearm with a matching magazine. These tables are separate from SpaceBlock
+electronics for light and power, and crew rooms for food and water. Security finds include firearms with
+matching magazines. These tables are separate from SpaceBlock
 and the `infinitebuilding` preview.
 
 ## Room Lab
@@ -187,6 +190,89 @@ and the `infinitebuilding` preview.
 Open the standalone HTML file in Firefox or Chromium. Drag to pan, scroll to zoom, press `R` to try
 another seed, or `Home` to return to the orange cross. **Save PNG** exports the visible plan. Bookmark
 the URL to save the seed and generator settings.
+
+### Long March and mixed generators
+
+Room Lab opens in **Long March** with **Mixed architecture** enabled. Turn it off for earlier
+diffusion on the same seed. The packager reads architecture, fixture inventories and loot pools from
+[the Long March preview](../Resources/Prototypes/_Moshpit/long_march.yml).
+
+Use **Overview** and compare **Architecture by biome** with **Architecture used**. Each addition
+follows the nearest site at its entrance and can cross a regional border. Each new style
+starts with weight 1. Ordinary growth gets the combined preset weight, initially 12. The lab
+multiplies the other weights by the chosen preset’s starting corridor probability before drawing
+a style. This keeps the new streets and courts
+from breaking up most of the deep department blocks. The bar shows the average mix by site.
+Floor coverage depends on what fits. Each site still draws its underlying preset and department.
+
+Use the selector below **Mixed architecture** to isolate one style.
+
+* **Ordinary growth** isolates the new fields and corridor tuning. It reinforces the local
+  preference for rooms or corridors. Neighbor preferences have their greatest effect near an even
+  split. Ordinary corridors use 80% of the width field before rounding to at least one tile.
+* **Clusters and bridges** builds suites around hubs and sends narrow links out to new hubs.
+* **Branching wings** favors regularly spaced branches along a spine and rooms along the branches.
+* **Courtyards** gives small rooms entrances onto large shared halls. These three styles add one
+  room or corridor at a time. Preferred connections compete for space as the plan grows.
+* **Walled districts** and **Open streets** place whole buildings. Each building draws a layout
+  independently from [Graph, Accretion, WFC, Diffusion](#mixing-wreck-layouts) and
+  [Partition](#partitioning-a-site). Choose **Building layouts** to see those draws. Open streets
+  removes the dividers between adjacent exterior corridors while keeping the walls of the buildings.
+  The starting room and tight gaps use continuous growth.
+
+Switching **Mixed architecture** on sets jump strength to 110%. Switching it off restores
+the earlier 70%. Under **Drift and jumps**, toggle growth drift and furniture drift separately.
+Eleven new architecture fields and nine Lab furniture fields share the original drift strength and span. Each gets an
+independent switch for **Domain walls** and **Enclosed domains**. These jumps still work with
+drift off. **Local patches** pick one of the active mode’s fields. Reach, density and crossing
+spacing change by a factor of two per full jump unit. Zero spacing keeps crossings disabled.
+Use **Parameter jumps** for the contours and signed offsets.
+
+**Neutral threshold** controls how often preference drift takes effect. Positive **Hall after
+room** and **Room after hall** values favor a switch. Negative values favor repeating the same
+kind of space. A negative alignment favors parallel rooms and a positive one favors perpendicular
+rooms. Cubing **Remove corridor walls** keeps mild changes small. Positive values above the
+threshold also encourage broader adjacent corridors. The individual map views show the local
+fields on hover.
+
+By default, mixed architecture lets blended values, drift and jumps exceed the usual preset limits.
+Turn off **Allow fields beyond preset limits** to limit the combined fields. Earlier diffusion
+also limits the intermediate value before adding a jump. Physical dimensions must remain usable.
+
+### Continuous furniture and worktop finds
+
+The in-game generator places complete groups. The Lab keeps its individual placement experiment
+for comparison. Under **Furnishing**, use **Continuous · individual fixtures** to place one object at a time.
+Each department blends its room uses locally. **Local specialization** makes some uses more common
+nearby without locking the room to a single purpose. For example, an infirmary can shift from beds
+and screens to a run of worktops and chairs. No group, offset or facing is copied from a layout.
+
+Set density, clustering, perimeter preference, row axis, regularity, spacing, specialization,
+repetition and door clearance independently. These are starting values. **Drift in furniture
+placement** controls gradual changes. Domain walls and enclosed domains can also change individual
+settings abruptly. The placement pass scores neighboring objects, orients seats toward worktops
+or consoles and leaves paths to the fixtures. Adjusting the sliders keeps the same architecture.
+
+Gold marks a stocked worktop and a purple star marks a bonus jackpot. Hover to inspect the items.
+These worktops come from the new furniture, so changing it can move finds or change their number.
+The [loot survey](../Tools/_Moshpit/RoomLab/Routes/README.md) lists the bundles and measures
+how often they appear within walking distance of an extraction route.
+
+Select **Earlier arrangements** for the previous comparison. Larger rooms can roll a long table
+with a half-Cauchy length, limited by available floor and the preview's 64-tile run limit. In this
+mode, changing furniture drift preserves the original find and its worktop.
+
+### Standalone biome atlas
+
+The [biome atlas](../Tools/_Moshpit/RoomLab/Atlas/README.md) compares sampled neighborhoods from
+earlier diffusion and mixed Long March. Select a point on the UMAP to inspect the floor plan. Use
+**Paired seed** for the same coordinates on the other generator. Click a floor tile to highlight
+the area reachable in 48 steps. For a room start, the atlas also reports the first distance at
+which hallway floor reaches the selected share. Change it in **Hallway access from rooms**.
+**Closest matches** compares the measurements across worlds.
+The [survey notes](gamemodes/long-march-generation.md#architectural-biome-survey) explain the flags.
+
+### Earlier continuous experiments
 
 **Continuous growth** is a Room Lab experiment. It starts with one room and keeps a list of exposed
 walls. Most compete for space near the current radius. Some branches get an early turn so they can
@@ -256,8 +342,9 @@ The preview zooms out to 25% around the current center. Drag to pan and hover to
 settings. Switch to **Floor plan** to see how those settings translate into rooms and corridors.
 The overlay and **Favor regional theme** are independent. Changing the view preserves the plan.
 
-To try the [Long March](gamemodes/long-march.md) experiment, append this fragment to the standalone
-HTML file's URL and reload. Turn **Biomes** off to compare the original generator on the same seed.
+To reproduce the earlier [Long March](gamemodes/long-march.md) experiment before parallel corridor
+crossings, append this fragment to the standalone HTML file's URL and reload. Turn **Biomes** off to
+compare the original generator on the same seed.
 
 ```text
 #method=ContinuousDiffusion&distribution=cauchy&mergeChance=10&corridorDoors=false&corridorWindows=false&wideChance=80&biomes=true&jumpModel=contours&wallSpan=320&jumpSize=70&hallChance=98
@@ -286,7 +373,7 @@ shortcut and widening chances. **Axis preference** is the chance to override the
 
 Under **Drift and jumps**, try each effect separately and then combine them.
 
-- **Drift** varies all eight settings independently and smoothly, even within one preset. Increase
+- **Drift** varies all nine settings independently and smoothly, even within one preset. Increase
   the strength for bigger swings or the span for slower changes. At 100% a drift field can move
   corridor chance by up to 34 percentage points or corridor median by up to 22 tiles.
 - **Local patches** remains the default jump model. **Jump patch chance** rolls once per potential
@@ -313,7 +400,7 @@ Under **Drift and jumps**, try each effect separately and then combine them.
   color samples. Hover still samples the exact tile.
 
 The example uses **Domain walls**. Switch to **Enclosed domains** to compare local loops.
-Choose the **Jumps** overlay to inspect the contours.
+Choose the **Parameter jumps** overlay to inspect the contours.
 Click **Overview** to follow the boundaries across regions. These lines affect the settings where
 pieces start growing. They add no physical barriers.
 
@@ -333,11 +420,14 @@ in the layout's deck. **Diffusion · sections** is the original fixed-footprint 
 
 Toggle room colors, corridors, doors, windows, furniture and loot independently or use **Walls only**.
 Hover over a tile for its room, area and contents. In all modes, doors, windows and furnishings are
-estimates. Room Lab tries arrangements from the preset, keeps approaches open and checks the remaining
-floor for connectivity. Each amber diamond represents a sample item on an eligible worktop. The game
-uses its own furnishing pass and can place different objects.
+estimates. The Lab defaults to [individual fixtures](#continuous-furniture-and-worktop-finds).
+The game fits complete arrangements, keeps aisles between bays and replaces some furniture with
+powered equipment. These differences move worktops and their loot. Room Lab omits storage contents
+and detour rewards.
 
-The furniture preview aims for roughly 17% coverage of the original room floor. Larger rooms can
+The arrangement preview tries layouts from the preset, keeps approaches open and checks the remaining
+floor for connectivity. Each amber diamond represents a sample item on an eligible worktop. This
+preview aims for roughly 17% coverage of the original room floor. Larger rooms can
 roll aligned banks of a preset arrangement or a [larger themed layout](../Tools/_Moshpit/RoomLab/large-layouts.yml).
 Hover over an object to see the arrangement. The continuous modes distribute furniture throughout
 the drawn part of each room, reserving clear routes between work areas. Occupancy checks run locally

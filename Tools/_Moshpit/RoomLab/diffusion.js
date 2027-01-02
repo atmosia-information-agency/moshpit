@@ -73,15 +73,30 @@ class ArchitectureField {
         // A spine tends to continue at the ends. Its long walls mostly host
         // banks of rooms with occasional perpendicular branches.
         const rate = hallChance / 100;
-        const bias = (circulation - 0.5) * 1.4 + (parentHall ? (end ? 1.6 : -0.95) : 0);
-        const chance = Math.max(0, Math.min(1, rate + bias * rate * (1 - rate)));
+        const bias = (circulation - 0.5) * march.circulationBias + (parentHall ? (end ? march.endBias : march.flankBias) : 0);
+        // Keep overshoot until the roll. Outside [0,1] the variance term is
+        // zero, so a large rate can never reverse the circulation bias.
+        let chance = rate + bias * rate * (1 - rate);
+        if (local?.minRoom != null) {
+            // Reinforce the local majority so mixed sites leave stretches of
+            // corridors and deep banks of rooms. Neighbor preferences have
+            // most leverage at an even split and fade toward either extreme.
+            const variance = Math.max(0, rate * (1 - rate));
+            const preference = parentHall
+                ? (end ? local.continueHall : local.branchHall) - local.roomAfterHall
+                : local.hallAfterRoom;
+            chance = rate + variance * (bias + 2 * preference + 4 * (rate - 0.5));
+        }
         const hall = plan.random() < chance;
         let across, depth;
         if (hall) {
             let horizontal = parentHall ? normalX : axis > 0.5;
             if (local && plan.biomes.random(x, y, 0x7f4a7c15)() * 100 < Math.abs(local.bias))
                 horizontal = local.bias > 0;
-            const limit = Math.round(local?.hallWidth ?? 3);
+            // Reserve some width for the stronger jumps and removal of
+            // dividers. Pattern lanes keep their own width distributions.
+            const widthScale = plan.biomes?.mix ? 0.8 : 1;
+            const limit = Math.max(1, Math.round((local?.hallWidth ?? 3) * widthScale));
             const lanes =
                 end && horizontal === normalX
                     ? Math.min(parent.w, parent.h, local ? limit : Infinity)
@@ -91,8 +106,8 @@ class ArchitectureField {
             depth = horizontal === normalX ? length : lanes;
         } else {
             const factor = distribution === "uniform" && plan.random() * 100 < largeChance ? 2 : 1;
-            across = plan.span(normalX ? height : width, local?.roomScale) * factor;
-            depth = plan.span(normalX ? width : height, local?.roomScale) * factor;
+            across = plan.span(normalX ? height : width, local?.roomScale, local?.minRoom) * factor;
+            depth = plan.span(normalX ? width : height, local?.roomScale, local?.minRoom) * factor;
         }
         // Line up bays from the start of the parent wall. Each bay needs one
         // extra tile for the divider. Let small differences follow the parent.
@@ -100,6 +115,11 @@ class ArchitectureField {
         const along = normalX ? parent.h : parent.w;
         const offset = (x - parent.x) * side[0] + (y - parent.y) * side[1] + (side[0] + side[1] < 0 ? along - 1 : 0);
         if (!hall && !parentHall && Math.abs(along - across) <= 1) across = along;
+        if (!hall && !parentHall && parent.w !== parent.h && local?.alignment &&
+            plan.biomes.random(x, y, 0x53fc4d17)() < Math.abs(local.alignment)) {
+            const horizontal = (parent.w > parent.h) !== (local.alignment > 0);
+            if ((depth > across) !== (normalX === horizontal)) [across, depth] = [depth, across];
+        }
         const start = -(offset % (across + 1));
         return { hall, across, depth, start };
     }

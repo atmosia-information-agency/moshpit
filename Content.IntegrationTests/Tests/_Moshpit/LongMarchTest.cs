@@ -112,6 +112,16 @@ public sealed class LongMarchTest : GameTest
 
         """ + Parameters + "\n" + """
         - type: longMarchPreview
+          id: TestMarchFinds
+          finds:
+            alternativeChance: 1
+            jackpotChance: 1
+            alternatives:
+              General: [{ weight: 1, items: [Wrench] }]
+            jackpots: [{ weight: 1, items: [Pen, Pen] }]
+
+        """ + Parameters + "\n" + """
+        - type: longMarchPreview
           id: TestMarchContours
 
         """ + Building + "\n" + """
@@ -186,7 +196,7 @@ public sealed class LongMarchTest : GameTest
             chance: 0.1
             separation: 4
             radius: 34
-            surveyRadius: 9
+            maxOffset: 96
           lootChance: 1
           loot:
             General:
@@ -303,6 +313,105 @@ public sealed class LongMarchTest : GameTest
         Assert.That(routes.Detour(tiles, new Vector2i(0, radius)), Is.Zero);
     }
 
+    [Test]
+    public async Task AlternativeAndJackpotShareTheWinningWorktop()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var normal = Preview();
+            ProtoId<LongMarchPreviewPrototype> id = "TestMarchFinds";
+            var finds = SProtoMan.Index(id);
+            MarchSection Generate(LongMarchPreviewPrototype preview) => new MarchPlan(-37, preview,
+                SProtoMan.Index(preview.Layout), SProtoMan, SEntMan.ComponentFactory).Advance(Vector2i.Zero, int.MaxValue)!;
+            var before = Generate(normal);
+            var after = Generate(finds);
+            Assert.That(after.Drops, Is.Not.Empty);
+            Assert.That(after.Drops.Keys, Is.EquivalentTo(before.Drops.Keys));
+            foreach (var items in after.Drops.Values)
+                Assert.That(items, Is.EqualTo(new EntProtoId[] { "Wrench", "Pen", "Pen" }));
+        });
+    }
+
+    [Test]
+    public async Task RoomUsesHavePlayableFloorsAndReachableArrangements()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var tiles = Server.ResolveDependency<ITileDefinitionManager>();
+            var layouts = new HashSet<ProtoId<RoomArrangementPrototype>>();
+            foreach (var preview in SProtoMan.EnumeratePrototypes<LongMarchPreviewPrototype>())
+            foreach (var use in preview.Furnishing.Uses.Values.SelectMany(uses => uses))
+            {
+                // Tile migration aliases work on saved maps but cannot be placed by a live generator.
+                Assert.That(tiles[use.Floor].TileId, Is.Not.EqualTo(Tile.Empty.TypeId));
+                Assert.That(tiles[use.Accent].TileId, Is.Not.EqualTo(Tile.Empty.TypeId));
+                layouts.UnionWith(use.Layouts);
+                layouts.UnionWith(use.LargeLayouts);
+                if (use.Centerpiece is { } centerpiece)
+                    layouts.Add(centerpiece);
+            }
+
+            // Even in an empty room a group with a buried fixture would silently fail every fit.
+            Vector2i[] directions = [Vector2i.Up, Vector2i.Right, Vector2i.Down, Vector2i.Left];
+            foreach (var id in layouts)
+            {
+                var group = SProtoMan.Index(id);
+                var occupied = group.Props.Select(prop => prop.Offset).ToHashSet();
+                foreach (var prop in group.Props)
+                {
+                    var message = $"{id} blocks access to {prop.Entity} at {prop.Offset}";
+                    if (SProtoMan.Index(prop.Entity).TryComp<EntityStorageComponent>(out var storage, SEntMan.ComponentFactory)
+                        && storage.EnteringOffset != Vector2.Zero)
+                    {
+                        var offset = Angle.FromDegrees(90 * prop.Facing).RotateVec(storage.EnteringOffset);
+                        Assert.That(occupied.Contains(prop.Offset + (Vector2i) offset.Rounded()), Is.False, message);
+                    }
+                    else
+                        Assert.That(directions.Any(dir => !occupied.Contains(prop.Offset + dir)), Is.True, message);
+                }
+            }
+        });
+    }
+
+    [Test]
+    public async Task MixedPlansPreserveFurnishedSectionsAcrossGrowthBudgets()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            foreach (var preview in SProtoMan.EnumeratePrototypes<LongMarchPreviewPrototype>())
+            {
+                if (preview.Architecture.Mix == null)
+                    continue;
+                var layout = SProtoMan.Index(preview.Layout);
+                MarchPlan Create() => new(7, preview, layout, SProtoMan, SEntMan.ComponentFactory);
+                var staged = Create();
+                var initial = staged.Advance(Vector2i.Zero, int.MaxValue)!;
+                var far = new Vector2i(-3, 2);
+                var direct = Create();
+                var expected = direct.Advance(far, int.MaxValue)!;
+                MarchSection? actual = null;
+                for (var i = 0; i < 10000 && actual == null; i++)
+                    actual = staged.Advance(far, 127);
+                Assert.That(actual, Is.Not.Null);
+                Compare(expected, actual!);
+                Compare(initial, direct.Advance(Vector2i.Zero, 0)!);
+                Compare(initial, staged.Advance(Vector2i.Zero, 0)!);
+            }
+        });
+
+        static void Compare(MarchSection a, MarchSection b)
+        {
+            Assert.That(b.Plan.Tiles, Is.EqualTo(a.Plan.Tiles));
+            Assert.That(b.Plan.Fixtures, Is.EqualTo(a.Plan.Fixtures));
+            Assert.That(b.Plan.Rotations, Is.EqualTo(a.Plan.Rotations));
+            Assert.That(b.DoorOpen, Is.EqualTo(a.DoorOpen));
+            Assert.That(b.Drops, Is.EqualTo(a.Drops));
+            Assert.That(b.Lights, Is.EqualTo(a.Lights));
+            Assert.That(b.Displays, Is.EqualTo(a.Displays));
+            Assert.That(b.Utilities, Is.EquivalentTo(a.Utilities));
+        }
+    }
+
     [TestCase("TestMarchPreview")]
     [TestCase("TestMarchContours")]
     public async Task GrowthOrderAndBudgetPreserveCompletedSections(string id)
@@ -322,6 +431,7 @@ public sealed class LongMarchTest : GameTest
                 ? pair.Key.LengthSquared <= 1 && !origin.Plan.Fixtures.ContainsKey(pair.Key)
                 : pair.Key.LengthSquared <= maps.SpawnRange * maps.SpawnRange &&
                   origin.Plan.Fixtures.GetValueOrDefault(pair.Key) == layout.Wall), Is.True);
+            Assert.That(origin.Displays.Keys.Any(at => plan.SurveyCenter(at) == Vector2i.Zero), Is.True);
             var expected = direct.Advance(far, int.MaxValue)!;
             var staged = plan.Advance(far, 1);
             Assert.That(staged, Is.Null);
@@ -571,47 +681,77 @@ public sealed class LongMarchTest : GameTest
     }
 
     [Test]
-    public async Task SurveyMatchesLocalPartitionsAndStaysFixedAsTheBuildingGrows()
+    public async Task RemoteSurveyMatchesIndependentSectionsAndStaysFixedAsTheBuildingGrows()
     {
         await Server.WaitAssertion(() =>
         {
             var preview = Preview();
             var maps = preview.Maps!;
             var layout = SProtoMan.Index(preview.Layout);
-            var plan = new MarchPlan(-37, preview, layout, SProtoMan, SEntMan.ComponentFactory);
-            var index = new Vector2i(-3, 2);
-            var section = plan.Advance(index, int.MaxValue)!;
-            var origin = index * layout.Size + section.Displays.Keys.First();
-            var cells = plan.Survey(origin).Advance(int.MaxValue)!;
-            Assert.That(cells, Does.Not.Contain((byte) MarchMapTile.Unknown));
-            var differences = 0;
-            for (var y = -3; y <= 3; y++)
-            for (var x = -3; x <= 3; x++)
+            MarchPlan Plan() => new(-37, preview, layout, SProtoMan, SEntMan.ComponentFactory);
+            var plan = Plan();
+            var direct = Plan();
+            var origin = new Vector2i(-137, 83);
+            var survey = plan.Survey(origin);
+            Assert.That(survey.Advance(1), Is.Null);
+            byte[]? cells = null;
+            for (var i = 0; i < 10000 && cells == null; i++)
+                cells = survey.Advance(53);
+            Assert.That(cells, Is.Not.Null);
+
+            var width = 2 * maps.Radius + 1;
+            var sections = new Dictionary<Vector2i, MarchSection>();
+            for (var i = 0; i < width * width; i++)
             {
-                var neighbor = index + new Vector2i(x, y);
-                var actual = plan.Advance(neighbor, int.MaxValue)!.Plan;
-                foreach (var tile in actual.Tiles.Keys)
+                var delta = new Vector2i(i % width - maps.Radius, i / width - maps.Radius);
+                var terrain = (MarchMapTile) cells![i];
+                if (delta.LengthSquared > maps.Radius * maps.Radius)
                 {
-                    var delta = neighbor * layout.Size + tile - origin;
-                    if (delta.LengthSquared > maps.Radius * maps.Radius)
-                        continue;
-                    var offset = delta + Vector2i.One * maps.Radius;
-                    var predicted = (MarchMapTile) cells[offset.Y * (2 * maps.Radius + 1) + offset.X];
-                    var fixture = actual.Fixtures.GetValueOrDefault(tile);
-                    var matches = (predicted == MarchMapTile.Wall) == (fixture == layout.Wall) &&
-                                  (predicted == MarchMapTile.Window) == (fixture == layout.Window);
-                    if (delta.LengthSquared <= maps.SurveyRadius * maps.SurveyRadius)
-                        Assert.That(matches, Is.True, $"Survey disagreed at {delta}");
-                    else if (!matches)
-                        differences++;
+                    Assert.That(terrain, Is.EqualTo(MarchMapTile.Unknown));
+                    continue;
                 }
+                var cell = origin + delta;
+                var index = ((Vector2) (cell + layout.Size / 2) / (Vector2) layout.Size).Floored();
+                if (!sections.TryGetValue(index, out var actual))
+                {
+                    actual = direct.Advance(index, int.MaxValue)!;
+                    sections.Add(index, actual);
+                }
+                var tile = cell - index * layout.Size;
+                var fixture = actual.Plan.Fixtures.GetValueOrDefault(tile);
+                var expected = fixture == layout.Wall ? MarchMapTile.Wall :
+                    fixture == layout.Window ? MarchMapTile.Window :
+                    actual.DoorOpen.ContainsKey(tile) ? MarchMapTile.Door :
+                    actual.Plan.Tiles[tile] == layout.Passage ? MarchMapTile.Passage : MarchMapTile.General;
+                Assert.That(terrain, Is.EqualTo(expected), $"Survey disagreed at {cell}");
             }
-            Assert.That(differences, Is.Positive);
-            var later = plan.Survey(origin);
-            byte[]? staged = null;
-            for (var i = 0; i < 1000 && staged == null; i++)
-                staged = later.Advance(53);
-            Assert.That(staged, Is.EqualTo(cells));
+            plan.Advance(new Vector2i(16, 0), int.MaxValue);
+            Assert.That(plan.Survey(origin).Advance(int.MaxValue), Is.EqualTo(cells));
+            foreach (var (index, actual) in sections)
+                Assert.That(plan.Advance(index, int.MaxValue)!.Plan.Fixtures, Is.EqualTo(actual.Plan.Fixtures));
+        });
+    }
+
+    [Test]
+    public async Task SurveyCentersSampleTheWholeDiskByArea()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var preview = Preview();
+            var radius = preview.Maps!.MaxOffset;
+            var plan = new MarchPlan(-37, preview, SProtoMan.Index(preview.Layout), SProtoMan, SEntMan.ComponentFactory);
+            var inner = 0;
+            const int count = 4096;
+            for (var i = 0; i < count; i++)
+            {
+                var spawn = new Vector2i(i % 64 - 32, i / 64 - 32);
+                var offset = plan.SurveyCenter(spawn) - spawn;
+                Assert.That(offset.LengthSquared, Is.AtMost(radius * radius));
+                if (offset.LengthSquared <= radius * radius / 4)
+                    inner++;
+            }
+            // Half the radius covers one quarter of the area. A uniform distance would give half.
+            Assert.That(inner, Is.InRange(count / 5, count * 3 / 10));
         });
     }
 
@@ -765,7 +905,7 @@ public sealed class LongMarchTest : GameTest
         MapId id = default;
         EntityUid uid = default, viewer = default, tablet = default;
         InfiniteBuildingComponent state = default!;
-        Vector2i origin = default;
+        Vector2i center = default;
         var start = new Vector2(0.5f);
         var devices = new List<EntityUid>();
         await Server.WaitAssertion(() =>
@@ -785,7 +925,9 @@ public sealed class LongMarchTest : GameTest
             var crate = fixtures.First(e => SEntMan.HasComponent<EntityStorageComponent>(e));
             var contents = SComp<EntityStorageComponent>(crate).Contents;
             tablet = contents.ContainedEntities.Single();
-            origin = (Vector2i) SComp<TransformComponent>(crate).LocalPosition.Floored();
+            var origin = SComp<TransformComponent>(crate).LocalPosition.Floored();
+            center = SComp<MarchMapComponent>(tablet).Origin;
+            Assert.That((center - origin).LengthSquared, Is.AtMost(preview.Maps!.MaxOffset * preview.Maps.MaxOffset));
             xform.SetWorldPosition(viewer, (Vector2) origin + start);
             Assert.That(Server.System<SharedContainerSystem>().Remove(tablet, contents), Is.True);
             // Body initialization is paused on the preview, so supply a hand explicitly.
@@ -806,9 +948,9 @@ public sealed class LongMarchTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(ui.TryGetUiState<MarchMapState>(tablet, key, out var chart), Is.True);
-            Assert.That(chart!.Origin, Is.EqualTo(origin));
-            Assert.That(chart.SurveyRadius, Is.EqualTo(preview.Maps!.SurveyRadius));
-            Assert.That(chart.Cells, Does.Not.Contain((byte) MarchMapTile.Unknown));
+            Assert.That(chart!.Origin, Is.EqualTo(center));
+            Assert.That(chart.Radius, Is.EqualTo(preview.Maps!.Radius));
+            Assert.That(chart.Cells[chart.Cells.Length / 2], Is.Not.EqualTo((byte) MarchMapTile.Unknown));
             SEntMan.RemoveComponent<MarchMapComponent>(tablet);
             Assert.That(ui.IsUiOpen(tablet, key), Is.False);
             Assert.That(ui.TryGetUiState<MarchMapState>(tablet, key, out _), Is.False);
@@ -958,7 +1100,9 @@ public sealed class LongMarchTest : GameTest
             var tablet = SComp<EntityStorageComponent>(crate).Contents.ContainedEntities.Single();
             var chart = SComp<MarchMapComponent>(tablet);
             Assert.That(chart.Grid, Is.EqualTo(uid));
-            Assert.That(chart.Origin, Is.EqualTo((Vector2i) SComp<TransformComponent>(crate).LocalPosition.Floored()));
+            var spawn = SComp<TransformComponent>(crate).LocalPosition.Floored();
+            var replay = new MarchPlan(state.Seed, preview, layout, SProtoMan, SEntMan.ComponentFactory);
+            Assert.That(chart.Origin, Is.EqualTo(replay.SurveyCenter(spawn)));
             SEntMan.DeleteEntity(tablet);
             // Also protect new construction in a section whose original fixtures are untouched.
             var occupied = state.Loaded[Vector2i.Up].Select(e => SComp<TransformComponent>(e).LocalPosition).ToHashSet();

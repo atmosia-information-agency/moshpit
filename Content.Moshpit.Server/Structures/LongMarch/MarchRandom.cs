@@ -1,4 +1,5 @@
 using System;
+using Content.Moshpit.Shared.Structures;
 
 namespace Content.Moshpit.Server.Structures.LongMarch;
 
@@ -19,8 +20,24 @@ internal sealed class MarchRandom(int seed)
     }
 }
 
-internal readonly record struct MarchPiece(int X, int Y, int Width, int Height, int Theme);
+internal enum MarchRole : byte
+{
+    None,
+    Hub,
+    Suite,
+    Bridge,
+    Spine,
+    Branch,
+    Bay,
+    Court,
+    Frontage,
+    Arcade,
+}
+
+internal readonly record struct MarchPiece(int X, int Y, int Width, int Height, int Theme,
+    MarchStyle Style = MarchStyle.Continuous, MarchRole Role = MarchRole.None, int Pitch = 0);
 internal readonly record struct MarchConnection(double MergeChance, double LoopChance, double WideChance,
-    double WindowChance);
+    double WindowChance, double OpenHalls = 0, int CrossingSpacing = 0);
 internal readonly record struct MarchProposal(bool Hall, int Across, int Depth, int Start,
-    MarchConnection Connection, Func<int, int, int?>? PickTheme);
+    MarchConnection Connection, Func<int, int, int?>? PickTheme, MarchStyle Style = MarchStyle.Continuous,
+    MarchRole Role = MarchRole.None, int Pitch = 0, int MinRoom = 0);

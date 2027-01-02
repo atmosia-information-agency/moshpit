@@ -12,7 +12,13 @@ public sealed partial class MarchDrawingComponent : Component
     public MarchSurvey? Survey;
 }
 
-/// <summary>Draw charts only for readers. A carried map always uses its original grid and tile.</summary>
+[ByRefEvent]
+public record struct MarchChartReadEvent(EntityUid Grid, MarchMapState Chart)
+{
+    public bool Shared;
+}
+
+/// <summary>Draw charts only for readers. A carried map keeps its original survey center.</summary>
 public sealed partial class MarchMapSystem : EntitySystem
 {
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
@@ -20,9 +26,21 @@ public sealed partial class MarchMapSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnOpen(Entity<MarchMapComponent> ent, ref BoundUIOpenedEvent args)
     {
-        if (!args.UiKey.Equals(StationMapUiKey.Key) || _ui.TryGetUiState<MarchMapState>(ent.Owner, args.UiKey, out _))
+        if (!args.UiKey.Equals(StationMapUiKey.Key))
             return;
-        EnsureComp<MarchDrawingComponent>(ent);
+        if (_ui.TryGetUiState<MarchMapState>(ent.Owner, args.UiKey, out var chart))
+            Share(ent.Comp, args.Actor, chart);
+        else
+            EnsureComp<MarchDrawingComponent>(ent);
+    }
+
+    private void Share(MarchMapComponent map, EntityUid reader, MarchMapState chart)
+    {
+        if (map.Shared)
+            return;
+        var read = new MarchChartReadEvent(map.Grid, chart);
+        RaiseLocalEvent(reader, ref read);
+        map.Shared = read.Shared;
     }
 
     [SubscribeLocalEvent]
@@ -48,6 +66,8 @@ public sealed partial class MarchMapSystem : EntitySystem
             if (!_ui.IsUiOpen(uid, StationMapUiKey.Key) ||
                 !TryComp(map.Grid, out InfiniteBuildingComponent? building) || building.March?.Maps is not { } settings)
             {
+                // A carried map can outlive its building. Never leave a reader waiting for a lost plan.
+                _ui.CloseUi(uid, StationMapUiKey.Key);
                 RemCompDeferred<MarchDrawingComponent>(uid);
                 continue;
             }
@@ -57,8 +77,10 @@ public sealed partial class MarchMapSystem : EntitySystem
             {
                 if (drawing.Survey.Advance(256) is not { } cells)
                     continue;
-                _ui.SetUiState(uid, StationMapUiKey.Key, new MarchMapState(GetNetEntity(map.Grid), map.Origin,
-                    settings.Radius, settings.SurveyRadius, cells));
+                var chart = new MarchMapState(GetNetEntity(map.Grid), map.Origin, settings.Radius, cells);
+                _ui.SetUiState(uid, StationMapUiKey.Key, chart);
+                foreach (var reader in _ui.GetActors(uid, StationMapUiKey.Key))
+                    Share(map, reader, chart);
                 RemCompDeferred<MarchDrawingComponent>(uid);
                 break;
             }

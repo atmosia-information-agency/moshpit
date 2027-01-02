@@ -1,0 +1,1214 @@
+<!doctype html>
+<html lang="en">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Long March · Biome atlas</title>
+    <style>
+        :root {
+            --ink: #1d333e;
+            --muted: #516875;
+            --line: #cdd7d8;
+            --accent: #006960;
+            --paper: #f7f8f6;
+            --old: #526f9f;
+            --new: #008777;
+            --flag: #c35318;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            color: var(--ink);
+            background: #edf1ef;
+            font:
+                14px/1.45 system-ui,
+                sans-serif;
+        }
+        button,
+        select {
+            font: inherit;
+            color: inherit;
+            background: white;
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            cursor: pointer;
+            padding: 6px 10px;
+        }
+        button:hover,
+        select:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        button:disabled {
+            opacity: 0.45;
+            cursor: default;
+        }
+        button.active,
+        button[aria-pressed='true'] {
+            color: white;
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+        header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #172e3b;
+            color: white;
+            padding: 13px max(3%, (100vw - 1500px)/2);
+            border-bottom: 3px solid #65cdbb;
+        }
+        header b {
+            font-size: 19px;
+            letter-spacing: -0.4px;
+        }
+        header span {
+            color: #99dacf;
+            font: 600 12px monospace;
+            letter-spacing: 1px;
+        }
+        header button {
+            margin-left: auto;
+            background: transparent;
+            color: #fff;
+            border-color: #78939e;
+        }
+        header button:hover {
+            color: #b4faeb;
+            border-color: #b4faeb;
+        }
+        main {
+            width: 94%;
+            max-width: 1500px;
+            margin: 17px auto 42px;
+        }
+        .row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .grow {
+            flex: 1;
+        }
+        .right {
+            margin-left: auto;
+        }
+        .small,
+        small {
+            font-size: 12px;
+            color: var(--muted);
+        }
+        h1,
+        h2,
+        h3,
+        p {
+            margin: 0;
+        }
+        h1 {
+            font-size: 22px;
+            letter-spacing: -0.45px;
+        }
+        h2 {
+            font-size: 17px;
+            letter-spacing: -0.25px;
+        }
+        h3 {
+            font-size: 15px;
+        }
+        p + p {
+            margin-top: 8px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.6fr) minmax(365px, 1fr);
+            gap: 14px;
+            align-items: stretch;
+        }
+        .card {
+            border-radius: 12px;
+            background: #fff;
+            border: 1px solid var(--line);
+            padding: 16px;
+            min-width: 0;
+        }
+        #results {
+            display: grid;
+            grid-template-columns: 1.55fr 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        #results button {
+            text-align: left;
+            padding: 10px 12px;
+            display: flex;
+            gap: 11px;
+            align-items: center;
+        }
+        #results strong {
+            display: block;
+            color: var(--flag);
+            font-size: 15px;
+        }
+        #results b {
+            font-size: 17px;
+        }
+        .thumb {
+            display: block;
+            width: 68px;
+            flex-shrink: 0;
+            image-rendering: pixelated;
+            border-radius: 4px;
+        }
+        #mapPanel {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+        .filters {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .filters select {
+            min-width: 0;
+            max-width: 100%;
+            font-size: 13px;
+        }
+        .plot {
+            position: relative;
+            background:
+                radial-gradient(#dce4e2 0.7px, transparent 0.8px) 0 0/16px 16px,
+                #f6f9f7;
+            flex: 1;
+            min-height: 330px;
+            border-radius: 8px;
+            border: 1px solid #e1e9e7;
+            overflow: hidden;
+        }
+        #plot {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            touch-action: none;
+            cursor: crosshair;
+        }
+        .plot .row {
+            position: absolute;
+            right: 9px;
+            bottom: 9px;
+            gap: 3px;
+        }
+        .plot button {
+            font-weight: bold;
+            font-size: 13px;
+            padding: 4px 10px;
+        }
+        #tip {
+            position: absolute;
+            pointer-events: none;
+            background: #142e3ded;
+            color: white;
+            border-radius: 6px;
+            padding: 7px 10px;
+            max-width: 220px;
+            font-size: 12px;
+            white-space: pre-line;
+        }
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+        .legend {
+            font-size: 12px;
+            gap: 14px;
+        }
+        .mono {
+            font:
+                12px ui-monospace,
+                monospace;
+            font-variant-numeric: tabular-nums;
+        }
+        #points {
+            color: var(--muted);
+        }
+        #detail {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+        #detail button {
+            font-size: 12px;
+            padding: 5px 8px;
+        }
+        #source {
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        #floor {
+            width: 100%;
+            height: clamp(240px, 33vh, 440px);
+            image-rendering: pixelated;
+            display: block;
+            background: var(--paper);
+            border-radius: 6px;
+            cursor: crosshair;
+        }
+        #walkInfo {
+            min-height: 18px;
+        }
+        #name {
+            font-size: 19px;
+        }
+        #metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+        }
+        .metric {
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: #f1f5f4;
+        }
+        .metric b {
+            font:
+                600 16px ui-monospace,
+                monospace;
+            display: block;
+        }
+        .metric small {
+            font-size: 11px;
+        }
+        #neighbors {
+            margin-top: 14px;
+        }
+        #neighbors .matches {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 7px;
+        }
+        #neighbors button,
+        .gallery button {
+            padding: 5px;
+            overflow: hidden;
+            text-align: left;
+        }
+        #neighbors canvas,
+        .gallery canvas {
+            display: block;
+            width: 100%;
+            image-rendering: pixelated;
+            border-radius: 4px;
+            margin-bottom: 4px;
+        }
+        #neighbors h3 {
+            margin: 8px 0;
+        }
+        .matches small {
+            display: block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .matches b {
+            font-size: 12px;
+        }
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .gallery button {
+            font-size: 12px;
+            font-weight: 600;
+            align-self: start;
+        }
+        .gallery small {
+            display: block;
+            font-weight: 400;
+        }
+        .block {
+            margin-top: 14px;
+        }
+        #access table {
+            width: 100%;
+            max-width: 760px;
+            border-collapse: collapse;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            font-size: 13px;
+        }
+        #access th, #access td { padding: 6px; border-bottom: 1px solid var(--line); }
+        #access th:first-child { text-align: left; }
+        .note {
+            font-size: 13px;
+            color: var(--muted);
+            max-width: 95ch;
+            margin: 5px 0;
+        }
+        .accent {
+            color: var(--flag);
+        }
+        dialog {
+            width: min(720px, 94%);
+            border: none;
+            border-radius: 12px;
+            padding: 23px;
+            color: var(--ink);
+        }
+        dialog::backdrop {
+            background: #10253599;
+        }
+        dialog h3 {
+            margin: 14px 0 4px;
+        }
+        details summary {
+            cursor: pointer;
+            color: var(--accent);
+            font-weight: 600;
+        }
+        .key {
+            display: inline-block;
+            width: 11px;
+            height: 11px;
+            border: 1px solid #243b4722;
+            border-radius: 2px;
+            margin-right: 3px;
+        }
+        #intro {
+            margin-bottom: 13px;
+        }
+        #shortcuts button {
+            font-size: 13px;
+        }
+        #info {
+            padding: 12px;
+            font-size: 13px;
+            background: #f0f6f5;
+            border-left: 3px solid #57a99f;
+        }
+        #legend {
+            gap: 7px 10px;
+        }
+        #metrics .more {
+            display: none;
+        }
+        #metrics.expanded .more {
+            display: block;
+        }
+        button:focus-visible,
+        select:focus-visible {
+            outline: 3px solid #ed974d;
+        }
+        a {
+            color: var(--accent);
+        }
+        [hidden] {
+            display: none !important;
+        }
+        @media (max-width: 940px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+            #results {
+                grid-template-columns: 1fr 1fr;
+            }
+            #results > div {
+                grid-column: 1/-1;
+            }
+            .plot {
+                min-height: 390px;
+            }
+            #floor {
+                height: min(68vw, 430px);
+            }
+            .card {
+                padding: 12px;
+            }
+            #results button {
+                padding: 7px;
+            }
+            #results .thumb {
+                width: 48px;
+            }
+            #results strong {
+                font-size: 13px;
+            }
+            header span {
+                display: none;
+            }
+            #intro h1 {
+                width: 100%;
+            }
+            .matches b {
+                font-size: 10px;
+            }
+        }
+        @media (max-width: 520px) {
+            #results {
+                gap: 6px;
+            }
+            #results .thumb {
+                display: none;
+            }
+            #results small {
+                font-size: 11px;
+            }
+            #neighbors .matches {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            .plot {
+                min-height: 315px;
+            }
+            #metrics .metric {
+                padding: 4px;
+            }
+            .gallery {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            .filters select {
+                max-width: 47%;
+            }
+            header b {
+                font-size: 17px;
+            }
+        }
+    </style>
+    <header>
+        <span>LONG MARCH</span><b>Architectural biome atlas</b><button id="method">How it works</button>
+    </header>
+    <main>
+        <div id="loading">Unpacking the offline survey…</div>
+        <div id="app" hidden>
+            <div class="row" id="intro">
+                <h1>What changed in the new generator?</h1>
+                <div class="grow"></div>
+                <div class="row" id="shortcuts"></div>
+            </div>
+            <div id="results"></div>
+            <div class="grid" id="workbench">
+                <section class="card" id="mapPanel">
+                    <div class="row">
+                        <h2>Neighborhoods · UMAP</h2>
+                        <span class="right mono" id="points"></span>
+                    </div>
+                    <div class="filters">
+                        <select id="sourceFilter" aria-label="Source">
+                            <option value="both">Both generators</option>
+                            <option value="old">Game baseline</option>
+                            <option value="new">Experiment</option>
+                            <option value="flags">Flagged samples</option>
+                            <option value="hold">Seed 42 probes</option></select
+                        ><select id="familyFilter" aria-label="Family">
+                            <option value="all">All families</option></select
+                        ><select id="color" aria-label="Color">
+                            <option value="version">By generator</option>
+                            <option value="family">By family</option>
+                            <option value="reach">By BFS reach</option>
+                            <option value="rank">By rarity</option>
+                        </select>
+                    </div>
+                    <div class="plot">
+                        <canvas id="plot" aria-label="UMAP of surveyed neighborhoods"></canvas>
+                        <div class="row">
+                            <button id="minus" title="Zoom out">−</button
+                            ><button id="plus" title="Zoom in">+</button><button id="reset">Fit all</button>
+                        </div>
+                        <div id="tip" hidden></div>
+                    </div>
+                    <div class="row legend" id="legend"></div>
+                    <p class="small">
+                        Pick a point to inspect it. Drag to pan and scroll to zoom. Nearby points have similar
+                        measurements. Gaps and island sizes can be misleading.
+                    </p>
+                    <div id="info"></div>
+                </section>
+                <section class="card" id="detail">
+                    <div class="row">
+                        <span id="source"></span><span class="mono" id="coords"></span
+                        ><button class="right" id="back">← Back</button>
+                    </div>
+                    <div class="row">
+                        <h2 id="name"></h2>
+                        <button class="right" id="other">Paired seed</button>
+                    </div>
+                    <canvas
+                        id="floor"
+                        aria-label="Floor plan. Click a floor tile to measure reachable area."
+                    ></canvas>
+                    <div class="row">
+                        <button id="scale">Wide view</button><button id="walk">Walk 48</button
+                        ><button id="prior" hidden>Before tuning</button
+                        ><button id="expand" class="right">More metrics</button>
+                    </div>
+                    <p class="small" id="walkInfo"></p>
+                    <div id="metrics"></div>
+                    <p id="comparison" class="small"></p>
+                </section>
+            </div>
+            <section class="card block" id="access">
+                <div class="row">
+                    <h2>Hallway access from rooms</h2>
+                    <select id="fraction" aria-label="Hallway share threshold">
+                        <option value="0">10% halls</option>
+                        <option value="1" selected>20% halls</option>
+                        <option value="2">30% halls</option>
+                    </select>
+                </div>
+                <p class="note">How often does the hallway share of reachable floor hit the threshold by each distance?
+                    Click a room on the floor plan to try one start.</p>
+                <table>
+                    <thead><tr><th>Generator</th><th>12 steps</th><th>24 steps</th><th>48 steps</th></tr></thead>
+                    <tbody id="hits"></tbody>
+                </table>
+                <p class="small">Up to 512 random room tiles per seed, with equal weight per seed. The search counts each
+                    reachable tile once, including the start. Openings are walkable. Only corridor, court and street
+                    floor counts toward the threshold. Unreached starts stay in the sample.</p>
+            </section>
+            <section class="card" id="neighbors">
+                <h2>Closest matches on other seeds</h2>
+                <p class="note">
+                    Ranked using all 45 measurements. Each row shows five distinct worlds. Choose a match to explore
+                    its neighbors.
+                </p>
+                <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(min(445px, 100%), 1fr))">
+                    <div>
+                        <h3>Game baseline</h3>
+                        <div class="matches" id="past"></div>
+                    </div>
+                    <div>
+                        <h3>Experimental</h3>
+                        <div class="matches" id="future"></div>
+                    </div>
+                </div>
+            </section>
+            <section class="card block">
+                <h2>From the playtests</h2>
+                <p class="note">
+                    These examples were selected after fitting. The model puts both kinds of hive together. It also
+                    groups long department rooms with department highways. Compare the floor plan and the walks to
+                    see what the labels miss.
+                </p>
+                <div class="gallery" id="playtests"></div>
+            </section>
+            <section class="card block">
+                <h2>Reference families</h2>
+                <p class="note">
+                    The closest real example to each baseline cluster center. Counts show baseline → experimental
+                    neighborhoods. Family names describe these examples and can be imperfect near the edges.
+                </p>
+                <div class="gallery" id="families"></div>
+            </section>
+            <section class="card block">
+                <details>
+                    <summary>Browse all flagged experimental neighborhoods</summary>
+                    <div class="gallery" id="candidates"></div>
+                </details>
+            </section>
+        </div>
+    </main>
+    <dialog id="about">
+        <div class="row">
+            <h2>Reading the survey</h2>
+            <button class="right" id="close">Close</button>
+        </div>
+        <h3>What the identifier sees</h3>
+        <p>
+            Each raster contains walls, passage floor and visible department colors. The analysis never receives the
+            generator’s style, biome boundaries, weights or room IDs. It measures wall and floor geometry, straight
+            runs, connected areas of each color, clearance and department diversity at 57×57 and 113×113 tiles. Long
+            runs can extend to the survey boundary.
+        </p>
+        <h3>How movement is measured</h3>
+        <p>
+            Nine breadth-first searches start on floor near a 3×3 grid spaced 16 tiles apart. Each takes up to 48
+            cardinal steps through open doors with no furniture. A completely clear floor reaches 4,705 tiles
+            including the start. “Beyond 48” measures nearby walkable tiles within 24 Manhattan steps that cannot be
+            reached in 48 steps. “Tied starts” counts destinations at 24–48 steps with several equally short first
+            moves. “Detour” measures the share of those steps beyond a direct Manhattan walk. The interactive walk
+            uses a single starting point. The metrics average all nine.
+        </p>
+        <h3>What the map means</h3>
+        <p>
+            The survey uses 25 sites per world on a 56-tile grid. Seed 42 and its extra examples are held out. The
+            14 families come from K-means on the remaining game baseline. Cluster names are human interpretations
+            added afterward. The UMAP fits both generators together and projects the held-out probes. It is a visual
+            guide only. Nearby points are generally more informative than the distances between islands.
+        </p>
+        <h3>What counts as unusual</h3>
+        <p>
+            Five folds hold out whole seed pairs. In each fold only the other baseline seeds set the scaling. Count
+            and length measurements are log-transformed and the four feature groups have equal total weight. Rarity
+            ranks the mean distance to the five closest distinct baseline seeds against held-out baseline distances.
+            The second test takes the 12 closest other seed pairs and counts how often the experimental version is
+            closer.
+        </p>
+        <p>
+            A flag needs both a rarity rank of at least 95 and 10 of 12 experimental neighbors. These are
+            exploratory screening choices. Candidate groups come from clustering flagged experimental
+            samples in the original measurement space, choosing among 2–6 groups by silhouette score. A flag can
+            reflect an unusual mixture or a change in frequency. It does not establish a new biome.
+        </p>
+        <p id="uncertainty"></p>
+        <p>
+            The measurements follow the selected generator. The optional Before tuning view has its own
+            interactive walk. The earlier diffusion controls use their original settings. “Top theme” is the leading
+            department’s fraction of department floor.
+        </p>
+        <h3>Limitations</h3>
+        <p>
+            Samples from one world are correlated. The same coordinates need not contain the same building in both
+            versions. The survey cannot see the full extent of very large rooms, actual furniture, player tactics,
+            or whether a particular wall will be breached. A connected area of one color may span several joined
+            rooms.
+        </p>
+        <div class="row small" id="palette" style="margin-top: 14px"></div>
+    </dialog>
+    <script>
+        'use strict';
+        const $ = (id) => document.getElementById(id);
+        const sourceNames = {
+            old: 'Baseline',
+            new: 'Experiment',
+            legacy: 'Earlier diffusion',
+            edge: 'District check'
+        };
+        const familyColors = [
+            '#4170a7',
+            '#cb7654',
+            '#00998b',
+            '#8861ab',
+            '#586ad4',
+            '#9e5e3b',
+            '#284561',
+            '#8d8939',
+            '#a8456c',
+            '#688e42',
+            '#ab5989',
+            '#cc4f38',
+            '#158dbc',
+            '#228673'
+        ];
+        const images = {},
+            fmt = (n) => Math.round(n).toLocaleString('en-US'),
+            pct = (n) => `${(n * 100).toFixed(1)}%`;
+        let data,
+            rows,
+            colors,
+            current,
+            historyStack = [],
+            visible = [],
+            zoom = 1,
+            panX = 0,
+            panY = 0,
+            positions = [],
+            wide = false,
+            prior = false,
+            walking = false,
+            origin;
+        const plot = $('plot'),
+            floor = $('floor');
+        async function start() {
+            const blob = Uint8Array.from(atob('__PAYLOAD__'), (c) => c.charCodeAt(0));
+            const stream = new Blob([blob]).stream().pipeThrough(new DecompressionStream('deflate'));
+            const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+            let cursor = bytes.indexOf(10);
+            const parsed = JSON.parse(new TextDecoder().decode(bytes.subarray(0, cursor++)));
+            data = parsed[0];
+            rows = data.records;
+            colors = ['#203942', '#d3d9d4', ...data.meta.themes.map((t) => t[1])];
+            for (const [key, n] of Object.entries(parsed[1])) {
+                images[key] = bytes.subarray(cursor, cursor + n);
+                cursor += n;
+            }
+            if (cursor !== bytes.length) throw Error('Incomplete survey');
+            $('loading').hidden = true;
+            $('app').hidden = false;
+            setup();
+        }
+        const find = (mode, seed, x, y) =>
+            rows.findIndex((r) => r.mode === mode && r.seed === seed && r.x === x && r.y === y);
+        const key = (r) => `${r.mode}-${r.seed}`;
+        const rings = (r) => r.mode === 'new' && r.seed === 42 && r.x === 10 && r.y === -107;
+        const site = (r) => `Seed ${r.seed} · (${r.x}, ${r.y})`;
+        const dot = (color, title) => `<span><i class="dot" style="background:${color}"></i>${title}</span>`;
+        function raster(r, previous = false) {
+            const tiles = images[previous ? 'prior-' + r.mode : key(r)],
+                side = Math.sqrt(tiles.length),
+                mid = side >> 1;
+            return { tiles, side, center: mid * side + mid + (r.mode === 'edge' ? 0 : r.x - r.y * side) };
+        }
+        function bfs({ tiles, side }, anchor, mask) {
+            const dist = new Int16Array(tiles.length).fill(-1),
+                q = [anchor];
+            dist[anchor] = 0;
+            for (const i of q) {
+                if (dist[i] === 48) continue;
+                for (const j of [i - 1, i + 1, i - side, i + side]) {
+                    if (Math.abs(j - i) === 1 && Math.abs((j % side) - (i % side)) !== 1) continue;
+                    if (tiles[j] && dist[j] < 0) {
+                        dist[j] = dist[i] + 1;
+                        q.push(j);
+                    }
+                }
+            }
+            let hit = null;
+            if (mask && tiles[anchor] >= 2) {
+                let halls = 0;
+                const threshold = Number($('fraction').value) + 1;
+                for (let n = 0; n < q.length; n++) {
+                    const i = q[n];
+                    halls += (mask[i >> 3] >> (i & 7)) & 1;
+                    if (dist[q[n + 1]] === dist[i]) continue;
+                    if (10 * halls >= threshold * (n + 1)) {
+                        hit = dist[i];
+                        break;
+                    }
+                }
+                hit = ` · ${threshold * 10}% halls ${hit === null ? 'not reached' : `in ${hit} steps`}`;
+            }
+            return { dist, count: q.length, hit };
+        }
+        function drawPlan(canvas, r, n, previous = false, anchor = null) {
+            const view = raster(r, previous),
+                { tiles, center, side } = view,
+                half = n >> 1;
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.height = n;
+            const walk = anchor == null ? null : bfs(view, anchor, previous ? null : images['hall-' + key(r)]);
+            for (let y = 0; y < n; y++)
+                for (let x = 0; x < n; x++) {
+                    const i = center + (y - half) * side + x - half;
+                    ctx.fillStyle = colors[tiles[i]];
+                    ctx.fillRect(x, y, 1, 1);
+                    if (walk && walk.dist[i] >= 0) {
+                        ctx.fillStyle = i === anchor ? '#f13317' : `rgba(0,132,205,${0.8 - walk.dist[i] / 88})`;
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            return walk;
+        }
+        function thumb(id, n = 57) {
+            const el = document.createElement('canvas');
+            el.className = 'thumb';
+            drawPlan(el, rows[id], n);
+            return el;
+        }
+        function btn(parent, label, fn) {
+            const el = document.createElement('button');
+            el.textContent = label;
+            el.onclick = fn;
+            $(parent).append(el);
+            return el;
+        }
+        function card(parent, id, title, sub, context = 57) {
+            if (id < 0) return;
+            const b = btn(parent, '', () => jump(id));
+            b.append(thumb(id, context));
+            const label = document.createElement('b');
+            label.textContent = title;
+            b.append(label);
+            const desc = document.createElement('small');
+            desc.textContent = sub;
+            b.append(desc);
+            b.title = site(rows[id]);
+        }
+        function jump(id) {
+            select(id);
+            $('workbench').scrollIntoView({ block: 'nearest' });
+        }
+        function accessTable() {
+            const first = 3 * Number($('fraction').value);
+            $('hits').innerHTML = ['old', 'new'].map(mode => {
+                const hits = data.access[mode].slice(first, first + 3);
+                return `<tr><th>${mode === 'old' ? 'Game' : 'Experiment'}</th>${hits.map(v => `<td>${(v * 100).toFixed(1)}%</td>`).join('')}</tr>`;
+            }).join('');
+            paintFloor();
+        }
+        function setup() {
+            const old = rows.filter((r) => r.survey && r.mode === 'old'),
+                fresh = rows.filter((r) => r.survey && r.mode === 'new');
+            const nold = old.filter((r) => r.flag).length,
+                nnew = fresh.filter((r) => r.flag).length;
+            $('results').innerHTML =
+                `<div class="card" style="padding:11px 14px"><b>${nnew} experimental flags across ${data.worlds} seeds</b><p class="small">${nold} baseline flag${nold === 1 ? "" : "s"} · ${fmt(old.length)} neighborhoods per generator. ${data.summaries.length} groups of flagged samples.</p></div>`;
+            for (const g of data.summaries) {
+                const b = btn('results', '', () => jump(g.id));
+                b.append(thumb(g.id));
+                b.insertAdjacentHTML(
+                    'beforeend',
+                    `<span><strong>${g.name}</strong><small>${g.count} samples · ${g.seeds} seeds<br>${fmt(g.reach)} tiles in 48 steps · median</small></span>`
+                );
+            }
+            $('uncertainty').textContent =
+                `The flag-rate difference is ${(((nnew - nold) * 100) / old.length).toFixed(2)} percentage points. Resampling paired seeds 10,000 times gives a descriptive 95% interval of ${data.interval.join(' to ')} points, with the fitted model held fixed.`;
+            $('palette').innerHTML = ['Wall', 'Passage', ...data.meta.themes.map((t) => t[0])]
+                .map((s, i) => `<span><i class="key" style="background:${colors[i]}"></i>${s}</span>`)
+                .join('');
+            data.names.forEach((s, i) => {
+                $('familyFilter').add(new Option(s, i));
+                card(
+                    'families',
+                    data.medoids[i],
+                    s,
+                    `${old.filter((r) => r.f === i).length} → ${fresh.filter((r) => r.f === i).length}`,
+                    85
+                );
+            });
+            const probes = [
+                ['Seed 42', 'new', 42, 10, -107],
+                ['Southwest', 'edge', 42, -107, -303],
+                ['Parallel halls', 'legacy', 42, 90, -30],
+                ['Short maze', 'legacy', 42, -40, 50]
+            ];
+            for (const [s, ...where] of probes) {
+                const i = find(...where);
+                if (i >= 0) btn('shortcuts', s, () => jump(i));
+            }
+            for (const [label, seed, x, y] of [
+                ['Corridor maze', 27, 112, 0],
+                ['Hall highway', 5, -112, 56],
+                ['Department highway', 39, -56, 0],
+                ['One-theme hive', 4, 0, 112],
+                ['Mixed hive', 2, 56, -56],
+                ['Giga department', 9, 112, 0],
+                ['Long rooms', 19, 56, -112],
+                ['Large-room cluster', 4, 112, -56]
+            ]) {
+                const id = find('old', seed, x, y);
+                if (id >= 0) card('playtests', id, label, site(rows[id]), 91);
+            }
+            rows.map((r, i) => i)
+                .filter((i) => rows[i].group >= 0)
+                .sort((a, b) => rows[a].group - rows[b].group || rows[b].rank - rows[a].rank)
+                .forEach((i) => card('candidates', i, site(rows[i]), data.summaries[rows[i].group].name));
+            for (const id of ['sourceFilter', 'familyFilter', 'color'])
+                $(id).onchange = () => {
+                    refresh();
+                    if (visible.length && !passes(rows[current])) select(visible[0]);
+                };
+            $('back').onclick = () => select(historyStack.pop(), false);
+            $('other').onclick = () => select(pair(rows[current]));
+            $('scale').onclick = () => {
+                wide = !wide;
+                origin = null;
+                paintFloor();
+            };
+            $('walk').onclick = () => {
+                walking = !walking;
+                origin = null;
+                paintFloor();
+            };
+            $('prior').onclick = () => {
+                prior = !prior;
+                walking = false;
+                origin = null;
+                paintFloor();
+            };
+            $('expand').onclick = () => {
+                $('expand').textContent = $('metrics').classList.toggle('expanded')
+                    ? 'Fewer metrics'
+                    : 'More metrics';
+            };
+            $('method').onclick = () => $('about').showModal();
+            $('close').onclick = () => $('about').close();
+            floor.onclick = (e) => {
+                const box = floor.getBoundingClientRect(),
+                    size = Math.min(box.width, box.height),
+                    n = floor.width;
+                const x = Math.floor(((e.clientX - box.left - box.width / 2) / size + 0.5) * n),
+                    y = Math.floor(((e.clientY - box.top - box.height / 2) / size + 0.5) * n);
+                if (x < 0 || y < 0 || x >= n || y >= n) return;
+                const { side, center, tiles } = raster(rows[current], prior);
+                const target = center + (y - (n >> 1)) * side + x - (n >> 1);
+                if (!tiles[target]) return;
+                origin = target;
+                walking = true;
+                paintFloor();
+            };
+            $('fraction').onchange = accessTable;
+            initPlot();
+            const id = Number(location.hash.slice(1));
+            select(location.hash && rows[id] ? id : find('new', 42, 10, -107), false);
+            accessTable();
+        }
+        function pair(r) {
+            return find(r.mode === 'new' ? 'old' : 'new', r.seed, r.x, r.y);
+        }
+        function select(id, push = true) {
+            if (id < 0 || !rows[id]) return;
+            if (push && current != null && id !== current) historyStack.push(current);
+            current = id;
+            const r = rows[id];
+            prior = false;
+            origin = null;
+            walking = false;
+            if (!passes(r)) {
+                $('sourceFilter').value = 'both';
+                $('familyFilter').value = 'all';
+            }
+            try {
+                history.replaceState(null, '', '#' + id);
+            } catch {}
+            $('back').disabled = !historyStack.length;
+            $('source').textContent = sourceNames[r.mode];
+            $('coords').textContent = site(r);
+            $('name').textContent = data.names[r.f];
+            $('other').hidden = pair(r) < 0;
+            $('prior').hidden = !(rings(r) || r.mode === 'edge') || !images['prior-' + r.mode];
+            const titles = [
+                'Reach in 48',
+                'Beyond 48',
+                'Passage floor',
+                'Top theme',
+                'Reach in 16',
+                'Tied starts',
+                'Detour',
+                'Dept. areas',
+                'Largest dept.',
+                'Long axis',
+                'Short axis',
+                'Wall share'
+            ];
+            $('metrics').innerHTML = r.metrics
+                .map(
+                    (v, i) =>
+                        `<div class="metric ${i >= 6 ? 'more' : ''}"><small>${titles[i]}</small><b>${[0, 4, 7, 9, 10].includes(i) ? fmt(v) : pct(v)}</b></div>`
+                )
+                .join('');
+            $('comparison').innerHTML =
+                `<b>Rarity ${r.rank.toFixed(1)} / 100</b> · ${r.votes} of 12 neighbors favor the experiment. ${r.flag ? '<b class="accent">Flagged</b>' : r.survey ? '' : 'Held out.'}`;
+            let note = rings(r)
+                ? 'This location was selected to inspect the rings on seed 42. Compare the same coordinates before and after hallway tuning.'
+                : r.mode === 'edge'
+                  ? 'This southwest crop is outside the survey grid. It shows the same location used to check district walls.'
+                  : r.mode === 'legacy'
+                    ? 'Earlier continuous diffusion settings. These two seed 42 controls were excluded from fitting.'
+                    : r.group >= 0
+                      ? `Candidate · ${data.summaries[r.group].name}. The nearest baseline family still provides a comparison.`
+                      : `${data.names[r.f]} · ${rows.filter((p) => p.survey && p.f === r.f && p.mode === 'old').length} baseline and ${rows.filter((p) => p.survey && p.f === r.f && p.mode === 'new').length} experimental samples in this family.`;
+            $('info').textContent = note;
+            for (const [j, key] of ['past', 'future'].entries()) {
+                $(key).replaceChildren();
+                for (const k of r.examples[j]) card(key, k, `Seed ${rows[k].seed}`, data.names[rows[k].f]);
+            }
+            paintFloor();
+            refresh();
+        }
+        function paintFloor() {
+            const r = rows[current],
+                { tiles, side, center } = raster(r, prior);
+            if (walking && origin == null) {
+                let best = Infinity;
+                for (let i = -8; i <= 8; i++)
+                    for (let j = -8; j <= 8; j++) {
+                        const pos = center + i * side + j;
+                        if (tiles[pos] && i * i + j * j < best) {
+                            best = i * i + j * j;
+                            origin = pos;
+                        }
+                    }
+            }
+            const n = wide ? 113 : 57,
+                walk = drawPlan(floor, r, n, prior, origin);
+            floor.style.objectFit = 'contain';
+            $('walk').setAttribute('aria-pressed', walking);
+            $('scale').textContent = wide ? 'Local view' : 'Wide view';
+            $('prior').setAttribute('aria-pressed', prior);
+            $('prior').textContent = prior ? 'After tuning' : 'Before tuning';
+            $('walkInfo').textContent = walking
+                ? `${fmt(walk.count)} tiles in 48 steps${walk.hit ?? ''}${prior ? ' · original plan' : ''}${Math.min(origin % side, side - 1 - (origin % side), Math.floor(origin / side), side - 1 - Math.floor(origin / side)) < 48 ? ' · clipped by map edge' : ''}. Click a different floor tile.`
+                : prior
+                  ? 'Earlier experiment shown. Metrics describe the tuned plan.'
+                  : `${n} × ${n} tiles · Click any floor tile to walk from it.`;
+        }
+        function passes(r) {
+            const source = $('sourceFilter').value,
+                f = $('familyFilter').value;
+            return (
+                (f === 'all' || r.f === +f) &&
+                (source === 'both' ||
+                    source === r.mode ||
+                    (source === 'flags' && r.flag) ||
+                    (source === 'hold' && !r.survey))
+            );
+        }
+        function refresh() {
+            visible = rows.map((r, i) => i).filter((i) => passes(rows[i]));
+            $('points').textContent = fmt(visible.length) + ' points';
+            const by = $('color').value;
+            $('legend').innerHTML =
+                by === 'family'
+                    ? data.names.map((name, i) => dot(familyColors[i], name)).join('')
+                    : by === 'version'
+                      ? dot('#526f9f', 'Game baseline') +
+                        dot('#008777', 'Experiment') +
+                        dot('#8c6493', 'Earlier diffusion') +
+                        dot('#d56022', 'Flagged')
+                      : dot('#316aad', by === 'reach' ? 'Fewer reachable tiles' : 'Familiar') +
+                        dot('#ce6128', by === 'reach' ? 'More reachable tiles' : 'Rare');
+            paintPlot();
+        }
+        function paintPlot() {
+            const w = plot.clientWidth,
+                h = plot.clientHeight;
+            if (!w || !h || current == null) return;
+            const scale = devicePixelRatio || 1;
+            plot.width = w * scale;
+            plot.height = h * scale;
+            const c = plot.getContext('2d');
+            c.scale(scale, scale);
+            const xs = rows.map((r) => r.pos[0]),
+                ys = rows.map((r) => r.pos[1]);
+            const left = Math.min(...xs),
+                right = Math.max(...xs),
+                bottom = Math.min(...ys),
+                top = Math.max(...ys);
+            const k = Math.min((w - 34) / (right - left), (h - 34) / (top - bottom)) * zoom;
+            positions = rows.map(({ pos: [x, y] }) => [
+                w / 2 + panX + (x - (left + right) / 2) * k,
+                h / 2 + panY - (y - (bottom + top) / 2) * k
+            ]);
+            const by = $('color').value;
+            function paint(i) {
+                const r = rows[i],
+                    [x, y] = positions[i];
+                if (x < -10 || y < -10 || x > w + 10 || y > h + 10) return;
+                const t = by === 'rank' ? r.rank / 100 : Math.min(1, r.metrics[0] / 4705);
+                c.fillStyle =
+                    by === 'version'
+                        ? r.flag
+                            ? '#d56022'
+                            : r.mode === 'old'
+                              ? '#526f9f'
+                              : r.mode === 'legacy'
+                                ? '#8c6493'
+                                : '#008777'
+                        : by === 'family'
+                          ? familyColors[r.f]
+                          : `rgb(${49 + 157 * t},${106 - 9 * t},${173 - 133 * t})`;
+                c.globalAlpha = r.flag ? 0.97 : 0.6;
+                c.beginPath();
+                c.arc(x, y, (r.flag ? 3.7 : 2.2) * Math.min(1.7, Math.sqrt(zoom)), 0, 2 * Math.PI);
+                c.fill();
+                if (r.flag) {
+                    c.lineWidth = 0.6;
+                    c.strokeStyle = '#fff';
+                    c.stroke();
+                }
+            }
+            for (const i of visible) if (!rows[i].flag) paint(i);
+            for (const i of visible) if (rows[i].flag) paint(i);
+            c.globalAlpha = 1;
+            if (visible.includes(current)) {
+                const [x, y] = positions[current];
+                for (const [color, width] of [
+                    ['white', 5],
+                    ['#132e3a', 2.4]
+                ]) {
+                    c.beginPath();
+                    c.arc(x, y, 8, 0, Math.PI * 2);
+                    c.strokeStyle = color;
+                    c.lineWidth = width;
+                    c.stroke();
+                }
+                c.fillStyle = '#132e3a';
+                c.beginPath();
+                c.arc(x, y, 3, 0, Math.PI * 2);
+                c.fill();
+            }
+        }
+        function initPlot() {
+            let down = null;
+            function nearest(x, y) {
+                let index = -1,
+                    best = 13 ** 2;
+                for (const i of visible) {
+                    const [a, b] = positions[i],
+                        d = (x - a) ** 2 + (y - b) ** 2;
+                    if (d < best) {
+                        best = d;
+                        index = i;
+                    }
+                }
+                return index;
+            }
+            function scale(factor, x = plot.clientWidth / 2, y = plot.clientHeight / 2) {
+                const next = Math.max(0.65, Math.min(30, zoom * factor));
+                const dx = x - plot.clientWidth / 2,
+                    dy = y - plot.clientHeight / 2;
+                panX = dx - ((dx - panX) * next) / zoom;
+                panY = dy - ((dy - panY) * next) / zoom;
+                zoom = next;
+                $('tip').hidden = true;
+                paintPlot();
+            }
+            plot.onpointerdown = (e) => {
+                down = { x: e.offsetX, y: e.offsetY, panX, panY };
+                plot.setPointerCapture(e.pointerId);
+                $('tip').hidden = true;
+            };
+            plot.onpointermove = (e) => {
+                const x = e.offsetX,
+                    y = e.offsetY;
+                if (down) {
+                    panX = down.panX + x - down.x;
+                    panY = down.panY + y - down.y;
+                    paintPlot();
+                    return;
+                }
+                const i = nearest(x, y),
+                    tip = $('tip');
+                tip.hidden = i < 0;
+                if (i >= 0) {
+                    const r = rows[i];
+                    tip.textContent = `${sourceNames[r.mode]} · ${data.names[r.f]}\n${site(r)}\n${fmt(r.metrics[0])} tiles in 48 steps`;
+                    tip.style.left = Math.max(0, Math.min(x + 12, plot.clientWidth - tip.offsetWidth - 6)) + 'px';
+                    tip.style.top = Math.max(0, Math.min(y + 12, plot.clientHeight - tip.offsetHeight - 6)) + 'px';
+                }
+            };
+            plot.onpointerup = (e) => {
+                if (down && Math.hypot(e.offsetX - down.x, e.offsetY - down.y) < 5) {
+                    const i = nearest(e.offsetX, e.offsetY);
+                    if (i >= 0) select(i);
+                }
+                down = null;
+            };
+            plot.onpointercancel = () => {
+                down = null;
+            };
+            plot.onpointerleave = () => {
+                $('tip').hidden = true;
+            };
+            plot.addEventListener(
+                'wheel',
+                (e) => {
+                    e.preventDefault();
+                    scale(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY);
+                },
+                { passive: false }
+            );
+            $('minus').onclick = () => scale(1 / 1.5);
+            $('plus').onclick = () => scale(1.5);
+            $('reset').onclick = () => {
+                zoom = 1;
+                panX = panY = 0;
+                paintPlot();
+            };
+            new ResizeObserver(paintPlot).observe(plot);
+        }
+        start().catch((e) => {
+            $('loading').textContent =
+                'Could not open the atlas. Use a current browser with DecompressionStream. ' + e;
+            console.error(e);
+        });
+    </script>
+</html>

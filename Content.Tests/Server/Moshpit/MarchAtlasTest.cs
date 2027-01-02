@@ -11,6 +11,34 @@ namespace Content.Tests.Server.Moshpit;
 public sealed class MarchAtlasTest
 {
     [Test]
+    public void ChartsOnlyFillGapsAndSightReplacesEvenMatchingPlans()
+    {
+        var atlas = new MarchAtlas();
+        var reader = new MarchNavigator();
+        var chart = new MarchMapState(default, Vector2i.Zero, 1,
+        [
+            0, (byte) MarchMapTile.Door, 0,
+            0, (byte) MarchMapTile.Passage, (byte) MarchMapTile.Wall,
+            0, 0, 0,
+        ]);
+        atlas.Remember(Vector2i.Right, MarchMapTile.Machine);
+        atlas.Import(chart);
+        Assert.That(atlas.Explored(-Vector2.UnitY), Is.True);
+        Assert.That(atlas.Explored(Vector2.One), Is.False);
+        Assert.That(reader.Changes(atlas), Has.Length.EqualTo(2));
+        var cells = atlas.Pages[Vector2i.Zero].Cells;
+        Assert.That(MarchMapChunk.IsCharted(cells[0]), Is.True);
+        Assert.That(MarchMapChunk.Terrain(cells[0]), Is.EqualTo(MarchMapTile.Passage));
+        Assert.That(cells[1], Is.EqualTo((byte) MarchMapTile.Machine));
+        atlas.Remember(Vector2i.Zero, MarchMapTile.Passage);
+        var correction = reader.Changes(atlas);
+        Assert.That(correction, Has.Length.EqualTo(1));
+        Assert.That(correction[0].Cells[0], Is.EqualTo((byte) MarchMapTile.Passage));
+        atlas.Import(chart);
+        Assert.That(reader.Changes(atlas), Is.Empty);
+    }
+
+    [Test]
     public void LateJoinResumesPartialSurveyAndCatchesConcurrentEdits()
     {
         var atlas = new MarchAtlas();

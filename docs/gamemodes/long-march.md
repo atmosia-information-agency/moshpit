@@ -34,6 +34,16 @@ the beacon. They followed a highway until it ended or the arrow pointed sideways
 it earlier for a large engineering or security department. One three-person team finished the
 approach with guns and drills, spreading out to avoid shooting each other.
 
+One solo explorer finished during the third day on scavenged supplies, without building a base or
+using teleport beacons. Few station maps showed anything useful on that route. With a larger team,
+check whether covering more ground turns up more useful charts and whether sharing supplies makes a
+workshop and a return route worth the time.
+
+The playtest group called exceptionally large rooms “giga” departments. In one engineering room
+estimated at 100 × 400 tiles, players scavenged materials and dragged the room’s own crates into
+walls for defense. Preserve room for [improvised defenses](long-march-generation.md#new-kinds-of-places)
+when trying new layouts.
+
 Keep **preplaced xenos** as a permanent part of exploration. Roll each section once when it first
 loads. Leave survivors in the building and let cleared routes stay cleared unless another hunter
 wanders in. Keep the current rise in encounter chances toward extraction and the initial nine
@@ -44,8 +54,8 @@ a new approach for hunters.
 ## Mental map and radio
 
 Open **Mental map** on the action bar. It follows you as you move. Drag to pan, scroll to zoom
-and press **Follow me** to return to your position. **Overview** fits the starting room, extraction
-and team markers on one map. Icons and labels shrink as you zoom out.
+and press **Follow me** to return to your position. **Overview** fits all known terrain, the
+starting room, extraction and team markers on one map. Icons and labels shrink as you zoom out.
 
 Choose **Minimap** or drag the window smaller to keep it in a corner. The title shows your
 tracked destination and distance. Drag the title to move the map. Hover over the map for controls.
@@ -57,12 +67,17 @@ Everyone shares the rooms, walls, windows, doors and machinery the team has seen
 identify room types using the key below the map. Revisit a room to see what changed. New arrivals
 inherit the team’s discoveries. The map does not reveal enemies or loose loot.
 
+Open a wall map or handheld to share a 40-tile radius of the original floor plan. These patches
+appear in muted colors. Right-click a tile to see the **(charted)** label or set a waypoint there.
+Colors brighten when someone sees the tile firsthand. The team keeps that observation even when a
+new chart overlaps it. Blank gaps are still unknown.
+
 - The line on the map points to extraction by default. Search for a teammate, click a name or
   select a symbol and choose **Track on map** to see its direction and straight-line distance.
   Your pocket pinpointer always points to extraction. Activate it to toggle power.
   A teammate’s marker shows critical condition or their last position on death. It follows them
   again when they return.
-- Right-click explored ground to pick the tile underneath a person or marker. **Track on map** sets
+- Right-click known ground to pick the tile underneath a person or marker. **Track on map** sets
   a private waypoint. To share the spot, pick an icon such as **Rally** or **Supplies**, optionally
   give it a name and click **Add marker**. You can remove your own markers. Each explorer can have
   twelve at once.
@@ -462,6 +477,11 @@ For a repeatable route add
 `--cvar longmarch.seed=42` at launch or enter `cvar longmarch.seed 42` before starting the round.
 Zero selects a fresh seed. The round summary shows the seed, elapsed time and number of respawns.
 
+The [mixed floor plan](../structures.md#long-march-and-mixed-generators) can take you from a long
+corridor into a courtyard or a street around several buildings. Worktops can hold utility gear or
+weapons alongside ordinary supplies. For a quick look, seed 20 starts between the bridge and
+hydroponics. Seed 7 starts in the research director’s quarters. See [more examples](../structures.md#long-march-preview).
+
 1. In [**Customize → Jobs**](moshpit-jobs.png), look for the compass beside **Explorer** and open **Loadout**.
    Choose from Passenger outfits and uniform printer clothing, including the plain winter coat.
    Expand the arrows for color variants. You can bring one assistive item and up to three trinkets.
@@ -473,10 +493,9 @@ Zero selects a fresh seed. The round summary shows the seed, elapsed time and nu
    medical and crew worktops or in maintenance closets. Normal dietary restrictions apply to anything you scavenge.
 3. Check the [station map](../structures.md#reading-a-station-map) before leaving the starting room.
    Use the color key to identify rooms. If there’s no suitable wall within six steps, look on the
-   floor for one shared handheld. The gold ring marks the 50-tile survey around the map's original
-   location. Beyond the ring, the layout is an estimate.
-   Search maintenance closets for fresh maps as you travel. A long bank of corridors can have
-   several aligned side passages.
+   floor for one shared handheld. The first map covers spawn. Other surveys can be centered up to
+   150 tiles from the map's original location. Search maintenance closets for fresh maps and zoom
+   out on the mental map to spot long corridors and promising rooms.
 4. Dead players follow surviving teammates. Use **Ghost Warp** to switch views. Every thirteen minutes,
    dawn returns you beside your chosen beacon or a surviving teammate. Late arrivals also
    start beside a survivor. The team loses immediately if nobody is left alive and out of critical
@@ -567,8 +586,8 @@ building already produces, the more useful experiment may be changing what playe
 
 ## Questions for a split expedition
 
-- Send a scout ahead and ask the team to find the return route on the mental map. Can they tell
-  remembered passages from the station map’s predictions when the two disagree?
+- Read a station map and send a scout toward a distant room. Can the team tell which passages
+  the scout has seen and which they know only from the floor plan?
 - Have a late arrival find a named workshop, then move it. Can the group update its markers and
   regroup by radio without mistaking an old location for the new base?
 - Open a link with hunters in pursuit. Can defenders see which end is receiving traffic and react

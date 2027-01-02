@@ -178,7 +178,7 @@ public sealed class MentalMapWindow : FancyWindow
         {
             if (_map.Selected is { } id && _points.TryGetValue(id, out var point))
                 Navigate?.Invoke(id, point.Position);
-            else if (_map.Waypoint is { } waypoint && _map.TerrainAt(waypoint) != MarchMapTile.Unknown)
+            else if (_map.Waypoint is { } waypoint && _map.CellAt(waypoint) != 0)
                 Navigate?.Invoke(null, waypoint);
             Follow(true);
         };
@@ -498,7 +498,8 @@ public sealed class MentalMapWindow : FancyWindow
         var point = _map.Selected is { } id ? _points.GetValueOrDefault(id) : default;
         var portal = point.Kind == MarchPointKind.Portal;
         var picked = _map.Waypoint;
-        var terrain = picked is { } pos ? _map.TerrainAt(pos) : MarchMapTile.Unknown;
+        var cell = picked is { } pos ? _map.CellAt(pos) : (byte) 0;
+        var terrain = MarchMapChunk.Terrain(cell);
         var explored = terrain != MarchMapTile.Unknown;
         _navigate.Visible = (_map.Selected != null && _map.Selected != _self) || explored;
         _respawn.Visible = portal && _map.Selected != _spawn;
@@ -521,7 +522,10 @@ public sealed class MentalMapWindow : FancyWindow
         }
         else if (picked is { } at)
         {
-            _selection.Text = $"{TerrainName(terrain)} · {Coordinates(at)}";
+            var name = TerrainName(terrain);
+            if (MarchMapChunk.IsCharted(cell))
+                name = Loc.GetString("mental-map-charted", ("terrain", name));
+            _selection.Text = $"{name} · {Coordinates(at)}";
             _details.Text = Loc.GetString(!explored ? "mental-map-unexplored" : CanEdit ? "mental-map-share" : "mental-map-waypoint");
         }
         else

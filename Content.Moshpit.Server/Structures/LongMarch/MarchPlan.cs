@@ -28,11 +28,15 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
         : null;
     private readonly MarchRoutes? _routes = preset.Detours is { } detours ? new MarchRoutes(detours.Radius) : null;
     private readonly MarchGrowth _growth = new(seed, preset.Architecture, layout);
-    private readonly MarchFurniture _furniture = new(seed, preset.Furnishing, layout, prototypes,
+    private readonly MarchFurniture _furniture = new(seed, preset.Furnishing, layout, prototypes, factory,
         preset.Power is { } power ? prototypes.Index(power) : null);
     internal readonly MarchStockPrototype? Stock = preset.Stock is { } stock ? prototypes.Index(stock) : null;
     internal MarchMaps? Maps => preset.Maps;
     private MarchLights.SpawnMap? _spawnMap;
+    // Lighting, wiring and adjacent sections repeatedly inspect the same completed bays.
+    // Cache only original plans, never live entities or the results of looting a room.
+    private const int RecentBayLimit = 256;
+    private readonly Dictionary<(int, Vector2i), MarchBay> _recentBays = new();
 
     // Bound the neighborhood search so a lone locker never needs a global detour calculation.
     // Chebyshev rings stop at the nearest other room, ignoring hall pieces and reclaimed walls.
@@ -45,7 +49,7 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
         while (distance < stock.IsolationRadius && !Neighbor(distance))
             distance++;
         var isolation = stock.IsolationWeight * distance / stock.IsolationRadius +
-                        (1 - stock.IsolationWeight) * _growth.HallChance(at) / 100;
+                        (1 - stock.IsolationWeight) * Math.Clamp(_growth.HallChance(at) / 100, 0, 1);
         var scale = Math.Min(1, stock.SmallRoomArea / (double) area);
         var chance = stock.BaseChance + (stock.IsolatedChance - stock.BaseChance) * isolation * scale;
         return chance + (stock.IsolatedChance - chance) * BonusChance(at);
@@ -71,34 +75,54 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
     private double BonusChance(Vector2i at) => _routes == null ? 0 :
         preset.Detours!.Chance * _routes.Detour(_growth.Tiles, at);
 
-    // Look up an already visible floor without growing the plan or forecasting unvisited rooms.
+    // Look up an already visible floor without growing the plan.
     internal MarchMapTile RoomFloor(Vector2i cell) => _growth.Tiles.TryGetValue(cell, out var owner) && owner > 0
         ? MarchSurvey.RoomFloor(_growth, layout, owner)
         : MarchMapTile.Passage;
+
+    public Vector2i SurveyCenter(Vector2i spawn)
+    {
+        if (_spawnMap?.At == spawn)
+            return Vector2i.Zero;
+
+        // Rejection sampling gives each tile in the disk the same chance, including the center.
+        // This stream depends only on the original placement, never the order of discoveries.
+        var radius = Maps?.MaxOffset ?? 0;
+        var random = new MarchRandom(unchecked((seed ^ 0x4af58e21) + spawn.X * 73856093 + spawn.Y * 19349663));
+        int Draw() => (int) (random.Next() * (2 * radius + 1)) - radius;
+        Vector2i delta;
+        do
+        {
+            delta = new Vector2i(Draw(), Draw());
+        } while (delta.X * delta.X + delta.Y * delta.Y > radius * radius);
+        return spawn + delta;
+    }
 
     public MarchSurvey Survey(Vector2i origin)
     {
         var maps = Maps ?? throw new InvalidOperationException("This building has no station maps.");
         var bays = new Dictionary<(int, Vector2i), MarchBay>();
-        var walls = new MarchPartitions(seed, preset, layout, _growth, Vector2i.Zero,
-            (cell, id) => Prop(cell, id, bays));
-        return new MarchSurvey(seed, preset, layout, _growth, walls, origin, maps);
+        var walls = new MarchPartitions(seed, preset, layout, _growth, (cell, id) => Prop(cell, id, bays));
+        var limit = Distance(origin) + maps.Radius + GrowthMargin + BayReach;
+        return new MarchSurvey(layout, _growth, walls, origin, maps.Radius, limit);
     }
 
-    // Finish growth beyond every furnishing bay that can affect this section. The longest bay
-    // side is under 1.5 times the nominal size. Also allow for late fronts, wall cleanup and glass.
+    // Finish growth beyond every furnishing bay that can affect a door or window. The longest
+    // bay side is under 1.5 times the nominal size. Allow for late fronts, wall cleanup and glass.
+    private int BayReach => 3 * preset.Furnishing.BaySize;
+    private const int GrowthMargin = 12;
+    private static int Distance(Vector2i cell) =>
+        (int) Math.Ceiling(Math.Sqrt((double) cell.X * cell.X + (double) cell.Y * cell.Y));
+
     private int RequiredRadius(Vector2i section)
     {
         var center = section * layout.Size;
         var corner = new Vector2i(Math.Abs(center.X), Math.Abs(center.Y)) + layout.Size / 2;
-        var survey = Maps?.SurveyRadius ?? 0;
-        var furniture = 3 * preset.Furnishing.BaySize + Math.Max(2 * preset.Lighting.Spacing, survey);
-        var nearby = Math.Max(Maps?.Separation ?? 0, Maps?.TraceRadius ?? 0);
-        nearby = Math.Max(nearby, 2 * (Stock?.IsolationRadius ?? 0));
+        var furniture = BayReach + 2 * preset.Lighting.Spacing;
+        var nearby = Math.Max(Maps?.Separation ?? 0, 2 * (Stock?.IsolationRadius ?? 0));
         if (_wiring != null)
-            nearby = Math.Max(nearby, _wiring.Lookahead + 3 * preset.Furnishing.BaySize);
-        return (int)Math.Ceiling(Math.Sqrt((double)corner.X * corner.X + (double)corner.Y * corner.Y)) +
-               12 + Math.Max(preset.Detours?.Radius ?? 0, Math.Max(nearby, furniture));
+            nearby = Math.Max(nearby, _wiring.Lookahead + BayReach);
+        return Distance(corner) + GrowthMargin + Math.Max(preset.Detours?.Radius ?? 0, Math.Max(nearby, furniture));
     }
 
     /// <summary>Advance the front in seed order. Return a complete section once its surroundings are known.</summary>
@@ -147,7 +171,7 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
         var result = new MarchSection();
         var plan = result.Plan;
         EntProtoId? Fixture(Vector2i cell, int id) => Prop(cell, id, bays);
-        var walls = new MarchPartitions(seed, preset, layout, _growth, Vector2i.Zero, Fixture);
+        var walls = new MarchPartitions(seed, preset, layout, _growth, Fixture);
         for (var y = -half.Y; y <= half.Y; y++)
         for (var x = -half.X; x <= half.X; x++)
         {
@@ -223,7 +247,13 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
         var key = (id, bay);
         if (!bays.TryGetValue(key, out var contents))
         {
-            contents = _furniture.Furnish(_growth, id, cell);
+            if (!_recentBays.TryGetValue(key, out contents))
+            {
+                if (_recentBays.Count >= RecentBayLimit)
+                    _recentBays.Clear();
+                contents = _furniture.Furnish(_growth, id, cell);
+                _recentBays.Add(key, contents);
+            }
             bays.Add(key, contents);
         }
         return contents;
@@ -257,7 +287,24 @@ public sealed class MarchPlan(int seed, LongMarchPreviewPrototype preset, Struct
         // The extra roll can rescue an otherwise empty bay. Never replace a normal bundle.
         EntProtoId[] items = [];
         if (best < preset.LootChance && preset.Loot.TryGetValue(theme, out var drops))
-            items = Pick(random, drops);
+        {
+            // Keep the detour stream independent of the two new pools, including changes
+            // to their weights. The coordinate salts match the Room Lab survey.
+            if (preset.Finds is { } finds)
+            {
+                var site = unchecked(seed ^ at.X * 73856093 ^ at.Y * 19349663 ^ 0x4ab6745);
+                var bundle = new MarchRandom(site ^ 0x657ee24d);
+                var bonus = new MarchRandom(site ^ 0x179ced2f);
+                if (bundle.Next() < finds.AlternativeChance && finds.Alternatives.TryGetValue(theme, out var alternatives))
+                    drops = alternatives;
+                items = Pick(bundle, drops);
+                if (bonus.Next() < finds.JackpotChance)
+                    items = [.. items, .. Pick(bonus, finds.Jackpots)];
+                random.Next(); // The original bundle draw precedes the detour check.
+            }
+            else
+                items = Pick(random, drops);
+        }
         if (preset.Detours?.Loot.TryGetValue(theme, out var rewards) == true && random.Next() < BonusChance(at))
             items = [.. items, .. Pick(random, rewards)];
         return items.Length == 0 ? null : (at, items);

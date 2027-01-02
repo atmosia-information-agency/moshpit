@@ -29,7 +29,7 @@ public sealed partial class MarchMapSettings : ISerializationHooks
     }
 }
 
-/// <summary>One expedition's remembered terrain. Never expose the grid's unexplored sections.</summary>
+/// <summary>One expedition's observations and the floor plans its members have read.</summary>
 public sealed class MarchAtlas
 {
     public const int ExtractionId = 1;
@@ -58,16 +58,31 @@ public sealed class MarchAtlas
         return Pages.TryGetValue(Index(cell), out var page) && page.Cells[Offset(cell)] != 0;
     }
 
-    public void Remember(Vector2i cell, MarchMapTile terrain)
+    public void Import(MarchMapState chart)
+    {
+        var width = 2 * chart.Radius + 1;
+        var corner = chart.Origin - Vector2i.One * chart.Radius;
+        for (var i = 0; i < chart.Cells.Length; i++)
+        {
+            var cell = chart.Cells[i];
+            if (cell != (byte) MarchMapTile.Unknown)
+                Write(corner + new Vector2i(i % width, i / width), (byte) (cell | MarchMapChunk.Charted));
+        }
+    }
+
+    public void Remember(Vector2i cell, MarchMapTile terrain) => Write(cell, (byte) terrain);
+
+    private void Write(Vector2i cell, byte value)
     {
         var index = Index(cell);
         if (!Pages.TryGetValue(index, out var page))
             Pages.Add(index, page = new Page());
         ref var previous = ref page.Cells[Offset(cell)];
-        if (previous == (byte) terrain)
+        // A chart fills gaps only. Direct observation supersedes it even for identical terrain.
+        if (previous == value || previous != 0 && MarchMapChunk.IsCharted(value))
             return;
 
-        previous = (byte) terrain;
+        previous = value;
         page.Revision = ++Revision;
     }
 

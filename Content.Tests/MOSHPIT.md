@@ -11,3 +11,5 @@ previous highlight even when the new row is offscreen. A layout-only test misses
 
 `MarchAtlasTest` checks late joiners receive nearby terrain first, can resume after closing the map
 and receive edits made during a transfer. Reconnects need a fresh copy, even on the same grid.
+A chart can fill an unknown tile across a page boundary. Seeing it firsthand should send a correction
+even for the same terrain type, and subsequent charts must preserve that observation.

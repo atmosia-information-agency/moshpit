@@ -474,11 +474,17 @@ selects a repeatable route for the next round. Zero requests a new seed.
 
 Keep the shared `MarchAtlas` on the rule and each
 `MarchNavigator` on the roster entry so teammates keep tracking the same person across death and
-dawn. Store the last known position on death. Survey only from connected, conscious explorers
-outside containers. Trace to nearby cells, stopping at occluders, and share lookups across overlapping
+dawn. Store the last known position on death. Trace sight only from connected, conscious explorers
+outside containers. Stop at occluders and share lookups across overlapping
 sightlines. Remember terrain separately from the streamed building. Only open maps receive changed
 16×16 pages in bounded batches, nearest first. Resume a partial batch on reopen and reset it on
 disconnect. The client caches pages across lives and uses the grid identity to separate rounds.
+When an expedition member finishes reading a station map, `MarchChartReadEvent` imports its
+original architecture into empty cells on that grid's atlas. `MarchMapChunk` reserves the high bit
+for charted cells. Keep zero for unknown terrain. Sight replaces a chart even when the terrain type
+matches, so the client brightens the tile and removes the charted label. An overlapping chart must
+never overwrite an observation. Include charted cells in waypoint and marker checks and all known
+pages in Overview so disconnected plans can be found. Apply the tint before averaging zoomed-out tiles.
 Keep navigation on the map. Send the private target or waypoint only while viewing. Use the local
 predicted transform each frame for the live pin and follow camera, leaving the death site fixed for
 spectators. Dragging or framing the overview suspends follow. Scale icons, labels and hit areas with
@@ -686,8 +692,8 @@ room uses, lighting and survival bundles separately from wreck stock and `infini
 `InfiniteBuildingComponent` owns one `MarchPlan` per map. `MarchFields` and `MarchGrowth` implement
 Room Lab's continuous diffusion with half-Cauchy proposals and regional themes. Preserve the order
 of random draws and the numbering of original pieces when changing either implementation. Reserve
-entire rectangles for collision checks but draw only the advancing band. Register rooms in the same
-spatial index for live growth and private forecasts. Query overlapping rectangles and sort their
+entire rectangles for collision checks but draw only the advancing band. Register rooms in the
+spatial index as they are built. Query overlapping rectangles and sort their
 projections by distance so fitting never needs a full scan of the building. `MarchTiles` stores
 owners in 64 × 64 blocks to avoid rehashing millions of individual tiles as the front grows.
 The million-tile span limit protects integer geometry against extreme samples. After the initial
@@ -700,18 +706,58 @@ For contours, `MarchFields` samples a separate cubic B-spline field per channel 
 on one side of zero and subtracts it on the other. The playtest allows unrestricted parallel branches
 so that hall districts stay recognizable. `MarchGrowth` cuts crossings where
 the long sides of unmerged halls overlap. Use world coordinates for the shared crossing position
-and the original rectangle ends for clearance so a deferred edge or a translated chart gives the
-same answer. `MarchPartitions` applies the junction door chance separately from department doors.
-Keep `WindowChance` at the end of `MarchParameter` to preserve the existing field seeds. Each
-proposal carries its sampled chance into `MarchConnection`. Both window panes use the same draw
-and the same average across adjacent floors. Room Lab retains the earlier experiment.
+and the original rectangle ends for clearance so a deferred edge gives the same answer.
+`MarchPartitions` applies the junction door chance separately from department doors.
+Keep `WindowChance` ninth in `MarchParameter`. Append new fields in the same order in
+`biomes.js` to preserve the existing noise. Each proposal carries the sampled chance into
+`MarchConnection`. Both window panes use the same draw and the average across adjacent floors.
 
-`MarchFurniture` picks a use per bay within its original theme. Blend four seeded preferences in
-world coordinates to vary the weights without suppressing repeated uses or changing growth. Each
-use in `long_march.yml` sets its floor pattern, density, groups, loose fixtures and placement biases.
-Fit groups before single props and check that all remaining floor stays connected. Keep doors and
-inter-bay aisles clear. [Generation notes](docs/gamemodes/long-march-generation.md) record the
-station examples behind the groups in `long_march_furniture.yml`.
+[Mixed architecture](docs/structures.md#long-march-and-mixed-generators) uses the same
+`long_march.yml` settings in matches, paused previews and Room Lab. Without `architecture.mix`,
+custom layouts keep the earlier nine fields and clamp before adding jumps. With it, sample all
+20 channels, combine drift and jumps before applying physical constraints, and draw a site's
+style after its theme and jitter. Scale the five pattern weights by the preset's corridor chance.
+This preserves deep department blocks. Keep the growth, theme and shortcut streams independent.
+`MarchFields.Patterns.cs` proposes one piece at a time. Give preferred branches a head start
+in the regular queue so changing the streaming budget cannot change which proposal fits first.
+
+`MarchGrowth.Districts.cs` fits an odd rectangle for streets or walled districts. Its host reserves
+space in the obstacle index and owns the outer aisle. `GenerateSection` supplies the inside walls
+and room shapes. Restore room fronts opened for section joining, keeping one of the original
+approaches. Reject an unrequested Partition fallback before dealing room cards. Keep the raster
+until the growth front finishes drawing it. Treat imported room bounds as envelopes. Furniture,
+APCs and light posts must check actual floor ownership. Skip hallway closets in the irregular
+street host because its width cannot guarantee a bypass. Compare department rasters with the
+[atlas sampler](Tools/_Moshpit/RoomLab/Atlas/sample.cjs), including the deferred edge near
+(−107, −303) on seed 42. Flood the furnished floor to check entrances and fixture access.
+
+`MarchFurniture` picks a room use for each bay. Four spatially blended preferences affect the
+weights, so neighboring offices can share a purpose. The use sets its own density, floors,
+arrangements, loose fixtures and fabrication. Blending entire fixture inventories erased the
+shapes of departments and the separate density field could empty neighboring rooms. Keep that
+experiment in Room Lab's `furniture.yml`. The game uses the [station-inspired groups](docs/gamemodes/long-march-generation.md#how-stations-make-repeated-rooms-recognizable)
+in `long_march_furniture.yml` and the matching `furnishing.uses` in `long_march.yml`.
+
+Try a large layout first. If none fits, an optional `centerpiece` gets one turn before banks,
+ordinary groups and loose fixtures. This lets a chapel repeat pews while keeping one altar.
+Reserve the aisles and door approaches. Test the connected floor and every fixture after each
+placement, including earlier fixtures that could lose their last open side. Rotate the storage
+component's `EnteringOffset` with the group so a morgue tray can extend. Leave posts clear of
+neighboring fixtures. `MarchPlan` caches a bounded set of completed bays for neighboring lights
+and wiring. Never cache spawned entities there.
+
+Roll `finds` only for a successful regular worktop. The alternative replaces the department
+bundle, and a jackpot adds a second bundle. Keep both coordinate streams separate from furniture
+and detour rolls. Preserve repeated items in a bundle. The [route survey](Tools/_Moshpit/RoomLab/Routes/README.md)
+uses the same tables with the Lab's individual placement model. Its counts exclude in-game
+arrangements, power replacements, detour rewards and storage. Classify new items in the Lab's
+`furniture.yml` so the offline comparison still builds.
+
+[The standalone biome atlas](Tools/_Moshpit/RoomLab/Atlas/README.md) compares both modes by
+sampling the same packaged Room Lab file. Export only player-visible structure to the measurement
+pass. Keep both versions of each seed together in validation and reserve seed 42 for inspection.
+Rebuild the survey after geometry changes. Check representative floor plans before assigning
+names. Use original feature distances for scoring, since UMAP can distort density and separation.
 
 Only Long March leaves the ambient light black. `MarchLights` divides each original rectangle into
 lighting areas and considers neighboring sections when spacing corridor tubes. Use the same window
@@ -796,30 +842,26 @@ is independent of load order. `MarchLights` ranks other walls by seeded rolls. `
 the same wall scan for occasional storage along straight hall walls. Reserve display faces and
 lighting first. Keep one lane clear in two-tile halls and two lanes in wider halls. Pick the closet
 type independently of the rank that determines spacing. Each generated `MarchMapComponent` keeps
-its original grid and tile. `MarchMapSystem` draws a chart on first use and caches it as UI state.
-`MarchPartitions` supplies the exact local openings for both the live plan and `MarchSurvey`.
-Handheld and wall maps share `surveyRadius`. Grow each section far enough for the survey,
-including the branch tracing distance and neighboring furnishing bays.
-Translate whole nearby rectangles onto a private growth front. Taper off known branches beyond the
-survey, stopping at a change of dominant biome. New proposals hold the origin's regional mix, drift
-and domain offsets fixed while sampling the continuous shape fields in world coordinates. Budget
-forecast work across ticks. Opening a chart must never advance the real plan or consume its draws.
-Removing the map component closes the UI and drops the pending survey and cached chart so neither
-can keep the old building alive or reappear with a different origin.
+its original grid and a fixed survey center. Reserve the starting chart for tile zero. Sample other
+centers uniformly by rejecting offsets outside the `maxOffset` disk. Seed a separate stream from
+the building seed and original placement so carrying or regenerating a tablet cannot reroll its plan.
 
-`Content.Client/Pinpointer/UI/StationMapWindow.xaml.cs` and `NavMapControl.cs` accept an optional
-`INavMapChart` to display a fixed plan without a live station grid. Ordinary station maps retain
-search and beacon navigation. On a fixed chart, show a passive color key for the departments on
-that chart. The existing department toggle controls every room fill, including small rooms near
-the origin. `MarchMapChart` batches horizontal runs of floor under the wall outlines, then draws
-the moving player dot. Check the fill colors against the swatches after engine updates because
-the flat primitive drawing path currently converts colors twice. Recenter on the survey origin.
-Pass `surveyRadius` with the chart cells in `MarchMapState`. `MarchMapChart` draws a gold ring
-between the room fills and walls. Rebuild its triangle strip only when the scale changes so the stroke
-stays two pixels wide. Keep the ring at the original survey point when a player carries the map.
-`StationMapWindow.xaml` names the existing left footer label so `SetChart` in `StationMapWindow.xaml.cs`
-can display a small gray caption below the chart. `MarchMapBoundUserInterface` supplies the survey
-warning there to keep it visible independently of the department list. Ordinary maps retain their footer.
+`MarchMapSystem` draws a chart on first use and caches it as UI state. `MarchSurvey` advances the
+same growth front as section requests in small batches while the chart is open. Leave survey reach
+out of ordinary section preparation. Include the furnishing bays that determine clear approaches for
+`MarchPartitions` so the entire `radius` disk agrees with later section generation. Never load a remote
+section to draw a map. Leave cells beyond the disk unknown. Removing the map component closes the UI
+and drops the pending survey and cached chart. A preview reader can inspect a plan without joining an
+expedition. Only a successful import marks it shared.
+
+`Content.Client/Pinpointer/UI/StationMapWindow.xaml` and `StationMapWindow.xaml.cs` hide map content
+while the Long March chart loads. `NavMapControl.cs` fits an optional `INavMapChart` below its toolbar and passes
+the view bounds for the player arrow. Ordinary station maps retain search, beacon navigation, default
+zoom and footer. `MarchMapBoundUserInterface` supplies the chart caption, center coordinates and a key
+for departments on the plan. `MarchMapChart` batches horizontal runs of known floor under the wall
+outlines. The department toggle replaces room colors with passage color. Keep unknown cells blank in
+both views. Check swatches after engine updates because the flat primitive path converts colors twice.
+Recenter on the survey. Show a cyan dot for the player or an arrow toward an offscreen player.
 
 For this preview, compare the section's original floors and generated entities before eviction.
 A changed tile, missing or modified fixture, occupied object or new anchored entity keeps the section

@@ -25,7 +25,8 @@ namespace Content.Client.Pinpointer.UI;
 /// <summary>A fixed plan in coordinates relative to its own center, independent of the live grid.</summary>
 public interface INavMapChart
 {
-    void Draw(DrawingHandleScreen handle, Vector2 center, float scale, Color floor, Color walls, bool showDepartments);
+    float Radius { get; }
+    void Draw(DrawingHandleScreen handle, UIBox2 view, Vector2 center, float scale, Color floor, Color walls, bool showDepartments);
 }
 
 /// <summary>
@@ -40,7 +41,9 @@ public partial class NavMapControl : MapGridControl
 
     public EntityUid? Owner;
     public EntityUid? MapUid;
-    public INavMapChart? Chart;
+    private INavMapChart? _chart;
+    private float _initialRange = DefaultDisplayedRange;
+    private readonly PanelContainer _topPanel;
 
     protected override bool Draggable => true;
 
@@ -132,7 +135,7 @@ public partial class NavMapControl : MapGridControl
         HorizontalExpand = true;
         VerticalExpand = true;
 
-        var topPanel = new PanelContainer()
+        _topPanel = new PanelContainer()
         {
             StyleClasses = { StyleClass.PanelDark },
             VerticalExpand = false,
@@ -159,7 +162,7 @@ public partial class NavMapControl : MapGridControl
             HorizontalExpand = true,
             Children =
             {
-                topPanel,
+                _topPanel,
                 new Control()
                 {
                     Name = "DrawingControl",
@@ -170,7 +173,7 @@ public partial class NavMapControl : MapGridControl
         };
 
         AddChild(topContainer);
-        topPanel.Measure(Vector2Helpers.Infinity);
+        _topPanel.Measure(Vector2Helpers.Infinity);
 
         _recenter.OnPressed += args =>
         {
@@ -178,6 +181,20 @@ public partial class NavMapControl : MapGridControl
         };
 
         ForceNavMapUpdate();
+    }
+
+    public void SetChart(INavMapChart chart)
+    {
+        // Fit the whole chart below the toolbar on open, but keep the reader's pan and zoom on updates.
+        if (_chart == null)
+        {
+            Offset = TargetOffset = Vector2.Zero;
+            _initialRange = MathF.Max(WorldMinRange, chart.Radius * 1.15f);
+            WorldMaxRange = MathF.Max(WorldMaxRange, _initialRange);
+            ActualRadarRange = WorldRange = _initialRange;
+        }
+
+        _chart = chart;
     }
 
     public void ForceNavMapUpdate()
@@ -280,11 +297,12 @@ public partial class NavMapControl : MapGridControl
     {
         base.Draw(handle);
 
-        if (Chart != null)
+        if (_chart != null)
         {
             UpdateControls();
-            Chart.Draw(handle, ScalePosition(new Vector2(-Offset.X, Offset.Y)), MinimapScale, TileColor, WallColor,
-                _beacons.Pressed);
+            var view = new UIBox2(0, _topPanel.PixelHeight, PixelWidth, PixelHeight);
+            var center = ScalePosition(new Vector2(-Offset.X, Offset.Y), MinimapScale, view.Center);
+            _chart.Draw(handle, view, center, MinimapScale, TileColor, WallColor, _beacons.Pressed);
             return;
         }
 
@@ -443,7 +461,7 @@ public partial class NavMapControl : MapGridControl
         _recenter.Disabled = DrawRecenter();
 
         // Update zoom text
-        _zoom.Text = Loc.GetString("navmap-zoom", ("value", $"{(DefaultDisplayedRange / WorldRange):0.0}"));
+        _zoom.Text = Loc.GetString("navmap-zoom", ("value", $"{(_initialRange / WorldRange):0.0}"));
     }
 
     private void DrawBeacons(DrawingHandleScreen handle, Vector2 offset, IEnumerable<NavMapSystem.NavMapBeacon> beacons)

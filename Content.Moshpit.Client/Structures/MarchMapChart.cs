@@ -10,19 +10,16 @@ using Robust.Shared.Maths;
 
 namespace Content.Moshpit.Client.Structures;
 
-/// <summary>Cache room fills and wall outlines in survey coordinates. Only the player dot moves.</summary>
+/// <summary>Cache fills and wall outlines relative to the chart center. Only the player marker moves.</summary>
 internal sealed class MarchMapChart : INavMapChart
 {
-    private const int RingSegments = 192;
-    private static readonly Color SurveyColor = Color.ToSrgb(new Color(255, 228, 107, 235));
-
     private readonly IEntityManager _entities = IoCManager.Resolve<IEntityManager>();
     private readonly IPlayerManager _players = IoCManager.Resolve<IPlayerManager>();
     private readonly MarchMapState _map;
     private readonly Vector2[] _lines;
-    private readonly Vector2[] _surveyRing = new Vector2[2 * (RingSegments + 1)];
-    private float _ringScale;
-    private readonly List<(Color Color, Vector2[] Vertices)> _rooms = new();
+    private readonly Vector2[] _playerArrow = new Vector2[3];
+    private readonly List<(Color? Color, Vector2[] Vertices)> _fills = new();
+    public float Radius => _map.Radius + 0.5f;
     public readonly List<(string Name, Color Color)> Key = new();
 
     internal static readonly IReadOnlyDictionary<MarchMapTile, (string Name, Color Color)> Departments =
@@ -40,32 +37,29 @@ internal sealed class MarchMapChart : INavMapChart
     {
         _map = map;
         _lines = Walls(map);
-        var rooms = Rooms(map);
+        var fills = FloorRuns(map);
+        if (fills.TryGetValue(MarchMapTile.Passage, out var floor))
+            _fills.Add((null, floor.ToArray()));
         foreach (var (tile, (name, color)) in Departments)
         {
-            if (!rooms.TryGetValue(tile, out var vertices))
+            if (!fills.TryGetValue(tile, out var vertices))
                 continue;
             // The flat DrawPrimitives overload applies FromSrgb before the screen renderer's
             // own conversion. Compensate once so the fill matches the StyleBoxFlat swatch.
-            _rooms.Add((Color.ToSrgb(color), vertices.ToArray()));
+            _fills.Add((Color.ToSrgb(color), vertices.ToArray()));
             Key.Add((name, color));
         }
     }
 
-    public void Draw(DrawingHandleScreen handle, Vector2 center, float scale, Color floor, Color walls, bool showDepartments)
+    public void Draw(DrawingHandleScreen handle, UIBox2 view, Vector2 center, float scale, Color floor, Color walls, bool showDepartments)
     {
-        var half = new Vector2((_map.Radius + 0.5f) * scale);
-        handle.DrawRect(new UIBox2(center - half, center + half), floor);
         var previous = handle.GetTransform();
         handle.SetTransform(Matrix3x2.CreateScale(scale, -scale) * Matrix3x2.CreateTranslation(center) * previous);
         // DrawPrimitives uses stack space proportional to vertex count. Keep batches bounded
         // even at maximum zoom out, without allocating or transforming vertices per frame.
-        if (showDepartments)
-        {
-            foreach (var (color, vertices) in _rooms)
-                DrawBatches(handle, DrawPrimitiveTopology.TriangleList, vertices, color);
-        }
-        DrawSurveyRing(handle, scale);
+        floor = Color.ToSrgb(floor);
+        foreach (var (color, vertices) in _fills)
+            DrawBatches(handle, DrawPrimitiveTopology.TriangleList, vertices, showDepartments ? color ?? floor : floor);
         DrawBatches(handle, DrawPrimitiveTopology.LineList, _lines, walls);
         handle.SetTransform(previous);
 
@@ -74,26 +68,32 @@ internal sealed class MarchMapChart : INavMapChart
             return;
         var position = _entities.System<SharedTransformSystem>().GetRelativePosition(transform, grid.Value);
         var offset = position - _map.Origin - new Vector2(0.5f);
-        if (Math.Max(Math.Abs(offset.X), Math.Abs(offset.Y)) <= _map.Radius + 0.5f)
-            handle.DrawCircle(center + new Vector2(offset.X, -offset.Y) * scale, MathF.Sqrt(scale) * 2f, Color.Cyan);
+        DrawPlayer(handle, view, center + new Vector2(offset.X, -offset.Y) * scale, scale);
     }
 
-    private void DrawSurveyRing(DrawingHandleScreen handle, float scale)
+    private void DrawPlayer(DrawingHandleScreen handle, UIBox2 view, Vector2 player, float scale)
     {
-        // Keep the stroke two screen pixels wide, behind walls and fixed to the survey origin.
-        if (_ringScale != scale)
+        // The player can be well outside this patch. Point to them without zooming out the floor plan.
+        var delta = player - view.Center;
+        var half = Vector2.Max(view.Size / 2 - new Vector2(10), Vector2.One);
+        var relative = Vector2.Abs(delta / half);
+        var extent = MathF.Max(relative.X, relative.Y);
+        if (extent <= 1)
         {
-            _ringScale = scale;
-            var halfWidth = 1f / scale;
-            for (var i = 0; i <= RingSegments; i++)
-            {
-                var (sin, cos) = MathF.SinCos(i * MathF.Tau / RingSegments);
-                var direction = new Vector2(cos, sin);
-                _surveyRing[2 * i] = direction * (_map.SurveyRadius - halfWidth);
-                _surveyRing[2 * i + 1] = direction * (_map.SurveyRadius + halfWidth);
-            }
+            var radius = MathF.Max(4f, MathF.Sqrt(scale) * 2f);
+            handle.DrawCircle(player, radius + 1, Color.Black);
+            handle.DrawCircle(player, radius, Color.Cyan);
+            return;
         }
-        handle.DrawPrimitives(DrawPrimitiveTopology.TriangleStrip, _surveyRing, SurveyColor);
+
+        var tip = view.Center + delta / extent;
+        var forward = Vector2.Normalize(delta);
+        var side = new Vector2(-forward.Y, forward.X) * 6;
+        var tail = tip - forward * 14;
+        _playerArrow[0] = tip;
+        _playerArrow[1] = tail + side;
+        _playerArrow[2] = tail - side;
+        handle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, _playerArrow, Color.Cyan);
     }
 
     private static Vector2[] Walls(MarchMapState map)
@@ -140,22 +140,22 @@ internal sealed class MarchMapChart : INavMapChart
             handle.DrawPrimitives(topology, vertices.AsSpan(i, Math.Min(batch, vertices.Length - i)), color);
     }
 
-    // One quad per continuous row of room floor, including small rooms and irregular edges.
-    private static Dictionary<MarchMapTile, List<Vector2>> Rooms(MarchMapState map)
+    // One quad per horizontal fill run. Leave unknown cells blank even with departments hidden.
+    private static Dictionary<MarchMapTile, List<Vector2>> FloorRuns(MarchMapState map)
     {
-        var rooms = new Dictionary<MarchMapTile, List<Vector2>>();
+        var fills = new Dictionary<MarchMapTile, List<Vector2>>();
         var width = map.Radius * 2 + 1;
         for (var y = 0; y < width; y++)
         for (var x = 0; x < width;)
         {
             var start = x;
-            var tile = (MarchMapTile) map.Cells[y * width + x++];
-            if (tile is < MarchMapTile.General or > MarchMapTile.Crew)
-                continue;
-            while (x < width && map.Cells[y * width + x] == (byte) tile)
+            var tile = Fill((MarchMapTile) map.Cells[y * width + x++]);
+            while (x < width && Fill((MarchMapTile) map.Cells[y * width + x]) == tile)
                 x++;
-            if (!rooms.TryGetValue(tile, out var vertices))
-                rooms.Add(tile, vertices = new List<Vector2>());
+            if (tile == MarchMapTile.Unknown)
+                continue;
+            if (!fills.TryGetValue(tile, out var vertices))
+                fills.Add(tile, vertices = new List<Vector2>());
             var left = start - map.Radius - 0.5f;
             var right = x - map.Radius - 0.5f;
             var bottom = y - map.Radius - 0.5f;
@@ -166,6 +166,9 @@ internal sealed class MarchMapChart : INavMapChart
             vertices.Add(new Vector2(right, bottom));
             vertices.Add(new Vector2(left, bottom));
         }
-        return rooms;
+        return fills;
+
+        static MarchMapTile Fill(MarchMapTile tile) =>
+            tile == MarchMapTile.Unknown || Departments.ContainsKey(tile) ? tile : MarchMapTile.Passage;
     }
 }
