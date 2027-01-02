@@ -1,3 +1,4 @@
+using System.IO;
 using Content.Shared.Whitelist;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
@@ -36,6 +37,10 @@ public sealed partial class EmotePrototype : IPrototype
     [DataField]
     public EmoteCategory Category = EmoteCategory.General;
 
+    /// <summary>Optional motion for the speaker's sprite when this emote succeeds.</summary>
+    [DataField]
+    public EmoteAnimation? Animation;
+
     /// <summary>
     ///     An icon used to visually represent the emote in radial UI.
     /// </summary>
@@ -68,6 +73,22 @@ public sealed partial class EmotePrototype : IPrototype
     /// </summary>
     [DataField]
     public HashSet<string> ChatTriggers = new();
+}
+
+[DataDefinition]
+public sealed partial class EmoteAnimation : ISerializationHooks
+{
+    [DataField(required: true)] public TimeSpan Duration;
+    [DataField] public int Spins;
+    [DataField] public int Flips;
+    [DataField] public float JumpHeight;
+
+    void ISerializationHooks.AfterDeserialization()
+    {
+        if (Duration <= TimeSpan.Zero || !float.IsFinite(JumpHeight) || JumpHeight < 0 ||
+            (Spins == 0 && Flips == 0 && JumpHeight == 0))
+            throw new InvalidDataException("An emote animation needs a positive duration and a valid motion.");
+    }
 }
 
 /// <summary>

@@ -340,6 +340,25 @@ punctuation. `SharedChatSystem.cs` also checks it when processing radio prefixes
 the switch because the client parses those prefixes too. Keep channel selection, escaping, rate limits and
 explicit emotes independent of these formatting rules.
 
+### Animated emotes
+
+Use **Y → General** for Spin, Flip and Jump. Emote chat (Shift+Apostrophe) and the `me` command
+also accept `spin`, `flip`, `does a flip`, `jump` and `bounce`. The standard `bind` command can
+invoke `me spin`, `me flip` or `me jump`. Leave Flip Object on its own binding.
+
+`Content.Shared/Chat/Prototypes/EmotePrototype.cs` gives emotes an optional `animation` so every
+input path uses the same approval checks and motion settings. `Resources/Prototypes/_Moshpit/emotes.yml`
+sets durations in seconds, whole turns and jump height in tiles. The server sends a one-shot event
+to players in visual range after an accepted `EmoteEvent`. Never store the last emote on the networked
+entity. A late viewer would replay it. The client tracks active motions on `EmotePlaybackComponent`.
+Spin cycles the sprite's facing independently of a flip or jump. Preserve the actual transform for
+movement and aiming. Leave a new rotation from falling alone and apply jump height relative to the
+current offset. Check that the sprite settles when the speaker leaves view and returns.
+
+The behavior follows [Monolith's wheel and triggers](https://github.com/Monolith-Station/Monolith/blob/d4d08d59654fbea62d247b5f71d963f9c33390b9/Resources/Prototypes/_Goobstation/Actions/emotes.yml)
+and [Goob's animation timing](https://github.com/Goob-Station/Goob-Station/blob/ba5f781d76b6ba4490ad1821f9770007e43bb4a5/Content.Goobstation.Client/Emoting/AnimatedEmotesSystem.cs).
+Moshpit uses its own implementation and original icons in `_Moshpit/emotes.rsi`.
+
 ## Controls
 
 `ContentKeyFunctions.EquipSuitStorage` moves the entire tank-slot item between suit storage and the

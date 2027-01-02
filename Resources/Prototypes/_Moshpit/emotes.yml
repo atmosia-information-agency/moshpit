@@ -1,0 +1,23 @@
+- type: emote
+  id: Spin
+  name: moshpit-emote-spin
+  icon: { sprite: _Moshpit/emotes.rsi, state: spin }
+  chatTriggers: [spin, spins]
+  chatMessages: [moshpit-emote-spins]
+  animation: { duration: 0.6, spins: 2 }
+
+- type: emote
+  id: Flip
+  name: moshpit-emote-flip
+  icon: { sprite: _Moshpit/emotes.rsi, state: flip }
+  chatTriggers: [flip, flips, does a flip]
+  chatMessages: [moshpit-emote-flips]
+  animation: { duration: 0.5, flips: 1 }
+
+- type: emote
+  id: Jump
+  name: moshpit-emote-jump
+  icon: { sprite: _Moshpit/emotes.rsi, state: jump }
+  chatTriggers: [jump, jumps, bounce, bounces]
+  chatMessages: [moshpit-emote-jumps]
+  animation: { duration: 0.25, jumpHeight: 0.35 }
