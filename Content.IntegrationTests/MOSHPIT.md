@@ -56,7 +56,9 @@ breach a blocked corridor and pursue beyond sight through an airlock in wave mod
 that resists all of the ordinary slash damage. Dispatch and pursuit must agree on whether a
 hunter can break it. Check damage to the locker before damage to its occupant and verify that a
 roamer cannot acquire a hidden target. Vary route weights, ally count and removal on identical
-floor. Test both sharing a breach and splitting around opposite open flanks.
+floor. Test both sharing a breach and splitting around opposite open flanks. Surround an explorer
+with expensive breakable walls on a wide floor and check that a wave hunter starts moving while
+a search from the hunter alone would still be exploring the exterior.
 
 `Tests/_Moshpit/LockerAtmosphereTest.cs` checks sealed and leaky storage at spawn, after closing
 around an occupant and on reopening. Use different mixtures for a simulated tile and planetary air

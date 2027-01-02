@@ -510,7 +510,10 @@ The map offers deployed pads for dawn even during recovery. Revalidate at dawn a
 walkable floor or the usual survivor rally if the selected pad is gone or blocked.
 
 Check for a wipe before the final charge tick and resolve extraction before dawn respawns.
-Activation starts a separate schedule based on defended time. Flood cardinally from the anchored
+Activation starts a separate schedule based on defended time. After a successful solo run with a
+light final fight, `waves.extraction` schedules six waves 20 seconds apart during the same two
+minutes. Repeat each size twice, including a runner in each middle wave and splitting each final
+wave across two groups. Leave the night schedule independent. Flood cardinally from the anchored
 beacon every `waves.surveyInterval`, ignoring creatures and respecting hard collisions. Use the same cells
 for the green overlay and the eligibility check. Recheck the winning tile before ending the round.
 Only connected survivors on that floor advance the charge. While advancing, discard ordinary
@@ -641,8 +644,12 @@ Revalidate clearance and visibility per pack member. Skip excess attackers if th
 or the living cap is reached. End night pursuit at dawn by clearing tracking and search state,
 leaving surviving bodies in the world. Keep preplaced encounters independent of both schedules.
 
-`HuntSearch` advances A* in slices across ticks on the live one-metre grid. Share the planning
-budget across hunters and rotate the starting point. Never generate extra sections for a route.
+`HuntSearch` alternates A* expansions from the hunter and the target within the same tick budget.
+From inside a fortified room the search sees the unavoidable breach early, saving a scan of cheap
+floor outside. Both directions share tile samples. Price work and crowding on the tile the hunter
+enters and forbid diagonal entry into an obstacle even when tracing the edge backwards. Keep the
+cheapest meeting until either queue rules out a cheaper route. Follow both chains to build the
+usual reversed route. Rotate the first hunter served and never generate extra sections for a route.
 Price destruction from the next destruction threshold, current damage, claw damage after material
 resistance and attack rate. Recheck the next tile before moving. A replacement structure can still
 block the way. Movement uses the regular input mover, doors use opening and pry actions, and all

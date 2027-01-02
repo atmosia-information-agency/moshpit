@@ -393,6 +393,28 @@ public sealed class MarchHunterTest : GameTest
         await Server.WaitAssertion(() => Assert.That(Hunter.Target, Is.Null));
     }
 
+    [Test]
+    public async Task WaveApproachesEnclosedExplorerPromptly()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            // A forward search can spend many ticks exploring cheap floor before paying
+            // for a breach. From inside the box every possible approach needs one.
+            SetUpCorridor(wave: true, width: 48, height: 48);
+            var transform = Server.System<SharedTransformSystem>();
+            transform.SetCoordinates(_hunter, At(12, 24));
+            transform.SetCoordinates(_target, At(36, 24));
+            for (var x = 35; x <= 37; x++)
+            for (var y = 23; y <= 25; y++)
+            {
+                if (x != 36 || y != 24)
+                    SEntMan.SpawnAttachedTo("TestMarchSlashProofBarrier", At(x, y));
+            }
+        });
+        await RunTicksSync(12);
+        await Server.WaitAssertion(() => Assert.That(Position.X, Is.GreaterThan(12.5f)));
+    }
+
     [TestCase(true, false)]
     [TestCase(true, true)]
     [TestCase(false, false)]

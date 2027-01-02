@@ -66,9 +66,11 @@
       surveyInterval: 0.25
       extraction:
       - { at: 0, perExplorer: 1 }
-      - { at: 30, perExplorer: 1 }
+      - { at: 20, perExplorer: 1 }
+      - { at: 40, perExplorer: 1.5, runners: 1 }
       - { at: 60, perExplorer: 1.5, runners: 1 }
-      - { at: 90, perExplorer: 2, groups: 2 }
+      - { at: 80, perExplorer: 2, groups: 2 }
+      - { at: 100, perExplorer: 2, groups: 2 }
       groupRadius: 12
       minRange: 24
       maxRange: 40

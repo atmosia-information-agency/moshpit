@@ -386,12 +386,12 @@ take a wider turn at the cost of a few seconds of charge time.
 
 | Charge time | Scheduled attack |
 | --- | --- |
-| Start | Send one drone per explorer from one approach. Give the team time to hear them coming. |
-| 30 seconds | Send another drone per explorer, favoring a different route. |
-| 60 seconds | Send 1.5 hunters per explorer, rounded up, including a runner. Can the team pick it off early? |
-| 90 seconds | Send two hunters per explorer in two groups. Leave time for it to reach the site. |
+| Start and 20 seconds | Send one drone per explorer at each threshold. |
+| 40 and 60 seconds | Send 1.5 hunters per explorer each time, rounded up, including one runner per wave. |
+| 80 and 100 seconds | Send two hunters per explorer each time, split into two groups. |
 | 120 seconds | Extract the whole team immediately if a defender is still holding the site. No cleanup required. |
 
+This schedules ten hunters for a solo defense. Blocked entry points can reduce actual arrivals.
 Use the same arrival sizes for a given team size even if it reached extraction on the first day.
 The fight should reward preparation even on a fast route. Send attackers toward the beacon area
 regardless of where the largest group is. Use the same approach and visibility checks as at night.
